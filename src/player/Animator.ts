@@ -43,6 +43,8 @@ export interface MotionState {
   toss?: number | null;
   /** Sitting on a snowmobile: where it is, how far he leans with it, how far through a pull at the cord, and how far round a raised gun points. */
   ride?: { position: Vector3; turn: Quaternion; lean: number; pull: number; off: number } | null;
+  /** Sitting on the ground with the knees drawn up, 0 to 1. */
+  huddle?: number;
   /** In the air: progress from 0 to 1, height right now, and whether it is over an obstacle. */
   leap: { t: number; lift: number; over: boolean } | null;
   heightAt(x: number, z: number): number;
@@ -377,6 +379,16 @@ export class Animator {
       for (const [i, side] of (['L', 'R'] as const).entries()) { const b = RIDE.board[side], f = feet[i]; f.x = lerp(f.x, b.x, sat); f.y = lerp(f.y, b.y + LEG.ankle, sat); f.z = lerp(f.z, b.z, sat); f.pitch = lerp(f.pitch, 0.05, sat); }
     }
 
+    const curled = s.huddle ?? 0;
+    if (curled > 0.01) {
+      bones.hips.position.lerp(this.axis.set(0, 0.17, -0.1), curled);
+      bones.hips.rotation.x = lerp(bones.hips.rotation.x, -0.12, curled);
+      bones.spine.rotation.x += 0.42 * curled;
+      bones.chest.rotation.x += 0.34 * curled;
+      bones.head.rotation.x += 0.12 * curled;
+      for (const [i, f] of feet.entries()) { f.x = lerp(f.x, i ? -0.1 : 0.1, curled); f.y = lerp(f.y, LEG.ankle, curled); f.z = lerp(f.z, 0.36, curled); f.pitch = lerp(f.pitch, 0, curled); }
+    }
+
     const lying: ProneState | null = flat > 0 ? { flat, speed, phase: this.phase, breath, look: s.look?.turn ?? 0, pitch: s.look?.pitch ?? 0, armed: s.armed ?? false, bladed: tuck, torch: this.torch, heightAt: s.heightAt } : null;
     if (lying) this.lying.body(lying, dt);
     this.jolt.update(dt);
@@ -416,6 +428,13 @@ export class Animator {
     const hold = s.frail * free * (1 - s.shiver);
     if (hold > 0.02) this.reach('L', new Vector3(0.12, -0.36, 0.17), hold * 0.95, new Vector3(0.9, -0.35, -0.2));
     this.holdLoad();
+    if (curled > 0.01) {
+      // Arms round the shins, one hand over the other wrist.
+      object.updateWorldMatrix(true, true);
+      const wrap = (x: number, y: number) => bones.chest.worldToLocal(object.localToWorld(new Vector3(x, y, 0.33)));
+      this.reach('L', wrap(-0.03, 0.3), curled, new Vector3(0.9, -0.3, 0.1));
+      this.reach('R', wrap(0.03, 0.26), curled, new Vector3(-0.9, -0.3, 0.1));
+    }
     if (ride) {
       object.updateWorldMatrix(true, true);
       const grip = (side: 'L' | 'R') => { const g = RIDE.grip[side], t = ride.lean * 0.5, x = g.x * Math.cos(t), z = g.z - g.x * Math.sin(t); return bones.chest.worldToLocal(object.localToWorld(new Vector3(x, g.y, z))); };

@@ -3,6 +3,7 @@ import { compass, howFar } from '../core/compass';
 import { PARTS } from '../world/shelters/stock';
 import type { Place } from '../world/shelters/layout';
 import type { Shelter } from '../world/shelters/Shelters';
+import { kinWith } from '../family/people';
 import type { World } from '../world/World';
 
 interface Note { key: string; shelter: Shelter; place: Place; text: string }
@@ -38,7 +39,7 @@ export class Notes {
       // The first says what the tower is. The next ones, who has its parts.
       const i = n - 1, part = PARTS[i], holder = part && world.shelters.list.find((s) => s.stock.part === part), last = LAST[i - PARTS.length], spot = shelter.layout.spots[shelter.layout.spots.length - 1];
       const from = shelter.plan;
-      const text = n === 0 ? `There is a radio tower on the high ground ${compass(at.x - from.x, at.z - from.z)} of here. Its red light still blinks at night. The set is dead: somebody took the battery, the fuse and the handset. Fit them and it might reach someone. It will be loud.` : holder ? `The people in ${holder.layout.name.replace(/^A/, 'a')} ${compass(holder.plan.x - from.x, holder.plan.z - from.z)} of here, ${howFar(Math.hypot(holder.plan.x - from.x, holder.plan.z - from.z))}, ${HELD[part]}.` : last;
+      const text = n === 0 ? `There is a radio tower on the high ground ${compass(at.x - from.x, at.z - from.z)} of here. Its red light still blinks at night. The set is dead: somebody took the battery, the fuse and the handset. Fit them and it might reach someone. It will be loud.` : holder ? `The people in ${holder.layout.name.replace(/^A/, 'a')} ${compass(holder.plan.x - from.x, holder.plan.z - from.z)} of here, ${howFar(Math.hypot(holder.plan.x - from.x, holder.plan.z - from.z))}, ${HELD[part]}.${CONFIG.family.enabled ? ` ${kinWith(part)!.seen}.` : ''}` : last;
       if (text) this.list.push({ key: `note:${n}`, shelter, place: { ...spot, x: spot.x + 0.16, turn: [0, 0.8, 0] }, text });
     });
     return this.list;

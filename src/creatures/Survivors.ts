@@ -51,8 +51,12 @@ class Survivor extends Walker implements Foe, Shooter {
   /** Behind something, for this many seconds more. */
   hiding = 0;
   hidden: Spot | null = null;
+  /** Robbed, and following whoever did it. */
+  angry = false;
   station: Spot | null = null;
   replan = 0;
+  /** Off on a trip. */
+  out = false;
   /** Which way he faces while he stands about. */
   facing = 0;
   chore: Chore = 'post';
@@ -62,6 +66,11 @@ class Survivor extends Walker implements Foe, Shooter {
   track = -1;
   think = Math.random() * 0.2;
   kneeling = false;
+  asleep = false;
+  huddle = 0;
+  /** Come to take somebody back: the door he makes for, and where to once it is done. */
+  raids: Shelter | null = null;
+  leaves: Spot | null = null;
   turnRate = 0;
   frail = 0;
   /** Longest he has ever been held up, for tests. */
@@ -116,6 +125,10 @@ export class Survivors implements FoeGroup {
   readonly eye = new Vector3();
   night = 0;
   private gone = new Set<string>();
+  /** Trips out by day, for each shelter. */
+  private trips = new Map<Shelter, { left: number; out: boolean; one: boolean }>();
+  /** Robbed while they were out or asleep, and they do not know it yet. */
+  private missing = new Set<Shelter>();
   private glint: Sprite;
   /** Their own noise does not alarm them. */
   private own = false;
@@ -136,6 +149,8 @@ export class Survivors implements FoeGroup {
     this.list.length = 0;
     this.world = world;
     this.gone.clear();
+    this.trips.clear();
+    this.missing.clear();
   }
   save(): string[] { return [...this.gone]; }
   load(gone: string[]): void { this.enter(this.world); this.gone = new Set(gone); }
@@ -147,6 +162,32 @@ export class Survivors implements FoeGroup {
     for (let i = 0; i < shelter.stock.people; i++) if (!this.gone.has(`${n}.${i}`)) count++;
     return count;
   }
+
+  /** Something has been taken from here. */
+  robbed(shelter: Shelter): void { if (this.living(shelter)) this.missing.add(shelter); }
+  /** One of them turns up, bound for his door. */
+  send(key: string, from: Shelter, to: Shelter, way: number, i: number): Survivor {
+    this.gone.delete(key);
+    const s = this.bring(key, from, this.world.shelters.list.indexOf(from), i + 5);
+    for (let d = 62; d > 20; d -= 6) {
+      const a = way + (i - 1) * 0.12, x = to.plan.x + Math.sin(a) * d, z = to.plan.z + Math.cos(a) * d, site = this.world.gen.sample(x, z);
+      if (site.waterDepth > 0 && !site.ice) continue;
+      const spot = this.world.freeSpot(x, z, 0.4);
+      s.place(this.world, spot.x, spot.z, a + Math.PI);
+      break;
+    }
+    s.raids = to;
+    return s;
+  }
+  /** One of them out in the open somewhere, unless he has fallen already. */
+  post(key: string, from: Shelter, at: Spot, i: number): Survivor | null {
+    if (this.gone.has(key)) return null;
+    const s = this.bring(key, from, this.world.shelters.list.indexOf(from), i + 9), spot = this.world.freeSpot(at.x, at.z, 0.4);
+    s.place(this.world, spot.x, spot.z, 0);
+    s.raids = from;
+    return s;
+  }
+  dismiss(s: Survivor): void { this.group.remove(s.rig.object); this.list.splice(this.list.indexOf(s), 1); }
 
   /** Bring in the people of any shelter close enough to matter, and forget those left far behind. */
   private gather(at: Vector3): void {
@@ -162,6 +203,7 @@ export class Survivors implements FoeGroup {
     });
     for (let i = this.list.length - 1; i >= 0; i--) {
       const s = this.list[i];
+      if (s.raids && s.alive) continue;
       if (Math.hypot(s.position.x - at.x, s.position.z - at.z) < c.appear + 40 || Math.hypot(s.home.plan.x - at.x, s.home.plan.z - at.z) < c.appear + 20) continue;
       this.group.remove(s.rig.object);
       this.list.splice(i, 1);
@@ -203,7 +245,7 @@ export class Survivors implements FoeGroup {
       const d = Math.hypot(s.position.x - n.x, s.position.z - n.z), here = this.world.shelters.at(s.position.x, s.position.z);
       // Walls keep sound out as well as in.
       const reach = n.reach * (here && here !== this.world.shelters.at(n.x, n.z) ? lerp(CONFIG.senses.wallsMuffle, 1, here.swing * 0.7) : 1);
-      if (d > reach || s.mood === 'fight') continue;
+      if (d > reach * (s.asleep ? CONFIG.band.sleepers : 1) || s.mood === 'fight') continue;
       const plain = 1 - d / reach, off = d * 0.2;
       s.goal = { x: n.x + (Math.random() - 0.5) * off, z: n.z + (Math.random() - 0.5) * off };
       s.notice = Math.min(0.75, s.notice + 0.15 + plain * 0.5);
@@ -211,7 +253,7 @@ export class Survivors implements FoeGroup {
       else if (s.mood === 'search') s.time = Math.min(s.time, 8);
     }
   }
-  private alert(s: Survivor): void { s.turnTo('wary'); this.onSound('mutter', s.position, 0.9); }
+  private alert(s: Survivor): void { s.asleep = false; s.turnTo('wary'); this.onSound('mutter', s.position, 0.9); }
 
   /** From now on it is to the end. The shout brings the rest, and anything else that hears it. */
   private engage(s: Survivor, target: Foe, told = false): void {
@@ -226,6 +268,7 @@ export class Survivors implements FoeGroup {
     }
     s.target = target;
     s.blind = 0;
+    s.asleep = false;
     s.turnTo('fight');
   }
 
@@ -291,7 +334,7 @@ export class Survivors implements FoeGroup {
   /** Look about, a few times a second. */
   private look(s: Survivor, quarry: Hunted, dt: number): void {
     const c = CONFIG.survivors, keen = s.lookout && s.mood !== 'search' ? c.lookoutSees : 1, around = s.mood === 'fight' ? null : s.heading;
-    s.seen = quarry.down ? 0 : this.senses.sees(s.position, s.kneeling ? 0.95 : 1.55, around, quarry, keen);
+    s.seen = quarry.down || s.asleep ? 0 : this.senses.sees(s.position, s.kneeling ? 0.95 : 1.55, around, quarry, keen);
     if (s.mood === 'fight') {
       const other = this.nearOther(s, 7), d = s.position.distanceTo(quarry.position);
       if (other && other.position.distanceTo(s.position) < d) s.target = other;
@@ -334,7 +377,8 @@ export class Survivors implements FoeGroup {
     let goal: Spot | null = null, pace = c.walk, aim = false, fire = false, sneaking = false;
     const armed = s.mood !== 'calm';
 
-    if (s.mood === 'calm') ({ goal } = this.live(s, dt));
+    if (s.mood === 'calm' && s.raids) { goal = this.raid(s); pace = s.leaves ? c.walk : c.walk * 1.2; }
+    else if (s.mood === 'calm') ({ goal } = this.live(s, dt));
     else if (s.mood === 'wary') {
       // Stands and looks, then goes to see.
       if (s.goal) s.face = Math.atan2(s.goal.x - s.position.x, s.goal.z - s.position.z);
@@ -348,11 +392,11 @@ export class Survivors implements FoeGroup {
         // Follow his footprints if there are any, but not to the ends of the earth.
         const track = this.senses.trackNear(s.position.x, s.position.z, 5, s.track), roam = Math.hypot(s.position.x - s.home.plan.x, s.position.z - s.home.plan.z);
         const on = track && this.senses.tracks.find((t) => t.order > s.track && t.order >= track.order - 6 && Math.hypot(t.x - s.position.x, t.z - s.position.z) < 9);
-        if (on && roam < c.leash) { s.track = Math.max(on.order, track.order); s.goal = { x: track.x, z: track.z }; s.time = Math.min(s.time, c.searches * 0.5); s.stuck = 0; }
+        if (on && roam < (s.angry ? CONFIG.band.follows : c.leash)) { s.track = Math.max(on.order, track.order); s.goal = { x: track.x, z: track.z }; s.time = Math.min(s.time, c.searches * 0.5); s.stuck = 0; }
         else if (Math.random() < dt * 0.7) { const a = Math.random() * 6.28; s.goal = world.freeSpot(s.position.x + Math.sin(a) * 5, s.position.z + Math.cos(a) * 5, 0.4); s.stuck = 0; }
         else { goal = null; s.face = s.heading + Math.sin(s.time * 1.1) * 0.9 * dt * 2; }
       }
-      if (s.time > c.searches) { s.notice = 0; s.goal = null; s.left = 0; s.turnTo('calm'); }
+      if (s.time > (s.raids ? c.searches * 0.3 : c.searches)) { s.angry = false; s.notice = 0; s.goal = null; s.left = 0; s.turnTo('calm'); }
     } else ({ goal, pace, aim, fire } = this.battle(s, quarry, dt));
 
     this.arm(s, armed, aim, fire, dt);
@@ -366,12 +410,13 @@ export class Survivors implements FoeGroup {
     if (gap < 0.6 && !quarry.down) s.push(world, quarry.position, 0.6 - gap);
     s.frail = damp(s.frail, clamp(1 - s.health / c.toughness) * 0.8, 2, dt);
 
+    s.huddle = damp(s.huddle, s.asleep && s.mood === 'calm' && !goal ? 1 : 0, s.asleep ? 3 : 8, dt);
     const { animator } = s, swing = animator.swing;
     if (swing.update(dt, c.swingSeconds) === 'land') this.chop(s);
     const looks = s.mood === 'calm' ? null : s.goal && { turn: clamp(wrapAngle(Math.atan2(s.goal.x - s.position.x, s.goal.z - s.position.z) - s.heading), -1.2, 1.2), pitch: 0 };
     animator.update({
       shiver: 0, frail: s.frail, sneaking: sneaking && s.raise < 0.1, aim: this.at.copy(s.mark3).sub(s.position).setY(s.mark3.y - s.position.y - 1.42).normalize(), raise: s.raise, towing: false,
-      position: s.position, velocity: s.velocity, heading: s.heading, turnRate: s.turnRate, snowDepth: this.snow(s, dt), look: looks, carrying: false, kneeling: s.kneeling && s.speed < 0.2, torch: false, pushing: false, leap: null,
+      position: s.position, velocity: s.velocity, heading: s.heading, turnRate: s.turnRate, snowDepth: this.snow(s, dt), look: looks, carrying: false, kneeling: s.kneeling && s.speed < 0.2, torch: false, pushing: false, leap: null, huddle: s.huddle,
       heightAt: (x, z) => world.heightAt(x, z),
     }, dt);
     if (s.lookout && s.mood === 'fight' && s.target === this.player && s.raise > 0.9 && s.blind < 0.5 && s.position.distanceTo(quarry.position) > 14) {
@@ -392,8 +437,26 @@ export class Survivors implements FoeGroup {
 
   /** An ordinary day: the stove, a place to stand, a walk round the house, some wood to split. */
   private live(s: Survivor, dt: number): { goal: Spot | null } {
-    const { home } = s, l = home.layout;
-    if ((s.left -= dt) <= 0) {
+    const { home } = s, l = home.layout, mine = this.list.filter((o) => o.alive && o.home === home && !o.raids), first = mine[0] === s, trip = this.trip(home, dt / Math.max(1, mine.length));
+    // At night all but one sleep, and one alone sleeps too.
+    const sleeps = this.night > 0.6 && !s.lookout && (this.living(home) < 2 || !first);
+    if (sleeps !== s.asleep && (sleeps || this.night < 0.45)) { s.asleep = sleeps; s.left = 0; }
+    if (this.missing.has(home) && !s.asleep && home.contains(s.position.x, s.position.z)) { this.missing.delete(home); this.pursue(mine); return { goal: null }; }
+    if (s.asleep) {
+      const b = l.bunk, at = b ? home.toWorld(b.x1 < 0 ? b.x1 + 0.36 : b.x0 - 0.36, b.z0 + 0.35 + s.order * 0.62) : home.toWorld(l.posts[0].x, l.posts[0].z);
+      if (Math.hypot(at.x - s.position.x, at.z - s.position.z) > 0.4 && s.stuck < 2) return { goal: at };
+      s.face = home.plan.rotation;
+      return { goal: null };
+    }
+    const out = trip.out && !(trip.one && first) && !s.lookout;
+    if (out !== s.out) { s.out = out; s.left = 0; }
+    if (out && (s.left -= dt) <= 0) {
+      const [near, far] = CONFIG.band.wanders;
+      s.left = 45 + Math.random() * 40; s.facing = Math.random() * 6.28;
+      s.chore = 'chop';
+      s.spot = this.outside(s, near + Math.random() * (far - near)) ?? s.spot;
+    }
+    if (!out && (s.left -= dt) <= 0) {
       const dark = this.night > 0.5, r = Math.random();
       s.chore = s.lookout ? (r < 0.85 ? 'watch' : 'stove') : dark ? (r < 0.4 ? 'stove' : 'post') : r < 0.25 ? 'stove' : r < 0.45 ? 'post' : r < 0.75 ? 'round' : 'chop';
       s.left = 12 + Math.random() * 22;
@@ -414,12 +477,38 @@ export class Survivors implements FoeGroup {
     } else if (s.chore === 'post') s.face = s.facing + Math.sin(s.time * 0.13) * 0.8;
     return { goal: null };
   }
+  /** By day they go off for wood and water, now and then all of them. */
+  private trip(home: Shelter, dt: number): { left: number; out: boolean; one: boolean } {
+    const c = CONFIG.band, some = ([a, b]: number[]) => a + Math.random() * (b - a);
+    let t = this.trips.get(home);
+    if (!t) this.trips.set(home, (t = { left: Math.random() * c.staysIn[1], out: false, one: false }));
+    if (this.night > 0.35 || !c.outings) { t.out = false; t.left = Math.max(t.left, 30); return t; }
+    if ((t.left -= dt) <= 0) { t.out = !t.out; t.one = Math.random() < c.leavesOne; t.left = some(t.out ? c.staysOut : c.staysIn); }
+    return t;
+  }
+  /** Home to find things gone: out after the tracks. */
+  private pursue(who: Survivor[]): void {
+    who.forEach((s, i) => {
+      const { x, z } = s.home.plan, near = this.senses.trackNear(x, z, 14), from = near ?? s.home.beside(s.home.layout.door, 2);
+      s.asleep = false; s.angry = true; s.track = near ? near.order - 1 : -1; s.notice = 0.5;
+      s.goal = { x: from.x + i * 0.8, z: from.z };
+      s.turnTo('search');
+      s.time = -40;
+    });
+    this.onSound('shout', who[0].position, 0.8);
+  }
+  /** To his door, in, and away again with whoever they came for. */
+  private raid(s: Survivor): Spot {
+    if (s.leaves) return s.leaves;
+    const l = s.raids!.layout, p = l.posts[s.order % l.posts.length];
+    return s.raids!.toWorld(p.x, p.z);
+  }
   /** Somewhere dry and fairly level a few steps from the house. */
   private outside(s: Survivor, reach: number): Spot | null {
     const { plan } = s.home;
     for (let i = 0; i < 14; i++) {
       const a = plan.rotation + (Math.random() - 0.5) * (i < 7 ? 3 : 6.28), d = reach * (0.75 + Math.random() * 0.5), x = plan.x + Math.sin(a) * d, z = plan.z + Math.cos(a) * d, site = this.world.gen.sample(x, z);
-      if (site.waterDepth > 0 || Math.abs(site.height - plan.level) > 2.4) continue;
+      if (site.waterDepth > 0 || Math.abs(site.height - plan.level) > (reach > 20 ? 9 : 2.4)) continue;
       return this.world.freeSpot(x, z, 0.4);
     }
     return null;

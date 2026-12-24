@@ -39,7 +39,11 @@ export const CONFIG = {
     notBefore: 6, // hours after the call, at least
     at: 8, // o'clock
     waits: 3, // hours they will look for you
-    landing: 16, // seconds from first hearing the engine to the end
+    landing: 16, // seconds from first hearing the engine until it stands on the ice
+    waitsTruth: 210, waitsLie: 45, persuadedFor: 75, // seconds it stands there: told the truth, told a lie, and talked into staying
+    reach: 5.5, boards: 16, // metres from it he can get on, and that the others can be and still come with him
+    againAfter: 24, // more hours before they come a second time
+    band: 4, bandEarly: 1.5, // how many others come to the lake if he told the truth, and hours before the plane
   },
   scatter: {
     treeCell: 3.6, // at most one large prop per cell of this size
@@ -260,7 +264,26 @@ export const CONFIG = {
     armed: false, // true for trying things out: every gun in the cabin, and `startAmmo` and flares in his pockets. `?armed` in the address does the same
   },
   /** Who he is looking for. */
-  family: { partner: 'Ruth', children: ['Ada', 'Tom'] },
+  family: {
+    enabled: true, // false for a run about the tower alone
+    partner: 'Ruth', children: ['Ada', 'Tom'],
+    walk: 1.5, run: 4.3, childRun: 3.7, sneak: 1.1, // metres a second
+    freeSeconds: 3, helpSeconds: 2.5,
+    knocksCarry: 22, // metres from the wall that someone held can be heard
+    tokenOut: 48, // metres from where they are held that something of theirs lies
+    hears: 40, // metres a call carries to them
+    scaredWithin: 11, // metres at which children run and hide
+    leash: 38, // metres behind before they come up out of his sight
+    stepsCarry: 0.55, // of the noise he makes himself
+    childWeight: 30, // of a load, against a log's
+    pushedWithin: 60, // metres from where they are held that gunfire has them shoved into the back
+    boardsWithin: 9, // metres from the snowmobile they get on from
+    coldMinutes: 9, warmsSeconds: 35, // from warm to frozen on a calm day, and back by a fire
+    harm: 0.9, // share of a blow his partner feels
+    shove: 0.03, shoveEvery: 4.5, // strength of a shove, and seconds between them
+    barsBeyond: 16, // metres from home at which his partner bars the door
+    appear: 75,
+  },
   /** Rounds in his pockets when he starts armed. */
   startAmmo: { shells: 150, bullets: 250, cartridges: 80, belt: 900 },
   pistol: {
@@ -415,6 +438,23 @@ export const CONFIG = {
     firesEvery: { shotgun: 1.5, pistol: 0.75, rifle: 3.4, machinegun: 0.75 },
     swingSeconds: 1.15, swingEvery: 1.7,
     breaksDoors: 3,
+  },
+  /** How the people who took them live, and what they do about being robbed. */
+  band: {
+    outings: true, raids: true,
+    staysIn: [100, 240], staysOut: [90, 170], // seconds between trips out by day, and how long they last
+    leavesOne: 0.45, // chance someone is left behind
+    wanders: [34, 60], // metres from the door they go
+    sleepers: 0.4, // how far a noise reaches someone asleep, against awake
+    follows: 420, // metres from home they will follow a robber's tracks
+    trailLasts: 9, // hours his way home can be followed
+    snowCovers: 170, // seconds of heavy snow that hide it
+    waits: [3, 7], // hours before they come and look
+    signBefore: 1.6, // hours between the sign and the raid
+    party: 3,
+    seizeSeconds: 5,
+    takesUnseen: 0.4, // chance they get someone while he is away, less for every board
+    boardsHold: 4, // boards on doors and windows at which they never do
   },
   zombies: {
     enabled: true,

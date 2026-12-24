@@ -49,6 +49,8 @@ export interface Layout {
   rack: Place;
   /** Where things may be found, best first. */
   spots: Place[];
+  /** A corner out of the way, where someone could be kept. */
+  held?: { x: number; z: number };
   /** Where someone living here would stand: the first by the stove. */
   posts: { x: number; z: number }[];
 }
@@ -93,6 +95,7 @@ export const TRAPPER_CABIN: Layout = {
     { x: 2.7, y: 0.785, z: -0.3, turn: [0, 0.3, 0] }, { x: 2.75, y: 0.785, z: 0.35, turn: [0, -0.4, 0] }, { x: -2.6, y: 0.6, z: -0.8, turn: [0, 0.5, 0] },
     { x: -2.75, y: 0.6, z: -1.25, turn: [0, -0.3, 0] }, { x: 0.8, y: 0.02, z: -2.1, turn: [0, 0.3, 0] }, { x: 1.5, y: 0.02, z: -2.2, turn: [0, 1, 0] },
   ],
+  held: { x: 2.75, z: 1.95 },
   posts: [{ x: 0.1, z: -0.7 }, { x: 1.5, z: 1.3 }, { x: -1.6, z: 0.4 }],
 };
 
@@ -113,6 +116,7 @@ const RANGER_HUT: Layout = {
     { x: 3.35, y: 0.785, z: -0.8, turn: [0, 0.2, 0] }, { x: 3.4, y: 0.785, z: -1.5, turn: [0, -0.5, 0] }, { x: -3.2, y: 0.6, z: 1, turn: [0, 0.4, 0] },
     { x: -3.4, y: 0.6, z: 1.5, turn: [0, -0.2, 0] }, { x: 1, y: 0.02, z: -2.4, turn: [0, 0.4, 0] }, { x: -2, y: 0.02, z: -2.4, turn: [0, 0.8, 0] },
   ],
+  held: { x: 3.4, z: 2.3 },
   posts: [{ x: 0.3, z: -0.9 }, { x: -1.8, z: 1.5 }, { x: 2, z: 0.6 }],
 };
 

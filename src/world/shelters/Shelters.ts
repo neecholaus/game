@@ -175,9 +175,16 @@ export class Shelter {
     const lined = Math.abs(p.x - along) < 0.32;
     if (inside) return lined || p.z > l.halfZ - 0.25 ? this.toWorld(along, edge + 0.9) : this.toWorld(along, l.halfZ - 0.55);
     if (there && lined && p.z > 0 && p.z < edge + 1.2) return this.toWorld(along, l.halfZ - 0.7);
+    // Still in the doorway: clear of it before turning, or the frame turns him back in.
+    if (!there && !l.doorless && Math.abs(p.x - along) < l.door.width / 2 && p.z >= edge && p.z < edge + 0.6 && q.z < edge + 0.6) return this.toWorld(along, edge + 0.95);
     // Outside: straight there unless the building is in the way.
-    const goal = there ? { x: along, z: edge + 0.85 } : q;
     const X = l.halfX + 0.3, Z = l.halfZ + 0.3;
+    let goal = there ? { x: along, z: edge + 0.85 } : q;
+    if (!there && Math.abs(q.x) < X && Math.abs(q.z) < Z) {
+      // Somewhere right against the building, or in the doorway: as near as the walls let anyone walk.
+      if (q.z > 0 && Math.abs(q.x - along) < l.door.width / 2) { if (lined && p.z > 0 && p.z < edge + 1.2) return to; goal = { x: along, z: edge + 0.85 }; }
+      else goal = X - Math.abs(q.x) < Z - Math.abs(q.z) ? { x: Math.sign(q.x) * (X + 0.02), z: q.z } : { x: q.x, z: Math.sign(q.z) * (Z + 0.02) };
+    }
     const crosses = (a: { x: number; z: number }, b: { x: number; z: number }) => {
       let t0 = 0, t1 = 1;
       for (const [s, d, m] of [[a.x, b.x - a.x, X], [a.z, b.z - a.z, Z]]) {

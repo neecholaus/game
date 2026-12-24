@@ -321,8 +321,8 @@ an earlier draft of this plan, waits too.
 - [x] 2. Waking with nothing
 - [ ] 3. More of the dead
 - [x] 4. Snowmobiles
-- [ ] 5. The family
-- [ ] 6. The people who took them
+- [x] 5. The family
+- [x] 6. The people who took them
 - [ ] 7. Getting out
 - [ ] 8. First report
 - [ ] 9. The long winter
@@ -381,3 +381,24 @@ Choices made along the way, newest last: what, why, and where to change it.
 - **Snowmobiles:** W pulls the cord, so there is no extra key. E fills the tank or fits a plug, as E is the key for fires. The lamp comes on
   by itself in the dark and borrows the headlamp's light. Only a pistol can be used from the seat. The nearest machine always runs, with a
   quarter of a tank. A wrecked one runs again with a new spark plug. All numbers are under `snowmobile`.
+- **The family, held:** Ruth is where the battery is, Ada the fuse, Tom the handset. Y is the key for waiting and coming, G unties, helps up
+  and lifts, X puts a child down. A child in his arms leaves no hand free, not even for the pistol, unlike the plan: both arms are full.
+- **Nobody is lost for good:** left far behind and out of his sight, they catch up along the way he came (`leash`). In 12 worlds all
+  three were walked home, with nobody in a wall and nobody more than 21 m behind (`tools/home.js`). Boarding, riding and being thrown off
+  were each checked with a script in one world. Ten whole rides home with them aboard were **not** done.
+- **A spare coat** to warm them was in the plan and is not made. A fire, a roof and being carried all warm them.
+- **At home they are never hurt.** They hide in the corner from anything that gets in. Ruth shuts and bars the door when he is 16 m off.
+- **Way-finding:** two old faults came out while testing, both in `way` in `Shelters.ts`: people wavered in a doorway when the goal lay
+  behind the house, and circled a house for ever when the goal was right against its wall. Both are mended, for the dead as well.
+- **The band by day** goes off for a minute or two at a time, all of them or all but one (`staysIn`, `staysOut`, `leavesOne`). At night all but one sleep,
+  and someone living alone sleeps too. Asleep they see nothing and hear 0.4 as far.
+- **Raids** follow only if he reaches home while his tracks are fresh. Then: prints right round the cabin, seen first, and only after that the raid.
+  If he is away they take someone 4 times in 10, less for each board up, never with four. Before that, Ruth was taken again in 6 worlds of 10
+  while he was fetching the others, which was unfair. `band.raids` turns them off.
+- **Freeing them** (`tools/free.js`): by day while the guards were out, at night past one asleep, by force, and after luring the dead in, each worked.
+  Walking in at night on two or three with one awake mostly ends badly, and a lookout with a rifle sees him from 50 m by day.
+- **The radio asks how many.** The truth: the plane waits 210 seconds, and up to four of the band come to the lake. "Only me": nobody comes, but it waits 45,
+  and nobody else may board until he owns up to them beside it, which buys 75 (`rescue`). With no band left alive, nobody comes either way.
+- **Who gets on** is whoever is within 16 m of the plane when he does. Leaving someone takes a second press.
+- **Missing the plane** leaves the set running for another call, a day later than the first would be.
+- **A third passenger** rides on the empty sled, if it is towed behind the snowmobile.

@@ -205,6 +205,47 @@ export class Bot {
     this.freezing = false;
     return false;
   }
+  /** The family's side of the story. True while there is something to do for them. `slow` waits for those on foot. */
+  kinStep() {
+    const B = this.B, F = B.family, G = B.signal, home = B.home, S = B.survivors;
+    if (!F?.members.length) return false;
+    const at = (m) => this.dist(m.position), helped = F.members.find((m) => m.where === 'down' || (m.where === 'hide' && at(m) < 60));
+    if (helped) {
+      this.goal(`${helped.where === 'down' ? 'helping' : 'calling'} ${helped.kin.name}`);
+      if (this.walk(helped.position, helped.where === 'down' ? 1 : 2)) { if (helped.where === 'down') { this.face(Math.atan2(helped.position.x - this.at.x, helped.position.z - this.at.z)); if (!B.player.busy) this.tap('KeyG'); } }
+      return true;
+    }
+    const left = F.members.find((m) => m.where === 'stay' && at(m) < 200);
+    if (left) { this.goal(`fetching ${left.kin.name}`); if (this.walk(left.position, 4)) this.tap('KeyY'); return true; }
+    if (G.stage !== 'dead') return false;
+    const here = F.members.filter((m) => m.where === 'held').sort((a, b) => at(a) - at(b))[0], under = here && here.holder.contains(this.at.x, this.at.z);
+    if (under && !S.list.some((s) => s.alive && s.home === here.holder && this.dist(s.position) < 14 && !s.asleep)) {
+      this.goal(`untying ${here.kin.name}`);
+      if (this.walk(here.position, 1)) { this.face(Math.atan2(here.position.x - this.at.x, here.position.z - this.at.z)); if (!B.player.busy) this.tap('KeyG'); }
+      return true;
+    }
+    const part = F.members.find((m) => m.where === 'follow'), s = part?.holder;
+    if (part) {
+      // Not without what he came for.
+      if (s?.stock.part && !B.bag.count(s.stock.part) && !G.fitted.has(s.stock.part) && this.dist(s.plan) < 12 && this.fetch((p) => p.what === s.stock.part, 14)) return true;
+      this.goal(`taking ${part.kin.name} home`);
+      this.walk(home.toWorld(0.3, 0.4), 0.8, at(part) < 5 && this.dist(home.plan) > 25);
+      return true;
+    }
+    return false;
+  }
+  /** On the ice with everyone, and aboard. */
+  boardStep() {
+    const B = this.B, F = B.family, G = B.signal, L = B.leaving, s = L.stand;
+    if (G.stage !== 'waiting') return false;
+    this.goal('getting aboard');
+    const late = F.members.find((m) => m.where === 'hide' && this.dist(m.position) < 60);
+    if (late && G.stays > 25) { if (this.walk(late.position, 2)) this.tap('KeyY'); return true; }
+    if (this.dist(s) > 4) { this.walk(s, 3.8, true); return true; }
+    this.still();
+    if (!B.player.busy && (!L.behind.some((m) => m.where === 'follow') || G.stays < 15)) this.tap('KeyG');
+    return true;
+  }
   questStep() {
     const B = this.B, G = B.signal, S = B.world.shelters.list, T = B.world.tower;
     if (this.fight()) { this.fights = (this.fights ?? 0) + (this.doing === 'fight' ? 0 : 1); this.doing = 'fight'; return; }
@@ -212,8 +253,11 @@ export class Bot {
     B.input.chopping = B.input.aiming = false;
     const useful = (p) => this.canTake(p) && p.what !== 'kindling' && !(B.loadout.owned.includes(p.what));
     if (B.rest.asleep) { this.still(); return; }
+    if (this.boardStep()) return;
+    if (G.stage === 'asked') { this.goal('answering'); if (this.walk(T.toWorld(0, 3.15), 0.5)) { this.face(T.at.rotation + Math.PI); this.tap(this.lies ? 'KeyX' : 'KeyG'); } return; }
     if (G.stage === 'warming') { this.goal('holding the tower'); if (this.walk(T.toWorld(0, 3.4), 0.9)) this.face(T.at.rotation + this.t * 0.8); return; }
     if (this.thaw()) return;
+    if (this.kinStep()) return;
     if (this.fetch((p) => useful(p), 7)) return;
     if (B.pickups.list.some((p) => p.what === 'backpack')) { this.goal('fetching the pack'); if (this.fetch((p) => p.what === 'backpack', 140)) return; }
     const home = B.home, stove = B.fires.list.find((f) => f.stove?.shelter === home);
@@ -261,9 +305,11 @@ export class Bot {
     }
     if (G.stage === 'answered') {
       // Hours to spare are spent by a stove, not out on the ice.
-      const l = B.world.gen.rescue, now = (B.clock.day - 1) * 24 + B.clock.hour, spare = G.due - now - (this.dist(l) / 1.6) / 75;
+      const all = B.family?.members ?? [], l = B.world.gen.rescue, now = (B.clock.day - 1) * 24 + B.clock.hour, spare = G.due - now - (this.dist(l) / 1.6) / 75;
+      if (all.some((m) => m.where === 'home') && !all.some((m) => m.where === 'follow')) this.den = home;
       this.den ??= S.filter((s) => s.layout.stove && B.survivors.living(s) === 0).sort((a, b) => this.dist(a.plan) + Math.hypot(a.plan.x - l.x, a.plan.z - l.z) - this.dist(b.plan) - Math.hypot(b.plan.x - l.x, b.plan.z - l.z))[0];
-      if (spare > 0.7 && this.den) {
+      if (spare <= 0.7 + all.length * 0.25 && all.some((m) => m.where === 'home')) { this.goal('fetching everyone'); if (this.walk(home.toWorld(0, 1), 0.8, this.dist(home.plan) > 40)) this.tap('KeyY'); return; }
+      if (spare > 0.7 + all.length * 0.25 && this.den) {
         const stove = B.fires.list.find((f) => f.stove?.shelter === this.den), inside = this.den.contains(this.at.x, this.at.z);
         if (stove && inside && stove.fuel < 20 && B.cold.heat > 0.5 && spare > 1.5 && !B.bag.count('kindling')) this.gathering = true;
         if (B.cold.heat < 0.35 || B.bag.count('kindling') >= 8 || B.wolves.list.some((w) => w.mood !== 'dead' && w.mood !== 'flee')) this.gathering = false;
@@ -275,7 +321,8 @@ export class Bot {
         return;
       }
     }
-    if (G.stage === 'answered') { const l = B.world.gen.rescue; this.goal('to the lake'); this.walk(l, l.radius * 0.5, this.dist(l) > 60); return; }
+    if (G.stage === 'answered') { const l = B.world.gen.rescue; this.goal('to the lake'); const slow = (B.family?.members ?? []).some((m) => m.where === 'follow' && this.dist(m.position) > 6); this.walk(l, l.radius * 0.4, !slow && this.dist(l) > 60); return; }
+    if (G.stage === 'missed') { this.goal('calling again'); if (this.walk(T.toWorld(0, 3.15), 0.5, true)) { this.face(T.at.rotation + Math.PI); this.tap('KeyG'); } return; }
     this.goal(G.stage); this.still();
   }
 
@@ -317,7 +364,7 @@ export async function trials(B, seeds, seconds = 7200) {
       const end = await b.play(seconds);
       B.condition.hurt = hurt;
       for (let i = 0; i < 200 && end.dead; i++) B.update(DT);
-      row = { seed, minutes: +(b.t / 60).toFixed(1), end: G.stage === 'rescued' ? 'RESCUED' : end.dead ? document.querySelector('.end').children[1]?.textContent : 'still going', stage: G.stage, parts: ['battery', 'fuse', 'handset'].filter((p) => G.fitted.has(p) || B.bag.count(p)).length, coldest: end.coldest, harm: killers, spent: Object.fromEntries(Object.entries(spent).filter(([, v]) => v > 20).map(([k, v]) => [k, Math.round(v)])), log: b.log };
+      row = { seed, minutes: +(b.t / 60).toFixed(1), kin: B.family.members.map((m) => `${m.kin.name} ${m.where}`).join(', '), aboard: G.stage === 'rescued' ? B.leaving.aboard.length : 0, raids: B.raid.stage, end: G.stage === 'rescued' ? 'RESCUED' : end.dead ? document.querySelector('.end').children[1]?.textContent : 'still going', stage: G.stage, parts: ['battery', 'fuse', 'handset'].filter((p) => G.fitted.has(p) || B.bag.count(p)).length, coldest: end.coldest, harm: killers, spent: Object.fromEntries(Object.entries(spent).filter(([, v]) => v > 20).map(([k, v]) => [k, Math.round(v)])), log: b.log };
     } catch (e) { row = { seed, error: String(e.stack).slice(0, 300) }; }
     window.trials.push(row);
   }

@@ -25,6 +25,8 @@ import type { WeaponBar } from '../ui/WeaponBar';
 import type { Fires } from '../world/Fires';
 import type { Senses } from '../world/Senses';
 import type { Sled } from '../world/Sled';
+import type { Shelter } from '../world/shelters/Shelters';
+import type { Family } from '../family/Family';
 import type { Garage } from '../vehicles/Garage';
 import type { Wildfire } from '../world/Wildfire';
 import type { Woodcutting } from '../world/Woodcutting';
@@ -36,6 +38,7 @@ import type { Homestead } from './Homestead';
 import type { Notes } from './Notes';
 import type { Reading } from '../ui/Reading';
 import type { Signal } from './Signal';
+import type { Leaving } from './Leaving';
 
 /** Everything a piece of the game may lean on. Made once in main.ts; only the world is ever swapped for another. */
 export interface Parts {
@@ -43,12 +46,14 @@ export interface Parts {
   player: Player; rig: CameraRig; input: Input; sound: Sound; hud: Hud; prompt: Prompt;
   /** A sound at a place, quieter with distance. */
   playAt(name: Parameters<Sound['play']>[0], where: { x: number; y?: number; z: number }, loudness: number, carry: number, follow?: boolean): void;
+  /** Something has been taken from under this roof. */
+  robbed(from: Shelter): void;
   /** The player as others see him. */
   self: Foe;
   foes: Foes; zombies: Zombies; survivors: Survivors; birds: Birds; senses: Senses;
   gunfire: Gunfire; puffs: Puffs; blood: Blood; limbs: Limbs;
-  wood: Woodcutting; fires: Fires; wildfire: Wildfire; torch: Torch; flares: Flares; sled: Sled; garage: Garage;
+  wood: Woodcutting; fires: Fires; wildfire: Wildfire; torch: Torch; flares: Flares; sled: Sled; garage: Garage; family: Family;
   bag: Inventory; bagView: InventoryView; gather: Gather; pickups: Pickups; chest: Chest; food: Food; cold: Cold;
-  loadout: Loadout; guns: Guns; homestead: Homestead; signal: Signal; notes: Notes; reading: Reading;
+  loadout: Loadout; guns: Guns; homestead: Homestead; signal: Signal; leaving: Leaving; notes: Notes; reading: Reading;
   shellCount: ShellCount; weaponBar: WeaponBar;
 }

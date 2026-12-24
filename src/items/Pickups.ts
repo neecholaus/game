@@ -8,7 +8,7 @@ import { createCartridgeBox, createRifle } from '../gear/rifleModel';
 import { createAmmoCan, createMachinegun } from '../gear/machinegunModel';
 import type { Shelter } from '../world/shelters/Shelters';
 import type { Place, PlaceId } from '../world/shelters/layout';
-import { CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, PlaneGeometry, type BufferGeometry, type Object3D } from 'three';
+import { CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SphereGeometry, type BufferGeometry, type Object3D } from 'three';
 import { createRng } from '../core/random';
 import { shared } from '../render/uniforms';
 import type { World } from '../world/World';
@@ -17,7 +17,9 @@ import { createBackpack } from './backpack';
 import { ITEMS, type ItemId } from './items';
 
 /** Anything that can be found: something to wield, something to stow, or the backpack. */
-export type FindId = 'backpack' | 'note' | GearId | ItemId;
+export type KeepsakeId = 'scarf' | 'drawing' | 'mitten';
+export const isKeepsake = (what: string): what is KeepsakeId => what === 'scarf' || what === 'drawing' || what === 'mitten';
+export type FindId = 'backpack' | 'note' | KeepsakeId | GearId | ItemId;
 export interface Pickup {
   /** Unique in this world, so a save knows which are gone. */
   key: string;
@@ -38,6 +40,15 @@ const LOOKS: Partial<Record<FindId, () => Object3D>> = {
   belt: createAmmoCan,
   note: () => { const m = new Mesh(new PlaneGeometry(0.15, 0.2, 3, 3).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: 0xd8cfb8, roughness: 1, side: DoubleSide })), p = m.geometry.getAttribute('position'); for (let i = 0; i < p.count; i++) p.setY(i, 0.006 + 0.012 * ((i * 7) % 5) / 5); m.geometry.computeVertexNormals(); const g = new Group(); g.add(m); return g; },
 };
+const wool = (color: number) => new MeshStandardMaterial({ color, roughness: 1 });
+const lump = (material: MeshStandardMaterial, parts: [x: number, y: number, z: number, r: number, sx: number, sy: number, sz: number][]): Object3D => {
+  const g = new Group();
+  for (const [x, y, z, r, sx, sy, sz] of parts) { const m = new Mesh(new SphereGeometry(r, 14, 10), material); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = m.receiveShadow = true; g.add(m); }
+  return g;
+};
+LOOKS.scarf = () => lump(wool(0x6f7a52), Array.from({ length: 15 }, (_, i): [number, number, number, number, number, number, number] => [i * 0.055 - 0.38, 0.03 + 0.012 * Math.sin(i * 2.1), 0.11 * Math.sin(i * 0.62), 0.055, 1.15, 0.42, 1.25]));
+LOOKS.mitten = () => lump(wool(0xb03a2c), [[0, 0.028, 0.02, 0.05, 0.9, 0.5, 1.25], [0.045, 0.026, -0.005, 0.022, 1.5, 0.8, 0.9], [0, 0.028, -0.055, 0.04, 0.95, 0.6, 0.7]]);
+LOOKS.drawing = () => LOOKS.note!();
 const goods = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
 const shapes = new Map<ItemId, BufferGeometry>();
 function lookOf(what: FindId): Object3D {
@@ -59,6 +70,7 @@ function stack(what: FindId, count: number): Object3D {
 }
 export const nameOf = (what: FindId, count = 1): string => {
   if (what === 'backpack' || what === 'note') return what;
+  if (isKeepsake(what)) return { scarf: 'scarf', drawing: 'folded drawing', mitten: 'small mitten' }[what];
   const name = (what in GEAR ? GEAR[what as GearId].name : ITEMS[what as ItemId].name).toLowerCase();
   return count > 1 ? `${name}s` : name;
 };

@@ -26,6 +26,8 @@ things out.
 | G at the sled | Pull it, take a log off, or put on the round you are carrying |
 | G at a snowmobile | Get on, and off again. W pulls the cord until it starts, then drives; S brakes and backs up; A and D steer |
 | E at a snowmobile | Fill the tank from a can, or fit a spark plug |
+| G at one of your family | Untie them, or help them up; pick up a child. X puts a child down again |
+| Y | Whoever is with you waits, or comes; calls out a child who has hidden. In the cabin, everyone sets out with you, or stays |
 | C | Sneak, bent low. Running stands you up again |
 | H | Treat wounds with the best thing you have. Stand still: moving or being hit stops it, and nothing is used up |
 | X | Put down what you are carrying, or let go of the sled |
@@ -61,7 +63,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Who wears what, and in which colours | `src/people/looks.ts` |
 | The coats, hats, boots and builds to choose from | `src/people/wardrobe.ts` |
 | The painted look | `src/render/paint.ts`, `paint` (people, wolves) and `paintWorld` (trees, rocks, buildings) in `src/config.ts` |
-| Test tools: whole runs, frame time, a crowd, slipping past one, driving | `tools/bot.js`, `tools/speed.js`, `tools/crowd.js`, `tools/slip.js`, `tools/ride.js`, `tools/chop.js`, `tools/gait.js`; each says how to use it at the top |
+| Test tools | `tools/bot.js`, `tools/speed.js`, `tools/crowd.js`, `tools/slip.js`, `tools/ride.js`, `tools/home.js` (bringing the family back), `tools/free.js` (freeing them), `tools/chop.js`, `tools/gait.js`; each says how to use it at the top |
 | How far noise carries and how well you are seen | `senses` in `src/config.ts`, `src/world/Senses.ts`; the tuning panel can draw it |
 | Walk, run and idle motion | `src/player/Animator.ts` |
 | Axe swing poses and timing | `src/player/AxeSwing.ts` |
@@ -78,6 +80,10 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | What the other shelters hold, and which guns are where | `stock` in `src/config.ts`, `src/world/shelters/stock.ts` |
 | How home was left, and the tracks leading away | `HOME` in `src/world/shelters/layout.ts`, `lifeOfFour` in `src/world/shelters/cabinModel.ts`, `src/game/Trail.ts` |
 | Snowmobiles: speed, grip, fuel, crashes, how many there are | `snowmobile` in `src/config.ts`; driving in `src/vehicles/Snowmobile.ts`, finding, riding and saving in `src/vehicles/Garage.ts`, looks in `src/vehicles/snowmobileModel.ts`, sound in `src/audio/EngineBed.ts` |
+| Your family: who they are, their clothes, what they say | `src/family/people.ts` |
+| How they follow, hide, ride, get cold and live at home | `src/family/Family.ts`, `family` in `src/config.ts` |
+| The band: trips by day, sleep, following your tracks, raids | `band` in `src/config.ts`; `live`, `trip` and `pursue` in `src/creatures/Survivors.ts`, `src/game/Raid.ts` |
+| The question on the radio, the plane, and the endings | `src/game/Signal.ts`, `src/game/Leaving.ts`, `src/world/planeModel.ts`, `rescue` in `src/config.ts` |
 | How many of the dead there are, and where | `zombies` in `src/config.ts` (`farOut`, `roundPeople`, `most`, `knot`) |
 | Where the cabin's supplies and sled are, and where you start | `places` in `src/world/shelters/layout.ts` |
 | The sled: weight, glide, how many logs | `sled` in `src/config.ts`, `src/world/Sled.ts` |

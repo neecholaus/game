@@ -23,6 +23,8 @@ export class Chest {
     this.onChange();
     return got > 0;
   }
+  /** One of a kind used up straight from the chest. False if there is none. */
+  spend(id: ItemId): boolean { const n = this.inside.get(id) ?? 0; if (!n) return false; if (n > 1) this.inside.set(id, n - 1); else this.inside.delete(id); this.onChange(); return true; }
   clear(): void { this.inside.clear(); this.onChange(); }
   save() { return [...this.inside]; }
   load(s: ReturnType<Chest['save']>): void { this.inside = new Map(s.filter(([id, n]) => id in ITEMS && n > 0)); this.onChange(); }

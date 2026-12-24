@@ -25,7 +25,10 @@ Short list of things to remember. Tick or delete as they land.
 - [ ] Tune wind and footsteps for each area (`src/audio/soundscapes.ts`)
 - [ ] Listen to every sound and adjust (`level` in `src/audio/Foley.ts`): loudness is balanced by measurement, but nobody has heard them
 
+- [ ] Hear the knocks through a wall and the plane on the ice by ear
 - [ ] Hear the snowmobile's engine by ear (`src/audio/EngineBed.ts`, `engine` under `audio`)
 
 ## Polish
+- [ ] A spare coat to warm the family with (in the plan, not made)
+- [ ] Ride all the way home with the family aboard, in several worlds
 - [ ] The ground shader is still the dearest thing on screen (`src/world/terrainMaterial.ts`)
