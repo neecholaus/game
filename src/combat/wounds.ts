@@ -1,7 +1,6 @@
 import { CONFIG } from '../config';
-import { smoothstep } from '../core/math';
 import { Flinch, type Spot } from '../people/Flinch';
-import { isLeg, type Part } from '../people/limbs';
+import { isLeg, partsBelow, type Part } from '../people/limbs';
 import type { Person } from '../people/person';
 import type { Blow } from './Foes';
 
@@ -16,25 +15,49 @@ export function landing(at: { x: number; z: number }, heading: number, blow: Blo
 /** A leg, off at the hip or at the knee. */
 const legs = (one: 'L' | 'R', other: 'L' | 'R'): Part[] => (Math.random() < CONFIG.gore.wholeLegs ? [`thigh${one}`, `shin${other}`, `thigh${other}`] : [`shin${one}`, `thigh${one}`, `shin${other}`]);
 
-/** What an axe or a load of shot takes off, if anything. `head` when it was the head it found, and it is finished. */
-export function cuts(body: Person, blow: Blow, side: number, low: boolean, head: boolean): Part | null {
-  const c = CONFIG.gore, full = blow.power > 0.8;
-  if (blow.tears) {
-    const near = 1 - smoothstep(c.shotClose, c.shotFar, Math.hypot(blow.at.x - blow.from.x, blow.at.z - blow.from.z));
-    if (Math.random() > near * Math.min(1, blow.tears * 1.4) * (head ? c.shotHeads : c.shotLimbs)) return null;
+const ALL: Part[] = ['head', 'armL', 'armR', 'foreL', 'foreR', 'thighL', 'thighR', 'shinL', 'shinR'];
+
+/** What a blow takes off, if anything, the first of it from where it landed. `head` when it was the head it found, and it is finished. `down` for a body that is already dead. */
+export function cuts(body: Person, blow: Blow, side: number, low: boolean, head: boolean, down = false): Part[] {
+  const t = blow.takes, c = CONFIG.gore;
+  if (!t) return [];
+  const gone = new Set<Part>(body.lost), out: Part[] = [];
+  const take = (p: Part | undefined) => { if (!p) return; out.push(p); for (const q of partsBelow(p)) gone.add(q); };
+  const chance = (p: number) => Math.random() < p, either = () => (chance(0.5) ? 'L' : 'R');
+  let tries: Part[], odds = head ? t.head : low ? t.limb : t.body;
+  if (blow.by === 'axe') {
+    const full = blow.power > 0.8;
+    if (!full) odds *= c.glancing;
+    // It meets the side it came from.
+    const near = side < 0 ? 'L' : 'R', far = near === 'L' ? 'R' : 'L';
+    tries = head ? ['head'] : low || (full && chance(c.legs)) ? legs(near, far) : chance(0.55) ? [`fore${near}`, `arm${near}`] : [`arm${near}`, `fore${far}`];
+  } else if (blow.tears !== undefined) {
     // It has no edge to lead with, so whichever side.
-    const s = Math.random() < 0.5 ? 'L' : 'R', o = s === 'L' ? 'R' : 'L';
-    const tries: Part[] = head ? ['head'] : low || Math.random() < c.legs ? legs(s, o) : [`${Math.random() < 0.6 ? 'arm' : 'fore'}${s}`, `arm${s}`, `arm${o}`];
-    return tries.find((p) => !body.lost.has(p)) ?? null;
+    const s = either(), o = s === 'L' ? 'R' : 'L';
+    tries = head ? ['head'] : low || chance(c.legs) ? legs(s, o) : [`${chance(0.6) ? 'arm' : 'fore'}${s}`, `arm${s}`, `arm${o}`];
+  } else {
+    // A single round takes the limb it finds, or now and then an arm from beside where it went in.
+    const found = Flinch.nearest(body.bones, blow.centre ?? blow.at, blow.from, body.lost), s = either(), o = s === 'L' ? 'R' : 'L';
+    const limb = found !== 'chest' && found !== 'belly' && found !== 'head';
+    if (limb && !head) odds = t.limb;
+    tries = head ? ['head'] : limb ? [found] : found === 'belly' ? [`thigh${s}`, `thigh${o}`] : [`arm${s}`, `arm${o}`];
   }
-  if (blow.by !== 'axe') return null;
-  if (Math.random() > (head ? c.heads : full ? c.limbs : c.limbsGlancing) * (head && !full ? 0.3 : 1)) return null;
-  if (head) return body.lost.has('head') ? null : 'head';
-  // It meets the side it came from.
-  const near = side < 0 ? 'L' : 'R', far = near === 'L' ? 'R' : 'L';
-  const tries: Part[] = low || (full && Math.random() < c.legs) ? legs(near, far) : Math.random() < 0.55 ? [`fore${near}`, `arm${near}`] : [`arm${near}`, `fore${far}`];
-  return tries.find((p) => !body.lost.has(p)) ?? null;
+  if (!chance(odds)) return out;
+  // Once it is down, whatever is left will do.
+  take(tries.find((p) => !gone.has(p)) ?? (down ? ALL.filter((p) => !gone.has(p)).sort(() => Math.random() - 0.5)[0] : undefined));
+  while (out.length && out.length < t.most && chance(t.more)) {
+    const left = ALL.filter((p) => !gone.has(p) && (p !== 'head' || head || down));
+    if (!left.length) break;
+    take(left[Math.floor(Math.random() * left.length)]);
+  }
+  return out;
 }
+
+/** Everything still on a body, the big pieces whole. */
+export const whatIsLeft = (body: Person): Part[] => {
+  const has = (p: Part) => !body.lost.has(p);
+  return [...(has('head') ? ['head' as Part] : []), ...(['L', 'R'] as const).flatMap((s): Part[] => [...(has(`arm${s}`) ? [`arm${s}` as Part] : []), ...(has(`thigh${s}`) ? [`thigh${s}` as Part] : [])])];
+};
 
 /** The part of a body a blow should snap back. `part` is what it took off, if it did: then whatever that hung from. */
 export function struck(body: Person, blow: Blow, side: number, low: boolean, head: boolean, part: Part | null): Spot {

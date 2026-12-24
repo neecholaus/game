@@ -1,4 +1,4 @@
-import { Group, Quaternion, Skeleton, SkinnedMesh, Vector3, Vector4, type BufferGeometry, type MeshStandardMaterial } from 'three';
+import { Group, Quaternion, Skeleton, SkinnedMesh, Vector3, Vector4, type BufferGeometry, type MeshStandardMaterial, type Object3D } from 'three';
 import { createBackpack } from '../items/backpack';
 import { createClothMaterial, GASHES } from './clothMaterial';
 import { partsBelow, severed, stumpFor, type Part, type Severed } from './limbs';
@@ -55,7 +55,7 @@ export function createPerson(look: Look, fine = false): Person {
   bones.pack.add(backpack);
   const object = new Group();
   object.add(mesh);
-  const lost = new Set<Part>(), stumps: { part: Part; stump: Group }[] = [];
+  const lost = new Set<Part>(), stumps: { part: Part; stump: Object3D }[] = [];
   let next = 0;
   return {
     lost,

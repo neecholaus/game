@@ -317,7 +317,7 @@ an earlier draft of this plan, waits too.
 ## Progress
 
 - [ ] 0. Clear the decks
-- [ ] 1. Weight, and a closer camera
+- [x] 1. Weight, and a closer camera
 - [ ] 2. Waking with nothing
 - [ ] 3. More of the dead
 - [ ] 4. Snowmobiles
@@ -346,3 +346,12 @@ Choices made along the way, newest last: what, why, and where to change it.
 - **Camera:** starts 8.5 m back, not 15, a little lower, and always about 0.85 m to one side of him. Which side follows the way he last
   looked, and it stays there after the ten-second recentring. Zoomed in, along a gun and indoors it is as before.
   `startDistance`, `beside`, `shoulder` and `pitchNear` under `camera` in `src/config.ts`; "to one side" in the tuning panel.
+- **Weapons:** one table, `impact` in `src/config.ts`, a row for each. The shotgun's row matches how it was before, apart from limbs.
+  Over 50 tries each: the machine gun kills in 3 rounds (5 at worst), and a one-second burst takes everything off every time; the
+  pistol takes 3, and loses something 1 time in 8; the rifle always kills in one, and an axe blow takes something 5 times in 6.
+- **Past dead:** only the machine gun goes on until nothing holds together (`wrecks`, and `gore.wreckedAt`). Bodies of the dead can be
+  hit by any gun, and by the axe when he looks down at one. People still lose limbs only as they fall.
+- **Glass and doors:** any of his shots breaks a window. Doors and boards take `breaks` from each round: about 20 of the machine gun's.
+  Shots by others do not, so nobody shoots the cabin apart from outside.
+- **The machine gun's price** so far: louder (290 m), wanders more the longer it fires, and slows him by a sixth in hand. Rare ammunition
+  comes with stage 2.

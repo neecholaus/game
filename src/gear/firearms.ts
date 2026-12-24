@@ -25,8 +25,8 @@ export interface FirearmDef {
   brass: boolean; flash: number;
   /** Share of the usual smoke, for guns that would soon hide everything in it. */
   smoke?: number;
-  /** How likely one round is to take something off, against a whole load of shot. */
-  tears?: number;
+  /** How much flies up where it misses, if more than usual. */
+  chips?: number;
   /** Looked through, not along. */
   scope?: boolean;
   /** Metres a second, and the distance the sights are set for. Without it a shot lands at once. */
@@ -48,7 +48,7 @@ export const FIREARMS: Record<FirearmId, FirearmDef> = {
   },
   machinegun: {
     ammo: 'belt', workings: () => new SelfLoader(CONFIG.machinegun), points: MACHINEGUN, noise: 'machinegun',
-    sounds: { shot: 'machineShot', cycle: 'bolt', unload: 'magazineOut', insert: 'clunk' }, brass: true, flash: 0.8, smoke: 0.2, tears: CONFIG.machinegun.tears,
+    sounds: { shot: 'machineShot', cycle: 'bolt', unload: 'magazineOut', insert: 'clunk' }, brass: true, flash: 0.8, smoke: 0.2, chips: 2.4,
   },
 };
 export const FIREARM_IDS = Object.keys(FIREARMS) as FirearmId[];

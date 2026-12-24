@@ -2,7 +2,7 @@
 import type { Space, Spot } from './Space';
 import { growl, roar, shriek } from './throat';
 
-export type FoleySound = 'whoosh' | 'chopWood' | 'chopStone' | 'chopSnow' | 'cloth' | 'creak' | 'crash' | 'thud' | 'clunk' | 'door'
+export type FoleySound = 'whoosh' | 'chopWood' | 'chopStone' | 'chopSnow' | 'cloth' | 'creak' | 'crash' | 'thud' | 'thump' | 'clunk' | 'door'
   | 'thunder' | 'thunderClose' | 'crackle' | 'pop' | 'flare' | 'fizz' | 'hiss' | 'howl' | 'growl' | 'snarl' | 'yelp' | 'bite'
   | 'groan' | 'rasp' | 'pained' | 'dying' | 'scream' | 'beat' | 'glass' | 'ice' | 'splat' | 'chirp' | 'croak' | 'flutter' | 'shot' | 'rifleShot' | 'bolt' | 'knock' | 'chug' | 'static' | 'voice' | 'engine' | 'mutter' | 'shout' | 'hurt' | 'pump' | 'pistolShot' | 'machineShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled';
 
@@ -62,6 +62,11 @@ export const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: 
   thud: {
     seconds: 0.35, level: 0.55,
     make: () => { const low = smoother(); return (t, n) => Math.sin(2 * Math.PI * (72 + 40 * Math.exp(-t * 40)) * t) * Math.exp(-t * 19) + low(n(), 0.12) * Math.exp(-t * 22) * 0.9; },
+  },
+  // Something solid going into a body: felt more than heard.
+  thump: {
+    seconds: 0.32, level: 0.8,
+    make: () => { const low = smoother(), pitch = 0.92 + Math.random() * 0.16; let phase = 0; return (t, n) => { phase += (pitch * (44 + 62 * Math.exp(-t * 34))) / 48000; return Math.sin(6.283 * phase) * Math.exp(-t * 15) * 1.1 + low(n(), 0.08) * Math.exp(-t * 34) * 1.3; }; },
   },
   // Dry hinges, then the weight of the door coming to rest.
   door: {

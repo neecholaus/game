@@ -1,0 +1,42 @@
+import { CONFIG } from '../config';
+import { smoothstep } from '../core/math';
+import type { FirearmId } from '../gear/firearms';
+
+/** Anything that can strike a blow with weight behind it. */
+export type Weapon = 'axe' | FirearmId;
+
+/** What a blow may take off whoever it lands on. */
+export interface Takes {
+  /** Chance of something coming off, by where it lands. */
+  limb: number; head: number; body: number;
+  /** Chance of each piece after the first, and how many at most. */
+  more: number; most: number;
+  /** Goes on until there is nothing left to come off. */
+  wrecks: boolean;
+}
+
+/** How hard a weapon's blow is felt, by whoever takes it and by whoever is watching. */
+export const impactOf = (weapon: Weapon) => CONFIG.impact[weapon];
+
+/** What this blow may take. `share` is how much of it landed, 0 to 1, from `metres` off. */
+export function takes(weapon: Weapon, share: number, metres: number): Takes {
+  const i = CONFIG.impact[weapon], near = weapon === 'shotgun' ? 1 - smoothstep(CONFIG.gore.shotClose, CONFIG.gore.shotFar, metres) : 1, k = near * Math.min(1, share * 1.4);
+  return { limb: i.limb * k, head: i.head * k, body: i.body * k, more: i.more * k, most: i.most, wrecks: i.wrecks };
+}
+
+/** Holds everything still for an instant as a blow lands: once for a burst, not on every round. */
+export class Catch {
+  private left = 0;
+  private since = 9;
+  hold(seconds: number): void {
+    if (this.since > CONFIG.gore.burstGap) this.left = Math.max(this.left, seconds);
+    this.since = 0;
+  }
+  /** Takes the real time gone by and gives back how much of it the world should live through. */
+  pass(dt: number): number {
+    this.since += dt;
+    if (this.left <= 0) return dt;
+    this.left -= dt;
+    return dt * 0.1;
+  }
+}

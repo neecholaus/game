@@ -135,6 +135,31 @@ export class Shelter {
     });
   }
 
+  /** The first whole pane something flying from one point to another goes through, and where. */
+  paneBetween(from: Vector3, to: Vector3): { barrier: Barrier; at: Vector3 } | null {
+    const l = this.layout, a = this.toLocal(from.x, from.z), b = this.toLocal(to.x, to.z);
+    let best: { barrier: Barrier; at: Vector3 } | null = null, least = 1;
+    l.windows.forEach((o, i) => {
+      const barrier = this.barriers[i + 1], long = o.wall === 'front' || o.wall === 'back';
+      if (barrier.body <= 0 || barrier.boards > 1) return;
+      const wall = o.wall === 'front' ? l.halfZ : o.wall === 'back' ? -l.halfZ : o.wall === 'left' ? -l.halfX : l.halfX;
+      const u = long ? a.z : a.x, v = long ? b.z : b.x, t = (wall - u) / (v - u);
+      if (!(t > 0 && t < least)) return;
+      const at = from.clone().lerp(to, t), p = this.toLocal(at.x, at.z), y = at.y - this.floor;
+      if (Math.abs((long ? p.x : p.z) - o.along) < o.width / 2 && y > o.bottom && y < o.bottom + o.height) { least = t; best = { barrier, at }; }
+    });
+    return best;
+  }
+
+  /** The shut door or boarded window a shot has just gone into, if that is what it met. */
+  barrierAt(at: Vector3): Barrier | null {
+    const l = this.layout, p = this.toLocal(at.x, at.z), y = at.y - this.floor;
+    return this.barriers.find(({ opening: o }) => {
+      const long = o.wall === 'front' || o.wall === 'back', wall = o.wall === 'front' ? l.halfZ : o.wall === 'back' ? -l.halfZ : o.wall === 'left' ? -l.halfX : l.halfX;
+      return Math.abs((long ? p.z : p.x) - wall) < 0.25 && Math.abs((long ? p.x : p.z) - o.along) < o.width / 2 && y > o.bottom - 0.05 && y < o.bottom + o.height;
+    }) ?? null;
+  }
+
   /** A place beside a way in: `out` metres outside the wall, or inside if negative. */
   beside(o: Opening, out: number): { x: number; z: number } {
     const l = this.layout;

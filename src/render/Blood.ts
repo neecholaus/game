@@ -136,7 +136,7 @@ export class Blood {
   }
 
   /** Pumping from a fresh cut: `at` says where it is now. */
-  gush(at: () => Vector3, seconds = 1.6): void { if (CONFIG.blood.drops > 0) this.gushes.push({ at, age: 0, seconds }); }
+  gush(at: () => Vector3, seconds = 1.6): void { if (CONFIG.blood.drops > 0 && this.gushes.length < 7) this.gushes.push({ at, age: 0, seconds }); }
 
   close(who: Bleeder): void { this.wounds.delete(who); }
 

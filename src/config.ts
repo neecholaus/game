@@ -213,11 +213,12 @@ export const CONFIG = {
     raiseSeconds: 0.45,
     cycleSeconds: 0.1, // between shots
     pellets: 1,
-    spread: 1.3,
+    spread: 1.4,
     range: 110,
-    sway: 1.35,
-    power: 0.34,
-    tears: 0.06, // chance of taking something off, against a whole load of shot
+    sway: 1.7,
+    wild: 0.06, // how much further it wanders with each shot of a burst
+    slows: 0.16, // share of his pace it costs to carry in hand
+    power: 0.42,
     kick: 1.5,
     assist: 14,
     frightens: 0.2, // each shot
@@ -285,18 +286,30 @@ export const CONFIG = {
   },
   /** What the axe does to a body. Chances for each blow that lands. */
   gore: {
-    limbs: 0.68, // a full swing takes an arm, or a leg if he looks down
-    limbsGlancing: 0.14, // a quick one on the move
-    heads: 0.75, // a killing blow to the head takes it off
+    glancing: 0.3, // share of the chance that is left to a quick swing on the move
     legs: 0.36, // share of blows to the body that find a leg; looking down always goes for one
     wholeLegs: 0.5, // share of those off at the hip, not the knee
-    // A shotgun does it too, by how much of the shot lands and how close he is.
-    shotLimbs: 0.8, shotHeads: 0.9,
-    shotClose: 5, shotFar: 17, // metres; as likely as it gets, and never
+    shotClose: 5, shotFar: 19, // metres; a load of shot is as likely as it gets, and never
+    burstGap: 0.45, // seconds without a hit before everything may catch again
+    wreckedAt: 0.9, // how far past dead a machine gun has to go before nothing holds together
+    pieces: 40, // lying about before the oldest go
     flinch: 1.35, // how far the part that was hit snaps back; 0 turns it off
     limbHarm: 0.2, // extra, against a full blow's 1
     crawl: 0.55, // metres a second, with a leg gone
-    stop: 0.07, // seconds everything catches as a blow lands
+  },
+  /**
+   * How each weapon's blow is felt. `drives` is metres it throws one of the dead back, `jolts` how hard the view jumps on top of the
+   * weapon's own kick, `stops` seconds everything catches, `thump` how loud the low knock under the wet sound is, `blood` how much is thrown.
+   * `limb`, `head` and `body` are chances of something coming off, by where it lands; `more` that another goes with it, up to `most`.
+   * `breaks` is what it does to a door or boards, against one blow from the dead.
+   * The shotgun is the one the others are measured by.
+   */
+  impact: {
+    axe: { drives: 0.82, jolts: 0, stops: 0.075, thump: 0.7, blood: 1, limb: 0.82, head: 0.88, body: 0.82, more: 0.12, most: 2, wrecks: false, breaks: 0 },
+    shotgun: { drives: 0.94, jolts: 0, stops: 0, thump: 0.5, blood: 1, limb: 0.95, head: 0.95, body: 0.95, more: 0.55, most: 4, wrecks: false, breaks: 0.8 },
+    pistol: { drives: 0.46, jolts: 0.5, stops: 0.022, thump: 0.45, blood: 0.75, limb: 0.24, head: 0.18, body: 0.03, more: 0, most: 1, wrecks: false, breaks: 0.8 },
+    rifle: { drives: 1.25, jolts: 2.2, stops: 0.06, thump: 1, blood: 1.3, limb: 0.95, head: 1, body: 0.4, more: 0.2, most: 2, wrecks: false, breaks: 4 },
+    machinegun: { drives: 0.17, jolts: 0.5, stops: 0.05, thump: 0.6, blood: 0.6, limb: 0.7, head: 0.7, body: 0.45, more: 0.25, most: 2, wrecks: true, breaks: 1.4 },
   },
   blood: {
     drops: 1.8, // how much shows on a hit; 0 turns it off
@@ -406,7 +419,7 @@ export const CONFIG = {
   },
   /** What hunters can hear, see and follow. Distances are metres on a calm day. */
   senses: {
-    noise: { crawl: 1.1, sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, pistol: 130, rifle: 320, machinegun: 240, cry: 26, beat: 24, radio: 150, flare: 24 },
+    noise: { crawl: 1.1, sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, pistol: 130, rifle: 320, machinegun: 290, cry: 26, beat: 24, radio: 150, flare: 24 },
     stormCovers: 0.7, // share of a noise lost in the worst storm
     wallsMuffle: 0.45, // share that gets out of a shut building
     seeByDay: 48,

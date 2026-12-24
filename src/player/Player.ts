@@ -201,7 +201,7 @@ export class Player {
     if (moving && swing.windingUp && !this.weak) { this.weak = true; swing.loosen(); }
     if (this.load) speed = Math.min(speed, cfg.walkSpeed) * heavy(CONFIG.inventory.carrySpeed);
     if (this.drag > 0) speed = Math.min(speed, cfg.walkSpeed * 1.35) * (1 - this.drag);
-    speed *= (1 - (intent.run ? cfg.aimRunSlows : 0.35) * this.raise) * (1 - CONFIG.cold.slowest * this.shiver) * (1 - CONFIG.health.slowest * this.frail);
+    speed *= (1 - (intent.run ? cfg.aimRunSlows : 0.35) * this.raise) * (1 - CONFIG.cold.slowest * this.shiver) * (1 - CONFIG.health.slowest * this.frail) * (1 - (this.loadout.inHand === this.gunId ? this.gun?.numbers.slows ?? 0 : 0));
     if (this.grabbed) { speed *= 0.2; if (moving) this.struggle += dt; }
     if (this.pushing) speed = Math.min(speed, cfg.walkSpeed * CONFIG.rolling.pushSpeed);
     if (moving && intent.aim !== null) speed *= this.strafeSpeed(intent.x, intent.z);

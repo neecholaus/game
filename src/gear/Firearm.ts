@@ -11,6 +11,8 @@ export interface FirearmNumbers {
   assist: number; frightens: number;
   /** Seconds from one shot to the next, for guns that load themselves. */
   cycleSeconds?: number;
+  /** How much further it wanders with each shot, and how much its weight slows him. */
+  wild?: number; slows?: number;
 }
 
 /** The workings of a gun: what is in it and what it is doing. Knows nothing about looks or aim. */

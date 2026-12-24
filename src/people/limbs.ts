@@ -1,4 +1,5 @@
-import { BufferGeometry, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { JOINT_NAMES, restOf, type JointName } from './skeleton';
 
 /** What can come off: everything from this joint outwards. */
@@ -36,29 +37,32 @@ export function pieceOf(body: BufferGeometry, part: Part, gone: Part | null = nu
   return g;
 }
 
-const flesh = new MeshStandardMaterial({ color: 0x4a0705, roughness: 0.3 }), bone = new MeshStandardMaterial({ color: 0xb8a68a, roughness: 0.6 });
+const raw = new MeshStandardMaterial({ vertexColors: true, roughness: 0.36 });
 const lump = new IcosahedronGeometry(1, 2);
 {
   const p = lump.getAttribute('position'), v = new Vector3();
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); v.multiplyScalar(0.92 + 0.16 * Math.sin(v.x * 7 + v.y * 5) * Math.cos(v.z * 8 + v.y * 3)); p.setXYZ(i, v.x, v.y * 0.55, v.z); }
   lump.computeVertexNormals();
 }
-const shard = new CylinderGeometry(0.2, 0.26, 0.55, 7);
+const painted = (g: BufferGeometry, hex: number): BufferGeometry => {
+  const c = new Color(hex), flat = g.index ? g.toNonIndexed() : g, n = flat.getAttribute('position').count, all = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) c.toArray(all, i * 3);
+  return flat.setAttribute('color', new BufferAttribute(all, 3));
+};
+/** Flesh with the bone showing, in one piece, since a long burst leaves many of them about. */
+const END = mergeGeometries([painted(lump, 0x4a0705), painted(new CylinderGeometry(0.2, 0.26, 0.55, 7).rotateX(0.12).rotateZ(-0.16).translate(0.08, 0.5, 0.05), 0xb8a68a)]);
 const UP = new Vector3(0, 1, 0);
 
 /** The raw end where something was cut, facing `way`. */
-function rawEnd(size: number, way: Vector3): Group {
-  const g = new Group(), meat = new Mesh(lump, flesh), stub = new Mesh(shard, bone);
-  stub.position.set(0.08, 0.5, 0.05); stub.rotation.set(0.12, 0, -0.16);
-  meat.castShadow = true;
-  g.add(meat, stub);
+function rawEnd(size: number, way: Vector3): Mesh {
+  const g = new Mesh(END, raw);
   g.scale.setScalar(size);
   g.quaternion.setFromUnitVectors(UP, way);
   return g;
 }
 
 /** What is left behind on the body, to be put on the joint above. */
-export const stumpFor = (part: Part): Group => rawEnd(PARTS[part].stump, PARTS[part].way);
+export const stumpFor = (part: Part): Mesh => rawEnd(PARTS[part].stump, PARTS[part].way);
 
 /** A piece on its own, centred on its middle. `along` is its long way at rest. */
 export interface Severed { object: Group; along: Vector3; thick: number }

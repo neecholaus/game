@@ -81,7 +81,7 @@ export class Gunfire {
         const h = Math.min(0.012, dt - t), far = b.speed.length() * h, dir = b.speed.clone().normalize();
         const hit = trace(world, b.by.foes, b.at, dir, far);
         if (!hit) { b.at.addScaledVector(b.speed, h); b.speed.y -= 9.81 * h; b.left -= far; continue; }
-        this.scatter(hit, dir, puffs);
+        this.scatter(hit, dir, puffs, 1.6);
         this.onHits([hit], b.by, b.id, b.share, b.from);
         if (hit.what === 'building' && b.share === 1) { b.share = CONFIG.rifle.throughWood; b.at.copy(hit.at).addScaledVector(dir, 0.4); b.left -= hit.distance; } else b.left = 0;
       }
@@ -104,7 +104,7 @@ export class Gunfire {
       const hit = trace(world, foes, from, this.dir, range);
       if (hit) hits.push(hit);
     }
-    for (const h of hits) this.scatter(h, aim, puffs);
+    for (const h of hits) this.scatter(h, aim, puffs, FIREARMS[id].chips ?? 1);
 
     player.gunPoint('muzzle', this.muzzle);
     this.age = 0;
@@ -123,11 +123,11 @@ export class Gunfire {
   }
 
   /** Snow, bark or splinters where a pellet lands. */
-  private scatter(h: Struck, aim: Vector3, puffs: Puffs): void {
+  private scatter(h: Struck, aim: Vector3, puffs: Puffs, much: number): void {
     if (h.what === 'body') return;
     const snow = h.what === 'ground';
-    for (let i = 0; i < (snow ? 3 : 4); i++) {
-      this.drift.copy(aim).multiplyScalar(-(0.6 + Math.random() * 1.6)).add(this.dir.set(Math.random() - 0.5, Math.random() * (snow ? 2.4 : 1), Math.random() - 0.5));
+    for (let i = 0; i < (snow ? 3 : 4) * much; i++) {
+      this.drift.copy(aim).multiplyScalar(-(0.6 + Math.random() * 1.6)).add(this.dir.set(Math.random() - 0.5, Math.random() * (snow ? 1.4 + much : 1), Math.random() - 0.5).multiplyScalar(0.6 + 0.4 * much));
       if (snow) puffs.emit(h.at, this.drift, 0.7, 0.13, 0.4); else puffs.emit(h.at, this.drift, 0.5, 0.03, 1, [0.55, 0.4, 0.26], 8);
     }
   }

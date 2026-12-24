@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Points, ShaderMaterial, Vector3 } from 'three';
 import { shared } from './uniforms';
 
-const MAX = 1200;
+const MAX = 2400;
 const SNOW: [number, number, number] = [0.82, 0.87, 0.94];
 
 /** Give this as the opacity for something wet: hard-edged, and drawn out along the way it flies. */

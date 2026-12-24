@@ -237,7 +237,7 @@ export class Survivors implements FoeGroup {
     mark(s.rig, blow, way.side, way.front, low, head);
     s.animator.jolt.hit(way.side, way.front, Math.min(1, blow.power) * (blow.by === 'axe' ? 0.75 : 0.4));
     s.animator.flinch.hit(s.rig.object, s.rig.bones, struck(s.rig, blow, way.side, low, head, null), way, blow.centre ?? blow.at, blow.power, s.health > 0);
-    s.knock(way.x, way.z, 0.18 + 0.42 * Math.min(1.2, blow.power));
+    s.knock(way.x, way.z, blow.drives !== undefined ? blow.drives * 0.8 : 0.18 + 0.42 * Math.min(1.2, blow.power));
     s.settled = 0;
     s.rest = Math.max(s.rest, 0.7);
     for (const id of FIREARM_IDS) s.guns[id].stop();
@@ -245,8 +245,7 @@ export class Survivors implements FoeGroup {
     if (s.health <= 0) {
       s.lying = way.front > 0 ? 1 : -1;
       s.falls = Math.atan2(way.x, way.z) + (s.lying > 0 ? 0 : Math.PI);
-      const part = cuts(s.rig, blow, way.side, low, head), piece = part && s.rig.sever(part);
-      if (piece) this.onSever(s, piece, way, blow.power);
+      for (const part of cuts(s.rig, blow, way.side, low, head)) { const piece = s.rig.sever(part); if (piece) this.onSever(s, piece, way, blow.power); }
       s.turnTo('dead');
       s.fallen = new ZombieAnimator(s.rig, s.animator.jolt, s.animator.flinch);
       const { loadout } = s.animator;

@@ -1,9 +1,10 @@
 import { Group, Quaternion, Vector3 } from 'three';
+import { CONFIG } from '../config';
 import type { Severed } from '../people/limbs';
 import type { World } from '../world/World';
 import type { Blood } from './Blood';
 
-const MOST = 18, UP = new Vector3(0, 1, 0);
+const UP = new Vector3(0, 1, 0);
 interface Piece extends Severed { v: Vector3; axis: Vector3; spin: number; resting: boolean; drip: number }
 
 /** Pieces cut from bodies: thrown, tumbling, and left lying where they stop. */
@@ -18,7 +19,7 @@ export class Limbs {
     const any = () => Math.random() - 0.5, go = 1.6 + power * (1.2 + Math.random() * 1.2);
     this.list.push({ ...piece, v: new Vector3(way.x * go + any(), 1.7 + Math.random() * 1.5, way.z * go + any()), axis: new Vector3(any(), any(), any()).normalize(), spin: 6 + Math.random() * 9, resting: false, drip: 0 });
     this.group.add(piece.object);
-    if (this.list.length > MOST) this.group.remove(this.list.shift()!.object);
+    if (this.list.length > CONFIG.gore.pieces) this.group.remove(this.list.shift()!.object);
   }
 
   update(dt: number, world: World, blood: Blood): void {

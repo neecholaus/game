@@ -1,12 +1,12 @@
 import { Group, Vector3 } from 'three';
 import { CONFIG } from '../config';
 import type { Blow, Foe, FoeGroup } from '../combat/Foes';
-import { cuts, landing, mark, struck } from '../combat/wounds';
+import { cuts, landing, mark, struck, whatIsLeft } from '../combat/wounds';
 import { cellSeed, createRng } from '../core/random';
 import { clamp, damp, lerp, smoothstep, wrapAngle } from '../core/math';
 import { num } from '../game/Save';
 import { DEAD } from '../people/looks';
-import { isLeg, type Severed } from '../people/limbs';
+import { isLeg, type Part, type Severed } from '../people/limbs';
 import { createPerson, type Person } from '../people/person';
 import type { Fires } from '../world/Fires';
 import type { Noise, Quarry, Senses } from '../world/Senses';
@@ -63,9 +63,14 @@ class Zombie extends Walker implements Foe {
   falls: number | null = null;
   get wound(): { x: number; z: number } { const a = this.falls ?? this.heading; return { x: this.position.x + Math.sin(a) * this.lying * 0.35, z: this.position.z + Math.cos(a) * this.lying * 0.35 }; }
   get girth(): number { return 0.25; }
+  /** Shot to pieces: nothing left worth hitting. */
+  wrecked = false;
+  get remains(): boolean { return !this.alive && !this.wrecked; }
   get stiff(): number { return 1 - smoothstep(0.06, 0.24, this.thaw); }
   holds(p: Vector3): boolean {
     const dx = p.x - this.position.x, dz = p.z - this.position.z, y = p.y - this.position.y;
+    // It takes a moment to go down, and can be hit all the way.
+    if (!this.alive && this.time < 0.75 && y > 0 && y < 1.75 * (1 - smoothstep(0.2, 0.75, this.time)) && Math.hypot(dx, dz) < 0.3) return true;
     if (this.lying) { const along = -(dx * Math.sin(this.heading) + dz * Math.cos(this.heading)) * this.lying; return y > 0 && y < 0.42 && Math.abs(along) < 0.95 && Math.abs(dx * Math.cos(this.heading) - dz * Math.sin(this.heading)) < 0.3; }
     return y > 0 && y < 1.82 && Math.hypot(dx, dz) < (y > 1.5 ? 0.19 : 0.27);
   }
@@ -251,27 +256,51 @@ export class Zombies implements FoeGroup {
   }
 
   /** Any blow staggers one. A full swing takes the head; bullets need to find it. */
+  /** Something already dead, hit again. */
+  private mangle(z: Zombie, blow: Blow): void {
+    const way = landing(z.position, z.heading, blow), i = way.side;
+    z.health -= blow.power;
+    mark(z.rig, blow, way.side, way.front, false, false);
+    const parts = cuts(z.rig, blow, i, false, false, true);
+    z.animator.flinch.hit(z.rig.object, z.rig.bones, struck(z.rig, blow, i, false, false, parts[0] ?? null), way, blow.centre ?? blow.at, blow.power);
+    this.takeOff(z, blow, parts, way);
+    z.knock(way.x, way.z, (blow.drives ?? 0.3) * 0.5);
+    this.onSound('splat', z.position, Math.min(1, 0.4 + blow.power * 0.5));
+  }
+
+  /** Throw off what a blow has cut loose, and everything else once a body is past holding together. */
+  private takeOff(z: Zombie, blow: Blow, parts: Part[], way: { x: number; z: number }): boolean {
+    let any = false;
+    const off = (part: Part) => { const piece = z.rig.sever(part); if (piece) { any = true; this.onSever(z, piece, way, blow.power); } };
+    parts.forEach(off);
+    if (blow.takes?.wrecks && z.health < -CONFIG.gore.wreckedAt) { whatIsLeft(z.rig).forEach(off); z.wrecked = true; }
+    return any;
+  }
+
   private strike(z: Zombie, blow: Blow): void {
-    if (!z.alive) return;
+    if (!z.alive) { if (z.remains) this.mangle(z, blow); return; }
     // One of a burst: it is reeling already.
     const again = z.mood === 'reel' && z.time < 0.35;
     const top = blow.at.y - z.position.y > 1.46 && !z.lying, head = blow.by === 'axe' ? z.lying !== 0 || (blow.power > 0.8 && Math.random() > CONFIG.zombies.glances) : blow.by === 'shot' && top;
     const way = landing(z.position, z.heading, blow), low = !z.lying && blow.at.y - z.position.y < 0.7;
     z.health -= blow.power * (head && !low ? CONFIG.zombies.headWorth : 1);
-    const part = head && !low && z.health > 0.02 ? null : cuts(z.rig, blow, way.side, low, head && !low);
-    if (part && part !== 'head') z.health -= CONFIG.gore.limbHarm;
+    const parts = head && !low && z.health > 0.02 ? [] : cuts(z.rig, blow, way.side, low, head && !low), part = parts[0] ?? null;
+    z.health -= CONFIG.gore.limbHarm * parts.filter((p) => p !== 'head').length;
     mark(z.rig, blow, way.side, way.front, low || (part !== null && isLeg(part)), head && !low);
     z.animator.jolt.hit(way.side, way.front, Math.min(1, blow.power) * (blow.by === 'axe' ? 0.75 : 0.4));
     z.animator.given = -way.front;
     const spot = struck(z.rig, blow, way.side, low, head && !low, part);
     z.animator.flinch.hit(z.rig.object, z.rig.bones, spot, way, blow.centre ?? blow.at, blow.power);
-    const piece = part && z.rig.sever(part);
-    if (piece) this.onSever(z, piece, way, blow.power);
-    if (part && isLeg(part)) z.crawls = true;
+    const piece = this.takeOff(z, blow, parts, way);
+    if (parts.some(isLeg)) z.crawls = true;
     z.roused = 45;
     z.wise = 15;
     z.thaw = Math.max(z.thaw, 0.4);
-    if (blow.power > 0.15 && z.mood !== 'climb') z.knock(way.x, way.z, (0.24 + 0.5 * Math.min(1.4, blow.power)) * (again ? 0.35 : 1));
+    if (blow.power > 0.15 && z.mood !== 'climb') {
+      // A burst drives it back a little with each round; anything else in one go.
+      z.knock(way.x, way.z, blow.drives ?? 0.24 + 0.5 * Math.min(1.4, blow.power));
+      z.speed = 0;
+    }
     this.onSound('splat', z.position, Math.min(1, 0.4 + blow.power * 0.5));
     if (z.health <= 0.02) {
       const was = z.lying;
