@@ -98,11 +98,11 @@ function furMaterial(): MeshStandardMaterial {
         // Guard hairs lie back along the body, in clumps.
         float tFur(vec3 p) {
           vec2 q = vec2(p.x * 1.2 + p.y, p.z + p.y * 0.35);
-          return tNoise(vec2(q.x * 75.0, q.y * 17.0)) * 0.007 + tNoise(vec2(q.x * 240.0, q.y * 42.0)) * 0.0022;
+          return tNoise(vec2(q.x * 130.0, q.y * 44.0)) * 0.0032 + tNoise(vec2(q.x * 320.0, q.y * 90.0)) * 0.0014;
         }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        float hair = tNoise(vec2((vRest.x * 1.2 + vRest.y) * 110.0, (vRest.z + vRest.y * 0.35) * 24.0));
-        diffuseColor.rgb *= 0.62 + 0.55 * hair + 0.25 * tFbm(vec2(vRest.z * 6.0 + vRest.x * 4.0, vRest.y * 9.0));`)
+        float hair = tNoise(vec2((vRest.x * 1.2 + vRest.y) * 150.0, (vRest.z + vRest.y * 0.35) * 48.0)) * 0.6 + tNoise(vec2((vRest.x + vRest.y) * 340.0, vRest.z * 95.0)) * 0.4;
+        diffuseColor.rgb *= 0.72 + 0.38 * hair + 0.24 * tFbm(vec2(vRest.z * 6.0 + vRest.x * 4.0, vRest.y * 9.0));`)
       .replace('#include <normal_fragment_maps>', `
         {
           const float e = 0.004;

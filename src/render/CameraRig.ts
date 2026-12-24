@@ -52,6 +52,9 @@ export class CameraRig {
   private distanceTarget = this.distance;
   /** Angle between the view and the player. Positive puts them right of centre. */
   private aside = 0;
+  /** Seconds since the view last turned much, and how much of the sideways offset is still kept. */
+  private still = 0;
+  private kept = 1;
   /** Right button: 0 at the normal distance, 1 fully zoomed in. Sights can hook in here later. */
   zoom = 0;
   private zooming = false;
@@ -144,7 +147,11 @@ export class CameraRig {
     const halfHeight = Math.tan(this.camera.fov * DEG * 0.5);
     const drift = looking ? Math.atan(cfg.lookDrift * halfHeight * this.camera.aspect) : 0;
     // Look left and the player slides right, staying a little to that side until the view comes back over them.
-    const rest = Math.atan(cfg.shoulder * halfHeight * this.camera.aspect);
+    // After a while without looking round, they drift back to the middle.
+    const turning = Math.abs(this.yaw - yawBefore) / Math.max(dt, 1e-3) > cfg.recentreIgnores * DEG;
+    this.still = turning ? 0 : this.still + dt;
+    this.kept = this.still > cfg.recentreAfter ? damp(this.kept, 0, 0.7, dt) : Math.min(1, this.kept + dt * 2);
+    const rest = Math.atan(cfg.shoulder * halfHeight * this.camera.aspect) * this.kept;
     const lead = (this.aside = this.driftX.update(this.yaw - yawBefore, drift, cfg.lookSettle, dt, rest));
     const lagY = this.driftY.update(this.tilt - tiltBefore, looking ? Math.atan(cfg.lookDrift * 0.5 * halfHeight) : 0, cfg.lookSettle, dt);
 

@@ -33,6 +33,10 @@ export const CONFIG = {
     swingSeconds: 1.7, // longer feels heavier
     lightSwingSeconds: 0.85, // the quick swing you make while moving
     lightSwingSpeed: 0.85, // share of normal speed during it
+    vaultReach: 1.1, // how close an obstacle must be to vault it
+    vaultHeight: 1.25, // the tallest thing that can be vaulted
+    vaultSpan: 3.8, // and the widest
+    hopHeight: 0.34,
     foeHaste: 0.72, // a full swing at an animal takes this share of the time
     weakPower: 0.35, // how much of a full hit it counts for
     swingReach: 1.5, // how far away something can be and still be the target
@@ -97,6 +101,8 @@ export const CONFIG = {
     lookSmoothing: 9, // lower is heavier
     lookDrift: 0.3, // furthest the player slides in a turn, as a share of the way to the screen edge
     shoulder: 0.18, // how far to one side they may stay afterwards, as the same kind of share
+    recentreAfter: 10, // seconds without much sideways looking before they ease back to the middle
+    recentreIgnores: 6, // degrees per second that count as not looking round
     lookSettle: 2.6, // how briskly they ease back from a big turn
     lookSway: 1, // camera movement from walking and running
     windowInner: 0.8, // see-through window around a hidden player, in metres

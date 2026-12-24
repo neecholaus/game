@@ -127,6 +127,11 @@ player.animator.onFootstep = (x, z, heading, side, strength) => {
   }
 };
 
+player.onLand = (hard) => {
+  const { x, z } = player.position, side = Math.cos(player.heading) * 0.11, back = -Math.sin(player.heading) * 0.11;
+  for (const s of [1, -1]) player.animator.onFootstep(x + side * s, z + back * s, player.heading, s, 0.8 + 0.4 * hard);
+  rig.kick(0.35 * hard);
+};
 player.onWhoosh = () => sound.play('whoosh');
 player.onHandsFull = () => hud.notify('Put it down first');
 player.onImpact = (hit) => {
@@ -301,6 +306,7 @@ function update(dt: number): void {
   shared.uTime.value += dt;
   if (input.wasPressed('KeyM')) map.toggle();
   if (input.wasPressed('KeyI') || input.wasPressed('Tab')) input.freeCursor(bagView.toggle());
+  if (input.wasPressed('KeyV')) player.jump();
   if (input.wasPressed('Backquote')) panel.toggle();
   if (input.wasPressed('KeyN')) hud.notify(sound.toggleMute() ? 'Sound off' : 'Sound on');
   rig.handleInput(input, dt);

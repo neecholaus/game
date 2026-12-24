@@ -34,6 +34,8 @@ export interface PropDef {
   surface?: 'birch' | 'rock' | 'cut';
   /** Radius at scale 1 of the shade and bare ground beneath it. */
   canopy?: number;
+  /** Height of its top at scale 1, for things low enough to vault. */
+  vault?: number;
   /** How an axe meets it: swing style, what it is made of, and how far back to stand,
    *  and how much further down to reach (radians). */
   chop?: { style: 'side' | 'down'; material: 'wood' | 'stone'; stand: number; dip?: number };
@@ -56,20 +58,20 @@ export const PROPS: Record<PropKind, PropDef> = {
   spruceYoung: { layer: 'large', chop: STANDING, variants: 3, scale: [0.6, 1.3], radius: 0.16, sink: 0.12, maxSlope: 0.9, sway: 1.4, castShadow: true, canopy: 1.2, build: (r, far) => buildSpruce(r, far, 2.9, 0.95, 0.07) },
   birch: { layer: 'large', chop: STANDING, variants: 4, scale: [0.8, 1.2], radius: 0.17, sink: 0.1, maxSlope: 0.6, sway: 1.1, castShadow: true, canopy: 0.7, surface: 'birch', build: buildBirch },
   snag: { layer: 'large', chop: STANDING, variants: 3, scale: [0.8, 1.3], radius: 0.24, sink: 0.1, maxSlope: 0.7, sway: 0.2, castShadow: true, canopy: 0.8, build: buildSnag },
-  log: { layer: 'large', low: true, chop: FALLEN, variants: 2, scale: [0.8, 1.2], radius: 0.22, half: 1.45, sink: 0.05, maxSlope: 0.4, sway: 0, castShadow: true, canopy: 1.5, build: (r) => buildLog(r, 0x4a3b30) },
-  driftwood: { layer: 'large', low: true, chop: FALLEN, variants: 2, scale: [0.6, 1], radius: 0.22, half: 1.45, sink: 0.05, maxSlope: 0.4, sway: 0, castShadow: true, build: (r) => buildLog(r, 0x857a6e) },
-  boulder: { layer: 'large', chop: { style: 'down', material: 'stone', stand: 0.6, dip: -0.5 }, variants: 4, scale: [0.6, 2], radius: 0.85, sink: 0.35, maxSlope: 1.4, sway: 0, castShadow: true, canopy: 1.5, surface: 'rock', build: (r, far) => buildRock(r, far ? 2 : 6) },
+  log: { layer: 'large', vault: 0.42, low: true, chop: FALLEN, variants: 2, scale: [0.8, 1.2], radius: 0.22, half: 1.45, sink: 0.05, maxSlope: 0.4, sway: 0, castShadow: true, canopy: 1.5, build: (r) => buildLog(r, 0x4a3b30) },
+  driftwood: { layer: 'large', vault: 0.42, low: true, chop: FALLEN, variants: 2, scale: [0.6, 1], radius: 0.22, half: 1.45, sink: 0.05, maxSlope: 0.4, sway: 0, castShadow: true, build: (r) => buildLog(r, 0x857a6e) },
+  boulder: { layer: 'large', vault: 0.55, chop: { style: 'down', material: 'stone', stand: 0.6, dip: -0.5 }, variants: 4, scale: [0.6, 2], radius: 0.85, sink: 0.35, maxSlope: 1.4, sway: 0, castShadow: true, canopy: 1.5, surface: 'rock', build: (r, far) => buildRock(r, far ? 2 : 6) },
   stone: { layer: 'cover', variants: 3, scale: [0.14, 0.36], radius: 0, sink: 0.3, maxSlope: 1.6, sway: 0, castShadow: false, surface: 'rock', build: (r, far) => buildRock(r, far ? 1 : 2) },
   twigs: { layer: 'cover', chop: { style: 'down', material: 'wood', stand: 0.6, dip: 0.1 }, variants: 3, scale: [0.7, 1.5], radius: 0, sink: 0.05, maxSlope: 0.8, sway: 1.5, castShadow: true, build: buildTwigs },
   grass: { layer: 'cover', variants: 3, scale: [0.7, 1.4], radius: 0, sink: 0.05, maxSlope: 0.8, sway: 2.5, castShadow: false, thin: true, build: buildGrass },
 
   // Made by the axe, never scattered. See Woodcutting.ts.
-  timber: { ...LYING, variants: 2, radius: 0.19, half: 1.3, lift: 0.17, build: (r) => buildTimber(r, 1.3, 0.19, 0x4a3b30, 6) },
-  pole: { ...LYING, chop: THIN, variants: 1, radius: 0.08, half: 1.1, lift: 0.07, build: (r) => buildTimber(r, 1.1, 0.075, 0x4a3b30, 7) },
-  poleBirch: { ...LYING, chop: THIN, variants: 1, radius: 0.11, half: 1.25, lift: 0.095, surface: 'birch', build: (r) => buildTimber(r, 1.25, 0.105, 0xcfcac0, 4) },
-  stump: { ...MADE, layer: 'large', variants: 1, radius: 0.2, build: (r) => buildStump(r, 0x3d3029) },
-  stumpBirch: { ...MADE, layer: 'large', variants: 1, radius: 0.2, surface: 'birch', build: (r) => buildStump(r, 0xcfcac0) },
-  round: { ...MADE, variants: 2, radius: 0.17, surface: 'cut', build: buildRound },
+  timber: { ...LYING, vault: 0.36, variants: 2, radius: 0.19, half: 1.3, lift: 0.17, build: (r) => buildTimber(r, 1.3, 0.19, 0x4a3b30, 6) },
+  pole: { ...LYING, vault: 0.16, chop: THIN, variants: 1, radius: 0.08, half: 1.1, lift: 0.07, build: (r) => buildTimber(r, 1.1, 0.075, 0x4a3b30, 7) },
+  poleBirch: { ...LYING, vault: 0.2, chop: THIN, variants: 1, radius: 0.11, half: 1.25, lift: 0.095, surface: 'birch', build: (r) => buildTimber(r, 1.25, 0.105, 0xcfcac0, 4) },
+  stump: { ...MADE, vault: 1, layer: 'large', variants: 1, radius: 0.2, build: (r) => buildStump(r, 0x3d3029) },
+  stumpBirch: { ...MADE, vault: 1, layer: 'large', variants: 1, radius: 0.2, surface: 'birch', build: (r) => buildStump(r, 0xcfcac0) },
+  round: { ...MADE, vault: 0.36, variants: 2, radius: 0.17, surface: 'cut', build: buildRound },
   kindling: { ...MADE, variants: 2, radius: 0, build: buildKindling },
   campfire: { ...MADE, variants: 1, radius: 0.42, build: (r) => buildCampfire(r, 'sticks') },
   campfireLogs: { ...MADE, variants: 1, radius: 0.42, build: (r) => buildCampfire(r, 'logs') },

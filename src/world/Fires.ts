@@ -32,8 +32,8 @@ const FLAME_VERTEX = /* glsl */ `
     vec3 away = normalize(origin - cameraPosition);
     vec3 right = normalize(cross(away, vec3(0.0, 1.0, 0.0)));
     vec3 up = normalize(vec3(0.0, 1.0, 0.0) - away * away.y * 0.55);
-    float size = 0.35 + 0.65 * uHeat;
-    vec3 p = origin + right * position.x * mix(0.75, 1.0, uHeat) + up * position.y * size;
+    float size = 0.3 + 0.7 * uHeat;
+    vec3 p = origin + right * position.x * mix(0.55, 1.0, uHeat) + up * position.y * size;
     gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
   }`;
 const FLAME_FRAGMENT = /* glsl */ `
@@ -44,14 +44,14 @@ const FLAME_FRAGMENT = /* glsl */ `
     float t = uTime * 1.5 + uSeed;
     // Tongues rise, waver more towards the top, and tear off.
     p.x += (tNoise(vec2(p.y * 2.6 - t * 1.9, uSeed)) - 0.5) * 0.75 * p.y + 0.10 * uWind * p.y * p.y;
-    float lick = tNoise(vec2(p.x * 3.4 + uSeed, p.y * 2.3 - t * 2.3)) * 0.62 + tNoise(vec2(p.x * 7.5, p.y * 5.0 - t * 4.1) + uSeed) * 0.38;
+    float lick = tNoise(vec2(p.x * 4.6 + uSeed, p.y * 2.5 - t * 2.3)) * 0.6 + tNoise(vec2(p.x * 9.5, p.y * 5.0 - t * 4.1) + uSeed) * 0.4;
     float width = 0.62 * pow(max(0.0, 1.0 - p.y), 0.62) * smoothstep(-0.05, 0.14, p.y);
     float body = 1.0 - abs(p.x) / max(width, 0.001);
-    float f = body * 1.15 + (lick - 0.62) * (0.7 + 1.9 * p.y);
+    float f = body * 1.15 + (lick - 0.6) * (1.1 + 2.7 * p.y);
     float shape = smoothstep(0.02, 0.32, f);
     float core = smoothstep(0.35, 1.0, f) * (1.0 - 0.6 * p.y);
-    vec3 c = mix(vec3(1.5, 0.22, 0.02), vec3(3.4, 1.25, 0.16), smoothstep(0.1, 0.6, f));
-    c = mix(c, vec3(5.0, 3.1, 1.1), core);
+    vec3 c = mix(vec3(1.1, 0.13, 0.01), vec3(2.2, 0.62, 0.06), smoothstep(0.08, 0.55, f));
+    c = mix(c, vec3(3.0, 1.55, 0.36), core * 0.85);
     float a = shape * smoothstep(0.0, 0.25, uHeat);
     if (a < 0.01) discard;
     // Partly solid, so it still shows against bright snow.
@@ -89,7 +89,7 @@ export class Fires {
   build(x: number, z: number): Fire {
     const y = this.world.heightAt(x, z);
     const seed = Math.random() * 50;
-    const flame = new Mesh(new PlaneGeometry(1.25, 1.75).translate(0, 0.8, 0), new ShaderMaterial({
+    const flame = new Mesh(new PlaneGeometry(1.7, 1.6).translate(0, 0.72, 0), new ShaderMaterial({
       uniforms: { ...shared, uHeat: { value: 0 }, uSeed: { value: seed } },
       vertexShader: FLAME_VERTEX, fragmentShader: FLAME_FRAGMENT, transparent: true, depthWrite: false,
       blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,

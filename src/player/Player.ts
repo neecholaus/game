@@ -56,6 +56,9 @@ export class Player {
   /** Where the nearest threat within reach stands, if any. An axe goes for that before any tree. */
   foe: (heading: number, reach: number) => Vector3 | null = () => null;
   private facingFoe = false;
+  /** Off the ground: over an obstacle, or just a hop. */
+  private leap: { t: number; seconds: number; lift: number; crest: number; over: { from: Vector3; to: Vector3 } | null } | null = null;
+  onLand: (hard: number) => void = () => {};
   private weak = false;
   private target: PropInstance | null = null;
   /** The spot on the target being struck. */
@@ -79,6 +82,7 @@ export class Player {
 
     let speed = moving ? (intent.run ? cfg.runSpeed : cfg.walkSpeed) : 0;
     speed *= 1 - cfg.snowDrag * clamp(this.snowDepth / 0.6);
+    if (this.leap) intent = { ...intent, swing: false };
     const swing = this.animator.swing;
     if (this.task) {
       if (moving || intent.swing || this.down) this.task = null;
@@ -104,7 +108,12 @@ export class Player {
 
     if (swing.windingUp && this.target && !this.weak) this.squareUp(this.target);
 
-    this.step(dt);
+    if (this.leap?.over) this.crossOver(dt); else this.step(dt);
+    const leap = this.leap;
+    if (leap && (leap.t += dt / leap.seconds) >= 1) {
+      this.leap = null;
+      this.onLand(leap.over ? 1 : 0.7);
+    }
 
     let turnRate = 0;
     const striking = !this.weak && (swing.windingUp || (swing.active && this.target));
@@ -124,6 +133,7 @@ export class Player {
       position: this.position, velocity: this.velocity, heading: this.heading, turnRate, snowDepth: this.snowDepth,
       look: intent.aim && { turn: wrapAngle(intent.aim.heading - this.heading), pitch: intent.aim.pitch },
       carrying: this.load !== null, kneeling: this.task !== null || this.down,
+      leap: this.leap && { t: this.leap.t, lift: this.leap.lift * Math.sin(Math.PI * this.arc(this.leap)), over: this.leap.over !== null },
       heightAt: (x, z) => this.world.heightAt(x, z),
     }, dt);
     if (event === 'whoosh') this.onWhoosh();
@@ -152,6 +162,62 @@ export class Player {
     const chop = this.target && PROPS[this.target.kind].chop!;
     if (this.target) this.mark = closestOn(this.target, this.position.x, this.position.z);
     this.animator.swing.start(chop?.style ?? 'side', chop !== null && !moving, moving ? (chop?.style === 'down' ? 0.45 : 0) : chop?.dip ?? 0, moving);
+  }
+
+  /** Vault whatever is just ahead, or hop if the way is clear. */
+  jump(): void {
+    if (this.leap || this.down || this.animator.swing.active) return;
+    if (this.load) return this.onHandsFull();
+    this.task = null;
+    const speed = Math.hypot(this.velocity.x, this.velocity.z);
+    // Go the way they are moving, or the way they face when standing still.
+    const way = speed > 0.4 ? Math.atan2(this.velocity.x, this.velocity.z) : this.heading;
+    this.leap = this.planVault(way, speed) ?? { t: 0, seconds: 0.52, lift: CONFIG.player.hopHeight, crest: 0.5, over: null };
+    if (!this.leap.over && speed > 0.4) {
+      const push = Math.max(speed, 2.2) / speed;
+      this.velocity.multiplyScalar(push);
+    }
+  }
+
+  /** Walk an imaginary line forward to find the near and far side of what is in the way. */
+  private planVault(way: number, speed: number): Player['leap'] {
+    const { vaultReach, vaultHeight, vaultSpan, radius } = CONFIG.player;
+    const { x, z } = this.position, sin = Math.sin(way), cos = Math.cos(way);
+    const solids = this.world.propsNear(x + sin * 2, z + cos * 2, 7).filter((p) => p.radius > 0);
+    const hits = (d: number, gap: number) => solids.filter((p) => {
+      const c = closestOn(p, x + sin * d, z + cos * d);
+      return Math.hypot(c.x - x - sin * d, c.z - z - cos * d) < p.radius + gap;
+    });
+    let near = 0;
+    while (near <= vaultReach && !hits(near, 0.05).length) near += 0.05;
+    if (near > vaultReach) return null;
+    let far = near, top = 0;
+    const ground = this.position.y;
+    for (let found = hits(near, 0.05); found.length; found = hits((far += 0.05), 0.05)) {
+      for (const p of found) {
+        const height = PROPS[p.kind].vault;
+        if (height === undefined || far - near > vaultSpan) return null;
+        top = Math.max(top, this.world.heightAt(p.x, p.z) - ground + height * p.scale * (p.stretch?.[1] ?? 1));
+      }
+    }
+    const end = far + radius + 0.12;
+    const to = new Vector3(x + sin * end, 0, z + cos * end);
+    to.y = this.world.heightAt(to.x, to.z);
+    const landing = this.world.gen.sample(to.x, to.z);
+    if (top > vaultHeight || Math.abs(to.y - ground) > 1.3 || (landing.waterDepth > 0 && landing.ice === 0) || hits(end, radius).length) return null;
+    return { t: 0, seconds: clamp(0.42 + end * 0.17 - speed * 0.035, 0.5, 1.15), lift: Math.max(0.28, top - 0.12), crest: (near + far) / 2 / end, over: { from: this.position.clone(), to } };
+  }
+
+  /** Progress bent so the highest point comes over the middle of the obstacle. */
+  private arc({ t, crest }: { t: number; crest: number }): number { return t < crest ? (0.5 * t) / crest : 0.5 + (0.5 * (t - crest)) / (1 - crest); }
+
+  private crossOver(dt: number): void {
+    const { over, seconds, t } = this.leap!;
+    const next = Math.min(1, t + dt / seconds), { from, to } = over!;
+    this.velocity.set((to.x - from.x) / seconds, 0, (to.z - from.z) / seconds);
+    this.position.lerpVectors(from, to, next);
+    // The snow under the obstacle does not matter; ease between where the feet left and where they land.
+    this.position.y = lerp(from.y, to.y, next);
   }
 
   get busy(): boolean { return this.task !== null; }

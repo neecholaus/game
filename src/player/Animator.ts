@@ -16,6 +16,8 @@ export interface MotionState {
   carrying: boolean;
   /** Down on one knee, working at something on the ground. */
   kneeling: boolean;
+  /** In the air: progress from 0 to 1, height right now, and whether it is over an obstacle. */
+  leap: { t: number; lift: number; over: boolean } | null;
   heightAt(x: number, z: number): number;
 }
 
@@ -69,6 +71,10 @@ export class Animator {
   private axeSag = new Spring(85, 7);
   private load = 0;
   private kneel = 0;
+  private air = 0;
+  private vaulting = false;
+  /** Knees giving on the way down from a leap. */
+  private absorb = new Spring(150, 14);
   /** How far each foot has stepped into a braced stance. */
   private stance = [0, 0];
   private braced = 0;
@@ -108,6 +114,12 @@ export class Animator {
     this.load = damp(this.load, s.carrying ? 1 : 0, 9, dt);
     this.kneel = damp(this.kneel, s.kneeling ? 1 : 0, 6, dt);
     const { load, kneel } = this;
+    const { leap } = s;
+    this.air = leap ? Math.sin(Math.PI * clamp(leap.t)) ** 0.6 : damp(this.air, 0, 18, dt);
+    if (leap) this.vaulting = leap.over;
+    const { air } = this, over = this.vaulting ? air : 0;
+    // Sink before take-off is skipped so it answers at once; the landing takes the weight instead.
+    const give = this.absorb.step(leap && leap.t > 0.82 ? 1 : 0, dt);
     const leanNow = this.leanSpring.step(lean * (ahead > 0 ? ahead : ahead * 0.45) - this.load * 0.09, dt);
     const bank = this.bankSpring.step(clamp(s.turnRate * 0.04 * this.move, -0.2, 0.2) + aside * this.move * (0.05 + this.run * 0.09), dt);
     this.pivot = damp(this.pivot, clamp(Math.abs(s.turnRate) * 0.4) * (1 - this.move), 12, dt);
@@ -127,10 +139,11 @@ export class Animator {
     // On a diagonal the hips turn towards the way the feet are going.
     const hipTurn = Math.max(-0.45, Math.min(0.45, aside * ahead * 0.9)) * this.move;
 
-    const ground = s.heightAt(s.position.x, s.position.z);
+    const ground = leap?.over ? s.position.y : s.heightAt(s.position.x, s.position.z);
     this.rootY = this.rootY === null || Math.abs(this.rootY - ground) > 2 ? ground : damp(this.rootY, ground, 16, dt);
     const sink = Math.min(0.09, s.snowDepth * 0.22);
-    object.position.set(s.position.x, this.rootY, s.position.z);
+    const lift = leap?.lift ?? 0;
+    object.position.set(s.position.x, this.rootY + lift, s.position.z);
     object.rotation.y = s.heading;
 
     // Feet step in the direction of travel, whichever way the body faces.
@@ -148,7 +161,7 @@ export class Animator {
       const t = down ? p / duty : (p - duty) / (1 - duty);
       const along = (down ? lerp(reach, -reach, t) : lerp(-reach, reach, smoothstep(0, 1, t))) * this.move;
       const arc = down ? 0 : Math.sin(Math.PI * t ** 0.85);
-      const lift = arc * (lerp(0.1, 0.24, this.run) + sink * 0.8) * Math.max(this.move, this.pivot * 0.7)
+      const raise = arc * (lerp(0.1, 0.24, this.run) + sink * 0.8) * Math.max(this.move, this.pivot * 0.7)
         + 4 * this.stance[i] * (1 - this.stance[i]) * 0.055 * (1 - this.move);
       // Heel strike, flat, toe-off, then toes tucked through the swing.
       const pitch = (down
@@ -158,16 +171,19 @@ export class Animator {
 
       const width = lerp(lerp(LEG.hipWidth + 0.02, 0.065, this.run * this.move), 0.24, Math.abs(aside) * this.move);
       const x = side * (width + 0.1 * this.stance[i] + 0.035 * load) + aside * along;
-      const z = ahead * along + (1 - this.move) * side * lerp(lerp(0.03, 0.23, this.stance[i]), 0.27, kneel);
+      const zGround = ahead * along + (1 - this.move) * side * lerp(lerp(0.03, 0.23, this.stance[i]), 0.27, kneel);
+      // In the air the left leg leads and the right tucks up behind.
+      const z = lerp(zGround, i === 0 ? 0.3 + over * 0.12 : -0.24 - over * 0.02, air);
       const wx = s.position.x + x * cos + z * sin;
       const wz = s.position.z - x * sin + z * cos;
       const floor = s.heightAt(wx, wz) - this.rootY!;
       const slope = s.heightAt(wx + sin * 0.12, wz + cos * 0.12) - s.heightAt(wx - sin * 0.12, wz - cos * 0.12);
 
-      if (down && !this.planted[i] && Math.max(this.move, this.pivot) > 0.3) this.onFootstep(wx, wz, s.heading + hipTurn, side, 0.6 + this.run * 0.4);
+      if (down && !this.planted[i] && !leap && Math.max(this.move, this.pivot) > 0.3) this.onFootstep(wx, wz, s.heading + hipTurn, side, 0.6 + this.run * 0.4);
       this.planted[i] = down;
       const heelRaise = Math.max(0, pitch) * 0.11;
-      return { x, z, y: floor - sink + lift + LEG.ankle + heelRaise, pitch: pitch - Math.atan(slope / 0.24) * (down ? 1 : 0.4) };
+      const y = lerp(floor - lift, i === 0 ? 0.2 + over * 0.2 : 0.17 + over * 0.27, air) - sink * (1 - air) + raise * (1 - air) + LEG.ankle + heelRaise;
+      return { x, z, y, pitch: (i === 1 ? air * 0.7 : -air * 0.15) + (pitch - Math.atan(slope / 0.24) * (down ? 1 : 0.4)) * (1 - air) };
     });
 
     // Hips ride over the planted leg when walking, and dip into each landing when running.
@@ -179,7 +195,7 @@ export class Animator {
     const rest = Math.tanh(2.2 * (Math.sin(this.time * 0.31) + 0.45 * Math.sin(this.time * 0.73 + 2))) * still * (1 - planted);
     const lowest = Math.min(feet[0].y, feet[1].y) - LEG.ankle;
     const hipY = 0.925 + Math.min(0, Math.max(-0.35, lowest)) + bob * lerp(0.024, -0.04, run) * move
-      - (run * 0.035 + 0.012) * move + breath * 0.004 * still - Math.abs(rest) * 0.012 - load * (0.035 + 0.02 * move) - kneel * 0.37
+      - (run * 0.035 + 0.012) * move + breath * 0.004 * still - Math.abs(rest) * 0.012 - load * (0.035 + 0.02 * move) - kneel * 0.37 - give * 0.13 - over * 0.06
       - (pose.drop * act + 0.035 * planted);
     bones.hips.position.set((sway * (lerp(0.03, 0.014, run) + load * 0.022) * move) + rest * 0.042, hipY, pose.shift * act * planted + this.load * 0.02);
     const hipYaw = -step * lerp(0.13, 0.2, run) * move;
@@ -219,6 +235,10 @@ export class Animator {
     bones.head.rotation.x -= bow * 0.45;
     bones.head.rotation.z += tilt * 0.6;
 
+    bones.hips.rotation.z -= over * 0.16;
+    bones.spine.rotation.x += over * 0.24 + air * 0.05 + give * 0.12;
+    bones.chest.rotation.x += over * 0.16 + give * 0.08;
+    bones.head.rotation.x -= over * 0.25;
     bones.spine.rotation.x += kneel * 0.3;
     bones.chest.rotation.x += kneel * 0.32;
     bones.head.rotation.x += kneel * 0.05;
@@ -228,6 +248,13 @@ export class Animator {
     this.poseArm('L', 1, -late, -later, breath, rest);
     // The axe weighs its arm down, so that side swings less.
     this.poseArm('R', -1, late * 0.5, later * 0.5, breath, rest);
+    if (air > 0.01) {
+      // One hand pushes off the obstacle; without one, both arms swing up for balance.
+      const push = this.vaulting ? smoothstep(0, 0.2, leap?.t ?? 1) * (1 - smoothstep(0.5, 0.85, leap?.t ?? 1)) : 0;
+      this.reach('L', new Vector3(0.42, -0.02, 0.2), air * 0.75);
+      this.reach('L', new Vector3(0.3, -0.44, 0.16), push);
+      this.reach('R', new Vector3(-0.42, -0.06, 0.22), air * 0.6);
+    }
     this.holdLoad();
     this.holdAxe(act, bob, dt);
     this.swingGear(bob, step, speed, s.turnRate, dt);
