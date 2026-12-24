@@ -14,7 +14,7 @@ things out.
 | WASD / arrows | Move, relative to the camera |
 | Shift | Run, gun raised or not; aim is a little off while he does |
 | 1 to 4, and 6 | Take out or put away what you carry: the axe first, then guns in the order you found them. 5 is always flares. What you are not holding hangs on your back or belt |
-| 5 | Strike a flare, then click to throw it where you look. The dead go to a thrown one, and wolves keep off. Shift and 5 lights it in his left hand and keeps the axe or pistol in his right; 5 then makes the next click throw it |
+| 5 | Bring out a flare. Click to light it, and click again to throw it where you look. 5 puts an unlit one away, and so does picking a weapon. With one burning, the axe or pistol comes out in his other hand, and a gun that needs both hands makes him drop it, still lit, where he stands. The dead go to a thrown one, and wolves keep off. Shift and 5 takes it in his left hand and keeps the axe or pistol in his right: the first click lights it, later ones use the weapon, and 5 then makes the next click throw it |
 | Click, or hold the left button | Swing the axe, or fire the gun in hand; the machine gun keeps going while it is held. A full axe blow needs you standing still; on the move it is quick and weak |
 | Right click, held | Zoom in close, or raise and aim the shotgun |
 | Space | Vault a log, rock or stump in front of you, or hop if there is nothing there |

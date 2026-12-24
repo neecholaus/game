@@ -12,21 +12,23 @@ const LENGTH = 0.24, RED = 0xff4a30;
 /** Lights are always in the scene, because adding one rebuilds every shader. The newest flares get them. */
 const LIGHTS = 2;
 
-/** One that has been struck. */
+/** One in his hand or thrown. */
 export interface Flare {
+  /** Not until he strikes it. An unlit one gives no light, burns nothing away and is only ever in his hand. */
+  lit: boolean;
   x: number; y: number; z: number;
   /** Seconds left. */
   left: number;
   state: 'held' | 'flying' | 'lying';
 }
-interface Burning extends Flare { model: Group; halo: Sprite; v: Vector3; axis: Vector3; spin: number; landed: boolean; smoke: number; seed: number }
+interface Burning extends Flare { model: Group; hot: Mesh; halo: Sprite; v: Vector3; axis: Vector3; spin: number; landed: boolean; smoke: number; seed: number }
 
 const paper = new MeshStandardMaterial({ color: 0xa3281c, roughness: 0.85 }), cap = new MeshStandardMaterial({ color: 0x2a2523, roughness: 0.9 });
 const core = new MeshBasicMaterial({ color: 0xffffff });
 core.color.setRGB(9, 4.2, 3.2);
 const body = new CylinderGeometry(0.0125, 0.0125, LENGTH, 9), end = new CylinderGeometry(0.0135, 0.0135, 0.03, 9), spot = new SphereGeometry(0.017, 8, 6);
 
-/** Road flares: struck by hand, held up like a torch, and thrown to burn where they land. */
+/** Road flares: brought out, struck by hand, held up like a torch, and thrown to burn where they land. */
 export class Flares {
   readonly group = new Group();
   onOut: (f: Flare) => void = () => {};
@@ -38,17 +40,36 @@ export class Flares {
   constructor() { this.group.add(...this.lights); }
 
   get held(): Flare | null { return this.list.find((f) => f.state === 'held') ?? null; }
-  get all(): readonly Flare[] { return this.list; }
+  /** Those that are burning. */
+  get all(): readonly Flare[] { return this.list.filter((f) => f.lit); }
   /** Those on the ground, which draw the eye. */
   get lying(): Flare[] { return this.list.filter((f) => f.landed); }
   /** How brightly the nearest shows someone up, 0 to 1. */
-  shownAt(x: number, z: number): number { return this.list.reduce((most, f) => Math.max(most, f.state === 'held' ? 1 : 1 - smoothstep(5, 15, Math.hypot(f.x - x, f.z - z))), 0); }
+  shownAt(x: number, z: number): number { return this.all.reduce((most, f) => Math.max(most, f.state === 'held' ? 1 : 1 - smoothstep(5, 15, Math.hypot(f.x - x, f.z - z))), 0); }
 
-  strike(): void { this.make({ x: 0, y: -99, z: 0, left: CONFIG.flare.burnSeconds, state: 'held' }); }
+  /** Bring one out, unlit. */
+  draw(): void { this.make({ lit: false, x: 0, y: -99, z: 0, left: CONFIG.flare.burnSeconds, state: 'held' }); }
+  /** Light the one in hand. */
+  strike(): void {
+    if (!this.held) this.draw();
+    const f = this.list.find((o) => o.state === 'held')!;
+    f.lit = f.hot.visible = f.halo.visible = true;
+  }
+  /** Let a burning one fall where he stands. */
+  letFall(): void {
+    const f = this.list.find((o) => o.state === 'held' && o.lit);
+    if (!f) return;
+    f.v.set(0, 0, 0);
+    f.axis.set(1, 0, 0);
+    f.spin = 3;
+    f.state = 'flying';
+  }
+  /** Put an unlit one away again. */
+  pocket(): void { const f = this.list.find((o) => o.state === 'held' && !o.lit); if (f) this.drop(f); }
 
   /** Let go of the one in hand so that it comes down at `to`. */
   throw(to: Vector3): void {
-    const f = this.list.find((o) => o.state === 'held');
+    const f = this.list.find((o) => o.state === 'held' && o.lit);
     if (!f) return;
     const dx = to.x - f.x, dz = to.z - f.z, d = Math.max(0.6, Math.hypot(dx, dz)), g = 9.8;
     // Lobbed, and flatter when it is not going far. The angle has to clear whatever rise there is.
@@ -60,10 +81,10 @@ export class Flares {
   }
 
   clear(): void { for (const f of [...this.list]) this.drop(f); }
-  save() { return this.list.map(({ x, y, z, left, state }) => ({ x, y, z, left, state })); }
+  save() { return this.list.map(({ lit, x, y, z, left, state }) => ({ lit, x, y, z, left, state })); }
   load(s: ReturnType<Flares['save']>): void {
     this.clear();
-    for (const f of s) { const made = this.make({ x: num(f.x), y: num(f.y), z: num(f.z), left: num(f.left), state: f.state === 'held' ? 'held' : 'flying' }); made.landed = f.state === 'lying'; }
+    for (const f of s) { const made = this.make({ lit: f.lit !== false, x: num(f.x), y: num(f.y), z: num(f.z), left: num(f.left), state: f.state === 'held' ? 'held' : 'flying' }); made.landed = f.state === 'lying'; }
   }
 
   private make(f: Flare): Burning {
@@ -74,7 +95,8 @@ export class Flares {
     model.add(stick, butt, hot);
     this.group.add(model, halo);
     model.position.set(f.x, f.y, f.z);
-    const made: Burning = { ...f, model, halo, v: new Vector3(), axis: new Vector3(1, 0, 0), spin: 0, landed: false, smoke: 0, seed: Math.random() * 50 };
+    hot.visible = halo.visible = f.lit;
+    const made: Burning = { ...f, model, hot, halo, v: new Vector3(), axis: new Vector3(1, 0, 0), spin: 0, landed: false, smoke: 0, seed: Math.random() * 50 };
     this.list.push(made);
     return made;
   }
@@ -89,7 +111,7 @@ export class Flares {
   update(palm: Vector3, heading: number, world: World, puffs: Puffs, dt: number): void {
     const time = shared.uTime.value, c = CONFIG.flare;
     for (const f of [...this.list]) {
-      if ((f.left -= dt) <= 0) { this.drop(f); this.onOut(f); continue; }
+      if (f.lit && (f.left -= dt) <= 0) { this.drop(f); this.onOut(f); continue; }
       const { model } = f;
       if (f.state === 'held') {
         model.rotation.set(0.45, heading, -0.25, 'YXZ');
@@ -97,6 +119,7 @@ export class Flares {
       } else if (f.state === 'flying') this.fly(f, world, dt);
       if (f.left <= 0) { this.drop(f); this.onOut(f); continue; }
       f.x = model.position.x; f.y = model.position.y; f.z = model.position.z;
+      if (!f.lit) continue;
       model.updateMatrixWorld();
       this.tip.set(0, LENGTH / 2 + 0.012, 0).applyMatrix4(model.matrixWorld);
       // Bursts into life, spits, and gutters over its last few seconds.
@@ -106,8 +129,9 @@ export class Flares {
       f.halo.material.opacity = Math.min(1, heat);
       this.spit(f, puffs, dt);
     }
+    const lit = this.all as readonly Burning[];
     for (let i = 0; i < LIGHTS; i++) {
-      const light = this.lights[i], f = this.list[this.list.length - 1 - i];
+      const light = this.lights[i], f = lit[lit.length - 1 - i];
       if (!f) { light.intensity = 0; continue; }
       const held = f.state === 'held';
       // Up off the snow, so that it spreads and does not burn one white patch.

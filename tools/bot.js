@@ -74,6 +74,7 @@ export class Bot {
     }
     // Wolves that only circle are no reason to stand still.
     if (!indoors && near && near.f.tires === undefined && B.wolves.list.includes(near.f) && near.d < 30 && B.bag.count('flare') && !B.flares.held && !B.bag.arms) this.tap('Digit5');
+    if (B.flares.held && !B.flares.held.lit) B.input.clicked = true;
     const circling = near?.f.mood === 'circle' || near?.f.mood === 'retreat' || near?.f.mood === 'flee';
     if (!near || near.d > (near.f.lookout !== undefined ? 45 : 26) || (circling && near.d > 3)) { B.input.aiming = B.input.chopping = false; return false; }
     const seen = this.sightTo(near.f) > 0.1;
