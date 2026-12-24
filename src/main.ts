@@ -477,7 +477,7 @@ function steadyScope(dt: number): void {
 /** The gun that would fire this instant if he pulled the trigger, if any. */
 function gunReady(): FirearmId | null {
   const { gun, gunId } = player;
-  return gun && loadout.ready === gunId && player.raise > 0.96 && gun.chambered && gun.idle ? gunId : null;
+  return !flareOut && gun && loadout.ready === gunId && player.raise > 0.96 && gun.chambered && gun.idle ? gunId : null;
 }
 
 /** What a raised gun points at: whatever is under the dot, or in the follow camera the nearest animal ahead. */
@@ -728,19 +728,26 @@ let spent = false;
 /** What he put away to hold a flare, to be brought out again after. */
 let setAside: GearId | null = null;
 const thrownTo = new Vector3(), along = new Vector3();
-/** Its number strikes a flare, or takes up again the one burning in his other hand. */
-function takeFlare(): void {
-  if (flareOut) return hud.notify('Click to throw it');
-  if (flares.held) { putAside(); return; }
+/** Its number strikes a flare. `both` keeps what is in his right hand, and leaves the click to that. */
+function takeFlare(both: boolean): void {
+  const right = loadout.chosen;
+  if (flares.held) {
+    if (!both) { if (flareOut) hud.notify('Click to throw it'); flareOut = true; return; }
+    if (!right && setAside && !GEAR[setAside].twoHanded) loadout.put(setAside);
+    if (loadout.chosen) { flareOut = false; setAside = null; player.wantGun(); }
+    return;
+  }
   if (bag.arms || sled.towed) return hud.notify(bag.arms ? 'Put it down first' : 'Let go of the sled first');
   if (player.busy || player.tossing || player.grabbed) return;
   if (torch.lit) return hud.notify('Put the torch out first');
+  if (both && right && GEAR[right].twoHanded) return hud.notify(`The ${GEAR[right].name.toLowerCase()} needs both hands`);
   if (!bag.take('flare')) return hud.notify('No flares left');
   flares.strike();
-  putAside();
   sound.play('fizz', 0.8);
-  const left = bag.count('flare');
-  hud.notify(`Click to throw it. ${left || 'None'} left`);
+  const left = `${bag.count('flare') || 'None'} left`;
+  if (both && right) { flareOut = false; setAside = null; player.wantGun(); hud.notify(`${FLARE_KEY}, then click, throws it. ${left}`); return; }
+  putAside();
+  hud.notify(`Click to throw it. ${left}`);
 }
 function putAside(): void { setAside = loadout.chosen; loadout.put(null); flareOut = true; }
 /** What the mouse button does to a weapon, once a flare has had first call on it. */
@@ -815,20 +822,22 @@ function checking(): boolean { return weaponBar.shown || (player.gun?.loading ??
 
 /** Number keys take things off your back and put them away. */
 function handleGear(): void {
+  const both = input.running;
   if (input.wasPressed('KeyR')) weaponBar.show();
-  if (input.wasPressed(`Digit${FLARE_KEY}`) && !player.down) { weaponBar.show(); takeFlare(); }
+  if (input.wasPressed(`Digit${FLARE_KEY}`) && !player.down) { weaponBar.show(); takeFlare(both); }
   for (let i = 0; i < loadout.owned.length; i++) {
     if (!input.wasPressed(`Digit${i + 1}`)) continue;
     const id = loadout.owned[i];
     weaponBar.show();
     if (bag.arms) hud.notify('Put it down first');
     else if (litHand() && GEAR[id].twoHanded) hud.notify(torch.lit ? 'Needs both hands. Put the torch out first' : 'Needs both hands. Throw the flare first');
+    else if (both && loadout.chosen && loadout.chosen !== id && !GEAR[id].twoHanded && !GEAR[loadout.chosen].twoHanded) hud.notify('Those both go in his right hand');
     // Lying down his hands are for crawling, so what he chose last may need bringing out again.
     else {
-      if (loadout.chosen !== id || !player.prone || loadout.inHand === id) loadout.choose(i);
+      if (loadout.chosen !== id || (!both && (!player.prone || loadout.inHand === id))) loadout.choose(i);
       if (loadout.chosen === id) player.wantGun();
       // With a pistol or the axe the flare stays lit in his other hand.
-      flareOut = false;
+      flareOut = flares.held !== null && !loadout.chosen;
       setAside = null;
     }
   }
@@ -1175,7 +1184,7 @@ function update(dt: number): void {
   slots.length = 0;
   loadout.owned.forEach((id, i) => slots.push({ id, key: i + 1 }));
   if (flares.held || bag.count('flare')) slots.push({ id: 'flare', key: FLARE_KEY });
-  weaponBar.update(slots, flareOut ? 'flare' : loadout.chosen, dt);
+  weaponBar.update(slots, flareOut ? 'flare' : loadout.chosen, flares.held ? (flareOut ? loadout.chosen : 'flare') : null, dt);
   wood.update(dt);
   wildfire.update(fires.list, puffs, dt);
   fires.update(player.position, puffs, wildfire.list, dt);

@@ -14,7 +14,7 @@ things out.
 | WASD / arrows | Move, relative to the camera |
 | Shift | Run |
 | 1, 2, 3 | Take out or put away the axe, shotgun or pistol, in the order you found them. What you are not holding hangs on your back or belt |
-| 5 | Strike a flare, then click to throw it where you look. The dead go to a thrown one, and wolves keep off. With one lit, 1 to 4 still bring out the axe or pistol |
+| 5 | Strike a flare, then click to throw it where you look. The dead go to a thrown one, and wolves keep off. Shift and 5 lights it in his left hand and keeps the axe or pistol in his right; 5 then makes the next click throw it |
 | Click, or hold the left button | Swing the axe, or fire the shotgun. A full axe blow needs you standing still; on the move it is quick and weak |
 | Right click, held | Zoom in close, or raise and aim the shotgun |
 | Space | Vault a log, rock or stump in front of you, or hop if there is nothing there |

@@ -38,6 +38,7 @@ export class WeaponBar {
   /** 1 with the centre one in his hands, 0 with it put away. */
   private held = 0;
   private drawn = '';
+  private second = -1;
 
   constructor(parent: HTMLElement) {
     this.root.className = 'weapons';
@@ -47,7 +48,7 @@ export class WeaponBar {
   show(): void { this.left = 3.5; }
   get shown(): boolean { return this.left > 0; }
 
-  update(slots: readonly Slot[], chosen: Slot['id'] | null, dt: number): void {
+  update(slots: readonly Slot[], chosen: Slot['id'] | null, other: Slot['id'] | null, dt: number): void {
     const n = slots.length, at = slots.findIndex((s) => s.id === chosen), listed = slots.map((s) => s.id).join();
     if (listed !== this.listed) {
       this.root.innerHTML = slots.map(({ id, key }) => {
@@ -60,6 +61,9 @@ export class WeaponBar {
       this.spin = 0;
       this.drawn = '';
     }
+    // What his other hand has is marked too, wherever it is on the dial.
+    const second = slots.findIndex((s) => s.id === other);
+    if (second !== this.second) { this.second = second; this.drawn = ''; }
     this.left -= dt;
     this.root.style.opacity = this.left > 0 && n ? '1' : '0';
     if (!n) return;
@@ -92,7 +96,7 @@ export class WeaponBar {
       row.style.opacity = ((1 - 0.17 * Math.min(away, 2)) * edge).toFixed(2);
       row.style.setProperty('--big', big.toFixed(3));
       // Its number only fills in as it arrives, so that it can be read all the way round.
-      const filled = Math.max(0, near * this.held - 0.6) / 0.4;
+      const filled = i === this.second ? 1 : Math.max(0, near * this.held - 0.6) / 0.4;
       row.style.setProperty('--held', filled.toFixed(2));
       row.classList.toggle('held', filled > 0.4);
     });
