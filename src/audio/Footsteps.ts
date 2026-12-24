@@ -1,3 +1,5 @@
+import type { Space, Spot } from './Space';
+
 export type Surface = 'snow' | 'deepSnow' | 'ice' | 'rock' | 'boards';
 
 interface Recipe {
@@ -41,15 +43,15 @@ export class Footsteps {
   private sounds = {} as Record<Surface, AudioBuffer[]>;
   private last = -1;
 
-  constructor(private ctx: BaseAudioContext) {
+  constructor(private ctx: BaseAudioContext, private space: Space) {
     this.output = ctx.createGain();
     for (const surface of Object.keys(RECIPES) as Surface[]) {
       this.sounds[surface] = Array.from({ length: VARIANTS }, () => synthesise(ctx, RECIPES[surface]));
     }
   }
 
-  /** `strength` is about 0.6 walking and 1 running; `side` places left and right feet. */
-  play(surface: Surface, strength: number, side: number): void {
+  /** `strength` is about 0.6 walking and 1 running; `side` places left and right feet. Someone else's come `from` somewhere. */
+  play(surface: Surface, strength: number, side: number, from?: Spot): void {
     let pick = Math.floor(Math.random() * VARIANTS);
     if (pick === this.last) pick = (pick + 1) % VARIANTS;
     this.last = pick;
@@ -58,9 +60,13 @@ export class Footsteps {
     source.playbackRate.value = 0.9 + Math.random() * 0.2;
     const gain = this.ctx.createGain();
     gain.gain.value = strength * (0.85 + Math.random() * 0.3);
-    const pan = this.ctx.createStereoPanner();
-    pan.pan.value = side * 0.12;
-    source.connect(gain).connect(pan).connect(this.output);
+    source.connect(gain);
+    if (from) this.space.from(gain, from).connect(this.output);
+    else {
+      const pan = this.ctx.createStereoPanner();
+      pan.pan.value = side * 0.12;
+      gain.connect(pan).connect(this.output);
+    }
     source.start();
   }
 }

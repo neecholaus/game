@@ -4,6 +4,7 @@ import { Foley, type FoleySound } from './Foley';
 import { Footsteps, type Surface } from './Footsteps';
 import { RainBed } from './RainBed';
 import { soundscapeFor, type Soundscape } from './soundscapes';
+import { Space, type Spot } from './Space';
 import { Wind } from './Wind';
 
 /**
@@ -15,6 +16,7 @@ export class Sound {
   private master!: GainNode;
   private echo!: GainNode;
   private wind!: Wind;
+  private space!: Space;
   private steps!: Footsteps;
   private foley!: Foley;
   private fire!: FireBed;
@@ -25,7 +27,9 @@ export class Sound {
   indoors = 0;
   private outside!: BiquadFilterNode;
   private fireLevel = 0;
-  private firePan = 0;
+  private fireAt: Spot = { x: 0, z: 0 };
+  /** How much is shut out between him and a place, 0 to 1. */
+  muffled: (spot: Spot) => number = () => 0;
   private scape: Soundscape = soundscapeFor('');
   private target: Soundscape = this.scape;
   private muted = false;
@@ -47,15 +51,18 @@ export class Sound {
   /** Returns true when sound is now off. */
   toggleMute(): boolean { return (this.muted = !this.muted); }
 
-  footstep(surface: Surface, strength: number, side: number): void {
-    if (this.ctx?.state === 'running') this.steps.play(surface, strength, side);
+  footstep(surface: Surface, strength: number, side: number, from?: Spot): void {
+    if (this.ctx?.state === 'running') this.steps.play(surface, strength, side, from);
   }
 
-  /** How loud the nearest blaze is from here, and which side it is on. */
-  setFire(level: number, pan: number): void { this.fireLevel = level; this.firePan = pan; }
+  /** Where his ears are and which way the view faces, each frame. */
+  listen(at: { x: number; y: number; z: number }, ahead: { x: number; y: number; z: number }): void { if (this.ctx) this.space.listen(at, ahead); }
 
-  play(name: FoleySound, loudness = 1, pan = 0): void {
-    if (this.ctx?.state === 'running') this.foley.play(name, loudness, pan);
+  /** How loud the nearest blaze is from here, and where it is. */
+  setFire(level: number, from: Spot): void { this.fireLevel = level; this.fireAt = from; }
+
+  play(name: FoleySound, loudness = 1, from?: Spot, follow = false): void {
+    if (this.ctx?.state === 'running') this.foley.play(name, loudness, from, follow);
   }
 
   update(windStrength: number, dt: number): void {
@@ -76,15 +83,17 @@ export class Sound {
     this.echo.gain.setTargetAtTime(next.echo * (1 - this.indoors), now, 0.3);
     this.wind.update(windStrength, next, dt);
     this.rainBed.level = this.rain * rain;
-    this.fire.update(this.fireLevel * fire, this.firePan, dt);
+    this.fire.update(this.fireLevel * fire, this.fireAt, dt);
   }
 
   private build(): void {
     const ctx = (this.ctx = new AudioContext());
     this.wind = new Wind(ctx);
-    this.steps = new Footsteps(ctx);
-    this.foley = new Foley(ctx);
-    this.fire = new FireBed(ctx);
+    this.space = new Space(ctx);
+    this.space.muffled = (spot) => this.muffled(spot);
+    this.steps = new Footsteps(ctx, this.space);
+    this.foley = new Foley(ctx, this.space);
+    this.fire = new FireBed(ctx, this.space);
     this.rainBed = new RainBed(ctx);
     this.master = ctx.createGain();
     this.master.gain.value = 0;

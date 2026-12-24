@@ -105,8 +105,9 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Body heat, wet clothes, wind | `cold` in `src/config.ts`, `src/player/Cold.ts` |
 | Frost and red at the edges of the view | `src/ui/Vignette.ts` |
 | Blood: hits, trails, pools | `src/render/Blood.ts`, `blood` in `src/config.ts` |
-| Lying down: speed, how long C is held, camera, how well it hides you | `player.crawlSpeed`, `player.proneHold`, `camera.prone`, `senses.proneHides` and `coverHides` in `src/config.ts`; pose in `src/player/Animator.ts` |
-| Zombie growls and screams | `groan`, `rasp`, `scream` in `src/audio/Foley.ts`; how often in `zombies.screams` and `screamGap` |
+| Lying down: speed, how long C is held, camera, how well it hides you | `player.crawlSpeed`, `player.proneHold`, `camera.prone`, `senses.proneHides` and `coverHides` in `src/config.ts`; crawl, twist and roll in `src/player/Prone.ts` |
+| Zombie growls and screams | `growl`, `roar`, `shriek` in `src/audio/throat.ts`; how often in `zombies.screams` and `screamGap` |
+| Where sounds are heard from: direction, distance, walls | `src/audio/Space.ts` |
 | How zombies walk, run and flail | `src/creatures/ZombieAnimator.ts`; see a stride with `tools/gait.js` |
 | What an axe does to a body: limbs, wounds, recoil | `gore` in `src/config.ts`; `src/combat/wounds.ts`, `src/people/limbs.ts`, `src/people/Jolt.ts`, `src/render/Limbs.ts` |
 | Rounds in the gun | `src/ui/ShellCount.ts` |

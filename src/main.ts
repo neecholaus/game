@@ -10,7 +10,7 @@ import { Limbs } from './render/Limbs';
 import { Homeward } from './ui/Homeward';
 import { ShellCount } from './ui/ShellCount';
 import { Sled } from './world/Sled';
-import { clamp, damp, DEG } from './core/math';
+import { lerp, clamp, damp, DEG } from './core/math';
 import { surfaceOf } from './audio/Footsteps';
 import { Sound } from './audio/Sound';
 import { CONFIG } from './config';
@@ -525,7 +525,7 @@ player.onImpact = (hit) => {
 wood.onEvent = (kind, where, dir, size) => {
   const near = 1 / (1 + where.distanceTo(player.position) / 14);
   if (kind === 'crash') { birds.startle(where.x, where.z, 30); senses.make('treeFall', where.x, where.z, Math.min(1, 0.35 + size / 12)); }
-  sound.play(kind, near * (kind === 'crash' ? Math.min(1, 0.35 + size / 12) : 1));
+  sound.play(kind, near * (kind === 'crash' ? Math.min(1, 0.35 + size / 12) : 1), { x: where.x, z: where.z });
   if (kind === 'crash') {
     showCrash(where, dir, size, (x, z) => world.heightAt(x, z), puffs);
     rig.kick(near * size * 0.25);
@@ -536,16 +536,17 @@ let aimedAt: Foe | null = null;
 player.foe = (heading, reach) => (aimedAt = foes.inReach(player.position, heading, reach))?.position ?? null;
 player.foeLow = () => (aimedAt?.middle ?? 1) < 0.4;
 
-/** How loud something is from here, and which side it is on: -1 hard left, 1 hard right. */
-function hear(where: { x: number; z: number }, carry: number): { near: number; pan: number } {
-  const dx = where.x - player.position.x, dz = where.z - player.position.z, d = Math.hypot(dx, dz);
-  const e = rig.camera.matrixWorld.elements; // its first column points right
-  return { near: 1 / (1 + (d / carry) ** 1.5), pan: d < 0.5 ? 0 : ((dx * e[0] + dz * e[2]) / d) * 0.75 * Math.min(1, d / 4) };
+/** How loud something is from here, when at `carry` metres it has halved. */
+function hear(where: { x: number; z: number }, carry: number): number { return 1 / (1 + (Math.hypot(where.x - player.position.x, where.z - player.position.z) / carry) ** 1.5); }
+/** `follow` is for anything whose own position is passed, so the sound goes with it. */
+function playAt(name: Parameters<Sound['play']>[0], where: { x: number; y?: number; z: number }, loudness: number, carry: number, follow = false): void {
+  sound.play(name, loudness * hear(where, carry), where, follow);
 }
-function playAt(name: Parameters<Sound['play']>[0], where: { x: number; z: number }, loudness: number, carry: number): void {
-  const { near, pan } = hear(where, carry);
-  sound.play(name, loudness * near, pan);
-}
+/** Shut doors and walls between him and it take the edge off a sound. */
+sound.muffled = (spot) => {
+  const a = world.shelters.at(player.position.x, player.position.z), b = world.shelters.at(spot.x, spot.z);
+  return a === b ? 0 : Math.max(a ? (a.open ? 0.35 : 0.9) : 0, b ? (b.open ? 0.35 : 0.9) : 0);
+};
 fires.onCrackle = (where, heat) => {
   playAt('crackle', where, 0.4 + 0.6 * heat, 6);
   if (Math.random() < 0.35) playAt('pop', where, 0.3 + Math.random() * 0.7, 6);
@@ -558,33 +559,33 @@ torch.onOut = () => { sound.play('hiss', 0.6); hud.notify('Your torch burned out
 /** The steady roar of the nearest blaze, with the torch fluttering close to the ear. */
 function hearFire(): void {
   const blaze = fires.loudest;
-  const { near, pan } = blaze ? hear(blaze, 5 * blaze.power) : { near: 0, pan: 0 };
-  const loud = blaze ? near * blaze.heat * Math.min(1.5, blaze.power) : 0, own = torch.lit ? 0.16 : 0;
-  sound.setFire(loud + own, (pan * loud) / (loud + own || 1));
+  const loud = blaze ? hear(blaze, 5 * blaze.power) * blaze.heat * Math.min(1.5, blaze.power) : 0, own = torch.lit ? 0.16 : 0;
+  sound.setFire(loud + own, blaze && loud > own ? blaze : player.position);
 }
 rolling.onBump = (round, force) => playAt('thud', round, Math.min(1, 0.35 + force), 8);
 rolling.onCrunch = (round, speed) => {
-  const { near } = hear(round, 8);
-  sound.footstep(surfaceOf(world.siteAt(round.x, round.z)), Math.min(0.8, 0.2 + speed * 0.15) * near, 0);
+  sound.footstep(surfaceOf(world.siteAt(round.x, round.z)), Math.min(0.8, 0.2 + speed * 0.15) * hear(round, 8), 0, round);
 };
 birds.onSong = (kind, where) => playAt(kind, where, kind === 'croak' ? 0.8 : 1, kind === 'croak' ? 40 : 16);
 birds.onFlush = (where) => playAt('flutter', where, 0.9, 12);
-wolves.onSound = (kind, where, loudness) => playAt(kind, where, loudness, kind === 'howl' ? 60 : 12);
+wolves.onSound = (kind, where, loudness) => playAt(kind, where, loudness, kind === 'howl' ? 60 : 12, true);
 wolves.onStep = (x, z, heading) => {
   if (Math.hypot(x - player.position.x, z - player.position.z) < 28 && world.siteAt(x, z).snowDepth > 0.07) footprints.add(x, z, heading, 0.15, (px, pz) => world.heightAt(px, pz));
 };
-zombies.onSound = (kind, where, loudness) => playAt(kind, where, loudness, kind === 'scream' ? 38 : kind === 'beat' || kind === 'glass' ? 16 : 13);
+zombies.onSound = (kind, where, loudness) => playAt(kind, where, loudness, kind === 'scream' ? 38 : kind === 'beat' || kind === 'glass' ? 16 : 13, true);
 zombies.onStep = (x, z, heading, dragged) => {
-  if (Math.hypot(x - player.position.x, z - player.position.z) < 32 && world.siteAt(x, z).snowDepth > 0.07) footprints.add(x, z, heading, dragged ? 0.46 : 0.36, (px, pz) => world.heightAt(px, pz));
+  const d = Math.hypot(x - player.position.x, z - player.position.z);
+  if (d < 22) sound.footstep(surfaceOf(world.siteAt(x, z)), (dragged ? 0.5 : 0.75) * hear({ x, z }, 7), 0, { x, z });
+  if (d < 32 && world.siteAt(x, z).snowDepth > 0.07) footprints.add(x, z, heading, dragged ? 0.46 : 0.36, (px, pz) => world.heightAt(px, pz));
 };
 zombies.onBite = (from) => {
   condition.hurt(CONFIG.zombies.bite, 'The dead pulled you down.');
   bleed(self, wound.copy(player.position).setY(player.position.y + 1.3), from, 0.6);
 };
-survivors.onSound = (kind, where, loudness) => playAt(kind, where, loudness, kind === 'shout' ? 30 : 13);
+survivors.onSound = (kind, where, loudness) => playAt(kind, where, loudness, kind === 'shout' ? 30 : 13, true);
 survivors.onStep = (x, z, heading, side) => {
   const d = Math.hypot(x - player.position.x, z - player.position.z), site = world.siteAt(x, z);
-  if (d < 24) sound.footstep(surfaceOf(site), 0.8 * hear({ x, z }, 7).near, 0);
+  if (d < 24) sound.footstep(surfaceOf(site), 0.8 * hear({ x, z }, 7), 0, { x, z });
   if (d < 40 && site.snowDepth > 0.07 && !world.shelters.at(x, z)) footprints.add(x, z, heading, 0.36, (px, pz) => world.heightAt(px, pz));
   void side;
 };
@@ -622,7 +623,7 @@ signal.onCall = () => { senses.make('radio', world.tower.at.x, world.tower.at.z)
 signal.onWave = (count) => { zombies.summon(count, world.tower.at, CONFIG.tower.comeFrom, world.tower.at); };
 signal.onStatic = () => sound.play('static');
 signal.onVoice = () => { sound.play('voice'); keepRun(); };
-signal.onEngine = (t) => playAt('engine', plane.position, 0.25 + 0.9 * t, 90);
+signal.onEngine = (t) => playAt('engine', plane.position, 0.25 + 0.9 * t, 90, true);
 signal.onRescued = () => {
   over = rescued = true;
   save.erase();
@@ -960,12 +961,12 @@ const panel = new TuningPanel({
 
 weather.onChange = (front) => hud.notify(front.notice);
 /** Thunder still on its way: light arrives at once, sound takes three seconds a kilometre. */
-let thunder: { wait: number; distance: number; pan: number }[] = [];
+let thunder: { wait: number; distance: number; way: number }[] = [];
 weather.onStrike = (distance) => {
   // Most strikes fall somewhere in view, where they can be enjoyed.
   const off = (Math.random() - 0.5) * (Math.random() < 0.65 ? 1.2 : 6);
   lightning.strike(player.position, rig.heading + off, distance);
-  thunder.push({ wait: distance / 343, distance, pan: -Math.sin(off) * 0.5 });
+  thunder.push({ wait: distance / 343, distance, way: rig.heading + off });
 };
 
 let spindrift = 0, splash = 0;
@@ -973,7 +974,7 @@ let spindrift = 0, splash = 0;
 function storm(dt: number): void {
   for (const t of thunder) {
     if ((t.wait -= dt) > 0) continue;
-    sound.play(t.distance < 700 ? 'thunderClose' : 'thunder', 1.5 / (0.8 + t.distance / 900), t.pan);
+    sound.play(t.distance < 700 ? 'thunderClose' : 'thunder', 1.5 / (0.8 + t.distance / 900), { x: player.position.x + Math.sin(t.way) * 20, y: player.position.y + 14, z: player.position.z + Math.cos(t.way) * 20 });
   }
   thunder = thunder.filter((t) => t.wait > 0);
 
@@ -1136,6 +1137,7 @@ function update(dt: number): void {
   snowfall.update(rig.focus, drawHeight);
   rain.update(rig.focus, weather.now.rain);
   sound.rain = weather.now.rain;
+  sound.listen(breast.copy(player.position).setY(player.position.y + lerp(1.6, 0.4, player.low)), rig.camera.getWorldDirection(at));
   sound.update(shared.uWind.value, dt);
   breathe(dt);
   map.update(player.position.x, player.position.z, player.heading, charted.marks(world), notes.known);

@@ -1,16 +1,19 @@
+import type { Space, Spot } from './Space';
 import { noiseLoop } from './Wind';
 
 /** The steady part of a fire: a low breathing roar, a warm flutter, and a thin hiss of sap. */
 export class FireBed {
   readonly output: GainNode;
-  private side: StereoPannerNode;
+  private mix: GainNode;
+  private placed: ReturnType<Space['steady']>;
   private layers: { gain: GainNode; share: number; flutter: number }[];
   private until = 0;
 
-  constructor(private ctx: BaseAudioContext) {
+  constructor(private ctx: BaseAudioContext, private space: Space) {
     this.output = ctx.createGain();
-    this.side = ctx.createStereoPanner();
-    this.side.connect(this.output);
+    this.mix = ctx.createGain();
+    this.placed = space.steady(this.mix);
+    this.placed.out.connect(this.output);
     const noise = noiseLoop(ctx, 7);
     this.layers = [
       this.layer(noise, 'lowpass', 150, 0.6, 1.5, 0.45),
@@ -20,13 +23,14 @@ export class FireBed {
   }
 
   /** `level` is how loud it is from here, 0 to about 1.5. */
-  update(level: number, pan: number, dt: number): void {
+  update(level: number, from: Spot, dt: number): void {
+    this.placed.spot = from;
+    this.space.put(this.placed, 0.05);
     this.until -= dt;
     if (this.until > 0) return;
     // Flames gulp air unevenly, a few times a second.
     this.until = 0.07 + Math.random() * 0.13;
     const now = this.ctx.currentTime;
-    this.side.pan.setTargetAtTime(pan, now, 0.1);
     for (const l of this.layers) l.gain.gain.setTargetAtTime(level * l.share * (1 - l.flutter * Math.random()), now, 0.06);
   }
 
@@ -40,7 +44,7 @@ export class FireBed {
     filter.Q.value = q;
     const gain = this.ctx.createGain();
     gain.gain.value = 0;
-    source.connect(filter).connect(gain).connect(this.side);
+    source.connect(filter).connect(gain).connect(this.mix);
     source.start(0, Math.random() * noise.duration);
     return { gain, share, flutter };
   }

@@ -1,7 +1,7 @@
 import { Vector3, type InstancedMesh, Matrix4 } from 'three';
 import type { Foes } from '../combat/Foes';
 import { CONFIG } from '../config';
-import { clamp, damp, lerp, wrapAngle } from '../core/math';
+import { clamp, damp, lerp, smoothstep, wrapAngle } from '../core/math';
 import { PROPS } from '../world/props/catalog';
 import { closestOn, type PropInstance } from '../world/scatter';
 import type { World } from '../world/World';
@@ -191,6 +191,8 @@ export class Player {
     if (this.grabbed) { speed *= 0.2; if (moving) this.struggle += dt; }
     if (this.pushing) speed = Math.min(speed, cfg.walkSpeed * CONFIG.rolling.pushSpeed);
     if (moving && intent.aim !== null) speed *= this.strafeSpeed(intent.x, intent.z);
+    // Rolled over to look behind, he has to come back round before he gets anywhere.
+    if (this.prone && moving && intent.aim !== null) speed *= smoothstep(1.7, 0.9, Math.abs(wrapAngle(intent.aim.heading - this.heading)));
     if (swing.active) speed *= swing.light ? cfg.lightSwingSpeed : cfg.swingMoveSpeed;
     if (moving) speed *= 1 - clamp(this.gradient(intent.x, intent.z), -0.15, 1) * cfg.slopeDrag;
     const pickup = cfg.acceleration * heavy(CONFIG.inventory.carryPickup);
@@ -211,11 +213,14 @@ export class Player {
     // Standing still, the head looks round first and the body follows once it has to.
     const off = intent.aim === null ? 0 : Math.abs(wrapAngle(intent.aim.heading - this.heading));
     if (off > 1.15) this.pivoting = true;
-    if (off < 0.06 || moving) this.pivoting = false;
+    // Lying down he stays put and rolls to look, until he crawls. Getting up, he comes round to face it.
+    const stays = this.prone && intent.aim !== null && !moving;
+    if (this.low > 0 && !this.prone && off > 0.06) this.pivoting = true;
+    if (off < 0.06 || moving || stays) this.pivoting = false;
     const levelled = this.raise > 0.05 && (intent.aim !== null || this.locked);
-    if (moving || striking || this.pivoting || levelled) {
+    if (!stays && (moving || striking || this.pivoting || levelled)) {
       const before = this.heading;
-      const face = striking ? this.swingFacing() : levelled ? Math.atan2(this.mark3.x - this.position.x, this.mark3.z - this.position.z) : intent.aim?.heading ?? Math.atan2(intent.x, intent.z);
+      const face = striking ? this.swingFacing() : levelled ? Math.atan2(this.mark3.x - this.position.x, this.mark3.z - this.position.z) : this.prone && intent.aim ? this.crawlFacing(intent.aim.heading, intent.x, intent.z) : intent.aim?.heading ?? Math.atan2(intent.x, intent.z);
       const turn = wrapAngle(face - before);
       this.heading = wrapAngle(before + turn * (1 - Math.exp(-lerp(cfg.turnSpeed, cfg.crawlTurn, this.low) * heavy(CONFIG.inventory.carryTurn) * dt)));
       turnRate = wrapAngle(this.heading - before) / Math.max(dt, 1e-3);
@@ -261,6 +266,12 @@ export class Player {
     const { backSpeed, sideSpeed } = CONFIG.player;
     const forward = Math.cos(wrapAngle(Math.atan2(x, z) - this.heading));
     return lerp(sideSpeed, forward > 0 ? 1 : backSpeed, Math.abs(forward));
+  }
+
+  /** Crawling to one side he points himself partly that way and looks over his shoulder. Backwards, he backs up. */
+  private crawlFacing(look: number, x: number, z: number): number {
+    const off = wrapAngle(Math.atan2(x, z) - look), back = Math.abs(off) > 1.9;
+    return look + clamp(back ? wrapAngle(off + Math.PI) : off, -0.8, 0.8);
   }
 
   private swingFacing(): number {
