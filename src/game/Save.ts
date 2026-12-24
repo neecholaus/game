@@ -12,8 +12,12 @@ export class Save {
 
   constructor(slot = '') { this.key = `blackfrost.run${slot && `.${slot}`}`; }
 
+  private later = new Set<string>();
+
   /** Parts load in the order they are added. */
   add<T>(name: string, part: Part<T>): this { this.parts.set(name, part); return this; }
+  /** For something added since saves were first kept: older ones still load, and hand it null. */
+  addLater<T>(name: string, part: { save(): T; load(data: T | null): void }): this { this.later.add(name); this.parts.set(name, part); return this; }
 
   write(seed: string): boolean {
     try {
@@ -28,14 +32,14 @@ export class Save {
     try {
       const file = JSON.parse(localStorage.getItem(this.key) ?? 'null') as SaveFile | null;
       if (!file) return null;
-      if (file.version === VERSION && typeof file.seed === 'string' && file.parts && [...this.parts.keys()].every((k) => k in file.parts)) return file;
+      if (file.version === VERSION && typeof file.seed === 'string' && file.parts && [...this.parts.keys()].every((k) => k in file.parts || this.later.has(k))) return file;
     } catch { /* damaged */ }
     this.erase();
     return null;
   }
 
   /** Hand every part its memory back. Throws if one cannot make sense of it. */
-  restore(file: SaveFile): void { for (const [name, part] of this.parts) part.load(file.parts[name]); }
+  restore(file: SaveFile): void { for (const [name, part] of this.parts) part.load(file.parts[name] ?? null); }
 
   erase(): void { try { localStorage.removeItem(this.key); } catch { /* nothing to lose */ } }
 }

@@ -144,6 +144,19 @@ export const CONFIG = {
     light: 20,
     range: 24, // metres
   },
+  flare: {
+    atStart: 12,
+    burnSeconds: 75,
+    light: 60,
+    range: 48, // metres
+    fade: 1.35, // lower carries the light further out
+    throws: 26, // metres, at most
+    // One burning on the ground draws the dead from this far, if they can see it.
+    drawsByDay: 24, drawsByNight: 65,
+    minds: 5, // metres; any nearer to you than this and they take no notice of it
+    dulls: 0.3, // share of their sight of you that is left while they stare at one
+    wolfFear: 5.5, // metres wolves keep from one
+  },
   wildfire: {
     reach: 1.8, // metres past the edge of the boughs that a roaring campfire can still light them
     catching: 0.04, // chance each second when the fire is right against a tree
@@ -359,7 +372,7 @@ export const CONFIG = {
   },
   /** What hunters can hear, see and follow. Distances are metres on a calm day. */
   senses: {
-    noise: { crawl: 1.1, sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, pistol: 130, rifle: 320, cry: 26, beat: 24, radio: 150 },
+    noise: { crawl: 1.1, sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, pistol: 130, rifle: 320, cry: 26, beat: 24, radio: 150, flare: 24 },
     stormCovers: 0.7, // share of a noise lost in the worst storm
     wallsMuffle: 0.45, // share that gets out of a shut building
     seeByDay: 48,

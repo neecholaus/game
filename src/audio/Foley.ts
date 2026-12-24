@@ -2,7 +2,7 @@ import type { Space, Spot } from './Space';
 import { growl, roar, shriek } from './throat';
 
 export type FoleySound = 'whoosh' | 'chopWood' | 'chopStone' | 'chopSnow' | 'cloth' | 'creak' | 'crash' | 'thud' | 'clunk' | 'door'
-  | 'thunder' | 'thunderClose' | 'crackle' | 'pop' | 'flare' | 'hiss' | 'howl' | 'growl' | 'snarl' | 'yelp' | 'bite'
+  | 'thunder' | 'thunderClose' | 'crackle' | 'pop' | 'flare' | 'fizz' | 'hiss' | 'howl' | 'growl' | 'snarl' | 'yelp' | 'bite'
   | 'groan' | 'rasp' | 'scream' | 'beat' | 'glass' | 'ice' | 'splat' | 'chirp' | 'croak' | 'flutter' | 'shot' | 'rifleShot' | 'bolt' | 'knock' | 'chug' | 'static' | 'voice' | 'engine' | 'mutter' | 'shout' | 'hurt' | 'pump' | 'pistolShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled';
 
 type Synth = (t: number, noise: () => number) => number;
@@ -105,6 +105,11 @@ export const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: 
   flare: {
     seconds: 1.3, level: 0.6,
     make: () => { const low = smoother(), sub = smoother(); return (t, n) => { const e = Math.min(1, t * 7) * Math.exp(-t * 3.2); const w = n(); return (low(w, 0.03 + 0.12 * e) * 1.6 + sub(w, 0.008) * 3) * e * (1 + 0.35 * Math.sin(t * 70 + 9 * Math.sin(t * 13))); }; },
+  },
+  // A striker dragged across, then the flare catching with a rush.
+  fizz: {
+    seconds: 1.1, level: 0.5,
+    make: () => { const low = smoother(), rough = smoother(); return (t, n) => { const w = n(), scrape = t < 0.13 ? rough(w, 0.5) * (0.5 + 0.5 * Math.sin(t * 900)) * 0.9 : 0, e = Math.max(0, Math.min(1, (t - 0.12) * 14)) * Math.exp(-(t - 0.12) * 2.6); return scrape + ((w - low(w, 0.25)) * 0.75 + low(w, 0.1) * 1.2) * e * (0.75 + 0.25 * Math.random()) * Math.min(1, (1.1 - t) * 6); }; },
   },
   hiss: {
     seconds: 1.4, level: 0.35,

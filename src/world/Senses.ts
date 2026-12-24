@@ -19,6 +19,8 @@ export class Senses {
   /** Set each frame: 0 to 1 each. `lit` is how much firelight falls on the player. */
   night = 0; storm = 0; snow = 0; lit = 0;
   readonly tracks: Track[] = [];
+  /** Bright things on the ground that draw whoever sees them away from him. Set each frame. */
+  lures: readonly { x: number; y: number; z: number }[] = [];
   /** For the debug view: called with each noise and each look. */
   watch: { noise(n: Noise): void; look(from: Vector3, to: Vector3, seen: number): void } | null = null;
   private ears = new Set<(n: Noise) => void>();
@@ -64,6 +66,19 @@ export class Senses {
     if (seen > 0) seen *= this.clear(this.eye.copy(from).setY(from.y + eyeHeight), this.p.copy(q.position).setY(q.position.y + (q.prone ? 0.32 : q.sneaking ? 0.85 : 1.35)).clone());
     this.watch?.look(from, q.position, seen);
     return seen;
+  }
+
+  /** The nearest lure that can be seen from here. */
+  lureFrom(from: Vector3, eyeHeight: number): { x: number; z: number } | null {
+    if (!this.lures.length) return null;
+    const c = CONFIG.flare, range = lerp(c.drawsByDay, c.drawsByNight, this.night) * (1 - CONFIG.senses.stormBlinds * this.storm);
+    let best: { x: number; z: number } | null = null, least = range;
+    for (const l of this.lures) {
+      const d = Math.hypot(l.x - from.x, l.z - from.z);
+      // Close by, its hissing and the red light on everything are enough.
+      if (d < least && (d < 9 || this.clear(this.eye.copy(from).setY(from.y + eyeHeight).clone(), this.p.set(l.x, l.y + 0.5, l.z).clone()) > 0.03)) { least = d; best = l; }
+    }
+    return best;
   }
 
   /** What is left of a line of sight after hills, walls, trunks and boughs: 0 blocked, 1 clear. */

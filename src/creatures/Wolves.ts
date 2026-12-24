@@ -68,6 +68,8 @@ export class Wolves {
   onStep: (x: number, z: number, heading: number) => void = () => {};
   /** Others the pack will fight: the dead, if they come close. */
   rivals: FoeGroup | null = null;
+  /** Burning flares, which they keep clear of. */
+  flares: readonly { x: number; z: number }[] = [];
   private rival = { position: new Vector3(), velocity: new Vector3(), heading: 0, down: false };
   private untilVisit = CONFIG.wolves.firstVisit;
   private untilAttack = 0;
@@ -276,6 +278,13 @@ export class Wolves {
         if (w.mood === 'charge') w.turnTo('retreat');
         if (w.mood !== 'leap') { face = Math.atan2(fx, fz); want = Math.max(want, 4.5); }
       }
+    }
+
+    if (w.mood !== 'dead') for (const f of this.flares) {
+      const fx = w.position.x - f.x, fz = w.position.z - f.z;
+      if (Math.hypot(fx, fz) > CONFIG.flare.wolfFear) continue;
+      if (w.mood === 'charge') w.turnTo('retreat');
+      if (w.mood !== 'leap') { face = Math.atan2(fx, fz); want = Math.max(want, 4.5); }
     }
 
     if (w.mood === 'dead') want = 0;

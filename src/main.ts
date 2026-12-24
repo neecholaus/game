@@ -71,6 +71,7 @@ import { Vitals } from './ui/Vitals';
 import { WeaponBar } from './ui/WeaponBar';
 import type { PropInstance } from './world/scatter';
 import { Woodcutting } from './world/Woodcutting';
+import { Flares, type Flare } from './items/Flares';
 import { Torch } from './items/Torch';
 import { Fires, type Fire } from './world/Fires';
 import { Senses } from './world/Senses';
@@ -117,6 +118,9 @@ fires.sparks = puffs;
 const wildfire = new Wildfire(world);
 const headlamp = new Headlamp(player.rig.bones.head);
 const torch = new Torch();
+const flares = new Flares();
+/** Whether his left hand is taken up with something burning. */
+const litHand = () => torch.lit || flares.held !== null;
 const rolling = new Rolling(world);
 const wolves = new Wolves(world, fires);
 const senses = new Senses(world);
@@ -174,7 +178,7 @@ const self: Foe = {
 survivors.player = self;
 survivors.foes = new Foes([{ list: [self] }, zombies, wolves]);
 const map = new MapView(hudRoot, world.gen);
-scene.add(world.group, player.rig.object, snowfall.points, rain.lines, lightning.bolt, footprints.mesh, furrow.mesh, puffs.points, pickups.group, wood.group, fires.group, wildfire.group, torch.group, rolling.group, headlamp.group, wolves.group, zombies.group, survivors.group, birds.group, sensesView.group, sled.group, gunfire.group, blood.mesh, limbs.group, plane);
+scene.add(world.group, player.rig.object, snowfall.points, rain.lines, lightning.bolt, footprints.mesh, furrow.mesh, puffs.points, pickups.group, wood.group, fires.group, wildfire.group, torch.group, flares.group, rolling.group, headlamp.group, wolves.group, zombies.group, survivors.group, birds.group, sensesView.group, sled.group, gunfire.group, blood.mesh, limbs.group, plane);
 
 function placePlayer(x: number, z: number): void {
   world.update(x, z, Infinity);
@@ -221,6 +225,8 @@ function startRun(): void {
   wildfire.enter(world);
   rolling.enter(world);
   torch.snuff();
+  flares.clear();
+  setAside = null;
   headlamp.on = false;
   wolves.enter(world);
   zombies.enter(world);
@@ -246,6 +252,7 @@ function startRun(): void {
   for (const n of notes.enter(world, home)) pickups.lay(n.shelter, n.key, n.place, 'note', 1);
   const crate = world.tower.toWorld(TOWER.onCrate.x, TOWER.onCrate.z);
   pickups.leave('tower:shells', { x: crate.x, y: world.tower.at.level + TOWER.onCrate.y, z: crate.z }, 'shells', CONFIG.tower.shells);
+  bag.stow('flare', CONFIG.flare.atStart);
   if (!home) { loadout.gain('axe'); return; }
   // Straight in: on your feet by a low stove, with the camera already at his shoulder.
   rig.beginIndoors(1);
@@ -290,7 +297,8 @@ const save = new Save(slot)
       if (bag.arms) player.carry(world.mover(ITEMS[bag.arms.id].prop, bag.arms.variant).mesh, bag.arms.scale, ITEMS[bag.arms.id].weight);
     },
   })
-  .add('sled', sled).add('torch', torch).add('headlamp', headlamp).add('wolves', wolves).add('zombies', zombies).add('survivors', survivors).add('condition', condition).add('cold', cold).add('chest', chest).add('food', food).add('opening', opening).add('charted', charted).add('signal', signal).add('notes', notes).add('camera', rig);
+  .add('sled', sled).add('torch', torch).add('headlamp', headlamp).add('wolves', wolves).add('zombies', zombies).add('survivors', survivors).add('condition', condition).add('cold', cold).add('chest', chest).add('food', food).add('opening', opening).add('charted', charted).add('signal', signal).add('notes', notes).add('camera', rig)
+  .addLater('flares', { save: () => flares.save(), load: (s: ReturnType<Flares['save']> | null) => { if (s) flares.load(s); else if (!bag.count('flare')) bag.stow('flare', CONFIG.flare.atStart); } });
 
 /** Pick up a saved run. If any of it is damaged, start afresh. */
 function resume(file: SaveFile): void {
@@ -561,6 +569,8 @@ fires.onCrackle = (where, heat) => {
 fires.onFlare = (fire) => playAt('flare', fire, 0.8, 6);
 fires.onOut = (fire) => playAt('hiss', fire, 1, 6);
 wildfire.onCatch = (tree) => { playAt('flare', tree, 1.4, 14); hud.notify('The tree has caught fire'); };
+flares.onLand = (f) => { playAt('thud', f, 0.35, 8); senses.make('flare', f.x, f.z); };
+flares.onOut = (f) => { if (f.state === 'held') { sound.play('hiss', 0.5); hud.notify('The flare burned out'); handFree(); } else playAt('hiss', f, 0.7, 8); };
 torch.onOut = () => { sound.play('hiss', 0.6); hud.notify('Your torch burned out'); };
 
 /** The steady roar of the nearest blaze, with the torch fluttering close to the ear. */
@@ -568,6 +578,10 @@ function hearFire(): void {
   const blaze = fires.loudest;
   const loud = blaze ? hear(blaze, 5 * blaze.power) * blaze.heat * Math.min(1.5, blaze.power) : 0, own = torch.lit ? 0.16 : 0;
   sound.setFire(loud + own, blaze && loud > own ? blaze : player.position);
+  // The nearest flare hisses.
+  let near: Flare | null = null, most = 0;
+  for (const f of flares.all) { const l = f.state === 'held' ? 0.42 : hear(f, 9); if (l > most) { most = l; near = f; } }
+  sound.setFlare(near ? most : 0, near ?? player.position);
 }
 rolling.onBump = (round, force) => playAt('thud', round, Math.min(1, 0.35 + force), 8);
 rolling.onCrunch = (round, speed) => {
@@ -702,15 +716,50 @@ function fireAction(): { hint: string | null; run: () => void } | null {
   } };
 }
 
+/** The long gun he put away to strike a flare, to be brought out again after. */
+let setAside: GearId | null = null;
+const thrownTo = new Vector3(), along = new Vector3();
+/** B strikes a flare, and throws the one in his hand to wherever he is looking. */
+function handleFlare(): void {
+  if (flares.held) { player.throwLeft(throwFlare); return; }
+  if (bag.arms || sled.towed) return hud.notify(bag.arms ? 'Put it down first' : 'Let go of the sled first');
+  if (player.busy || player.tossing || player.grabbed) return;
+  if (torch.lit) return hud.notify('Put the torch out first');
+  if (!bag.take('flare')) return hud.notify('No flares left');
+  if (loadout.chosen && GEAR[loadout.chosen].twoHanded) { setAside = loadout.chosen; loadout.put(null); }
+  flares.strike();
+  sound.play('fizz', 0.8);
+  const left = bag.count('flare');
+  hud.notify(`B throws it. ${left || 'None'} left`);
+}
+function throwFlare(): void {
+  if (!flares.held) return;
+  const { position } = player, floor = (px: number, pz: number) => world.heightAt(px, pz);
+  rig.sight(position, floor, thrownTo, along);
+  const dx = thrownTo.x - position.x, dz = thrownTo.z - position.z, d = Math.hypot(dx, dz), go = rig.mode === 'look' ? clamp(d, 1.5, CONFIG.flare.throws) : 16;
+  // Never behind him, however steeply the camera looks down.
+  const a = d > 1.2 && rig.mode === 'look' ? Math.atan2(dx, dz) : player.heading;
+  thrownTo.set(position.x + Math.sin(a) * go, 0, position.z + Math.cos(a) * go);
+  flares.throw(thrownTo.setY(floor(thrownTo.x, thrownTo.z)));
+  sound.play('whoosh', 0.5);
+  handFree();
+}
+/** Back to the gun he had, unless he has picked something else since. */
+function handFree(): void {
+  if (setAside && !loadout.chosen && loadout.has(setAside)) loadout.put(setAside);
+  setAside = null;
+}
+
 /** T lights one kindling at a fire to carry as a torch, or puts it out again. */
 function handleTorch(): [string, string] | null {
   const fire = fires.nearest(player.position.x, player.position.z, CONFIG.fire.reach);
   const kindling = bag.list.find((i) => i.id === 'kindling')?.count ?? 0;
-  const ready = !torch.lit && !bag.arms && kindling > 0 && fire !== null && fire.heat > 0.08;
+  const ready = !litHand() && !bag.arms && kindling > 0 && fire !== null && fire.heat > 0.08;
   if (!input.wasPressed('KeyT')) return ready ? ['T', 'Light a torch'] : null;
   if (torch.lit) { torch.snuff(); sound.play('hiss', 0.6); }
   else if (ready) { if (loadout.chosen && GEAR[loadout.chosen].twoHanded) loadout.put(null); bag.take('kindling'); torch.ignite(); sound.play('flare', 0.5); }
   else if (bag.arms) hud.notify('Put it down first');
+  else if (flares.held) hud.notify('B throws the flare');
   else hud.notify(kindling > 0 ? 'Light it at a burning fire' : 'A torch needs kindling');
   return null;
 }
@@ -734,7 +783,7 @@ function collect(what: FindId, count: number): string | null {
       if (!bag.stow(ammo, n)) { hud.notify('No room'); return null; }
       return `Took ${n} ${nameOf(ammo, n)} from it`;
     }
-    loadout.gain(id, !(torch.lit && GEAR[id].twoHanded));
+    loadout.gain(id, !(litHand() && GEAR[id].twoHanded));
     return `${GEAR[id].name}: press ${loadout.owned.indexOf(id) + 1} to put away or take out`;
   }
   const id = what as ItemId;
@@ -754,7 +803,7 @@ function handleGear(): void {
     const id = loadout.owned[i];
     weaponBar.show();
     if (bag.arms) hud.notify('Put it down first');
-    else if (torch.lit && GEAR[id].twoHanded) hud.notify('Needs both hands. Put the torch out first');
+    else if (litHand() && GEAR[id].twoHanded) hud.notify(torch.lit ? 'Needs both hands. Put the torch out first' : 'Needs both hands. B throws the flare');
     // Lying down his hands are for crawling, so what he chose last may need bringing out again.
     else {
       if (loadout.chosen !== id || !player.prone || loadout.inHand === id) loadout.choose(i);
@@ -765,7 +814,7 @@ function handleGear(): void {
 
 /** What G would do at the sled, and how near it is. */
 function sledAction(): { hint: string; distance: number; run: () => void } | null {
-  if (sled.towed || torch.lit && !bag.arms) return null;
+  if (sled.towed || litHand() && !bag.arms) return null;
   const { distance, front } = sled.reach(player.position.x, player.position.z);
   if (distance > 0.95) return null;
   if (bag.arms) {
@@ -897,7 +946,7 @@ function handleItems(): void {
   }
   const hints: [string, string][] = indoorJobs;
   if (letGo) hints.push(['X', 'Let go of sled']);
-  const burn = fireAction(), loads = gun !== null && !bag.arms && !torch.lit && !burn?.hint;
+  const burn = fireAction(), loads = gun !== null && !bag.arms && !litHand() && !burn?.hint;
   if (loads && !gun!.loaded && gun!.idle && spare) hints.push(['R', 'Load']);
   if (loads && input.wasPressed('KeyR')) {
     shellCount.show();
@@ -913,7 +962,7 @@ function handleItems(): void {
     prompt.show(...hints);
     return;
   }
-  const problem = loose && (torch.lit && !ITEMS[loose.id].stows ? 'Needs both hands' : gather.obstacle(loose.id));
+  const problem = loose && (litHand() && !ITEMS[loose.id].stows ? 'Needs both hands' : gather.obstacle(loose.id));
   if (loose && !problem) {
     const { name, stows } = ITEMS[loose.id];
     hints.push(['G', `${stows ? 'Take' : 'Carry'} ${name.toLowerCase()}`]);
@@ -1045,7 +1094,7 @@ function feel(dt: number): void {
   senses.night = clock.night;
   senses.storm = stormy();
   senses.snow = Math.min(1, now.snow / 2.5);
-  senses.lit = Math.max(torch.lit ? 1 : 0, signal.running && world.tower.distance(player.position) < 13 ? 0.9 : 0, headlamp.on ? CONFIG.headlamp.showsYou : 0, Math.min(1, fire * 1.6));
+  senses.lit = Math.max(torch.lit ? 1 : 0, flares.shownAt(x, z), signal.running && world.tower.distance(player.position) < 13 ? 0.9 : 0, headlamp.on ? CONFIG.headlamp.showsYou : 0, Math.min(1, fire * 1.6));
   senses.update(dt);
   footprints.update(senses.snow, dt);
   furrow.update(senses.snow, dt);
@@ -1079,6 +1128,7 @@ function update(dt: number): void {
   lookForCover(dt);
   rig.low = player.low * player.low * (3 - 2 * player.low);
   if (input.wasPressed('KeyH') && !player.down) { const why = medicine.use(); if (why) hud.notify(why); }
+  if (input.wasPressed('KeyB') && !player.down) handleFlare();
   if (input.wasPressed('KeyL') && !player.down) { headlamp.toggle(); sound.play('dry', 0.4); }
   if (input.wasPressed('Backquote')) panel.toggle();
   if (input.wasPressed('KeyN')) hud.notify(sound.toggleMute() ? 'Sound off' : 'Sound on');
@@ -1103,8 +1153,11 @@ function update(dt: number): void {
   wood.update(dt);
   wildfire.update(fires.list, puffs, dt);
   fires.update(player.position, puffs, wildfire.list, dt);
-  player.torch = torch.lit;
+  player.torch = litHand();
   torch.update(player.leftPalm(palm), player.heading, puffs, dt);
+  flares.update(palm, player.heading, world, puffs, dt);
+  senses.lures = flares.lying;
+  wolves.flares = flares.all;
   headlamp.update(player.rig.bones.head.getWorldPosition(breast).setY(breast.y + 0.17), rig.sight(player.position, (px, pz) => world.heightAt(px, pz), at, drift), dt);
   hearFire();
   wolves.update(player, dt);
@@ -1200,4 +1253,4 @@ setTimeout(prepareWolves, 1500);
 setTimeout(() => preparePeople(DEAD, () => preparePeople(SURVIVORS)), 2200);
 
 // Handy in the browser console: blackfrost.goTo(x, z)
-if (import.meta.env.DEV) Object.assign(window, { blackfrost: { CONFIG, GEAR, goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, guns, get gun() { return player.gun; }, torch, wolves, zombies, survivors, foes, birds, senses, sensesView, headlamp, rest, charted, food, chest, opening, homestead, signal, notes, reading, condition, cold, medicine, bag, gather, clock, weather, lightning, rain, applyMood, loadSeed, MOODS, update, save, keepRun, beginAgain, ending, vignette, hud, render: () => renderer.render(), sizeTo: (w: number, h: number, ratio: number) => { drawHeight = renderer.resize(w, h, ratio); rig.camera.aspect = w / h; rig.camera.updateProjectionMatrix(); }, gl: renderer.gl, get world() { return world; }, get home() { return homeCabin(); } } });
+if (import.meta.env.DEV) Object.assign(window, { blackfrost: { CONFIG, GEAR, goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, guns, get gun() { return player.gun; }, torch, wolves, zombies, survivors, foes, birds, senses, sensesView, flares, headlamp, rest, charted, food, chest, opening, homestead, signal, notes, reading, condition, cold, medicine, bag, gather, clock, weather, lightning, rain, applyMood, loadSeed, MOODS, update, save, keepRun, beginAgain, ending, vignette, hud, render: () => renderer.render(), sizeTo: (w: number, h: number, ratio: number) => { drawHeight = renderer.resize(w, h, ratio); rig.camera.aspect = w / h; rig.camera.updateProjectionMatrix(); }, gl: renderer.gl, get world() { return world; }, get home() { return homeCabin(); } } });

@@ -20,6 +20,9 @@ export class Sound {
   private steps!: Footsteps;
   private foley!: Foley;
   private fire!: FireBed;
+  private flare!: FireBed;
+  private flareLevel = 0;
+  private flareAt: Spot = { x: 0, z: 0 };
   private rainBed!: RainBed;
   /** How hard it is raining, 0 to 1. */
   rain = 0;
@@ -61,6 +64,9 @@ export class Sound {
   /** How loud the nearest blaze is from here, and where it is. */
   setFire(level: number, from: Spot): void { this.fireLevel = level; this.fireAt = from; }
 
+  /** The same for the nearest burning flare. */
+  setFlare(level: number, from: Spot): void { this.flareLevel = level; this.flareAt = from; }
+
   play(name: FoleySound, loudness = 1, from?: Spot, follow = false): void {
     if (this.ctx?.state === 'running') this.foley.play(name, loudness, from, follow);
   }
@@ -84,6 +90,7 @@ export class Sound {
     this.wind.update(windStrength, next, dt);
     this.rainBed.level = this.rain * rain;
     this.fire.update(this.fireLevel * fire, this.fireAt, dt);
+    this.flare.update(this.flareLevel * fire, this.flareAt, dt);
   }
 
   private build(): void {
@@ -94,6 +101,7 @@ export class Sound {
     this.steps = new Footsteps(ctx, this.space);
     this.foley = new Foley(ctx, this.space);
     this.fire = new FireBed(ctx, this.space);
+    this.flare = new FireBed(ctx, this.space, true);
     this.rainBed = new RainBed(ctx);
     this.master = ctx.createGain();
     this.master.gain.value = 0;
@@ -107,6 +115,7 @@ export class Sound {
     this.outside.connect(this.master);
     this.wind.output.connect(this.outside);
     this.fire.output.connect(this.master);
+    this.flare.output.connect(this.master);
     this.rainBed.output.connect(this.outside);
     this.steps.output.connect(this.master);
     this.foley.output.connect(this.master);

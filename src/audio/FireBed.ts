@@ -9,13 +9,18 @@ export class FireBed {
   private layers: { gain: GainNode; share: number; flutter: number }[];
   private until = 0;
 
-  constructor(private ctx: BaseAudioContext, private space: Space) {
+  /** `flare` leaves out the roar and burns with a hard, spitting hiss. */
+  constructor(private ctx: BaseAudioContext, private space: Space, flare = false) {
     this.output = ctx.createGain();
     this.mix = ctx.createGain();
     this.placed = space.steady(this.mix);
     this.placed.out.connect(this.output);
     const noise = noiseLoop(ctx, 7);
-    this.layers = [
+    this.layers = flare ? [
+      this.layer(noise, 'bandpass', 900, 0.6, 0.22, 0.5),
+      this.layer(noise, 'bandpass', 3100, 0.8, 0.4, 0.35),
+      this.layer(noise, 'highpass', 6200, 0.5, 0.3, 0.6),
+    ] : [
       this.layer(noise, 'lowpass', 150, 0.6, 1.5, 0.45),
       this.layer(noise, 'bandpass', 430, 0.7, 0.55, 0.7),
       this.layer(noise, 'highpass', 4200, 0.5, 0.1, 0.5),

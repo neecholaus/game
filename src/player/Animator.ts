@@ -37,6 +37,8 @@ export interface MotionState {
   shiver: number; frail: number; sneaking: boolean;
   /** Lying flat, 0 to 1, and whether his hands are taken up with a gun there. Leave out for anyone who never does. */
   prone?: number; armed?: boolean;
+  /** How far through a throw with the left hand, 0 to 1. */
+  toss?: number | null;
   /** In the air: progress from 0 to 1, height right now, and whether it is over an obstacle. */
   leap: { t: number; lift: number; over: boolean } | null;
   heightAt(x: number, z: number): number;
@@ -340,6 +342,13 @@ export class Animator {
     bones.head.rotation.x += raise * 0.13 * tuck + kick * 0.05;
     bones.head.rotation.z += raise * 0.17 * tuck;
 
+    // Winding up opens the left shoulder; the throw brings it through.
+    const toss = s.toss ?? null, throwing = toss === null ? 0 : smoothstep(0, 0.16, toss) * (1 - smoothstep(0.72, 1, toss)), came = toss === null ? 0 : smoothstep(0.28, 0.52, toss);
+    bones.spine.rotation.y += throwing * lerp(0.22, -0.2, came);
+    bones.chest.rotation.y += throwing * lerp(0.34, -0.3, came);
+    bones.chest.rotation.x += throwing * lerp(-0.1, 0.16, came);
+    bones.head.rotation.y -= throwing * lerp(0.5, -0.45, came);
+
     const lying: ProneState | null = flat > 0 ? { flat, speed, phase: this.phase, breath, look: s.look?.turn ?? 0, pitch: s.look?.pitch ?? 0, armed: s.armed ?? false, bladed: tuck, torch: this.torch, heightAt: s.heightAt } : null;
     if (lying) this.lying.body(lying, dt);
     this.jolt.update(dt);
@@ -374,11 +383,16 @@ export class Animator {
     if (hold > 0.02) this.reach('L', new Vector3(0.12, -0.36, 0.17), hold * 0.95, new Vector3(0.9, -0.35, -0.2));
     this.holdLoad();
     if (lying) this.lying.arms(lying, (side, target, amount, elbow) => this.reach(side, target, amount, elbow));
+    if (throwing > 0) {
+      // Back beside his ear, up over the shoulder and out in front.
+      const k = came, s_ = 1 - k, at = new Vector3(0.36, 0.36, -0.2).multiplyScalar(s_ * s_).addScaledVector(new Vector3(0.3, 0.78, 0.14), 2 * s_ * k).addScaledVector(new Vector3(0.12, 0.2, 0.52), k * k);
+      this.reach('L', at, throwing, new Vector3(0.9, lerp(-0.1, -0.5, came), lerp(-0.2, 0.1, came)));
+    }
     this.chestTurn.copy(object.quaternion).multiply(bones.hips.quaternion).multiply(bones.spine.quaternion).multiply(bones.chest.quaternion).invert();
     if (lying) object.updateWorldMatrix(true, true);
     const eye = this.eyeAt.set(0, 0.11, 0.09).applyQuaternion(bones.head.quaternion).add(bones.head.position);
     this.gear.update({
-      arms: this.arms, move, run, bob, time: this.time, dt, leftBusy: Math.max(this.torch, towHand),
+      arms: this.arms, move, run, bob, time: this.time, dt, leftBusy: Math.max(this.torch, towHand, throwing),
       aim: this.aimAt.copy(s.aim).applyQuaternion(this.chestTurn), up: this.aimUp.set(0, 1, 0).applyQuaternion(this.chestTurn),
       flat, eye, above: (place) => { const p = bones.chest.localToWorld(this.placeAt.copy(place)); return p.y - s.heightAt(p.x, p.z); },
     }, this.rig.backpack.visible);

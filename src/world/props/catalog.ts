@@ -2,13 +2,13 @@ import type { BufferGeometry } from 'three';
 import type { Rng } from '../../core/random';
 import { buildBirch, buildLog, buildSnag, buildSpruce } from './trees';
 import { buildCampfire, buildCharcoal, buildCharred, buildKindling, buildRound, buildShells, buildStump, buildTimber } from './wood';
-import { buildBandage, buildBattery, buildBullets, buildCartridges, buildFuse, buildHandset, buildKit, buildTin } from './goods';
+import { buildBandage, buildBattery, buildBullets, buildCartridges, buildFlare, buildFuse, buildHandset, buildKit, buildTin } from './goods';
 import { buildGrass, buildRock, buildTwigs } from './ground';
 
 export type PropKind =
   | 'spruceTall' | 'spruce' | 'spruceYoung' | 'birch' | 'snag' | 'log' | 'driftwood'
   | 'boulder' | 'stone' | 'twigs' | 'grass'
-  | 'timber' | 'pole' | 'poleBirch' | 'stump' | 'stumpBirch' | 'round' | 'kindling' | 'shells' | 'bullets' | 'cartridges' | 'kit' | 'bandage' | 'tin' | 'battery' | 'fuse' | 'handset'
+  | 'timber' | 'pole' | 'poleBirch' | 'stump' | 'stumpBirch' | 'round' | 'kindling' | 'shells' | 'bullets' | 'cartridges' | 'kit' | 'bandage' | 'tin' | 'flare' | 'battery' | 'fuse' | 'handset'
   | 'charred' | 'charcoal' | 'campfireLow' | 'campfire' | 'campfireFull' | 'campfire1' | 'campfire2' | 'campfire3' | 'campfire4' | 'campfire5' | 'campfire6' | 'campfire7' | 'campfire8' | 'ashes';
 
 export interface PropDef {
@@ -80,6 +80,7 @@ export const PROPS: Record<PropKind, PropDef> = {
   bullets: { ...MADE, variants: 1, radius: 0, build: buildBullets },
   cartridges: { ...MADE, variants: 1, radius: 0, build: buildCartridges },
   tin: { ...MADE, variants: 2, radius: 0, build: buildTin },
+  flare: { ...MADE, variants: 1, radius: 0, build: buildFlare },
   battery: { ...MADE, variants: 1, radius: 0, build: buildBattery },
   fuse: { ...MADE, variants: 1, radius: 0, build: buildFuse },
   handset: { ...MADE, variants: 1, radius: 0, build: buildHandset },

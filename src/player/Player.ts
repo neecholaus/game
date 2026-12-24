@@ -121,6 +121,15 @@ export class Player {
 
   /** A torch takes one hand, which leaves only quick, weak swings. */
   torch = false;
+  /** A throw with the left hand: how far through it he is, and what to do as it leaves him. */
+  private toss: { t: number; release: (() => void) | null } | null = null;
+  get tossing(): boolean { return this.toss !== null; }
+  /** Throw something with the left hand. False if he cannot. */
+  throwLeft(release: () => void): boolean {
+    if (this.toss || this.down || this.task || this.load || this.leap || this.grabbed) return false;
+    this.toss = { t: 0, release };
+    return true;
+  }
   /** Off the ground: over an obstacle, or just a hop. */
   private leap: { t: number; seconds: number; lift: number; crest: number; over: { from: Vector3; to: Vector3 } | null } | null = null;
   onLand: (hard: number) => void = () => {};
@@ -214,7 +223,7 @@ export class Player {
     const striking = !this.weak && (swing.windingUp || (swing.active && this.target));
     // Standing still, the head looks round first and the body follows once it has to.
     const off = intent.aim === null ? 0 : Math.abs(wrapAngle(intent.aim.heading - this.heading));
-    if (off > 1.15) this.pivoting = true;
+    if (off > (this.toss ? 0.06 : 1.15)) this.pivoting = true;
     // Lying down he stays put and rolls to look, until he crawls. Getting up, he comes round to face it.
     const stays = this.prone && intent.aim !== null && !moving;
     if (this.low > 0 && !this.prone && off > 0.06) this.pivoting = true;
@@ -232,7 +241,12 @@ export class Player {
     this.loadout.update(this.load !== null || this.task !== null || this.down || (this.low > 0.1 && !this.gunWanted) || (this.pushing && !swing.active) || (this.leap?.over ?? null) !== null, dt);
     for (const id of FIREARM_IDS) this.guns[id].update(dt);
     this.aimDir.copy(this.mark3).sub(this.position).setY(this.mark3.y - this.position.y - this.shoulderHeight).normalize();
+    if (this.toss) {
+      this.toss.t += dt / 0.72;
+      if (this.down || this.toss.t >= 1) { this.toss.release?.(); this.toss = null; }
+    }
     this.animator.update({
+      toss: this.toss?.t ?? null,
       shiver: this.shiver, frail: this.frail, sneaking: this.sneaking, prone: this.low, armed: this.gunWanted || this.raise > 0,
       aim: this.aimDir, raise: this.raise, towing: this.towing,
       position: this.position, velocity: this.velocity, heading: this.heading, turnRate, snowDepth: this.snowDepth,
@@ -241,6 +255,8 @@ export class Player {
       leap: this.leap && { t: this.leap.t, lift: this.leap.lift * Math.sin(Math.PI * this.arc(this.leap)), over: this.leap.over !== null },
       heightAt: (x, z) => this.world.heightAt(x, z),
     }, dt);
+    // As the arm comes over.
+    if (this.toss?.release && this.toss.t > 0.47) { this.toss.release(); this.toss.release = null; }
     if (event === 'whoosh') this.onWhoosh();
     if (event === 'land') this.land(intent.aim?.heading ?? this.heading);
   }

@@ -104,3 +104,11 @@ export function buildHandset(): BufferGeometry {
   for (let i = 0; i < 26; i++) m.tube(at(i / 26), at((i + 1) / 26), 0.005, 0.005, 5, cord);
   return m.build();
 }
+
+/** A road flare that has not been struck, lying on its side. */
+export function buildFlare(): BufferGeometry {
+  const m = new MeshBuilder(), y = 0.014;
+  m.tube(new Vector3(-0.12, y, 0), new Vector3(0.1, y, 0), 0.0125, 0.0125, 9, new Color(0xa3281c));
+  m.tube(new Vector3(0.095, y, 0), new Vector3(0.135, y, 0), 0.0138, 0.0138, 9, new Color(0x2a2523));
+  return m.build();
+}

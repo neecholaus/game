@@ -16,7 +16,7 @@ import { Walker, type Spot } from './Walker';
 import { ZombieAnimator } from './ZombieAnimator';
 
 export type ZombieSound = 'groan' | 'rasp' | 'scream' | 'bite' | 'beat' | 'glass' | 'ice' | 'splat';
-type Mood = 'idle' | 'check' | 'chase' | 'search' | 'grab' | 'beat' | 'climb' | 'reel' | 'dead';
+type Mood = 'idle' | 'check' | 'lured' | 'chase' | 'search' | 'grab' | 'beat' | 'climb' | 'reel' | 'dead';
 
 /** What they need from whoever they are after. */
 export interface Victim extends Quarry { down: boolean; heading: number; grabbed: boolean; struggle: number }
@@ -35,6 +35,8 @@ class Zombie extends Walker implements Foe {
   /** Builds as it makes someone out. */
   notice = 0;
   goal: Spot | null = null;
+  /** Seconds it will not be taken in by a flare, having found something better. */
+  wise = 0;
   lying = 0;
   bites = 0;
   think = Math.random() * 0.3;
@@ -229,6 +231,7 @@ export class Zombies implements FoeGroup {
       if (z.stiff > 0.5) { if (plain < 0.55) continue; if (z.roused <= 0) this.onSound('ice', z.position, 0.9); z.roused = 30 + plain * 30; continue; }
       z.roused = Math.max(z.roused, plain * 25);
       if (z.mood === 'chase' || z.mood === 'beat' || z.mood === 'reel') continue;
+      if (z.mood === 'lured') { if (n.kind === 'flare' || plain < 0.35) continue; z.wise = 10; }
       // They go to where they think it was, better the closer it was.
       const off = d * 0.16 * Math.random(), a = Math.random() * 6.28;
       z.goal = { x: n.x + Math.sin(a) * off, z: n.z + Math.cos(a) * off };
@@ -261,6 +264,7 @@ export class Zombies implements FoeGroup {
     if (piece) this.onSever(z, piece, way, blow.power);
     if (part?.startsWith('shin')) z.crawls = true;
     z.roused = 45;
+    z.wise = 15;
     z.thaw = Math.max(z.thaw, 0.4);
     if (blow.power > 0.15 && z.mood !== 'climb') z.knock(way.x, way.z, 0.15 + 0.45 * Math.min(1.4, blow.power));
     this.onSound('splat', z.position, Math.min(1, 0.4 + blow.power * 0.5));
@@ -314,6 +318,11 @@ export class Zombies implements FoeGroup {
       } else if (z.mood === 'check') {
         goal = z.goal; pace = c.chase * 0.85;
         if (!z.goal || Math.hypot(z.goal.x - at.x, z.goal.z - at.z) < 1.2 || z.time > 60) { z.goal = null; z.turnTo('search'); }
+        this.blocked(z, goal);
+      } else if (z.mood === 'lured') {
+        // They gather round it and stand staring until it dies.
+        const off = z.goal ? Math.hypot(z.goal.x - at.x, z.goal.z - at.z) : 0;
+        if (z.goal && off > 1.1 + z.hardy * 2) { goal = z.goal; pace = z.fast ? c.run * 0.75 : c.chase * 0.95; } else if (z.goal) face = Math.atan2(z.goal.x - at.x, z.goal.z - at.z);
         this.blocked(z, goal);
       } else if (z.mood === 'search') {
         // Casting about, or following tracks in the snow if it finds them.
@@ -399,14 +408,32 @@ export class Zombies implements FoeGroup {
   private look(z: Zombie, victim: Victim, dt: number): void {
     if (z.stiff > 0.6 || z.mood === 'grab' || z.mood === 'climb') return;
     const c = CONFIG.zombies;
-    const seen = victim.down ? 0 : this.senses.sees(z.position, 1.5, z.mood === 'chase' ? null : z.heading, victim);
+    const near = Math.hypot(victim.position.x - z.position.x, victim.position.z - z.position.z);
+    this.lure(z, near < CONFIG.flare.minds && !victim.down, dt);
+    const seen = victim.down ? 0 : (z.mood === 'lured' && near > CONFIG.flare.minds ? CONFIG.flare.dulls : 1) * this.senses.sees(z.position, 1.5, z.mood === 'chase' ? null : z.heading, victim);
     z.notice = clamp(z.notice + (seen > 0.05 ? seen * dt * (victim.prone ? 0.35 : victim.sneaking ? 0.6 : 1.7) : -dt * 0.12), 0, 1);
     if (z.mood === 'chase' || z.mood === 'beat') { if (seen > 0.05) { z.goal = { x: victim.position.x, z: victim.position.z }; z.notice = 1; } return; }
     if (z.notice >= 0.55 && seen > 0.05) {
       z.goal = { x: victim.position.x, z: victim.position.z };
+      if (z.mood === 'lured') z.wise = 8;
       if (z.mood !== 'reel') { z.turnTo('chase'); this.cry(z, z.fast ? 1 : c.screams); this.senses.make('cry', z.position.x, z.position.z, 0.7); }
     } else if (z.notice > 0.2 && z.mood === 'idle' && seen > 0.05) { z.goal = { x: victim.position.x, z: victim.position.z }; z.turnTo('check'); }
     else if (z.mood === 'idle' && this.other(z, 9)) z.turnTo('chase');
+  }
+
+  /** A flare on the ground takes their mind off anything that is not right in front of them. */
+  private lure(z: Zombie, close: boolean, dt: number): void {
+    z.wise = Math.max(0, z.wise - dt);
+    const to = z.wise > 0 || close || z.mood === 'reel' ? null : this.senses.lureFrom(z.position, 1.5);
+    if (z.mood === 'lured') {
+      if (to) z.goal = { x: to.x, z: to.z }; else { z.goal = null; z.notice = Math.min(z.notice, 0.3); z.turnTo('search'); }
+    } else if (to && Math.random() < (z.mood === 'chase' || z.mood === 'beat' ? 0.3 : 0.6)) {
+      // Not all at once: heads turn one after another.
+      if (Math.random() < 0.5) this.onSound('groan', z.position, 0.9);
+      z.goal = { x: to.x, z: to.z };
+      z.notice = 0;
+      z.turnTo('lured');
+    }
   }
 
   /** Is there a wall or shut door between them? */
