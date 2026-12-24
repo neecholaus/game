@@ -159,7 +159,7 @@ const self: Foe = {
   holds: (p) => { const y = p.y - player.position.y, tall = player.sneaking ? 1.35 : 1.8; return y > 0 && y < tall && Math.hypot(p.x - player.position.x, p.z - player.position.z) < (y > tall - 0.3 ? 0.17 : 0.26); },
   hit: (blow) => {
     condition.hurt(Math.min(0.62, blow.power * CONFIG.survivors.harm * (blow.at.y - player.position.y > 1.5 ? 1.5 : 1)), blow.by === 'shot' ? 'You were shot by someone who lived here.' : 'You were cut down by someone who lived here.');
-    bleed(wound.copy(player.position).setY(player.position.y + 1.2), blow.from, 0.7);
+    bleed(self, wound.copy(player.position).setY(player.position.y + 1.2), blow.from, 0.7);
   },
 };
 survivors.player = self;
@@ -380,7 +380,7 @@ gunfire.onHits = (hits, by, id, share, from) => {
   for (const h of hits) if (h.what === 'body') { const s = shot.get(h.foe); if (s) { s.pellets++; if (h.at.y > s.at.y) s.at = h.at; } else shot.set(h.foe, { pellets: 1, at: h.at }); }
   for (const [foe, { pellets, at: where }] of shot) {
     const power = pellets * share * by.guns[id].numbers.power;
-    bleed(where, from, Math.min(1.4, 0.5 + power * 0.6));
+    bleed(foe, where, from, Math.min(1.4, 0.5 + power * 0.6));
     foe.hit({ power, from, at: where, by: 'shot' });
   }
   const wall = hits.find((h) => h.what === 'prop' || h.what === 'building');
@@ -389,17 +389,15 @@ gunfire.onHits = (hits, by, id, share, from) => {
 sled.onGlide = (where, speed) => playAt('sled', where, clamp(speed * 0.4, 0.15, 0.9), 7);
 
 /** Blood thrown away from whatever struck the blow. */
-function bleed(where: Vector3, from: { x: number; z: number }, amount: number): void {
+function bleed(who: Foe, where: Vector3, from: { x: number; z: number }, amount: number): void {
   const dx = where.x - from.x, dz = where.z - from.z, d = Math.hypot(dx, dz) || 1;
-  blood.spill(where, { x: dx / d, z: dz / d }, amount, world, puffs);
+  const way = { x: dx / d, z: dz / d };
+  blood.spill(where, way, amount, world, puffs);
+  // His own small wounds soon stop, so a long trail means he needs binding up.
+  blood.open(who, who === self ? 0.15 : amount);
 }
 
 const wound = new Vector3();
-/** Anything hurt and still moving drips as it goes. */
-function dripBlood(dt: number): void {
-  if (condition.bleeding && Math.random() < dt * 1.6) blood.stain(player.position.x + (Math.random() - 0.5) * 0.3, player.position.z + (Math.random() - 0.5) * 0.3, 0.06 + Math.random() * 0.1, world);
-  for (const w of wolves.list) if (w.health < 0.95 && w.mood !== 'dead' && Math.random() < dt * (0.6 + w.speed * 0.5)) blood.stain(w.position.x + (Math.random() - 0.5) * 0.3, w.position.z + (Math.random() - 0.5) * 0.3, 0.05 + Math.random() * 0.1, world);
-}
 
 const scopeEye = new Vector3();
 /** Seconds of held breath left, and whether he must get it back before holding it again. */
@@ -445,7 +443,7 @@ player.onImpact = (hit) => {
   if (foe) {
     at.copy(foe.position).setY(foe.position.y + foe.middle * (foe.middle > 1 ? 1.25 : 1));
     showStrike(at, hit.power, puffs);
-    bleed(at, player.position, 0.45 + 0.55 * hit.power);
+    bleed(foe, at, player.position, 0.45 + 0.55 * hit.power);
     sound.play('thud', 0.6 + 0.4 * hit.power);
     rig.kick(hit.power);
     foe.hit({ power: hit.power, from: player.position, at: at.clone(), by: 'axe' });
@@ -514,7 +512,7 @@ zombies.onStep = (x, z, heading, dragged) => {
 };
 zombies.onBite = (from) => {
   condition.hurt(CONFIG.zombies.bite, 'The dead pulled you down.');
-  bleed(wound.copy(player.position).setY(player.position.y + 1.3), from, 0.6);
+  bleed(self, wound.copy(player.position).setY(player.position.y + 1.3), from, 0.6);
 };
 survivors.onSound = (kind, where, loudness) => playAt(kind, where, loudness, kind === 'shout' ? 30 : 13);
 survivors.onStep = (x, z, heading, side) => {
@@ -540,12 +538,12 @@ const peek = new Vector3();
 zombies.inView = (x, z) => { peek.set(x, world.gen.sample(x, z).height + 1, z).project(rig.camera); return peek.z < 1 && Math.abs(peek.x) < 1.15 && Math.abs(peek.y) < 1.3; };
 wolves.onBite = (from) => {
   condition.hurt(CONFIG.wolves.bite, 'Wolves brought you down.');
-  bleed(wound.copy(player.position).setY(player.position.y + 1), from, 0.75);
+  bleed(self, wound.copy(player.position).setY(player.position.y + 1), from, 0.75);
 };
 condition.onHurt = () => { vignette.flash(); rig.kick(1.6); player.interrupt(); };
 condition.onBleed = () => hud.notify(bag.count('bandage') || bag.count('kit') ? 'You are bleeding. Press H' : 'You are bleeding');
 medicine.onStart = () => sound.play('cloth');
-medicine.onDone = (what) => { sound.play('cloth', 0.6); hud.notify(what === 'kit' ? 'Wounds dressed' : 'Bleeding stopped'); };
+medicine.onDone = (what) => { blood.close(self); sound.play('cloth', 0.6); hud.notify(what === 'kit' ? 'Wounds dressed' : 'Bleeding stopped'); };
 signal.has = (part) => bag.count(part) > 0;
 signal.take = (part) => { bag.take(part); };
 signal.say = (...lines) => reading.say(...lines);
@@ -1005,10 +1003,11 @@ function update(dt: number): void {
   world.shelters.update(player.position.x, player.position.z, dt);
   rolling.update(player, puffs, dt);
   sled.update(player, dt);
-  dripBlood(dt);
+  if (condition.bleeding) blood.open(self, 0.4);
+  blood.update(dt, world, puffs);
   const { gun, gunId } = player;
-  if (gun && gunId) shellCount.update(loadout.ready === gunId, !gun.idle || player.raise > 0.5, gun.chambered, gun.stored, gun.numbers.holds, bag.count(FIREARMS[gunId].ammo), dt);
-  else shellCount.update(false, false, false, 0, 0, 0, dt);
+  if (gun && gunId) shellCount.update(loadout.ready === gunId ? FIREARMS[gunId].ammo : null, !gun.idle || player.raise > 0.5, gun.chambered, gun.stored, gun.numbers.holds, bag.count(FIREARMS[gunId].ammo), dt);
+  else shellCount.update(null, false, false, 0, 0, 0, dt);
   wood.update(dt);
   wildfire.update(fires.list, puffs, dt);
   fires.update(player.position, puffs, wildfire.list, dt);

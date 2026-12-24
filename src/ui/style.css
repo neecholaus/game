@@ -3,7 +3,7 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
 #game canvas { display: block; touch-action: none; }
 #hud { position: fixed; inset: 0; pointer-events: none; }
 
-.corner { position: absolute; left: 40px; right: 190px; bottom: 28px; }
+.corner { position: absolute; left: 40px; right: 170px; bottom: 28px; }
 .place {
   min-height: 1.4em; font-size: 30px; font-weight: 300; letter-spacing: 0.02em;
   text-shadow: 0 1px 14px rgb(10 18 28 / 0.65); opacity: 0;
@@ -83,29 +83,32 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
 .prompt span + span { margin-left: 26px; }
 
 .homeward {
-  position: absolute; right: 116px; bottom: 24px; width: 46px; height: 46px; box-sizing: border-box; padding: 9px; opacity: 0;
-  border-radius: 50%; background: rgb(14 21 30 / 0.55); box-shadow: inset 0 0 0 1.5px rgb(238 242 245 / 0.45);
+  position: absolute; right: 104px; bottom: 22px; width: 40px; height: 40px; opacity: 0;
+  border-radius: 50%; background: radial-gradient(circle, rgb(8 11 15 / 0.62) 40%, rgb(8 11 15 / 0.3) 100%);
 }
-/* The mark at the top is straight ahead. */
-.homeward::before { content: ''; position: absolute; left: 50%; top: 0; width: 2px; height: 6px; margin-left: -1px; background: #eef2f5; }
-.homeward svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.homeward path { fill: #eef2f5; }
-.vitals { position: absolute; right: 34px; bottom: 32px; display: flex; gap: 8px; }
-.vital { width: 30px; height: 30px; }
-.vital svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.vital .back { fill: rgb(14 21 30 / 0.55); stroke: rgb(238 242 245 / 0.55); stroke-width: 1.6; stroke-linejoin: round; }
-.vital .level { transition: clip-path 0.4s, fill 0.6s; }
-.health .level { fill: #d9503c; }
-.warmth .level { fill: #eda04a; }
-.warmth.low .level { fill: #8fc4ea; }
-.vital.low { animation: low 1.6s ease-in-out infinite; }
-@keyframes low { 50% { transform: scale(1.16); } }
+.homeward svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* The long mark at the top is straight ahead. */
+.homeward .dial { stroke: #d6d2c8; stroke-width: 0.8; opacity: 0.75; }
+.homeward .needle { fill: #e4e0d6; }
+.homeward .tail { fill: #5d1511; }
+.vitals { position: absolute; right: 34px; bottom: 34px; width: 56px; display: grid; gap: 5px; }
+.vital { height: 3px; background: rgb(8 11 15 / 0.6); box-shadow: 0 0 0 1px rgb(8 11 15 / 0.35); }
+.vital i { display: block; height: 100%; transition: width 0.35s, background 0.6s; }
+.health { mask: repeating-linear-gradient(90deg, #000 0 12.5px, transparent 0 14.5px); }
+.health i { background: #9c2a20; }
+.health.low i { background: #cf2c1c; }
+.warmth { height: 2px; }
+.warmth i { background: #cfc8b8; }
+.warmth.low i { background: #7fa3bd; }
+.vital.low { animation: low 1.1s steps(2, jump-none) infinite; }
+@keyframes low { to { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) { .vital.low { animation: none; } }
-.shells { position: absolute; right: 34px; bottom: 86px; display: flex; align-items: center; gap: 4px; opacity: 0; transition: opacity 0.4s; text-shadow: 0 1px 6px rgb(10 18 28 / 0.9); }
-.shells i { width: 5px; height: 14px; border-radius: 1.5px; box-shadow: 0 0 0 1px rgb(238 242 245 / 0.55); }
-.shells i.full { background: #c4452f; }
-.shells b { width: 3px; }
-.shells span { margin-left: 8px; font-variant-numeric: tabular-nums; }
+.shells { position: absolute; right: 34px; bottom: 76px; display: flex; align-items: flex-end; gap: 2.5px; opacity: 0; transition: opacity 0.35s; filter: drop-shadow(0 0 2px rgb(8 11 15 / 0.85)); }
+.shells svg { height: 16px; fill: rgb(228 224 214 / 0.26); }
+.shells .full { fill: #e4e0d6; }
+.shells b { width: 2px; }
+.shells span { margin-left: 9px; min-width: 1.1em; text-align: right; font-size: 17px; line-height: 14px; font-weight: 500; color: #e4e0d6; font-variant-numeric: tabular-nums; }
+.shells.dry span { color: #cf2c1c; }
 
 .end {
   position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; padding: 24px; text-align: center;

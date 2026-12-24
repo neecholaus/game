@@ -235,7 +235,15 @@ export const CONFIG = {
     breathSteadies: 0.12, // and while holding a breath
     breathSeconds: 4.5,
   },
-  blood: { drops: 1, stains: 260 }, // how much shows on a hit; 0 turns it off
+  blood: {
+    drops: 1.8, // how much shows on a hit; 0 turns it off
+    stains: 1000, // spots kept on the ground before the oldest go
+    trail: 45, // seconds a solid hit goes on dripping
+    drips: 1.3, // a second, standing still
+    dripsPerMetre: 1.5,
+    pool: 1.35, // size of what spreads under a body
+    poolSeconds: 16, // it takes to spread
+  },
   stock: {
     lived: 0.45, // share of shelters with people in them
   },

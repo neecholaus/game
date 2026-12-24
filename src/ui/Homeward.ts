@@ -8,8 +8,9 @@ export class Homeward {
 
   constructor(parent: HTMLElement) {
     this.root.className = 'homeward';
-    this.root.innerHTML = '<svg viewBox="-10 -10 20 20" aria-hidden="true"><path d="M0 -7.5 L5.2 6 L0 3.2 L-5.2 6 Z"/></svg>';
-    this.arrow = this.root.querySelector('svg')!;
+    this.root.innerHTML = `<svg class="dial" viewBox="-20 -20 40 40" aria-hidden="true"><path d="M0 -19.5V-14M19.5 0H17M-19.5 0H-17M0 19.5V17"/></svg>
+      <svg viewBox="-20 -20 40 40" aria-hidden="true"><path class="needle" d="M0 -13L2.6 0H-2.6Z"/><path class="tail" d="M0 11L2.6 0H-2.6Z"/></svg>`;
+    this.arrow = this.root.querySelector('svg:last-child')!;
     parent.appendChild(this.root);
   }
 

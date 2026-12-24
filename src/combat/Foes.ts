@@ -8,6 +8,8 @@ export interface Blow { power: number; from: Vector3; at: Vector3; by: 'axe' | '
 export interface Foe {
   readonly position: Vector3;
   readonly alive: boolean;
+  /** Where its chest lies once it has fallen, if that is not over its feet. */
+  readonly wound?: { x: number; z: number };
   /** How close its front is to its middle, so a swing meets it where it really is. */
   readonly girth: number;
   /** Height above its feet to aim at. */

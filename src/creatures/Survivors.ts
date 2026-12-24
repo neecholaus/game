@@ -80,6 +80,7 @@ class Survivor extends Walker implements Foe, Shooter {
     this.guns = this.animator.guns;
   }
   get alive(): boolean { return this.mood !== 'dead'; }
+  get wound(): { x: number; z: number } { return { x: this.position.x + Math.sin(this.heading) * this.lying * 0.35, z: this.position.z + Math.cos(this.heading) * this.lying * 0.35 }; }
   get gun(): FirearmId | null { return isFirearm(this.weapon) ? this.weapon : null; }
   holds(p: Vector3): boolean {
     const y = p.y - this.position.y, low = this.kneeling ? 0.55 : 0;
