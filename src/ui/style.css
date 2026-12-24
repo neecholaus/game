@@ -104,20 +104,13 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
 .shells b { width: 2px; }
 .shells span { margin-left: 9px; min-width: 1.1em; text-align: right; font-size: 17px; line-height: 14px; font-weight: 500; color: #e4e0d6; font-variant-numeric: tabular-nums; }
 .shells.dry span { color: #cf2c1c; }
-.weapons { position: absolute; right: 34px; bottom: 100px; display: grid; gap: 7px; justify-items: end; opacity: 0; transition: opacity 0.35s; filter: drop-shadow(0 0 1px rgb(8 11 15 / 0.9)) drop-shadow(0 0 3px rgb(8 11 15 / 0.85)); }
-.weapons { gap: 8px; }
-/* --size is the width of a full-length picture. Everything else in the row follows it. */
-.weapons div { --size: 54px; display: flex; align-items: center; color: #e4e0d6; opacity: 0.88; transition: opacity 0.22s; }
-.weapons span { font-size: 12px; margin-right: 11px; transition: font-size 0.22s ease-out; }
-.weapons svg { width: calc(var(--size) * var(--part)); height: calc(var(--size) * 0.28125); fill: currentColor; transition: width 0.22s ease-out, height 0.22s ease-out; }
-.weapons kbd { box-sizing: border-box; font: inherit; font-size: 12px; font-weight: 600; line-height: 16px; min-width: 18px; margin-left: 11px; text-align: center; border: 1px solid currentColor; border-radius: 2px; transition: font-size 0.22s ease-out, line-height 0.22s ease-out, min-width 0.22s ease-out; }
-.weapons [data-away='0'] { --size: 128px; opacity: 1; }
-.weapons [data-away='0'] span { font-size: 19px; }
-.weapons [data-away='0'] kbd { font-size: 19px; line-height: 26px; min-width: 28px; background: #e4e0d6; border-color: #e4e0d6; color: #0b0e12; }
-.weapons [data-away='2'] { --size: 44px; opacity: 0.75; }
-.weapons [data-away='3'] { --size: 36px; opacity: 0.64; }
-.weapons :is([data-away='2'], [data-away='3']) :is(span, kbd) { font-size: 11px; }
-@media (prefers-reduced-motion: reduce) { .weapons * { transition: none !important; } }
+/* The dial's centre is the middle of this box. WeaponBar.ts places the rows, and sets --big and --held from 0 to 1. */
+.weapons { position: absolute; right: 34px; bottom: 100px; width: 0; height: 160px; opacity: 0; transition: opacity 0.35s; filter: drop-shadow(0 0 1px rgb(8 11 15 / 0.9)) drop-shadow(0 0 3px rgb(8 11 15 / 0.85)); }
+.weapons div { position: absolute; right: 0; top: 50%; display: flex; align-items: center; white-space: nowrap; color: #e4e0d6; }
+.weapons span { font-size: calc(12px + 8px * var(--big)); margin-right: calc(10px + 5px * var(--big)); }
+.weapons svg { --size: calc(46px + 82px * var(--big)); width: calc(var(--size) * var(--part)); height: calc(var(--size) * 0.28125); fill: currentColor; }
+.weapons kbd { box-sizing: border-box; font: inherit; font-size: calc(12px + 7px * var(--big)); font-weight: 600; line-height: calc(16px + 10px * var(--big)); min-width: calc(18px + 10px * var(--big)); margin-left: calc(10px + 5px * var(--big)); text-align: center; border: 1px solid #e4e0d6; border-radius: 2px; background: rgb(228 224 214 / var(--held)); }
+.weapons .held kbd { color: #0b0e12; }
 
 .end {
   position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; padding: 24px; text-align: center;

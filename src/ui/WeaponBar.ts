@@ -8,15 +8,32 @@ const SHAPES: Record<GearId, { name: string; path: string; from?: number }> = {
   axe: { name: 'Axe', path: 'M4 1.5C2 5 2 10 4 14C8 11.5 10.5 10.5 15 10.2V8.8H50L61 10.5L62.5 7L51 5.5H15V3.5C10.5 4.5 7.5 3.8 4 1.5Z' },
 };
 
+/** The dial's shape, in pixels. Places are counted from the centre: 1 is the next weapon round. */
+const DIAL = {
+  /** How far up or down the first place is, and each one after it. */
+  first: 40, next: 29,
+  /** How far the middle of the rim stands out from its ends. */
+  bulge: 16,
+  /** Higher turns faster. */
+  speed: 15,
+};
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+
 /**
- * The chosen weapon, large, with its neighbours by number shrinking away above and below it.
- * Comes up with the rounds and goes away with them. Sizes for each step away are in `style.css`.
+ * A dial of what he carries. Choosing a weapon turns it to the centre, which never moves, and the rest follow round.
+ * Comes up with the rounds and goes away with them.
  */
 export class WeaponBar {
   private root = document.createElement('div');
   private rows: HTMLElement[] = [];
   private listed = '';
   private left = 0;
+  /** Which place is at the centre, in between two while turning, and how fast it is going. */
+  private turn = 0;
+  private spin = 0;
+  /** 1 with the centre one in his hands, 0 with it put away. */
+  private held = 0;
+  private drawn = '';
 
   constructor(parent: HTMLElement) {
     this.root.className = 'weapons';
@@ -27,7 +44,7 @@ export class WeaponBar {
   get shown(): boolean { return this.left > 0; }
 
   update(owned: readonly GearId[], chosen: GearId | null, dt: number): void {
-    const listed = owned.join();
+    const n = owned.length, at = chosen ? owned.indexOf(chosen) : -1, listed = owned.join();
     if (listed !== this.listed) {
       this.root.innerHTML = owned.map((id, i) => {
         const { name, path, from = 0 } = SHAPES[id], wide = 64 - from;
@@ -35,14 +52,45 @@ export class WeaponBar {
       }).join('');
       this.rows = [...this.root.children] as HTMLElement[];
       this.listed = listed;
+      this.turn = at < 0 ? Math.min(Math.round(this.turn), Math.max(0, n - 1)) : at;
+      this.spin = 0;
+      this.drawn = '';
     }
-    // The rows stay put in the page, so that they grow and shrink as he changes from one to another.
-    const at = chosen ? owned.indexOf(chosen) : -1;
-    this.rows.forEach((row, i) => {
-      const away = at < 0 ? '1' : String(Math.min(3, Math.abs(i - at)));
-      if (row.dataset.away !== away) row.dataset.away = away;
-    });
     this.left -= dt;
-    this.root.style.opacity = this.left > 0 && owned.length ? '1' : '0';
+    this.root.style.opacity = this.left > 0 && n ? '1' : '0';
+    if (!n) return;
+
+    // With nothing in hand it rests where it was. Otherwise it goes the short way round.
+    const goal = at < 0 ? Math.round(this.turn) : at, ahead = goal - this.turn, off = ahead - n * Math.round(ahead / n);
+    if (still.matches) { this.turn = goal; this.spin = 0; this.held = at < 0 ? 0 : 1; } else {
+      // A spring that settles without swinging past. `gap` is how far past the goal it is.
+      const k = DIAL.speed, fade = Math.exp(-k * dt), gap = -off, pull = (this.spin + k * gap) * dt;
+      this.turn += (gap + pull) * fade - gap;
+      this.spin = (this.spin - k * pull) * fade;
+      this.held += ((at < 0 ? 0 : 1) - this.held) * (1 - Math.exp(-14 * dt));
+    }
+    this.draw(n);
+  }
+
+  private draw(n: number): void {
+    const now = `${this.turn.toFixed(3)} ${this.held.toFixed(2)}`;
+    if (now === this.drawn) return;
+    this.drawn = now;
+    // Where the rim goes out of sight at the top, to come back in at the bottom.
+    const top = -Math.floor((n - 1) / 2) - 0.5;
+    this.rows.forEach((row, i) => {
+      const place = i - this.turn, p = place - n * Math.floor((place - top) / n), away = Math.abs(p);
+      const near = Math.max(0, 1 - away), big = near * near * (3 - 2 * near) * (0.35 + 0.65 * this.held);
+      const y = Math.sign(p) * (Math.min(away, 1) * DIAL.first + Math.max(0, away - 1) * DIAL.next);
+      const x = -DIAL.bulge * Math.max(0, 1 - (away * away) / 5);
+      const edge = n > 1 ? Math.min(1, 2 * Math.min(p - top, top + n - p)) : 1;
+      row.style.transform = `translate(${x.toFixed(1)}px, calc(-50% + ${y.toFixed(1)}px))`;
+      row.style.opacity = ((1 - 0.17 * Math.min(away, 2)) * edge).toFixed(2);
+      row.style.setProperty('--big', big.toFixed(3));
+      // Its number only fills in as it arrives, so that it can be read all the way round.
+      const filled = Math.max(0, near * this.held - 0.6) / 0.4;
+      row.style.setProperty('--held', filled.toFixed(2));
+      row.classList.toggle('held', filled > 0.4);
+    });
   }
 }
