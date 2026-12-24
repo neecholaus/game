@@ -19,6 +19,8 @@ export interface MotionState {
   kneeling: boolean;
   /** Holding a light up in the left hand. */
   torch: boolean;
+  /** Stooped over something, rolling it along. */
+  pushing: boolean;
   /** In the air: progress from 0 to 1, height right now, and whether it is over an obstacle. */
   leap: { t: number; lift: number; over: boolean } | null;
   heightAt(x: number, z: number): number;
@@ -76,6 +78,7 @@ export class Animator {
   private kneel = 0;
   private air = 0;
   private torch = 0;
+  private push = 0;
   private vaulting = false;
   /** Knees giving on the way down from a leap. */
   private absorb = new Spring(150, 14);
@@ -118,7 +121,8 @@ export class Animator {
     this.load = damp(this.load, s.carrying ? 1 : 0, 9, dt);
     this.kneel = damp(this.kneel, s.kneeling ? 1 : 0, 6, dt);
     this.torch = damp(this.torch, s.torch ? 1 : 0, 8, dt);
-    const { load, kneel } = this;
+    this.push = damp(this.push, s.pushing && !s.carrying ? 1 : 0, s.pushing ? 7 : 4, dt);
+    const { load, kneel, push } = this;
     const { leap } = s;
     this.air = leap ? Math.sin(Math.PI * clamp(leap.t)) ** 0.6 : damp(this.air, 0, 18, dt);
     if (leap) this.vaulting = leap.over;
@@ -200,7 +204,7 @@ export class Animator {
     const rest = Math.tanh(2.2 * (Math.sin(this.time * 0.31) + 0.45 * Math.sin(this.time * 0.73 + 2))) * still * (1 - planted);
     const lowest = Math.min(feet[0].y, feet[1].y) - LEG.ankle;
     const hipY = 0.925 + Math.min(0, Math.max(-0.35, lowest)) + bob * lerp(0.024, -0.04, run) * move
-      - (run * 0.035 + 0.012) * move + breath * 0.004 * still - Math.abs(rest) * 0.012 - load * (0.035 + 0.02 * move) - kneel * 0.37 - give * 0.13 - over * 0.06
+      - (run * 0.035 + 0.012) * move + breath * 0.004 * still - Math.abs(rest) * 0.012 - load * (0.035 + 0.02 * move) - kneel * 0.37 - push * 0.27 - give * 0.13 - over * 0.06
       - (pose.drop * act + 0.035 * planted);
     bones.hips.position.set((sway * (lerp(0.03, 0.014, run) + load * 0.022) * move) + rest * 0.042, hipY, pose.shift * act * planted + this.load * 0.02);
     const hipYaw = -step * lerp(0.13, 0.2, run) * move;
@@ -247,6 +251,9 @@ export class Animator {
     bones.spine.rotation.x += over * 0.24 + air * 0.05 + give * 0.12;
     bones.chest.rotation.x += over * 0.16 + give * 0.08;
     bones.head.rotation.x -= over * 0.25;
+    bones.spine.rotation.x += push * 0.62;
+    bones.chest.rotation.x += push * 0.42;
+    bones.head.rotation.x -= push * 0.55;
     bones.spine.rotation.x += kneel * 0.3;
     bones.chest.rotation.x += kneel * 0.32;
     bones.head.rotation.x += kneel * 0.05;
@@ -258,9 +265,9 @@ export class Animator {
     this.poseArm('R', -1, late * 0.5, later * 0.5, breath, rest);
     if (air > 0.01) {
       // One hand pushes off the obstacle; without one, both arms swing up for balance.
-      const push = this.vaulting ? smoothstep(0, 0.2, leap?.t ?? 1) * (1 - smoothstep(0.5, 0.85, leap?.t ?? 1)) : 0;
+      const shove = this.vaulting ? smoothstep(0, 0.2, leap?.t ?? 1) * (1 - smoothstep(0.5, 0.85, leap?.t ?? 1)) : 0;
       this.reach('L', new Vector3(0.42, -0.02, 0.2), air * 0.75);
-      this.reach('L', new Vector3(0.3, -0.44, 0.16), push * (1 - this.torch));
+      this.reach('L', new Vector3(0.3, -0.44, 0.16), shove * (1 - this.torch));
       this.reach('R', new Vector3(-0.42, -0.06, 0.22), air * 0.6);
     }
     if (this.torch > 0.01) this.reach('L', new Vector3(0.4, -0.02 + bob * 0.012 * move, 0.36), this.torch);
@@ -289,11 +296,20 @@ export class Animator {
 
   /** Both arms wrap whatever is being carried. */
   private holdLoad(): void {
+    const { bones } = this.rig;
     if (this.kneel > 0.01) {
       // Hands busy near the ground, one after the other.
       const work = (offset: number) => Math.sin(this.time * 7 + offset);
       this.reach('L', new Vector3(0.09 + work(0) * 0.03, -0.3 + work(1.3) * 0.03, 0.4), this.kneel * (1 - this.torch));
       this.reach('R', new Vector3(-0.09 + work(2.2) * 0.03, -0.3 + work(3.6) * 0.03, 0.4), this.kneel);
+    }
+    if (this.push > 0.01) {
+      // Hand over hand as the log turns beneath them.
+      const turn = this.phase * Math.PI * 4;
+      const hand = (offset: number) => bones.chest.worldToLocal(this.rig.object.localToWorld(new Vector3(offset ? -0.11 : 0.11, 0.39 + 0.03 * Math.cos(turn + offset), 0.58 + 0.06 * Math.sin(turn + offset))));
+      this.rig.object.updateMatrixWorld();
+      this.reach('L', hand(0), this.push * (1 - this.torch));
+      this.reach('R', hand(Math.PI), this.push);
     }
     if (this.load < 0.01) return;
     this.reach('L', LOAD_HAND.L, this.load);
@@ -322,7 +338,7 @@ export class Animator {
     axe.quaternion.copy(carry).slerp(aim(dir, edge), act);
     const along = new Vector3(0, lerp(CARRY_GRIP, grip, act), 0).applyQuaternion(axe.quaternion);
     axe.position.copy(palm).sub(along);
-    const stowed = Math.max(this.load, this.kneel);
+    const stowed = Math.max(this.load, this.kneel, this.push);
     if (stowed > 0.01) {
       const k = smoothstep(0, 0.7, stowed);
       axe.position.lerp(BELT_AT, k);

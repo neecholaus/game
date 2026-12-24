@@ -48,6 +48,10 @@ export class Player {
   private load: InstancedMesh | null = null;
   /** How much the load weighs you down, 0 to 1. */
   private burden = 0;
+  /** The direction being asked for, whether or not anything is in the way. */
+  readonly wish = { x: 0, z: 0 };
+  /** Bent over a round, rolling it along. Set by Rolling. */
+  pushing = false;
   private again = false;
   /** Something being done on one knee. Moving abandons it. */
   private task: { left: number; done: () => void } | null = null;
@@ -80,6 +84,8 @@ export class Player {
     const cfg = CONFIG.player;
     if (this.down) intent = { x: 0, z: 0, run: false, swing: false, aim: null };
     const moving = Math.hypot(intent.x, intent.z) > 0.01;
+    this.wish.x = intent.x;
+    this.wish.z = intent.z;
     this.snowDepth = damp(this.snowDepth, this.world.siteAt(this.position.x, this.position.z).snowDepth, 8, dt);
 
     let speed = moving ? (intent.run ? cfg.runSpeed : cfg.walkSpeed) : 0;
@@ -101,6 +107,7 @@ export class Player {
     // Setting off mid-swing takes the weight out of it, but never holds you in place.
     if (moving && swing.windingUp && !this.weak) { this.weak = true; swing.loosen(); }
     if (this.load) speed = Math.min(speed, cfg.walkSpeed) * heavy(CONFIG.inventory.carrySpeed);
+    if (this.pushing) speed = Math.min(speed, cfg.walkSpeed * CONFIG.rolling.pushSpeed);
     if (moving && intent.aim !== null) speed *= this.strafeSpeed(intent.x, intent.z);
     if (swing.active) speed *= swing.light ? cfg.lightSwingSpeed : cfg.swingMoveSpeed;
     if (moving) speed *= 1 - clamp(this.gradient(intent.x, intent.z), -0.15, 1) * cfg.slopeDrag;
@@ -134,7 +141,7 @@ export class Player {
     this.animator.update({
       position: this.position, velocity: this.velocity, heading: this.heading, turnRate, snowDepth: this.snowDepth,
       look: intent.aim && { turn: wrapAngle(intent.aim.heading - this.heading), pitch: intent.aim.pitch },
-      carrying: this.load !== null, kneeling: this.task !== null || this.down, torch: this.torch,
+      carrying: this.load !== null, kneeling: this.task !== null || this.down, torch: this.torch, pushing: this.pushing && !this.animator.swing.active,
       leap: this.leap && { t: this.leap.t, lift: this.leap.lift * Math.sin(Math.PI * this.arc(this.leap)), over: this.leap.over !== null },
       heightAt: (x, z) => this.world.heightAt(x, z),
     }, dt);
@@ -226,6 +233,16 @@ export class Player {
   leftPalm(out: Vector3): Vector3 {
     this.rig.object.updateWorldMatrix(true, true);
     return this.rig.bones.handL.localToWorld(out.set(0.045, -0.045, 0.012));
+  }
+
+  get airborne(): boolean { return this.leap !== null; }
+  get canPush(): boolean { return !this.leap && !this.down && !this.task && !this.animator.swing.active; }
+
+  /** Move him bodily, when something solid needs the room. */
+  nudge(x: number, z: number): void {
+    this.position.x += x;
+    this.position.z += z;
+    this.position.y = this.world.heightAt(this.position.x, this.position.z);
   }
 
   get busy(): boolean { return this.task !== null; }

@@ -1,8 +1,8 @@
-import { DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3, type BufferGeometry } from 'three';
+import { DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Matrix4, MeshStandardMaterial, type BufferGeometry } from 'three';
 import { cellSeed, createRng } from '../../core/random';
 import { CLOUD_LIGHT_GLSL, NOISE_GLSL } from '../../render/glsl';
 import { shared } from '../../render/uniforms';
-import type { PropInstance } from '../scatter';
+import { matrixOf, type PropInstance } from '../scatter';
 import { PROPS, type PropDef, type PropKind } from './catalog';
 
 interface Batch { mesh: InstancedMesh | null; geometry: BufferGeometry; kind: PropKind; far: boolean }
@@ -73,16 +73,12 @@ export class PropRenderer {
       const list = groups.get(key);
       if (list) list.push(p); else groups.set(key, [p]);
     }
-    const m = new Matrix4(), q = new Quaternion(), tilt = new Quaternion(), pos = new Vector3(), scale = new Vector3();
+    const m = new Matrix4();
     const lists = new Map<string, Float32Array>();
     for (const [key, group] of groups) {
       const out = new Float32Array(group.length * 16);
       group.forEach((p, i) => {
-        q.setFromAxisAngle(UP, p.rotation);
-        if (p.pitch) q.multiply(tilt.setFromAxisAngle(TILT, p.pitch));
-        scale.setScalar(p.scale);
-        if (p.stretch) scale.set(p.scale * p.stretch[0], p.scale * p.stretch[1], p.scale * p.stretch[2]);
-        m.compose(pos.set(p.x, p.y, p.z), q, scale).toArray(out, i * 16);
+        matrixOf(p, m).toArray(out, i * 16);
       });
       lists.set(key, out);
     }
@@ -119,7 +115,6 @@ export class PropRenderer {
   }
 }
 
-const UP = new Vector3(0, 1, 0), TILT = new Vector3(0, 0, 1);
 const SURFACE = { bark: 0, birch: 1, rock: 2, cut: 3 };
 
 /** Matte surface that sways in the wind, collects snow, and fades where it hides the player. */

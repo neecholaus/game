@@ -18,6 +18,7 @@ Open http://localhost:5173. Add `?seed=anything` for a different world.
 | T | Light a kindling at a fire to carry as a torch, or put it out. One hand means weak swings only |
 | G | Take what the prompt names. Log rounds are carried in both arms, so no running or swinging |
 | X | Put down what you are carrying |
+| Walk into a round | Tip it over and roll it along. It runs away on its own down a slope |
 | I or Tab | Open or close your pack |
 | Mouse, or Q and E | Look around, in mouse look |
 | F | Switch between follow camera and mouse look, where you face the way the camera does (Esc frees the cursor) |
@@ -43,6 +44,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Items, their weight, what can be stowed | `src/items/items.ts` |
 | Hits to fell a tree and what it gives | `src/world/Woodcutting.ts` |
 | Fires: fuel, light, what frightens wolves | `fire` in `src/config.ts`, `src/world/Fires.ts` |
+| Rolling rounds: push speed, grip, top speed | `rolling` in `src/config.ts`, `src/world/Rolling.ts` |
 | Trees catching fire | `wildfire` in `src/config.ts`, `src/world/Wildfire.ts` |
 | How flames and embers look | `src/render/flame.ts`, `src/render/embers.ts` |
 | Woodpiles at each stage of a fire | `buildCampfire` in `src/world/props/wood.ts` |

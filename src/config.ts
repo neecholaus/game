@@ -47,6 +47,14 @@ export const CONFIG = {
   },
   /** How strongly the thing your axe would hit is lit. 0 turns it off. */
   targetCue: 0.8,
+  /** Log rounds pushed along the ground. */
+  rolling: {
+    lean: 0.25, // seconds of walking into a standing round before it tips over
+    pushSpeed: 0.75, // share of walking speed while pushing one
+    grip: 0.9, // how quickly it slows on firm ground, in metres per second each second
+    snowDrag: 1.5, // and extra for each metre of snow
+    topSpeed: 7,
+  },
   inventory: {
     pockets: 2.5, // kilograms you can stow without a backpack
     pack: 20,

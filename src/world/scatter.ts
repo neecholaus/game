@@ -1,3 +1,4 @@
+import { Matrix4, Quaternion, Vector3 } from 'three';
 import { CONFIG } from '../config';
 import { cellSeed, createRng } from '../core/random';
 import { describeGround, type Site } from './biomes';
@@ -18,6 +19,10 @@ export interface PropInstance {
   stretch?: [number, number, number];
   /** Tilt of the model's X axis above level, for logs on a slope. */
   pitch?: number;
+  /** Set on a round lying on its side: how far it has turned about its own axis. Its x, y and z are then its middle. */
+  roll?: number;
+  /** How far over it has fallen, from 0 on end to 1 flat. */
+  tip?: number;
 }
 
 type Extras = Partial<Pick<PropInstance, 'scale' | 'rotation' | 'variant' | 'stretch' | 'pitch' | 'radius'>>;
@@ -27,6 +32,24 @@ export function makeProp(kind: PropKind, x: number, y: number, z: number, extras
   const def = PROPS[kind];
   const scale = extras.scale ?? 1;
   return { kind, x, y, z, variant: 0, rotation: 0, radius: def.radius * scale, half: (def.half ?? 0) * scale, lift: def.lift ?? 0, ...extras, scale };
+}
+
+const UP = new Vector3(0, 1, 0), TILT = new Vector3(0, 0, 1);
+const turn = new Quaternion(), tilt = new Quaternion(), at = new Vector3(), size = new Vector3(), offset = new Vector3();
+/** Half the height of a standing round at scale 1, which is how far its middle sits above its foot. */
+const ROUND_MIDDLE = 0.18;
+
+/** Where and how a prop's model is drawn. */
+export function matrixOf(p: PropInstance, out: Matrix4): Matrix4 {
+  turn.setFromAxisAngle(UP, p.rotation);
+  at.set(p.x, p.y, p.z);
+  if (p.roll !== undefined) {
+    turn.multiply(tilt.setFromAxisAngle(TILT, ((p.tip ?? 1) * Math.PI) / 2 + (p.pitch ?? 0))).multiply(tilt.setFromAxisAngle(UP, p.roll));
+    at.sub(offset.set(0, ROUND_MIDDLE * p.scale, 0).applyQuaternion(turn));
+  } else if (p.pitch) turn.multiply(tilt.setFromAxisAngle(TILT, p.pitch));
+  size.setScalar(p.scale);
+  if (p.stretch) size.set(p.scale * p.stretch[0], p.scale * p.stretch[1], p.scale * p.stretch[2]);
+  return out.compose(at, turn, size);
 }
 
 /** The point on a prop's centre line closest to (x, z). Round props have only their centre. */

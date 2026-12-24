@@ -7,8 +7,24 @@ const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
 
 /** A flat disc closing the end of a tube, facing `out`. */
 function cap(m: MeshBuilder, at: Vector3, out: Vector3, radius: number, sides: number): void {
-  const inside = at.clone().addScaledVector(out, -0.004);
-  m.tube(inside, at.clone().addScaledVector(out, 0.001), radius, 0, sides, CUT);
+  const middle = at.clone().addScaledVector(out, 0.001);
+  const a = Math.abs(out.y) > 0.9 ? v(1, 0, 0) : v(0, 1, 0);
+  a.cross(out).normalize();
+  const b = new Vector3().crossVectors(out, a);
+  const spot = (i: number, r: number) => {
+    const t = (i / sides) * Math.PI * 2;
+    return middle.clone().addScaledVector(a, Math.cos(t) * r).addScaledVector(b, Math.sin(t) * r);
+  };
+  // Growth rings: darker heartwood in the middle, then pale and dark by turns.
+  let inner = 0;
+  for (const [share, shade] of [[0.3, 0.72], [0.38, 0.95], [0.62, 0.84], [0.7, 1.02], [0.93, 0.92], [1, 0.62]]) {
+    const c = CUT.clone().multiplyScalar(shade), r = radius * share;
+    for (let i = 0; i < sides; i++) {
+      m.tri([spot(i, inner), spot(i, r), spot(i + 1, r)], [c, c, c], [out, out, out]);
+      if (inner > 0) m.tri([spot(i, inner), spot(i + 1, r), spot(i + 1, inner)], [c, c, c], [out, out, out]);
+    }
+    inner = r;
+  }
 }
 
 /** A trimmed length of trunk along X, centred on its own axis. */
@@ -32,8 +48,8 @@ export function buildRound(rng: Rng): BufferGeometry {
   const m = new MeshBuilder();
   const lean = (rng() - 0.5) * 0.02;
   m.tube(v(0, 0, 0), v(lean, 0.36, 0), 0.19, 0.182, 12, new Color(0x4a3b30));
-  m.tube(v(lean, 0.358, 0), v(lean, 0.361, 0), 0.182, 0, 12, CUT);
-  m.tube(v(0, 0.002, 0), v(0, -0.001, 0), 0.19, 0, 12, CUT);
+  cap(m, v(lean, 0.36, 0), v(0, 1, 0), 0.182, 12);
+  cap(m, v(0, 0, 0), v(0, -1, 0), 0.19, 12);
   return m.build();
 }
 

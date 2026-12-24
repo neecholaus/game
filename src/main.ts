@@ -34,6 +34,7 @@ import type { PropInstance } from './world/scatter';
 import { Woodcutting } from './world/Woodcutting';
 import { Torch } from './items/Torch';
 import { Fires, type Fire } from './world/Fires';
+import { Rolling } from './world/Rolling';
 import { Wildfire } from './world/Wildfire';
 import { World } from './world/World';
 import { WorldGen } from './world/WorldGen';
@@ -71,11 +72,12 @@ const fires = new Fires(world);
 fires.sparks = puffs;
 const wildfire = new Wildfire(world);
 const torch = new Torch();
+const rolling = new Rolling(world);
 const wolves = new Wolves(world, fires);
 const condition = new Condition();
 const vignette = new Vignette(hudRoot);
 const map = new MapView(hudRoot, world.gen);
-scene.add(world.group, player.rig.object, snowfall.points, rain.lines, lightning.bolt, footprints.mesh, puffs.points, pickups.group, wood.group, fires.group, wildfire.group, torch.group, wolves.group);
+scene.add(world.group, player.rig.object, snowfall.points, rain.lines, lightning.bolt, footprints.mesh, puffs.points, pickups.group, wood.group, fires.group, wildfire.group, torch.group, rolling.group, wolves.group);
 
 function placePlayer(x: number, z: number): void {
   world.update(x, z, Infinity);
@@ -97,6 +99,7 @@ function startRun(): void {
   wood.enter(world);
   fires.enter(world);
   wildfire.enter(world);
+  rolling.enter(world);
   torch.snuff();
   wolves.enter(world);
   condition.restore();
@@ -218,6 +221,11 @@ function hearFire(): void {
   const loud = blaze ? near * blaze.heat * Math.min(1.5, blaze.power) : 0, own = torch.lit ? 0.16 : 0;
   sound.setFire(loud + own, (pan * loud) / (loud + own || 1));
 }
+rolling.onBump = (round, force) => playAt('thud', round, Math.min(1, 0.35 + force), 8);
+rolling.onCrunch = (round, speed) => {
+  const { near } = hear(round, 8);
+  sound.footstep(surfaceOf(world.siteAt(round.x, round.z)), Math.min(0.8, 0.2 + speed * 0.15) * near, 0);
+};
 wolves.onSound = (kind, where, loudness) => playAt(kind, where, loudness, kind === 'howl' ? 60 : 12);
 wolves.onStep = (x, z, heading) => {
   if (Math.hypot(x - player.position.x, z - player.position.z) < 28 && world.siteAt(x, z).snowDepth > 0.07) footprints.add(x, z, heading, 0.15, (px, pz) => world.heightAt(px, pz));
@@ -438,6 +446,7 @@ function update(dt: number): void {
   if (x || y) hud.dimHelp();
   player.update({ ...rig.steer(x, y), run: input.running, swing: input.swing, aim: rig.mode === 'look' ? { heading: rig.heading, pitch: rig.gazePitch } : null }, dt);
   world.update(player.position.x, player.position.z);
+  rolling.update(player, puffs, dt);
   wood.update(dt);
   wildfire.update(fires.list, puffs, dt);
   fires.update(player.position, puffs, wildfire.list, dt);
@@ -494,4 +503,4 @@ startRun();
 requestAnimationFrame(frame);
 
 // Handy in the browser console: blackfrost.goTo(x, z)
-if (import.meta.env.DEV) Object.assign(window, { blackfrost: { goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, torch, wolves, condition, bag, gather, clock, weather, lightning, rain, applyMood, loadSeed, MOODS, update, render: () => renderer.render(), gl: renderer.gl, get world() { return world; } } });
+if (import.meta.env.DEV) Object.assign(window, { blackfrost: { goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, torch, wolves, condition, bag, gather, clock, weather, lightning, rain, applyMood, loadSeed, MOODS, update, render: () => renderer.render(), gl: renderer.gl, get world() { return world; } } });
