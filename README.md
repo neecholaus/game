@@ -39,8 +39,9 @@ things out.
 | N | Sound on or off |
 | ` | Tuning panel |
 
-You start in a stranger's cabin with an axe, guns and ammunition for them, a backpack, and a sled outside. The compass in the
-bottom right corner points north; the way back is on your map.
+You wake in your own cabin with your family gone: an axe, a backpack, bandages, a little kindling and a sled outside. Guns,
+ammunition, flares and kits are out in the other shelters. The compass in the bottom right corner points north; the way back is
+on your map. For testing, `?armed` in the address starts you with everything in the cabin (or set `start.armed` in `src/config.ts`).
 
 Plans and reminders are in [TASKS.md](TASKS.md).
 
@@ -58,7 +59,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Who wears what, and in which colours | `src/people/looks.ts` |
 | The coats, hats, boots and builds to choose from | `src/people/wardrobe.ts` |
 | The painted look | `src/render/paint.ts`, `paint` (people, wolves) and `paintWorld` (trees, rocks, buildings) in `src/config.ts` |
-| Test tools: whole runs, frame time, a crowd | `tools/bot.js`, `tools/speed.js`, `tools/crowd.js`, `tools/chop.js`, `tools/gait.js`; each says how to use it at the top |
+| Test tools: whole runs, frame time, a crowd, slipping past one | `tools/bot.js`, `tools/speed.js`, `tools/crowd.js`, `tools/slip.js`, `tools/chop.js`, `tools/gait.js`; each says how to use it at the top |
 | How far noise carries and how well you are seen | `senses` in `src/config.ts`, `src/world/Senses.ts`; the tuning panel can draw it |
 | Walk, run and idle motion | `src/player/Animator.ts` |
 | Axe swing poses and timing | `src/player/AxeSwing.ts` |
@@ -71,6 +72,9 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Blood | `blood` in `src/config.ts`, `src/render/Blood.ts` |
 | The zoom, and the view along the gun | `camera` in `src/config.ts` (`aim...`, `sights`) |
 | How close the camera stands outdoors, and how far to one side | `startDistance` and `beside` under `camera` in `src/config.ts` |
+| What you start with, and the names of your family | `start` and `family` in `src/config.ts`, `SUPPLIES` in `src/items/Pickups.ts` |
+| What the other shelters hold, and which guns are where | `stock` in `src/config.ts`, `src/world/shelters/stock.ts` |
+| How home was left, and the tracks leading away | `HOME` in `src/world/shelters/layout.ts`, `lifeOfFour` in `src/world/shelters/cabinModel.ts`, `src/game/Trail.ts` |
 | Where the cabin's supplies and sled are, and where you start | `places` in `src/world/shelters/layout.ts` |
 | The sled: weight, glide, how many logs | `sled` in `src/config.ts`, `src/world/Sled.ts` |
 | The compass, which points north | `src/ui/Compass.ts` |

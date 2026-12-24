@@ -1,5 +1,6 @@
 import { Group, Vector3 } from 'three';
 import { CONFIG } from '../config';
+import { num } from '../game/Save';
 import { clamp, damp, wrapAngle } from '../core/math';
 import type { Blow, Foe, FoeGroup } from '../combat/Foes';
 import type { Fires } from '../world/Fires';
@@ -72,6 +73,9 @@ export class Wolves {
   flares: readonly { x: number; z: number }[] = [];
   private rival = { position: new Vector3(), velocity: new Vector3(), heading: 0, down: false };
   private untilVisit = CONFIG.wolves.firstVisit;
+  /** He has nothing to shoot with yet. Set each frame. */
+  unarmed = false;
+  private spared = 0;
   private untilAttack = 0;
   /** Drifts down as the pack closes in. */
   private ring = 20;
@@ -91,11 +95,12 @@ export class Wolves {
     this.world = world;
     this.clear();
     this.untilVisit = CONFIG.wolves.firstVisit;
+    this.spared = 0;
   }
 
   /** Packs do not wait about, only when the next is due. */
-  save(): number { return this.list.length ? 40 : this.untilVisit; }
-  load(untilVisit: number): void { this.clear(); this.untilVisit = untilVisit; }
+  save() { return { untilVisit: this.list.length ? 40 : this.untilVisit, spared: this.spared }; }
+  load(s: ReturnType<Wolves['save']>): void { this.clear(); this.untilVisit = num(s.untilVisit); this.spared = num(s.spared); }
 
   clear(): void {
     for (const w of this.list) this.group.remove(w.rig.object);
@@ -165,6 +170,7 @@ export class Wolves {
     const hunting = this.list.filter((w) => w.mood !== 'dead' && w.mood !== 'flee');
     if (!hunting.length && CONFIG.wolves.enabled && !prey.down) {
       this.untilVisit -= dt;
+      if (this.unarmed && (this.spared += dt) < CONFIG.wolves.sparesUnarmed) this.untilVisit = Math.max(this.untilVisit, CONFIG.wolves.afterGun);
       if (this.untilVisit <= 0) { this.untilVisit = this.gap(); this.spawn(prey); }
     }
     for (const h of this.howls) if ((h.at -= dt) <= 0) this.onSound('howl', h.from.position, 1);

@@ -36,21 +36,35 @@ export function stockShelters(gen: WorldGen): Stock[] {
   const holders = shuffle(lived.slice(lived.length > 3 ? 1 : 0));
   PARTS.forEach((part, i) => { if (holders[i]) holders[i].part = part; });
   shuffle([...lived]).slice(0, Math.max(2, Math.round(lived.length / 2))).forEach((s) => s.goods.push({ what: 'kit', count: 1 }));
-  const watch = lived[lived.length - 1];
+  const some = (low: number, high: number) => low + Math.floor(rng() * (high - low + 1));
+  // Guns. The nearest empty place always has the pistol, so the first walk is worth it.
+  const empty = others.filter((s) => !s.people), first = empty[0] ?? others[0];
+  first?.goods.unshift({ what: 'pistol', count: 1 }, { what: 'bullets', count: CONFIG.pistol.holds * 2 });
+  // The shotgun is a little further, in an empty place if one is near enough, or else beside the pistol.
+  const near = (list: typeof others) => list.find((s) => s !== first && s.far < c.shotgunWithin), second = near(empty) ?? near(others) ?? first;
+  second?.goods.unshift({ what: 'shotgun', count: 1 }, { what: 'shells', count: some(6, 8) });
+  // The rifle is furthest off, carried by a lookout or left standing in the corner.
+  const watch = [...lived].reverse().find((s) => s !== second);
   if (watch) {
-    // Carried by a lookout, or left standing in the corner.
-    if (rng() < 0.55) { watch.lookout = true; watch.people = Math.max(2, watch.people); } else watch.goods.push({ what: 'rifle', count: 1 });
+    if (rng() < 0.55) { watch.lookout = true; watch.people = Math.max(2, watch.people); } else watch.goods.unshift({ what: 'rifle', count: 1 });
     watch.goods.push({ what: 'cartridges', count: 4 });
   }
-  const some = (low: number, high: number) => low + Math.floor(rng() * (high - low + 1));
+  // The machine gun is where the most people are, well away from home.
+  const heavy = lived.filter((s) => s !== watch && s !== second).sort((a, b) => b.people - a.people || b.far - a.far)[0];
+  if (heavy) {
+    heavy.people = Math.max(2, heavy.people);
+    heavy.goods.unshift({ what: 'machinegun', count: 1 });
+    for (let i = some(1, 2); i > 0; i--) heavy.goods.push({ what: 'belt', count: CONFIG.machinegun.found });
+  }
   for (const s of others) {
-    const rich = Math.min(1, s.far / 700);
+    // Better further out, and better where somebody guards it.
+    const rich = Math.min(1, s.far / 700), kept = s.people ? 0.2 : 0;
     const pool: [FindId, () => number, number][] = [
-      ['shells', () => some(2, 3 + Math.round(rich * 2)), 0.45 + rich * 0.25], ['bullets', () => some(4, 7 + Math.round(rich * 4)), 0.45 + rich * 0.2],
-      ['bandage', () => some(1, 2), 0.5], ['tin', () => some(1, 2), 0.6], ['kindling', () => some(1, 3), 0.45],
+      ['shells', () => some(2, 3 + Math.round(rich * 2)), 0.4 + rich * 0.25 + kept], ['bullets', () => some(4, 7 + Math.round(rich * 4)), 0.4 + rich * 0.2 + kept],
+      ['bandage', () => some(1, 2), 0.5], ['tin', () => some(1, 2), 0.6], ['kindling', () => some(1, 3), 0.45], ['flare', () => some(1, 3), 0.35 + kept],
     ];
     if (s.people) pool.push(['cartridges', () => some(3, 4), 0.3 * rich]);
-    for (const [what, count, chance] of shuffle(pool)) if (rng() < chance && s.goods.length < 5) s.goods.push({ what, count: count() });
+    for (const [what, count, chance] of shuffle(pool)) if (rng() < chance && s.goods.length < 5 && !s.goods.some((g) => g.what === what)) s.goods.push({ what, count: count() });
     if (!s.goods.length) s.goods.push({ what: 'tin', count: 1 });
   }
   gen.shelters.forEach((p, i) => {

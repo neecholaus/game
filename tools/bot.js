@@ -114,14 +114,18 @@ export class Bot {
     return false;
   }
 
-  canTake(p) { return ['note', 'backpack', 'axe', 'shotgun', 'pistol', 'rifle'].includes(p.what) || this.B.bag.fits(p.what); }
+  retry() { for (const l of this.later ?? []) if (this.t > l[0]) this.skip.delete(l[1]); this.later = (this.later ?? []).filter((l) => this.t <= l[0]); }
+
+  canTake(p) { return ['note', 'backpack', 'axe', 'shotgun', 'pistol', 'rifle', 'machinegun'].includes(p.what) || this.B.bag.fits(p.what); }
 
   /** Pick up something lying about. True while still at it. */
   fetch(test, within = 5) {
+    this.retry();
     const B = this.B, i = B.pickups.list.filter((p) => test(p) && this.dist(p) < within && !(this.skip.get(p.key) > 3)).sort((a, b) => this.dist(a) - this.dist(b))[0];
     if (!i) return false;
     this.trying = (this.tryKey === i.key ? this.trying : 0) + (this.dist(i) < 3 ? DT : DT * 0.12); this.tryKey = i.key;
-    if (this.trying > 12) { this.skip.set(i.key, 9); return false; }
+    // Leave it for now, but not for good.
+    if (this.trying > 12) { this.skip.set(i.key, 9); this.trying = 0; (this.later ??= []).push([this.t + 45, i.key]); return false; }
     if (this.walk(i, 1.25)) { this.face(Math.atan2(i.x - this.at.x, i.z - this.at.z)); if (B.pickups.nearest(this.at.x, this.at.z, B.player.heading) === i) { this.tap('KeyG'); if (this.wait > 0.39) this.say('took ' + i.what); } else if (this.dist(i) > 0.5) this.hold('KeyW', true); }
     return true;
   }
@@ -223,8 +227,16 @@ export class Bot {
       if (this.walk(by, 0.5)) { if ((this.bed = (this.bed ?? 0) + DT) > 40) { this.did.add('slept'); return; } this.tap('KeyZ'); }
       return;
     }
+    if (this.wants && !B.loadout.owned.includes(this.wants)) {
+      const s = S.find((s) => s.stock.goods.some((g) => g.what === this.wants));
+      this.goal(`to ${s.layout.name} for the ${this.wants}`);
+      if (this.dist(s.plan) < 12 && this.fetch((p) => p.what === this.wants, 14)) return;
+      this.walk(s.toWorld(s.layout.door.along, s.layout.halfZ - 0.9), 0.6, this.dist(s.plan) > 60);
+      return;
+    }
     // Short of rounds: see what the empty places nearby have.
-    if (G.stage === 'dead' && B.bag.count('shells') + B.guns.shotgun.loaded < 4 && B.bag.count('bullets') + B.guns.pistol.loaded < 8) {
+    const rounds = (gun, ammo) => (B.loadout.owned.includes(gun) ? B.bag.count(ammo) + B.guns[gun].loaded : 0);
+    if (G.stage === 'dead' && rounds('shotgun', 'shells') < 4 && rounds('pistol', 'bullets') < 8 && rounds('machinegun', 'belt') < 20) {
       this.looted ??= new Set([home]);
       const s = S.filter((s) => !s.stock.people && !this.looted.has(s) && this.dist(s.plan) < 420).sort((a, b) => this.dist(a.plan) - this.dist(b.plan))[0];
       if (s) {
@@ -312,6 +324,29 @@ export async function trials(B, seeds, seconds = 7200) {
   window.trialsDone = true;
 }
 
+/** Where every gun lies on each seed, in metres from home, without playing. */
+export function guns(B, seeds) {
+  return seeds.map((seed) => {
+    B.loadSeed(seed);
+    const S = B.world.shelters.list, h = B.home.plan, row = { seed };
+    S.forEach((s) => s.stock.goods.concat(s.stock.lookout ? [{ what: 'rifle', count: 1 }] : []).forEach((g) => { if (['pistol', 'shotgun', 'rifle', 'machinegun', 'belt'].includes(g.what)) (row[g.what] ??= []).push(`${Math.round(Math.hypot(s.plan.x - h.x, s.plan.z - h.z))}m/${s.stock.people}p`); }));
+    row.parts = S.filter((s) => s.stock.part).length;
+    return row;
+  });
+}
+
+/** From nothing to the pistol, played with keys, on one seed after another. Look at window.firsts. */
+export async function firstGun(B, seeds, seconds = 2400) {
+  window.requestAnimationFrame = () => 0; window.firsts = []; window.firstsDone = false;
+  for (const seed of seeds) {
+    B.loadSeed(seed);
+    const b = (window.bot = new Bot(B).quest()); b.wants = 'pistol';
+    const end = await b.play(seconds, () => B.loadout.owned.includes('pistol'));
+    window.firsts.push({ seed, got: B.loadout.owned.includes('pistol'), dead: end.dead, minutes: +(b.t / 60).toFixed(1), health: end.health, coldest: end.coldest, log: b.log });
+  }
+  window.firstsDone = true;
+}
+
 /** Start (or go on with) a run and report after at most `wall` real milliseconds. */
 export async function run(B, seconds, { wall = 25000, fresh = true, make = () => new Bot(B) } = {}) {
   window.requestAnimationFrame = () => 0;
@@ -327,4 +362,27 @@ export async function run(B, seconds, { wall = 25000, fresh = true, make = () =>
     bag: B.bag.list.map((i) => i.id + i.count).join(' '), gear: B.loadout.owned.join(' '), stove: B.fires.list.find((f) => f.stove?.shelter === B.home)?.fuel | 0, door: [B.home.open, B.home.door.body],
     dead: B.zombies.list.filter((z) => z.position.distanceTo(at) < 60).map((z) => `${z.key}:${z.mood}:${z.position.distanceTo(at) | 0}`), wolves: B.wolves.list.length,
   });
+}
+
+/** From the doorstep of the shelter that has it, can he walk in and pick this up? Seconds taken for each seed, or what stopped him. */
+export async function reachable(B, seeds, what = 'pistol') {
+  window.requestAnimationFrame = () => 0;
+  const out = {};
+  for (const seed of seeds) {
+    B.loadSeed(seed); B.CONFIG.wolves.enabled = false; B.zombies.scan = () => {};
+    for (const z of [...B.zombies.list]) B.zombies.remove(z);
+    const s = B.world.shelters.list.find((q) => q.stock.goods.some((g) => g.what === what)), d = s?.layout?.door, w = s?.toWorld(d?.x ?? 0, 5);
+    if (!s) { out[seed] = 'none in this world'; continue; }
+    const f = B.world.freeSpot(w.x, w.z, 0.5); B.goTo(f.x, f.z);
+    const bot = new Bot(B); let t = 0;
+    for (; t < 60 && B.pickups.list.some((p) => p.what === what && Math.hypot(p.x - s.plan.x, p.z - s.plan.z) < 9); t += DT) {
+      B.condition.restore(1); B.cold.heat = 1; bot.t += DT; bot.wait -= DT;
+      if (bot.once) { dispatchEvent(new KeyboardEvent('keyup', { code: bot.once })); bot.once = null; }
+      bot.fetch((p) => p.what === what, 12); B.update(DT);
+    }
+    bot.still(); const p = B.pickups.list.find((q) => q.what === what);
+    out[seed] = `${s.plan.kind} ` + (t < 60 ? `${t.toFixed(1)}s` : `STUCK at ${JSON.stringify(s.toLocal(bot.at.x, bot.at.z))}, it is at ${JSON.stringify(p && s.toLocal(p.x, p.z))}`);
+    await new Promise((r) => setTimeout(r));
+  }
+  return out;
 }

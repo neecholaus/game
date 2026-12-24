@@ -7,7 +7,7 @@ import { num } from '../../game/Save';
 import { stockShelters, type Stock } from './stock';
 import type { WorldGen } from '../WorldGen';
 import { createCabin, type CabinModel } from './cabinModel';
-import { ceilingAt, LAYOUTS, type Box, type Layout, type Opening, type ShelterPlan } from './layout';
+import { ceilingAt, HOME, LAYOUTS, type Box, type Layout, type Opening, type ShelterPlan } from './layout';
 
 /** What stands between someone outside and a way in: a door or a pane, and any boards nailed over it. */
 export class Barrier {
@@ -51,8 +51,8 @@ export class Shelter {
   private walls: Box[] = [];
   private leaf: Box;
 
-  constructor(readonly plan: ShelterPlan, /** Who lives here and what is in it. */ readonly stock: Stock) {
-    const l = (this.layout = LAYOUTS[plan.kind]);
+  constructor(readonly plan: ShelterPlan, /** Who lives here and what is in it. */ readonly stock: Stock, layout: Layout = LAYOUTS[plan.kind]) {
+    const l = (this.layout = layout);
     this.floor = plan.level + l.step;
     this.barriers = [l.door, ...l.windows].map((o) => new Barrier(o));
     if (l.doorless) this.door.body = 0;
@@ -258,7 +258,7 @@ export class Shelters {
   private lens = new Vector3();
   private matrix = new Matrix4();
 
-  constructor(gen: WorldGen) { const stocks = stockShelters(gen); this.list = gen.shelters.map((p, i) => new Shelter(p, stocks[i])); }
+  constructor(gen: WorldGen) { const stocks = stockShelters(gen); this.list = gen.shelters.map((p, i) => new Shelter(p, stocks[i], i === 0 && CONFIG.shelters.nearSpawn > 0 ? HOME : undefined)); }
 
   /** The one whose surroundings include this spot, if any. */
   near(x: number, z: number, reach = 7): Shelter | null {

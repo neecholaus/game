@@ -43,6 +43,10 @@ export interface Layout {
   /** Tins on shelves in the back right corner, and snowshoes by the door. */
   shelves?: boolean; snowshoes?: boolean;
   places: Partial<Record<PlaceId, Place>>;
+  /** Home as he wakes to it: turned over, with signs of three others. */
+  upset?: boolean;
+  /** Where a long gun lies on its side. */
+  rack: Place;
   /** Where things may be found, best first. */
   spots: Place[];
   /** Where someone living here would stand: the first by the stove. */
@@ -84,6 +88,7 @@ export const TRAPPER_CABIN: Layout = {
     chest: { x: -2.87, y: 0, z: 1.65, turn: [0, Math.PI / 2, 0] },
     sled: { x: 2.5, y: 0, z: 4.1, turn: [0, 0.45, 0] }, // outside, a few steps from the door
   },
+  rack: { x: 2.53, y: 0.785, z: -0.2, turn: [0, 0.05, 0] },
   spots: [
     { x: 2.7, y: 0.785, z: -0.3, turn: [0, 0.3, 0] }, { x: 2.75, y: 0.785, z: 0.35, turn: [0, -0.4, 0] }, { x: -2.6, y: 0.6, z: -0.8, turn: [0, 0.5, 0] },
     { x: -2.75, y: 0.6, z: -1.25, turn: [0, -0.3, 0] }, { x: 0.8, y: 0.02, z: -2.1, turn: [0, 0.3, 0] }, { x: 1.5, y: 0.02, z: -2.2, turn: [0, 1, 0] },
@@ -103,6 +108,7 @@ const RANGER_HUT: Layout = {
   furniture: [{ x0: -0.14, x1: 0.54, z0: -2.65, z1: -1.8 }, { x0: -3.88, x1: -2.9, z0: 0.6, z1: 2.7 }, { x0: 3, x1: 3.88, z0: -1.9, z1: -0.4 }],
   shelves: true,
   places: {},
+  rack: { x: 3.3, y: 0.785, z: -1.3, turn: [0, 0.05, 0] },
   spots: [
     { x: 3.35, y: 0.785, z: -0.8, turn: [0, 0.2, 0] }, { x: 3.4, y: 0.785, z: -1.5, turn: [0, -0.5, 0] }, { x: -3.2, y: 0.6, z: 1, turn: [0, 0.4, 0] },
     { x: -3.4, y: 0.6, z: 1.5, turn: [0, -0.2, 0] }, { x: 1, y: 0.02, z: -2.4, turn: [0, 0.4, 0] }, { x: -2, y: 0.02, z: -2.4, turn: [0, 0.8, 0] },
@@ -118,6 +124,7 @@ const HUNTING_BLIND: Layout = {
   windows: [pane('back', 0, 2, 1.05, 0.5), pane('left', 0, 1.3, 1.05, 0.5), pane('right', 0, 1.3, 1.05, 0.5)], unglazed: true,
   stove: null, bunk: null, table: null, furniture: [],
   places: {},
+  rack: { x: 0.5, y: 0.01, z: -1.05, turn: [0, Math.PI / 2, 0] },
   spots: [{ x: 1.15, y: 0.02, z: 0.9, turn: [0, 0.6, 0] }, { x: 1.2, y: 0.02, z: -0.9, turn: [0, -0.4, 0] }, { x: -1.2, y: 0.02, z: -0.9, turn: [0, 0.2, 0] }],
   posts: [{ x: 0, z: 0 }],
 };
@@ -129,6 +136,7 @@ const LEAN_TO: Layout = {
   door: front(0, 3.3, 1.85), doorless: true, windows: [], unglazed: true,
   stove: null, bunk: { x0: -1.85, x1: 0.2, z0: -1.25, z1: -0.35 }, table: null, furniture: [{ x0: -1.85, x1: 0.2, z0: -1.25, z1: -0.35 }],
   places: {},
+  rack: { x: -0.9, y: 0.6, z: -0.95, turn: [0, Math.PI / 2, 0] },
   spots: [{ x: -0.6, y: 0.6, z: -0.8, turn: [0, 0.6, 0] }, { x: 1.3, y: 0.02, z: -0.9, turn: [0, -0.4, 0] }, { x: 1.5, y: 0.02, z: 0.2, turn: [0, 0.2, 0] }],
   posts: [{ x: 0.9, z: 0.3 }],
 };
@@ -141,9 +149,13 @@ const FALLEN_CABIN: Layout = {
   windows: [pane('front', -1.3), pane('back', 1.2, 0.9), pane('left', 0.2)], unglazed: true,
   stove: null, bunk: null, table: { x0: -2.87, x1: -2.1, z0: -1.9, z1: -0.6 }, furniture: [{ x0: -2.87, x1: -2.1, z0: -1.9, z1: -0.6 }],
   places: {},
+  rack: { x: -2.4, y: 0.785, z: -1.35, turn: [0, 0.05, 0] },
   spots: [{ x: -2.45, y: 0.785, z: -1, turn: [0, 0.4, 0] }, { x: -2.5, y: 0.785, z: -1.55, turn: [0, -0.4, 0] }, { x: -2.3, y: 0.02, z: 1.8, turn: [0, 1.2, 0] }],
   posts: [{ x: -0.5, z: 0 }],
 };
+
+/** The cabin he wakes in. */
+export const HOME: Layout = { ...TRAPPER_CABIN, name: 'Home', upset: true };
 
 export const LAYOUTS = { trapperCabin: TRAPPER_CABIN, rangerHut: RANGER_HUT, huntingBlind: HUNTING_BLIND, leanTo: LEAN_TO, fallenCabin: FALLEN_CABIN };
 export type ShelterKind = keyof typeof LAYOUTS;

@@ -37,7 +37,8 @@ export class Footprints {
     this.mesh.receiveShadow = true;
   }
 
-  add(x: number, z: number, heading: number, size: number, heightAt: (x: number, z: number) => number): void {
+  /** `age` is how much snow has already fallen into it. */
+  add(x: number, z: number, heading: number, size: number, heightAt: (x: number, z: number) => number, age = 0): void {
     const e = 0.15;
     this.up.set(heightAt(x - e, z) - heightAt(x + e, z), 2 * e, heightAt(x, z - e) - heightAt(x, z + e)).normalize();
     this.forward.set(-Math.sin(heading), 0, -Math.cos(heading)).addScaledVector(this.up, -this.forward.dot(this.up)).normalize();
@@ -47,14 +48,14 @@ export class Footprints {
     this.m.setPosition(x, heightAt(x, z) + 0.012, z);
     this.mesh.setMatrixAt(this.next, this.m);
     this.mesh.instanceMatrix.needsUpdate = true;
-    this.born.setX(this.next, this.fallen.value);
+    this.born.setX(this.next, this.fallen.value - age);
     this.born.needsUpdate = true;
     this.next = (this.next + 1) % this.count;
     this.mesh.count = Math.max(this.mesh.count, this.next);
   }
 
-  /** `snow` is how hard it is falling. */
-  update(snow: number, dt: number): void { this.fallen.value += dt * (1 + snow * CONFIG.senses.snowFills); }
+  /** `snow` is how hard it is falling. Returns how much fell. */
+  update(snow: number, dt: number): number { const fell = dt * (1 + snow * CONFIG.senses.snowFills); this.fallen.value += fell; return fell; }
 
   clear(): void { this.next = 0; this.mesh.count = 0; }
 }

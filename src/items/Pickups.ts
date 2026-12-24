@@ -63,20 +63,25 @@ export const nameOf = (what: FindId, count = 1): string => {
   return count > 1 ? `${name}s` : name;
 };
 
-/** Left in the cabin. Add a line, and a place for it in the shelter's layout. */
-const SUPPLIES: { what: FindId; count: number; place: Exclude<PlaceId, 'start' | 'sled' | 'chest'> }[] = [
+/** Left in the cabin; those marked `armed` only when he starts armed. Add a line, and a place for it in the shelter's layout. */
+const SUPPLIES: { what: FindId; count: number; armed?: true; place: Exclude<PlaceId, 'start' | 'sled' | 'chest'> }[] = [
   { what: 'axe', count: 1, place: 'axe' },
-  { what: 'shotgun', count: 1, place: 'gun' },
-  { what: 'shells', count: CONFIG.shotgun.boxOf, place: 'shells' },
-  { what: 'machinegun', count: 1, place: 'heavy' },
-  { what: 'belt', count: CONFIG.machinegun.boxOf, place: 'belts' },
-  { what: 'pistol', count: 1, place: 'pistol' },
-  { what: 'bullets', count: CONFIG.pistol.boxOf, place: 'bullets' },
-  { what: 'flare', count: CONFIG.flare.inCabin, place: 'flares' },
-  { what: 'kit', count: 1, place: 'kit' },
+  { what: 'shotgun', count: 1, armed: true, place: 'gun' },
+  { what: 'shells', count: CONFIG.shotgun.boxOf, armed: true, place: 'shells' },
+  { what: 'machinegun', count: 1, armed: true, place: 'heavy' },
+  { what: 'belt', count: CONFIG.machinegun.boxOf, armed: true, place: 'belts' },
+  { what: 'pistol', count: 1, armed: true, place: 'pistol' },
+  { what: 'bullets', count: CONFIG.pistol.boxOf, armed: true, place: 'bullets' },
+  { what: 'flare', count: CONFIG.flare.inCabin, armed: true, place: 'flares' },
+  { what: 'kit', count: 1, armed: true, place: 'kit' },
   { what: 'bandage', count: 2, place: 'cloth' },
   { what: 'kindling', count: 3, place: 'kindling' },
 ];
+
+/** Half the thickness of each long gun, and of the pistol. */
+const LONG: Partial<Record<FindId, number>> = { shotgun: 0.023, rifle: 0.025, machinegun: 0.05 }, SLIM: Partial<Record<FindId, number>> = { ...LONG, pistol: 0.013 };
+/** Guns lie on their side. */
+const onSide = (at: Place, what: FindId): Place => (what in SLIM ? { ...at, y: at.y + SLIM[what]!, turn: [0, at.turn?.[1] ?? 0, Math.PI / 2] } : at);
 
 const REACH = 1.7;
 
@@ -88,20 +93,22 @@ export class Pickups {
   private laid: string[] = [];
 
   /** Lay out the items for a fresh start. The surrounding chunks must already be loaded. */
-  reset(world: World, spawn: { x: number; z: number }, home: Shelter | null): void {
+  reset(world: World, spawn: { x: number; z: number }, home: Shelter | null, armed: boolean): void {
     this.items.forEach((i) => this.group.remove(i.object));
     this.items = [];
     // The same key wherever it lies, so older saves still know it.
     const corner = home?.layout.places.pack;
     if (home && corner) this.lay(home, 'backpack', corner, 'backpack', 1); else this.leavePack(world, spawn);
-    if (home) for (const { what, count, place } of SUPPLIES) { const at = home.layout.places[place]; if (at) this.lay(home, `home:${place}`, at, what, count); }
+    if (home) for (const { what, count, place, armed: extra } of SUPPLIES) { if (extra && !armed) continue; const at = home.layout.places[place]; if (at) this.lay(home, `home:${place}`, at, what, count); }
     // Then whatever the seed left everywhere else, the best of it in the best places.
     world.shelters.list.forEach((s, n) => {
       if (s === home) return;
-      const { goods, part } = s.stock, all = part ? [{ what: part as FindId, count: 1 }, ...goods] : goods;
+      const { goods, part } = s.stock, all = part ? [{ what: part as FindId, count: 1 }, ...goods] : goods, long = all.findIndex((g) => g.what in LONG);
       all.forEach(({ what, count }, i) => {
+        // One long gun gets a place to itself.
+        if (i === long) return this.lay(s, `${n}:${i}`, onSide(s.layout.rack, what), what, count);
         const at = s.layout.spots[i % s.layout.spots.length], shift = Math.floor(i / s.layout.spots.length) * 0.22;
-        this.lay(s, `${n}:${i}`, this.settle({ ...at, x: at.x + shift }, what), what, count);
+        this.lay(s, `${n}:${i}`, onSide({ ...at, x: at.x + shift }, what), what, count);
       });
     });
     this.laid = this.items.map((i) => i.key);
@@ -117,9 +124,6 @@ export class Pickups {
     this.group.add(object);
     this.items.push({ key: 'backpack', what: 'backpack', count: 1, name: 'backpack', x: spot.x, z: spot.z, object, taken: [pack, ribbon], ribbon });
   }
-
-  /** Long things lie on their side. */
-  private settle(at: Place, what: FindId): Place { return what === 'rifle' ? { ...at, y: at.y + 0.025, turn: [0, at.turn?.[1] ?? 0, Math.PI / 2] } : at; }
 
   /** Something the seed left out of doors, at an exact place. */
   leave(key: string, at: { x: number; y: number; z: number }, what: FindId, count: number): void {
@@ -155,7 +159,7 @@ export class Pickups {
   save() { return { laid: this.laid, left: this.items.filter((i) => !i.dropped).map((i) => i.key), dropped: this.items.filter((i) => i.dropped).map(({ key, x, z, what, count }) => ({ key, x, z, what, count })) }; }
   load(s: Omit<ReturnType<Pickups['save']>, 'laid'> & { laid?: string[] }, world: World): void {
     // Something put in the game since that save was made is still there to be found.
-    const had = (key: string) => (s.laid ? s.laid.includes(key) : key !== 'home:heavy' && key !== 'home:belts');
+    const had = (key: string) => !s.laid || s.laid.includes(key);
     for (const i of [...this.items]) if (had(i.key) && !s.left.includes(i.key)) this.take(i);
     for (const d of s.dropped) this.drop(world, d.key, d.x, d.z, d.what, d.count);
   }

@@ -1,3 +1,4 @@
+import { CONFIG } from '../config';
 import { compass, howFar } from '../core/compass';
 import { PARTS } from '../world/shelters/stock';
 import type { Place } from '../world/shelters/layout';
@@ -30,14 +31,15 @@ export class Notes {
     const { at } = world.tower, away = (s: Shelter) => home ? Math.hypot(s.plan.x - home.plan.x, s.plan.z - home.plan.z) : 0;
     if (home) this.list.push({
       key: 'note:home', shelter: home, place: { x: 2.72, y: 0.79, z: 0.04, turn: [0, 0.5, 0] },
-      text: `There is a radio tower on the high ground ${compass(at.x - home.plan.x, at.z - home.plan.z)} of here. Its red light still blinks at night. The set is dead: somebody took the battery, the fuse and the handset. Fit them and it might reach someone. It will be loud.`,
+      text: `Somebody answered the hand radio at last. A kind voice. They asked how many of us there are, and I told them: four, and two of them small. They are sending someone before the weather turns. You had been up two nights, so I let you sleep. ${CONFIG.family.partner}`,
     });
     const empty = world.shelters.list.filter((s) => s !== home && !s.stock.people).sort((a, b) => away(a) - away(b));
-    empty.forEach((shelter, i) => {
-      const part = PARTS[i], holder = part && world.shelters.list.find((s) => s.stock.part === part), last = LAST[i - PARTS.length], spot = shelter.layout.spots[shelter.layout.spots.length - 1];
+    empty.forEach((shelter, n) => {
+      // The first says what the tower is. The next ones, who has its parts.
+      const i = n - 1, part = PARTS[i], holder = part && world.shelters.list.find((s) => s.stock.part === part), last = LAST[i - PARTS.length], spot = shelter.layout.spots[shelter.layout.spots.length - 1];
       const from = shelter.plan;
-      const text = holder ? `The people in ${holder.layout.name.replace(/^A/, 'a')} ${compass(holder.plan.x - from.x, holder.plan.z - from.z)} of here, ${howFar(Math.hypot(holder.plan.x - from.x, holder.plan.z - from.z))}, ${HELD[part]}.` : last;
-      if (text) this.list.push({ key: `note:${i}`, shelter, place: { ...spot, x: spot.x + 0.16, turn: [0, 0.8, 0] }, text });
+      const text = n === 0 ? `There is a radio tower on the high ground ${compass(at.x - from.x, at.z - from.z)} of here. Its red light still blinks at night. The set is dead: somebody took the battery, the fuse and the handset. Fit them and it might reach someone. It will be loud.` : holder ? `The people in ${holder.layout.name.replace(/^A/, 'a')} ${compass(holder.plan.x - from.x, holder.plan.z - from.z)} of here, ${howFar(Math.hypot(holder.plan.x - from.x, holder.plan.z - from.z))}, ${HELD[part]}.` : last;
+      if (text) this.list.push({ key: `note:${n}`, shelter, place: { ...spot, x: spot.x + 0.16, turn: [0, 0.8, 0] }, text });
     });
     return this.list;
   }

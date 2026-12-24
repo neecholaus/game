@@ -318,7 +318,7 @@ an earlier draft of this plan, waits too.
 
 - [x] 0. Clear the decks
 - [x] 1. Weight, and a closer camera
-- [ ] 2. Waking with nothing
+- [x] 2. Waking with nothing
 - [ ] 3. More of the dead
 - [ ] 4. Snowmobiles
 - [ ] 5. The family
@@ -360,3 +360,12 @@ Choices made along the way, newest last: what, why, and where to change it.
 - **Burning trees** burn whoever stands under them (`wildfire.hurts`), and keep wolves off as a flare does.
 - **Fires have their own key, E** (asked for by the user), for building, lighting and feeding, stoves too. R only reloads or shows weapons.
   B was taken by boarding up.
+- **Waking with nothing** replaces what the user had asked for earlier "for now" (piles of ammunition, the machine gun and flares in the
+  cabin). That cabin is still there behind `?armed` or `start.armed`. The axe, backpack, two bandages and kindling stay at home.
+- **The family** is called Ruth, Ada and Tom (`family` in `src/config.ts`). The names are invented; the user has not chosen any.
+- **The tower** is learned of from a note in the nearest empty shelter, and the next few notes say who has its parts.
+- **The first guns:** in 20 worlds the pistol is 181 to 348 m off, unguarded, and can be walked in to and picked up in every one. Each world
+  has a shotgun, one rifle and one machine gun with one or two boxes, never together (`src/world/shelters/stock.ts`).
+- **Saved runs** from before stage 2 are dropped (`VERSION` 6 in `src/game/Save.ts`), since they belong to the other story.
+- **Wolves wait for the gun:** three wolves against an axe killed two of the first runs, so no pack comes until he has had a gun for 150
+  seconds, or has gone 1,200 seconds without one (`afterGun`, `sparesUnarmed` under `wolves`).

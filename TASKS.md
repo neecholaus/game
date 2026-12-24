@@ -8,7 +8,8 @@ Short list of things to remember. Tick or delete as they land.
 - [ ] Decide how the axe is really carried; it just hangs on his back for now (`src/gear/gear.ts`)
 - [ ] Charcoal as an item, once it has a use
 - [ ] Start time is set to evening for now (`time.startHour`)
-- [ ] The big pile of rounds at the start is for now (`startAmmo`, and `ammoWeighs` for their weight), and so is the machine gun in the cabin
+- [ ] Pick real names for the family: Ruth, Ada and Tom are made up (`family` in `src/config.ts`)
+- [ ] The cabin full of guns is now only for testing: `?armed` in the address, or `start.armed`
 
 ## World
 - [ ] More kinds of shelter: fishing village, crashed plane, mine

@@ -274,8 +274,10 @@ function furnish(m: Carpentry, l: Layout, shade: (c: Color, s?: number) => Color
   m.log(v(tx - 0.12, 0.785, tz + 0.3), v(tx - 0.12, 0.88, tz + 0.3), 0.04, new Color(0x3d5a66), 10, METAL);
   m.log(v(tx - 0.05, 0.783, tz - 0.05), v(tx - 0.05, 0.795, tz - 0.05), 0.11, new Color(0x8a8f94), 16, METAL);
   m.log(v(tx + 0.18, 0.783, tz - 0.38), v(tx + 0.18, 0.86, tz - 0.38), 0.022, PALE, 8, CLOTH);
-  m.log(v(tx - 0.62, 0.42, tz + 0.12), v(tx - 0.62, 0.46, tz + 0.12), 0.17, shade(PLANK), 14);
-  for (const a of [0.4, 2.5, 4.6]) m.log(v(tx - 0.62 + Math.cos(a) * 0.14, 0, tz + 0.12 + Math.sin(a) * 0.14), v(tx - 0.62 + Math.cos(a) * 0.09, 0.42, tz + 0.12 + Math.sin(a) * 0.09), 0.02, shade(DARK), 6);
+  // The stool, kicked over and rolled into the room at home.
+  const stool = l.upset ? (p: Vector3) => v(1.35 + p.y, 0.17 + p.x, 1.35 + p.z + p.y * 0.35) : (p: Vector3) => v(tx - 0.62 + p.x, p.y, tz + 0.12 + p.z);
+  m.log(stool(v(0, 0.42, 0)), stool(v(0, 0.46, 0)), 0.17, shade(PLANK), 14);
+  for (const a of [0.4, 2.5, 4.6]) m.log(stool(v(Math.cos(a) * 0.14, 0, Math.sin(a) * 0.14)), stool(v(Math.cos(a) * 0.09, 0.42, Math.sin(a) * 0.09)), 0.02, shade(DARK), 6);
   }
 
   // Shelves in the back corner, with tins and jars.
@@ -290,10 +292,40 @@ function furnish(m: Carpentry, l: Layout, shade: (c: Color, s?: number) => Color
     for (let i = 0; i < 16; i++) m.log(hoop[i], hoop[i + 1], 0.011, PALE, 5);
     for (let i = -3; i <= 3; i++) { const w = 0.13 * Math.sqrt(1 - (i / 4) ** 2); m.log(v(x - w, 1.35 + i * 0.075, z), v(x + w, 1.35 + i * 0.075, z), 0.005, FUR, 4); }
   }
+  if (l.upset) lifeOfFour(m);
   // Rug in front of the stove, and a stone hearth under it.
   if (!l.stove) return;
   m.box(v(l.stove.x, 0.008, 0.05), v(1.7, 0.016, 1.15), FUR.clone().multiplyScalar(1.5), CLOTH);
   m.box(v(l.stove.x, 0.02, l.stove.z), v(1.15, 0.04, 1.15), new Color(0x57585a), METAL);
+}
+
+/** Four lived here until last night: what the other three left behind, and how they went. */
+function lifeOfFour(m: Carpentry): void {
+  const RED = new Color(0xa23a2c), BLUE = new Color(0x3f6480), PAPER = new Color(0xcfc6ae), TIN = new Color(0x8a8f94);
+  const turned = (x: number, y: number, z: number, a: number) => (p: Vector3) => v(x + p.x * Math.cos(a) - p.z * Math.sin(a), y + p.y, z + p.x * Math.sin(a) + p.z * Math.cos(a));
+  // Two small mugs still on the table, and one knocked to the floor in a spill.
+  m.log(v(3.02, 0.785, 0.5), v(3.02, 0.85, 0.5), 0.03, RED, 10, METAL);
+  m.log(v(2.92, 0.785, 0.56), v(2.92, 0.85, 0.56), 0.03, BLUE, 10, METAL);
+  m.log(v(2.12, 0.04, 0.72), v(2.17, 0.045, 0.8), 0.04, TIN, 10, METAL);
+  m.log(v(2.03, 0.001, 0.62), v(2.03, 0.004, 0.62), 0.17, DARK.clone().multiplyScalar(0.6), 14, METAL);
+  // A blanket dragged off the bunk towards the door, in folds.
+  const spread = turned(-1.72, 0, -0.35, 0.5);
+  for (let i = 0; i < 6; i++) m.box(v(0, 0.02 + (i % 2) * 0.018, i * 0.15 - 0.3), v(0.74 - (i % 3) * 0.08, 0.035, 0.17), WOOL.clone().multiplyScalar(0.85 + (i % 3) * 0.12), CLOTH, 'x', spread);
+  // A child's bed on the floor along the wall: a mat, a small blanket and a pillow for two.
+  m.box(v(-2.86, 0.05, 0.55), v(0.56, 0.09, 1.1), FUR.clone().multiplyScalar(1.3), CLOTH);
+  m.box(v(-2.84, 0.11, 0.68), v(0.58, 0.04, 0.7), BLUE.clone().multiplyScalar(0.8), CLOTH);
+  m.box(v(-2.86, 0.13, 0.13), v(0.44, 0.08, 0.2), PALE, CLOTH);
+  // One red mitten, dropped on the way out.
+  const mitten = turned(-0.72, 0, 1.72, 0.7);
+  m.box(v(0, 0.022, 0), v(0.075, 0.035, 0.11), RED, CLOTH, 'x', mitten);
+  m.box(v(0, 0.022, 0.075), v(0.06, 0.04, 0.045), PALE, CLOTH, 'x', mitten);
+  m.box(v(0.05, 0.02, 0.01), v(0.03, 0.028, 0.06), RED, CLOTH, 'x', mitten);
+  // A drawing pinned above the little bed: a house, and four people beside it.
+  const wall = -3.3 + 0.15, sheet = (y: number, z: number, h: number, w: number, c: Color, out = 0) => m.box(v(wall + 0.012 + out, 1.18 + y, 1.12 + z), v(0.004, h, w), c, CLOTH);
+  sheet(0, 0, 0.22, 0.3, PAPER);
+  sheet(-0.02, 0.08, 0.07, 0.08, WOOL, 0.003); sheet(0.03, 0.08, 0.025, 0.1, DARK, 0.004);
+  [[0.0, 0.085], [-0.045, 0.075], [-0.085, 0.05], [-0.12, 0.04]].forEach(([z, h], i) => { sheet(-0.06 + h / 2, z, h, 0.014, i > 1 ? RED : DARK, 0.003); sheet(-0.06 + h + 0.008, z, 0.018, 0.018, DARK, 0.004); });
+  sheet(-0.068, 0, 0.006, 0.27, BLUE, 0.003);
 }
 
 /** The iron stove, open at the mouth, with its pipe going up through the roof. */

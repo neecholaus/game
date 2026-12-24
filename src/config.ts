@@ -151,8 +151,8 @@ export const CONFIG = {
     range: 24, // metres
   },
   flare: {
-    atStart: 12,
-    inCabin: 8, // more on the table
+    atStart: 12, // when he starts armed
+    inCabin: 8,
     burnSeconds: 75,
     light: 60,
     range: 48, // metres
@@ -209,7 +209,8 @@ export const CONFIG = {
   machinegun: {
     holds: 100, // in the box under it
     foundWith: 101,
-    boxOf: 300, // in the can beside it
+    boxOf: 300, // in the can beside it, when he starts armed
+    found: 100, // in each of the one or two boxes there are in a world otherwise
     loadSeconds: 3.6, // for a fresh box
     raiseSeconds: 0.45,
     cycleSeconds: 0.1, // between shots
@@ -224,7 +225,13 @@ export const CONFIG = {
     assist: 14,
     frightens: 0.2, // each shot
   },
-  /** Rounds in his pockets at the start of a run. */
+  /** How a run begins. */
+  start: {
+    armed: false, // true for trying things out: every gun in the cabin, and `startAmmo` and flares in his pockets. `?armed` in the address does the same
+  },
+  /** Who he is looking for. */
+  family: { partner: 'Ruth', children: ['Ada', 'Tom'] },
+  /** Rounds in his pockets when he starts armed. */
   startAmmo: { shells: 150, bullets: 250, cartridges: 80, belt: 900 },
   pistol: {
     holds: 7, // rounds in the magazine
@@ -324,6 +331,7 @@ export const CONFIG = {
   },
   stock: {
     lived: 0.45, // share of shelters with people in them
+    shotgunWithin: 420, // metres from home; with no other shelter that near, it lies beside the pistol
   },
   food: {
     lasts: 300, // seconds a meal goes on helping
@@ -410,6 +418,8 @@ export const CONFIG = {
     enabled: true,
     pack: 3,
     firstVisit: 420, // seconds into a run before the first pack finds you
+    sparesUnarmed: 1200, // but none comes before he has found a gun, for this many seconds at most
+    afterGun: 150, // and never sooner than this once he has
     between: 950, // and between packs, give or take a third
     spawnDistance: 48,
     speed: 7.6, // at a full charge
