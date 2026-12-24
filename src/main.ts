@@ -68,7 +68,7 @@ function startRun(): void {
   const spawn = world.gen.findSpawn();
   placePlayer(spawn.x, spawn.z);
   player.rig.backpack.visible = false;
-  player.carry(null, 1);
+  player.carry(null);
   bag.clear();
   wood.enter(world);
   pickups.reset(world, spawn);

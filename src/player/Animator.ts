@@ -14,6 +14,8 @@ export interface MotionState {
   look: { turn: number; pitch: number } | null;
   /** Something big is held in both arms. */
   carrying: boolean;
+  /** Down on one knee, working at something on the ground. */
+  kneeling: boolean;
   heightAt(x: number, z: number): number;
 }
 
@@ -66,6 +68,7 @@ export class Animator {
   private headBob = new Spring(120, 13);
   private axeSag = new Spring(85, 7);
   private load = 0;
+  private kneel = 0;
   /** How far each foot has stepped into a braced stance. */
   private stance = [0, 0];
   private braced = 0;
@@ -103,13 +106,15 @@ export class Animator {
     const { side: aside, ahead } = this;
     const lean = accel * 0.02 + this.run * 0.17 + this.move * 0.05;
     this.load = damp(this.load, s.carrying ? 1 : 0, 9, dt);
+    this.kneel = damp(this.kneel, s.kneeling ? 1 : 0, 6, dt);
+    const { load, kneel } = this;
     const leanNow = this.leanSpring.step(lean * (ahead > 0 ? ahead : ahead * 0.45) - this.load * 0.09, dt);
     const bank = this.bankSpring.step(clamp(s.turnRate * 0.04 * this.move, -0.2, 0.2) + aside * this.move * (0.05 + this.run * 0.09), dt);
     this.pivot = damp(this.pivot, clamp(Math.abs(s.turnRate) * 0.4) * (1 - this.move), 12, dt);
 
     // Steps shorten going backwards, and more so sideways, where the feet would cross.
     const stride = lerp(0.4, ahead > 0 ? 1 : 0.7, Math.abs(ahead));
-    const cycle = lerp(lerp(0.9, 1.45, clamp(speed / 1.9)), 2.75, this.run) * stride; // metres per two steps
+    const cycle = lerp(lerp(0.9, 1.45, clamp(speed / 1.9)), 2.75, this.run) * stride * (1 - load * 0.22); // metres per two steps
     const duty = lerp(0.62, 0.4, this.run); // share of the cycle each foot is down
     this.phase = (this.phase + (speed * dt) / cycle + Math.abs(s.turnRate) * this.pivot * 0.3 * dt) % 1;
     // `sway` leans onto whichever foot is down; `step` is 1 when the left foot is furthest forward.
@@ -149,11 +154,11 @@ export class Animator {
       const pitch = (down
         ? lerp(-0.32, 0, smoothstep(0, 0.2, t)) + 0.65 * smoothstep(0.62, 1, t)
         : lerp(0.65 + this.run * 0.5, -0.32, smoothstep(0.1, 0.95, t))) * this.move * (ahead > 0 ? ahead : ahead * 0.5)
-        + (i === 1 ? Math.max(0, pose.shift) * 4.5 * act * planted : 0);
+        + (i === 1 ? Math.max(0, pose.shift) * 4.5 * act * planted + 0.95 * kneel : 0);
 
       const width = lerp(lerp(LEG.hipWidth + 0.02, 0.065, this.run * this.move), 0.24, Math.abs(aside) * this.move);
-      const x = side * (width + 0.1 * this.stance[i]) + aside * along;
-      const z = ahead * along + (1 - this.move) * side * lerp(0.03, 0.23, this.stance[i]);
+      const x = side * (width + 0.1 * this.stance[i] + 0.035 * load) + aside * along;
+      const z = ahead * along + (1 - this.move) * side * lerp(lerp(0.03, 0.23, this.stance[i]), 0.27, kneel);
       const wx = s.position.x + x * cos + z * sin;
       const wz = s.position.z - x * sin + z * cos;
       const floor = s.heightAt(wx, wz) - this.rootY!;
@@ -174,11 +179,11 @@ export class Animator {
     const rest = Math.tanh(2.2 * (Math.sin(this.time * 0.31) + 0.45 * Math.sin(this.time * 0.73 + 2))) * still * (1 - planted);
     const lowest = Math.min(feet[0].y, feet[1].y) - LEG.ankle;
     const hipY = 0.925 + Math.min(0, Math.max(-0.35, lowest)) + bob * lerp(0.024, -0.04, run) * move
-      - (run * 0.035 + 0.012) * move + breath * 0.004 * still - Math.abs(rest) * 0.012 - this.load * 0.03
+      - (run * 0.035 + 0.012) * move + breath * 0.004 * still - Math.abs(rest) * 0.012 - load * (0.035 + 0.02 * move) - kneel * 0.37
       - (pose.drop * act + 0.035 * planted);
-    bones.hips.position.set((sway * lerp(0.03, 0.014, run) * move) + rest * 0.042, hipY, pose.shift * act * planted + this.load * 0.02);
+    bones.hips.position.set((sway * (lerp(0.03, 0.014, run) + load * 0.022) * move) + rest * 0.042, hipY, pose.shift * act * planted + this.load * 0.02);
     const hipYaw = -step * lerp(0.13, 0.2, run) * move;
-    const hipRoll = sway * lerp(0.055, 0.03, run) * move + rest * 0.05;
+    const hipRoll = sway * (lerp(0.055, 0.03, run) + load * 0.03) * move + rest * 0.05;
     bones.hips.rotation.set(leanNow * 0.35 + bob * 0.014 * move, hipYaw + hipTurn, -bank * 0.5 + hipRoll, 'YXZ');
 
     // The ribs turn against the pelvis and stay more level than it does.
@@ -187,13 +192,13 @@ export class Animator {
     bones.spine.rotation.set(leanNow * 0.5 + slump, -hipYaw * 0.6 + twistBack * 0.4 - hipTurn * 0.5, -bank * 0.4 - hipRoll * 0.75);
     bones.chest.rotation.set(
       leanNow * 0.4 + slump * 0.5 + breath * lerp(0.02, 0.012, move) - bob * 0.018 * move,
-      -hipYaw * 0.4 + twistBack * 0.6 - hipTurn * 0.5 + this.headTurn * 0.2,
+      -hipYaw * 0.4 + twistBack * 0.6 * (1 - load * 0.7) - hipTurn * 0.5 + this.headTurn * lerp(0.2, 0.05, load),
       -hipRoll * 0.55 - rest * 0.012,
     );
     this.headTurn = damp(this.headTurn, clamp(s.look?.turn ?? 0, -1.25, 1.25), 14, dt);
     this.headPitch = damp(this.headPitch, clamp(s.look?.pitch ?? 0, -0.6, 0.95), 14, dt);
     bones.chest.rotation.x -= this.headPitch * 0.2;
-    const glance = s.look !== null ? this.headTurn * 0.8 : Math.sin(this.time * 0.37) * Math.sin(this.time * 0.23 + 1) * 0.55 * still;
+    const glance = s.look !== null ? this.headTurn * lerp(0.8, 0.95, load) : Math.sin(this.time * 0.37) * Math.sin(this.time * 0.23 + 1) * 0.55 * still;
     // The head holds the horizon while everything below it moves, with a small nod as each foot lands.
     bones.head.rotation.set(
       -leanNow * 0.85 - slump - this.headPitch * 0.8 + this.headBob.step(-bob * lerp(0.02, 0.05, run) * move, dt),
@@ -202,17 +207,21 @@ export class Animator {
     );
 
     const twist = pose.twist * act, hipTwist = pose.hipTwist * act, bow = pose.lean * act, tilt = pose.tilt * act;
-    bones.hips.rotation.y += hipTwist * lerp(0.12, 0.42, planted);
+    bones.hips.rotation.y += hipTwist * lerp(0.12, 0.38, planted);
     bones.hips.rotation.x += bow * lerp(0.05, 0.26, planted);
     bones.spine.rotation.y += twist * 0.3;
     bones.spine.rotation.x += bow * 0.38;
     bones.spine.rotation.z -= tilt * 0.6;
-    bones.chest.rotation.y += twist * lerp(0.58, 0.28, planted);
+    bones.chest.rotation.y += twist * lerp(0.58, 0.4, planted);
     bones.chest.rotation.x += bow * lerp(0.57, 0.36, planted);
     bones.chest.rotation.z -= tilt * 0.6;
     bones.head.rotation.y = lerp(bones.head.rotation.y, 0, act) - twist * 0.82;
     bones.head.rotation.x -= bow * 0.45;
     bones.head.rotation.z += tilt * 0.6;
+
+    bones.spine.rotation.x += kneel * 0.3;
+    bones.chest.rotation.x += kneel * 0.32;
+    bones.head.rotation.x += kneel * 0.05;
 
     this.poseLeg('L', feet[0]);
     this.poseLeg('R', feet[1]);
@@ -244,6 +253,12 @@ export class Animator {
 
   /** Both arms wrap whatever is being carried. */
   private holdLoad(): void {
+    if (this.kneel > 0.01) {
+      // Hands busy near the ground, one after the other.
+      const work = (offset: number) => Math.sin(this.time * 7 + offset);
+      this.reach('L', new Vector3(0.09 + work(0) * 0.03, -0.3 + work(1.3) * 0.03, 0.4), this.kneel);
+      this.reach('R', new Vector3(-0.09 + work(2.2) * 0.03, -0.3 + work(3.6) * 0.03, 0.4), this.kneel);
+    }
     if (this.load < 0.01) return;
     this.reach('L', LOAD_HAND.L, this.load);
     this.reach('R', LOAD_HAND.R, this.load);
@@ -255,7 +270,7 @@ export class Animator {
     const { bones, axe } = this.rig;
     const { hand, dir, edge, grip } = this.swing.pose;
     if (act > 0) {
-      this.reach('R', hand, act);
+      this.reach('R', hand, act, this.swing.pose.elbow);
       const butt = hand.clone().addScaledVector(dir, 0.06 - grip);
       this.reach('L', butt, act);
     }
@@ -271,22 +286,23 @@ export class Animator {
     axe.quaternion.copy(carry).slerp(aim(dir, edge), act);
     const along = new Vector3(0, lerp(CARRY_GRIP, grip, act), 0).applyQuaternion(axe.quaternion);
     axe.position.copy(palm).sub(along);
-    if (this.load > 0.01) {
-      const k = smoothstep(0, 0.7, this.load);
+    const stowed = Math.max(this.load, this.kneel);
+    if (stowed > 0.01) {
+      const k = smoothstep(0, 0.7, stowed);
       axe.position.lerp(BELT_AT, k);
       axe.quaternion.slerp(BELT_TURN, k);
     }
   }
 
   /** Two-bone arm IK towards a point in the chest's space, mixed over the current pose. */
-  private reach(side: 'L' | 'R', target: Vector3, amount: number): void {
+  private reach(side: 'L' | 'R', target: Vector3, amount: number, flare = 0): void {
     const { bones } = this.rig;
     const arm = bones[`arm${side}`], fore = bones[`fore${side}`];
     const to = target.clone().sub(arm.position);
     const dist = clamp(to.length(), 0.12, UPPER + FORE_TO_PALM - 0.004);
     to.normalize();
     // Elbows hang down and out.
-    const pole = new Vector3(side === 'L' ? 0.7 : -0.7, -1, -0.25);
+    const pole = new Vector3(side === 'L' ? 0.7 : -0.7, lerp(-1, 0.25, flare), lerp(-0.25, -0.8, flare));
     pole.addScaledVector(to, -pole.dot(to)).normalize();
     const bend = Math.acos(clamp((UPPER * UPPER + dist * dist - FORE_TO_PALM * FORE_TO_PALM) / (2 * UPPER * dist), -1, 1));
     const upper = to.clone().multiplyScalar(Math.cos(bend)).addScaledVector(pole, Math.sin(bend));

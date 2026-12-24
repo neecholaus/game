@@ -30,7 +30,7 @@ export const CONFIG = {
     slopeDrag: 0.6,
     backSpeed: 0.62, // share of normal speed when walking backwards
     sideSpeed: 0.8, // and when stepping sideways
-    swingSeconds: 1.55, // longer feels heavier
+    swingSeconds: 1.7, // longer feels heavier
     lightSwingSeconds: 0.85, // the quick swing you make while moving
     lightSwingSpeed: 0.85, // share of normal speed during it
     weakPower: 0.35, // how much of a full hit it counts for
@@ -43,7 +43,10 @@ export const CONFIG = {
     pockets: 2.5, // kilograms you can stow without a backpack
     pack: 20,
     reach: 1.7, // how close something must be to pick it up
-    carrySpeed: 0.72, // share of walking speed with your arms full
+    heaviest: 15, // kilograms that slow you all the way down to the shares below
+    carrySpeed: 0.3, // of walking speed
+    carryTurn: 0.22, // of turning speed; the head still looks round freely
+    carryPickup: 0.35, // of acceleration
   },
   wood: { toughness: 1 }, // multiplies the hits every tree and log takes
   /** Shown in mouse look, where the camera is aimed. */
@@ -63,8 +66,8 @@ export const CONFIG = {
     lookDown: 65,
     lookSmoothing: 9, // lower is heavier
     lookDrift: 0.3, // furthest the player slides in a turn, as a share of the way to the screen edge
-    shoulder: 0.2, // how far to one side they rest afterwards, as the same kind of share
-    lookSettle: 2.6, // how briskly they ease back to the middle
+    shoulder: 0.18, // how far to one side they may stay afterwards, as the same kind of share
+    lookSettle: 2.6, // how briskly they ease back from a big turn
     lookSway: 1, // camera movement from walking and running
     windowInner: 0.8, // see-through window around a hidden player, in metres
     windowOuter: 2.1,

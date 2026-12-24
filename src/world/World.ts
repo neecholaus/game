@@ -25,6 +25,8 @@ export class World {
   private sea: Mesh;
   private centre = '';
   private building: { key: string; work: ReturnType<typeof buildChunk> } | null = null;
+  /** Things put down so recently that the player may still be standing in them. */
+  private fresh = new WeakSet<PropInstance>();
   private edits = new Map<string, Edits>();
   private drawn = '';
   private frustum = new Frustum();
@@ -104,6 +106,7 @@ export class World {
   /** Put a prop into the world for good. */
   add(p: PropInstance): void {
     this.editsAt(p).added.push(p);
+    this.fresh.add(p);
     this.chunkAt(p.x, p.z)?.add(p);
   }
 
@@ -145,14 +148,20 @@ export class World {
   }
 
   /** Push a circle out of any solid props it overlaps. */
-  resolveCollisions(pos: Vector3, radius: number): void {
+  /** `player` lets them step clear of anything that has just landed on them, instead of being shoved out. */
+  resolveCollisions(pos: Vector3, radius: number, player = false): void {
     for (const chunk of this.chunksNear(pos.x, pos.z, 3)) {
       for (const p of chunk.solids) {
         const c = closestOn(p, pos.x, pos.z);
         const dx = pos.x - c.x, dz = pos.z - c.z;
         const min = p.radius + radius;
         const d2 = dx * dx + dz * dz;
-        if (d2 >= min * min || d2 === 0) continue;
+        const clear = d2 >= min * min;
+        if (player && this.fresh.has(p)) {
+          if (clear) this.fresh.delete(p);
+          continue;
+        }
+        if (clear || d2 === 0) continue;
         const d = Math.sqrt(d2);
         pos.x = c.x + (dx / d) * min;
         pos.z = c.z + (dz / d) * min;

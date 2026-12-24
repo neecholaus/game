@@ -46,6 +46,9 @@ export class Player {
   /** Tried to swing with full arms. */
   onHandsFull: () => void = () => {};
   private load: InstancedMesh | null = null;
+  /** How much the load weighs you down, 0 to 1. */
+  private burden = 0;
+  private again = false;
   private weak = false;
   private target: PropInstance | null = null;
   /** The spot on the target being struck. */
@@ -69,17 +72,23 @@ export class Player {
     let speed = moving ? (intent.run ? cfg.runSpeed : cfg.walkSpeed) : 0;
     speed *= 1 - cfg.snowDrag * clamp(this.snowDepth / 0.6);
     const swing = this.animator.swing;
-    if (intent.swing && !swing.active) {
+    // Asking again during a swing rolls straight into the next one as soon as this blow is spent.
+    if (intent.swing && swing.spent) this.again = true;
+    if ((intent.swing && !swing.active) || (this.again && swing.ready)) {
+      this.again = false;
       if (this.load) this.onHandsFull(); else this.startSwing(intent.aim?.heading ?? this.heading, moving);
     }
+    if (!swing.active) this.again = false;
+    const heavy = (share: number) => lerp(1, share, this.burden);
     // Setting off mid-swing takes the weight out of it, but never holds you in place.
     if (moving && swing.windingUp && !this.weak) { this.weak = true; swing.loosen(); }
-    if (this.load) speed = Math.min(speed, cfg.walkSpeed) * CONFIG.inventory.carrySpeed;
+    if (this.load) speed = Math.min(speed, cfg.walkSpeed) * heavy(CONFIG.inventory.carrySpeed);
     if (moving && intent.aim !== null) speed *= this.strafeSpeed(intent.x, intent.z);
     if (swing.active) speed *= swing.light ? cfg.lightSwingSpeed : cfg.swingMoveSpeed;
     if (moving) speed *= 1 - clamp(this.gradient(intent.x, intent.z), -0.15, 1) * cfg.slopeDrag;
-    this.velocity.x = damp(this.velocity.x, intent.x * speed, cfg.acceleration, dt);
-    this.velocity.z = damp(this.velocity.z, intent.z * speed, cfg.acceleration, dt);
+    const pickup = cfg.acceleration * heavy(CONFIG.inventory.carryPickup);
+    this.velocity.x = damp(this.velocity.x, intent.x * speed, pickup, dt);
+    this.velocity.z = damp(this.velocity.z, intent.z * speed, pickup, dt);
 
     if (swing.windingUp && this.target && !this.weak) this.squareUp(this.target);
 
@@ -95,14 +104,14 @@ export class Player {
       const before = this.heading;
       const face = striking ? this.swingFacing() : intent.aim?.heading ?? Math.atan2(intent.x, intent.z);
       const turn = wrapAngle(face - before);
-      this.heading = wrapAngle(before + turn * (1 - Math.exp(-cfg.turnSpeed * dt)));
+      this.heading = wrapAngle(before + turn * (1 - Math.exp(-cfg.turnSpeed * heavy(CONFIG.inventory.carryTurn) * dt)));
       turnRate = wrapAngle(this.heading - before) / Math.max(dt, 1e-3);
     }
     const event = swing.update(dt, swing.light ? cfg.lightSwingSeconds : cfg.swingSeconds);
     this.animator.update({
       position: this.position, velocity: this.velocity, heading: this.heading, turnRate, snowDepth: this.snowDepth,
       look: intent.aim && { turn: wrapAngle(intent.aim.heading - this.heading), pitch: intent.aim.pitch },
-      carrying: this.load !== null,
+      carrying: this.load !== null, kneeling: false,
       heightAt: (x, z) => this.world.heightAt(x, z),
     }, dt);
     if (event === 'whoosh') this.onWhoosh();
@@ -132,7 +141,8 @@ export class Player {
   }
 
   /** Fill the arms with a model, or empty them. */
-  carry(mesh: InstancedMesh | null, scale: number): void {
+  carry(mesh: InstancedMesh | null, scale = 1, weight = 0): void {
+    this.burden = clamp(weight / CONFIG.inventory.heaviest);
     if (this.load) { this.rig.bones.chest.remove(this.load); this.load.dispose(); }
     this.load = this.rig.load = mesh;
     if (!mesh) return;
@@ -191,7 +201,7 @@ export class Player {
     if (found) this.next.set(x + found[0] * dt, 0, z + found[1] * dt);
     else this.next.set(x, 0, z);
 
-    this.world.resolveCollisions(this.next, CONFIG.player.radius);
+    this.world.resolveCollisions(this.next, CONFIG.player.radius, true);
     const limit = CONFIG.world.size / 2 - 30;
     this.next.x = clamp(this.next.x, -limit, limit);
     this.next.z = clamp(this.next.z, -limit, limit);

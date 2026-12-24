@@ -13,15 +13,20 @@ const SOFT = 5 * DEG;
 const DRAW_IN = 0.4;
 
 /** Height above the player's feet that the aim point stays clear of. */
-const HEADROOM = 1.55;
+const HEADROOM = 1.8;
 
-/** Lag that builds as the view turns and drains away once it stops. */
+/**
+ * How far the view has turned ahead of the camera's body. Within `rest` it simply stays put, so small
+ * looks slide across the player without pushing them anywhere. Anything beyond that drains back to `rest`.
+ */
 class Drift {
   private raw = 0;
   /** `limit` is approached softly, so a fast flick never hits a wall. */
-  update(turned: number, limit: number, settle: number, dt: number): number {
-    if (limit <= 0) return (this.raw = 0);
-    this.raw = clamp((this.raw + turned) * Math.exp(-settle * dt), -limit * 2, limit * 2);
+  update(turned: number, limit: number, settle: number, dt: number, rest = 0): number {
+    if (limit <= 0) return (this.raw *= Math.exp(-settle * dt));
+    this.raw = clamp(this.raw + turned, -limit * 2, limit * 2);
+    const kept = clamp(this.raw, -rest, rest);
+    this.raw = kept + (this.raw - kept) * Math.exp(-settle * dt);
     return limit * Math.tanh(this.raw / limit);
   }
   reset(): void { this.raw = 0; }
@@ -45,10 +50,8 @@ export class CameraRig {
   private driftY = new Drift();
   private distance = CONFIG.camera.startDistance;
   private distanceTarget = this.distance;
-  /** Which side the player rests on: 1 is right of centre, -1 left. Flips when the view turns the other way. */
-  private side = 1;
-  private sideTurn = 0;
-  private shoulder = 0;
+  /** Angle between the view and the player. Positive puts them right of centre. */
+  private aside = 0;
   private jolt = 0;
   private joltAge = 9;
   private lead = new Vector3();
@@ -68,7 +71,7 @@ export class CameraRig {
   /** The way the player should face to look at whatever is under the aim point. */
   get heading(): number {
     // They stand to one side of the line of sight, so meet it some way ahead.
-    const reach = 14, off = Math.tan(this.shoulder) * this.distance;
+    const reach = 14, off = Math.tan(this.aside) * this.distance;
     return wrapAngle(this.aim + Math.PI + Math.atan2(off, reach));
   }
 
@@ -134,7 +137,9 @@ export class CameraRig {
     this.tilt = damp(this.tilt, this.tiltAim, rate, dt);
     const halfHeight = Math.tan(this.camera.fov * DEG * 0.5);
     const drift = looking ? Math.atan(cfg.lookDrift * halfHeight * this.camera.aspect) : 0;
-    const lagX = this.driftX.update(this.yaw - yawBefore, drift, cfg.lookSettle, dt);
+    // Look left and the player slides right, staying a little to that side until the view comes back over them.
+    const rest = Math.atan(cfg.shoulder * halfHeight * this.camera.aspect);
+    const lead = (this.aside = this.driftX.update(this.yaw - yawBefore, drift, cfg.lookSettle, dt, rest));
     const lagY = this.driftY.update(this.tilt - tiltBefore, looking ? Math.atan(cfg.lookDrift * 0.5 * halfHeight) : 0, cfg.lookSettle, dt);
 
     this.distance = damp(this.distance, this.distanceTarget, 7, dt);
@@ -144,15 +149,7 @@ export class CameraRig {
     this.focus.y = damp(this.focus.y, target.y, cfg.follow * 0.8, dt);
     this.focus.z = damp(this.focus.z, target.z + this.lead.z, cfg.follow, dt);
 
-    // The player rests on the side the view turned away from, until it clearly turns back.
-    const turned = this.yaw - yawBefore;
-    this.sideTurn = Math.sign(turned) === Math.sign(this.sideTurn) ? this.sideTurn + turned : turned;
-    if (Math.abs(this.sideTurn) > 7 * DEG) this.side = Math.sign(this.sideTurn);
-    const across = Math.max(cfg.shoulder * halfHeight * this.camera.aspect, 0.55 / this.distance);
-    this.shoulder = damp(this.shoulder, looking && cfg.shoulder > 0 ? this.side * Math.atan(across) : 0, 2.6, dt);
-
     // The camera's body sits where the view was a moment ago.
-    const lead = lagX + this.shoulder;
     const orbit = this.yaw - lead;
     // It sinks as the view rises, easing to a stop just above the snow. Past that the view tilts and draws in.
     const wanted = this.basePitch() + this.tilt;
@@ -197,7 +194,7 @@ export class CameraRig {
     if (looking) {
       // Lean into the turn, and carry a little of each step.
       const stride = Math.hypot(velocity.x, velocity.z) * cfg.lookSway * 0.001;
-      this.camera.rotateZ(lagX * 0.14 + Math.sin(this.time * 4.6) * stride);
+      this.camera.rotateZ(clamp((this.yaw - yawBefore) / Math.max(dt, 1e-3), -3, 3) * 0.006 + Math.sin(this.time * 4.6) * stride);
       this.camera.rotateX(Math.sin(this.time * 9.2 + 0.6) * stride * 0.7);
       this.camera.rotateY(Math.sin(this.time * 4.1) * stride * 0.8);
     }
