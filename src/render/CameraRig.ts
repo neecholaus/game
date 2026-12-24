@@ -52,6 +52,9 @@ export class CameraRig {
   private distanceTarget = this.distance;
   /** Angle between the view and the player. Positive puts them right of centre. */
   private aside = 0;
+  /** Right button: 0 at the normal distance, 1 fully zoomed in. Sights can hook in here later. */
+  zoom = 0;
+  private zooming = false;
   private jolt = 0;
   private joltAge = 9;
   private lead = new Vector3();
@@ -90,12 +93,15 @@ export class CameraRig {
   handleInput(input: Input, dt: number): void {
     const cfg = CONFIG.camera;
     const { x, y } = input.takeLook(dt);
+    this.zooming = input.aiming;
+    // Finer control while zoomed in.
+    const speed = cfg.sensitivity * lerp(1, cfg.aimSensitivity, this.zoom);
     if (this.mode === 'look') {
-      this.aim -= x * cfg.sensitivity;
+      this.aim -= x * speed;
       if (input.wasPressed('KeyQ')) this.aim -= cfg.yawStep * DEG;
       if (input.wasPressed('KeyE')) this.aim += cfg.yawStep * DEG;
       const base = this.basePitch();
-      this.tiltAim = clamp(this.tiltAim + y * cfg.sensitivity, -cfg.lookUp * DEG - base, cfg.lookDown * DEG - base);
+      this.tiltAim = clamp(this.tiltAim + y * speed, -cfg.lookUp * DEG - base, cfg.lookDown * DEG - base);
     }
     this.distanceTarget = clamp(this.distanceTarget * Math.exp(input.takeWheel() * 0.0012), cfg.minDistance, cfg.maxDistance);
   }
@@ -143,6 +149,8 @@ export class CameraRig {
     const lagY = this.driftY.update(this.tilt - tiltBefore, looking ? Math.atan(cfg.lookDrift * 0.5 * halfHeight) : 0, cfg.lookSettle, dt);
 
     this.distance = damp(this.distance, this.distanceTarget, 7, dt);
+    this.zoom = damp(this.zoom, this.zooming ? 1 : 0, 9, dt);
+    const reach = Math.max(3.2, this.distance * lerp(1, cfg.aimDistance, this.zoom));
     this.lead.x = damp(this.lead.x, velocity.x * cfg.lookAhead, 1.8, dt);
     this.lead.z = damp(this.lead.z, velocity.z * cfg.lookAhead, 1.8, dt);
     this.focus.x = damp(this.focus.x, target.x + this.lead.x, cfg.follow, dt);
@@ -153,11 +161,11 @@ export class CameraRig {
     const orbit = this.yaw - lead;
     // It sinks as the view rises, easing to a stop just above the snow. Past that the view tilts and draws in.
     const wanted = this.basePitch() + this.tilt;
-    const lowest = Math.asin(clamp((LOW_LENS - 1) / this.distance, -0.5, 0));
+    const lowest = Math.asin(clamp((LOW_LENS - 1) / reach, -0.5, 0));
     const ease = (angle: number) => lowest + SOFT * Math.log1p(Math.exp(Math.min(30, (angle - lowest) / SOFT)));
     const pitch = ease(wanted - lagY);
     const upward = ease(wanted) - wanted;
-    const distance = this.distance * (1 - DRAW_IN * smoothstep(0, 40 * DEG, upward));
+    const distance = reach * (1 - DRAW_IN * smoothstep(0, 40 * DEG, upward));
     const flat = Math.cos(pitch) * distance;
     const p = this.camera.position;
     const sin = Math.sin(orbit), cos = Math.cos(orbit);

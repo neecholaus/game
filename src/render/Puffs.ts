@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Points, ShaderMaterial, Vector3 } from 'three';
 import { shared } from './uniforms';
 
-const MAX = 400;
+const MAX = 700;
 const SNOW: [number, number, number] = [0.82, 0.87, 0.94];
 
 /** Short-lived soft particles: breath, kicked-up snow, wood chips. */

@@ -49,6 +49,13 @@ export class Player {
   /** How much the load weighs you down, 0 to 1. */
   private burden = 0;
   private again = false;
+  /** Something being done on one knee. Moving abandons it. */
+  private task: { left: number; done: () => void } | null = null;
+  /** Collapsed: no input gets through. */
+  down = false;
+  /** Where the nearest threat within reach stands, if any. An axe goes for that before any tree. */
+  foe: (heading: number, reach: number) => Vector3 | null = () => null;
+  private facingFoe = false;
   private weak = false;
   private target: PropInstance | null = null;
   /** The spot on the target being struck. */
@@ -66,12 +73,17 @@ export class Player {
 
   update(intent: MoveIntent, dt: number): void {
     const cfg = CONFIG.player;
+    if (this.down) intent = { x: 0, z: 0, run: false, swing: false, aim: null };
     const moving = Math.hypot(intent.x, intent.z) > 0.01;
     this.snowDepth = damp(this.snowDepth, this.world.siteAt(this.position.x, this.position.z).snowDepth, 8, dt);
 
     let speed = moving ? (intent.run ? cfg.runSpeed : cfg.walkSpeed) : 0;
     speed *= 1 - cfg.snowDrag * clamp(this.snowDepth / 0.6);
     const swing = this.animator.swing;
+    if (this.task) {
+      if (moving || intent.swing || this.down) this.task = null;
+      else if ((this.task.left -= dt) <= 0) { const { done } = this.task; this.task = null; done(); }
+    }
     // Asking again during a swing rolls straight into the next one as soon as this blow is spent.
     if (intent.swing && swing.spent) this.again = true;
     if ((intent.swing && !swing.active) || (this.again && swing.ready)) {
@@ -107,11 +119,11 @@ export class Player {
       this.heading = wrapAngle(before + turn * (1 - Math.exp(-cfg.turnSpeed * heavy(CONFIG.inventory.carryTurn) * dt)));
       turnRate = wrapAngle(this.heading - before) / Math.max(dt, 1e-3);
     }
-    const event = swing.update(dt, swing.light ? cfg.lightSwingSeconds : cfg.swingSeconds);
+    const event = swing.update(dt, swing.light ? cfg.lightSwingSeconds : cfg.swingSeconds * (this.facingFoe ? cfg.foeHaste : 1));
     this.animator.update({
       position: this.position, velocity: this.velocity, heading: this.heading, turnRate, snowDepth: this.snowDepth,
       look: intent.aim && { turn: wrapAngle(intent.aim.heading - this.heading), pitch: intent.aim.pitch },
-      carrying: this.load !== null, kneeling: false,
+      carrying: this.load !== null, kneeling: this.task !== null || this.down,
       heightAt: (x, z) => this.world.heightAt(x, z),
     }, dt);
     if (event === 'whoosh') this.onWhoosh();
@@ -132,13 +144,20 @@ export class Player {
 
   /** Standing things get a level cut, low things a downward one. */
   private startSwing(heading: number, moving: boolean): void {
-    this.target = this.findTarget(heading);
+    const foe = this.foe(heading, 3.4);
+    this.facingFoe = foe !== null;
+    this.target = foe ? null : this.findTarget(heading);
     this.weak = moving;
-    this.swingHeading = heading;
+    this.swingHeading = foe ? Math.atan2(foe.x - this.position.x, foe.z - this.position.z) : heading;
     const chop = this.target && PROPS[this.target.kind].chop!;
     if (this.target) this.mark = closestOn(this.target, this.position.x, this.position.z);
     this.animator.swing.start(chop?.style ?? 'side', chop !== null && !moving, moving ? (chop?.style === 'down' ? 0.45 : 0) : chop?.dip ?? 0, moving);
   }
+
+  get busy(): boolean { return this.task !== null; }
+
+  /** Kneel and work for a while, then do something. */
+  kneelFor(seconds: number, done: () => void): void { this.task = { left: seconds, done }; }
 
   /** Fill the arms with a model, or empty them. */
   carry(mesh: InstancedMesh | null, scale = 1, weight = 0): void {
@@ -183,7 +202,7 @@ export class Player {
   private land(heading: number): void {
     const swing = this.animator.swing;
     // On the move, whatever is in the way by now is what gets hit.
-    if (this.weak) this.target = this.findTarget(heading);
+    if (this.weak) this.target = this.foe(heading, 2.2) ? null : this.findTarget(heading);
     this.rig.object.updateWorldMatrix(true, true);
     const point = this.rig.axe.localToWorld(new Vector3(0.1, AXE_LENGTH - 0.03, 0));
     this.onImpact({

@@ -33,6 +33,7 @@ export const CONFIG = {
     swingSeconds: 1.7, // longer feels heavier
     lightSwingSeconds: 0.85, // the quick swing you make while moving
     lightSwingSpeed: 0.85, // share of normal speed during it
+    foeHaste: 0.72, // a full swing at an animal takes this share of the time
     weakPower: 0.35, // how much of a full hit it counts for
     swingReach: 1.5, // how far away something can be and still be the target
     swingMoveSpeed: 0.55, // share of normal speed if you set off during a full swing
@@ -49,6 +50,33 @@ export const CONFIG = {
     carryPickup: 0.35, // of acceleration
   },
   wood: { toughness: 1 }, // multiplies the hits every tree and log takes
+  fire: {
+    kindlingToBuild: 2,
+    buildSeconds: 2.6,
+    kindlingSeconds: 45, // burning time each piece adds
+    roundSeconds: 240,
+    mostSeconds: 900,
+    light: 34,
+    lightRange: 20, // metres
+    fearRadius: 8, // how far a big fire keeps wolves back
+    reach: 2.1, // how close you must be to feed it
+  },
+  health: {
+    healSeconds: 150, // from nothing to full
+    fireHealing: 6, // times faster beside a good fire
+    restSeconds: 7, // without a wound before healing starts
+  },
+  wolves: {
+    enabled: true,
+    pack: 3,
+    firstVisit: 150, // seconds into a run before the first pack finds you
+    between: 260, // and between packs, give or take a third
+    spawnDistance: 48,
+    speed: 7.6, // at a full charge
+    bite: 0.2, // share of your health
+    patience: 7, // seconds between attacks, give or take
+    toughness: 1, // full axe blows each one takes
+  },
   /** Shown in mouse look, where the camera is aimed. */
   aimDot: { size: 3, color: '#000000' },
   camera: {
@@ -62,6 +90,8 @@ export const CONFIG = {
     mode: 'follow' as 'follow' | 'look', // F switches in game
     followTurn: 1.7, // how briskly it swings
     sensitivity: 0.0024, // mouse look, radians per pixel
+    aimDistance: 0.58, // holding right click brings the camera in to this share of its distance
+    aimSensitivity: 0.6, // and slows the mouse by this much
     lookUp: 50, // degrees above the horizon the view can tilt
     lookDown: 65,
     lookSmoothing: 9, // lower is heavier

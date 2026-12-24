@@ -61,3 +61,40 @@ export function buildKindling(rng: Rng): BufferGeometry {
   }
   return m.build();
 }
+
+const CHAR = new Color(0x17130f), STONES = [new Color(0x5c5f64), new Color(0x6a6763), new Color(0x4d5157)];
+
+/** A ring of stones round whatever is burning, or what is left of it. */
+export function buildCampfire(rng: Rng, state: 'sticks' | 'logs' | 'ashes'): BufferGeometry {
+  const m = new MeshBuilder();
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 + rng() * 0.2, r = 0.43 + rng() * 0.05, s = 0.075 + rng() * 0.045;
+    const at = v(Math.cos(a) * r, -0.02, Math.sin(a) * r), color = STONES[i % 3];
+    const lean = v((rng() - 0.5) * 0.04, s * 0.75, (rng() - 0.5) * 0.04);
+    m.tube(at, at.clone().add(lean), s, s * 1.05, 7, color);
+    m.tube(at.clone().add(lean), at.clone().add(lean).add(v(0, s * 0.45, 0)), s * 1.05, s * 0.35, 7, color);
+    m.tube(at.clone().add(lean).add(v(0, s * 0.45, 0)), at.clone().add(lean).add(v(0, s * 0.5, 0)), s * 0.35, 0, 7, color);
+  }
+  if (state === 'ashes') {
+    m.tube(v(0, 0, 0), v(0, 0.05, 0), 0.3, 0.05, 10, new Color(0x3a3836));
+    for (let i = 0; i < 4; i++) {
+      const a = rng() * 6, d = v(Math.cos(a) * 0.14, 0, Math.sin(a) * 0.14);
+      m.tube(v(0, 0.045, 0).sub(d), v(0, 0.05, 0).add(d), 0.022, 0.012, 5, CHAR);
+    }
+    return m.build();
+  }
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2 + rng() * 0.3, foot = v(Math.cos(a) * 0.25, 0, Math.sin(a) * 0.25);
+    m.tube(foot, v(-Math.cos(a) * 0.04, 0.34 + rng() * 0.09, -Math.sin(a) * 0.04), 0.021, 0.012, 5, i % 3 ? CHAR : new Color(0x4a3322));
+  }
+  if (state === 'logs') {
+    for (const [a, y] of [[0.5, 0.11], [2.1, 0.2], [3.9, 0.12]]) {
+      const d = v(Math.cos(a) * 0.27, 0.03, Math.sin(a) * 0.27), at = v(-Math.sin(a) * 0.09, y, Math.cos(a) * 0.09);
+      const from = at.clone().sub(d), to = at.clone().add(d), out = d.clone().normalize();
+      m.tube(from, to, 0.085, 0.08, 9, CHAR);
+      cap(m, from, out.clone().negate(), 0.083, 9);
+      cap(m, to, out, 0.078, 9);
+    }
+  }
+  return m.build();
+}

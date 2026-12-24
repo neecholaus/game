@@ -40,8 +40,8 @@ export class Sound {
     if (this.ctx?.state === 'running') this.steps.play(surface, strength, side);
   }
 
-  play(name: FoleySound, loudness = 1): void {
-    if (this.ctx?.state === 'running') this.foley.play(name, loudness);
+  play(name: FoleySound, loudness = 1, pan = 0): void {
+    if (this.ctx?.state === 'running') this.foley.play(name, loudness, pan);
   }
 
   update(windStrength: number, dt: number): void {

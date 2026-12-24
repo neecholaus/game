@@ -1,4 +1,5 @@
-export type FoleySound = 'whoosh' | 'chopWood' | 'chopStone' | 'chopSnow' | 'cloth' | 'creak' | 'crash' | 'thud' | 'clunk';
+export type FoleySound = 'whoosh' | 'chopWood' | 'chopStone' | 'chopSnow' | 'cloth' | 'creak' | 'crash' | 'thud' | 'clunk'
+  | 'crackle' | 'howl' | 'growl' | 'snarl' | 'yelp' | 'bite';
 
 type Synth = (t: number, noise: () => number) => number;
 
@@ -64,6 +65,53 @@ const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: () => S
       return (t) => taps.reduce((sum, { at, hz }) => sum + (t > at ? Math.sin(2 * Math.PI * hz * (t - at)) * Math.exp(-(t - at) * 70) : 0), 0);
     },
   },
+  // Small snaps over a soft roar. Fades at both ends so one can follow another without a seam.
+  crackle: {
+    seconds: 2.4, level: 0.5,
+    make: () => {
+      const low = smoother(), roar = smoother();
+      let snap = 0, tone = 900;
+      return (t, n) => {
+        if (Math.random() < 0.00045) { snap = 0.25 + Math.random() ** 3 * 1.6; tone = 0.25 + Math.random() * 0.5; }
+        snap *= 0.9945;
+        const w = n();
+        return (low(w, tone) * snap + roar(w, 0.02) * (1.6 + 0.7 * Math.sin(t * 17))) * Math.sin(Math.PI * Math.min(1, t / 2.4)) ** 0.7;
+      };
+    },
+  },
+  howl: {
+    seconds: 3.6, level: 0.5,
+    make: () => {
+      const base = 0.88 + Math.random() * 0.3, air = smoother(), wobble = 4.5 + Math.random() * 1.5;
+      let phase = 0;
+      return (t, n) => {
+        const rise = 1 - Math.exp(-t * 5), fall = Math.max(0, t - 2.3) / 1.3;
+        phase += ((290 + 250 * rise - 190 * fall * fall) * base * (1 + 0.008 * Math.sin(t * wobble * 6.28) * Math.min(1, t))) / 48000;
+        const p = phase * 2 * Math.PI;
+        const voice = Math.sin(p) + 0.32 * Math.sin(2 * p) + 0.14 * Math.sin(3 * p) + 0.05 * Math.sin(4 * p);
+        return (voice + air(n(), 0.12) * 0.25) * Math.min(1, t * 3.5) * Math.max(0, 1 - fall) ** 1.4;
+      };
+    },
+  },
+  growl: { seconds: 1.6, level: 0.42, make: () => throat(74 + Math.random() * 16, 1.6, 0.16) },
+  snarl: { seconds: 0.7, level: 0.62, make: () => throat(105 + Math.random() * 25, 0.7, 0.34) },
+  yelp: {
+    seconds: 0.42, level: 0.55,
+    make: () => {
+      const high = 820 + Math.random() * 180;
+      let phase = 0;
+      return (t) => {
+        const second = t > 0.19, u = second ? t - 0.19 : t;
+        phase += (high * (second ? 0.82 : 1) * (1.25 - 1.9 * u)) / 48000;
+        const p = phase * 2 * Math.PI;
+        return (Math.sin(p) + 0.4 * Math.sin(2 * p) + 0.2 * Math.sin(3 * p)) * Math.sin(Math.PI * Math.min(1, u / 0.18)) * (second ? 0.6 : 1);
+      };
+    },
+  },
+  bite: {
+    seconds: 0.3, level: 0.75,
+    make: () => { const low = smoother(), rip = smoother(); return (t, n) => { const w = n(); return low(w, 0.6) * Math.exp(-t * 130) + Math.sin(2 * Math.PI * 95 * t) * Math.exp(-t * 26) + rip(w, 0.25) * Math.exp(-(((t - 0.09) / 0.05) ** 2)) * 0.6; }; },
+  },
   cloth: {
     seconds: 0.75, level: 0.3,
     make: () => { const low = smoother(); return (t, n) => low(n(), 0.3) * (Math.exp(-(((t - 0.12) / 0.07) ** 2)) + 0.7 * Math.exp(-(((t - 0.42) / 0.1) ** 2))); },
@@ -83,15 +131,29 @@ export class Foley {
     }
   }
 
-  play(name: FoleySound, loudness: number): void {
+  /** `pan` runs from -1, hard left, to 1. */
+  play(name: FoleySound, loudness: number, pan = 0): void {
     const source = this.ctx.createBufferSource();
     source.buffer = this.buffers[name][Math.floor(Math.random() * VARIANTS)];
     source.playbackRate.value = 0.93 + Math.random() * 0.14;
     const gain = this.ctx.createGain();
     gain.gain.value = loudness;
-    source.connect(gain).connect(this.output);
+    const side = this.ctx.createStereoPanner();
+    side.pan.value = pan;
+    source.connect(gain).connect(side).connect(this.output);
     source.start();
   }
+}
+
+/** A low, uneven rattle through a closed or open throat. */
+function throat(pitch: number, seconds: number, open: number): Synth {
+  const low = smoother(), mouth = smoother();
+  let phase = 0;
+  return (t, n) => {
+    phase += (pitch * (1 + 0.09 * Math.sin(t * 21) + 0.05 * Math.sin(t * 47))) / 48000;
+    const pulse = Math.exp(-(phase % 1) * 5) * (0.75 + 0.25 * Math.sin(t * 160));
+    return mouth(pulse * 1.4 - 0.4 + low(n(), 0.5) * 0.55 * pulse, open) * Math.sin(Math.PI * Math.min(1, t / seconds)) ** 0.6;
+  };
 }
 
 /** A one-pole low-pass: small amounts are dull, large amounts are bright. */

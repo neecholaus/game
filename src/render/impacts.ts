@@ -46,3 +46,11 @@ export function showCrash(base: Vector3, dir: Vector3, length: number, heightAt:
     puffs.emit(at, drift, 1.1 + Math.random() * 1.3, 0.4 + Math.random() * 0.6, 0.34, undefined, 1.1);
   }
 }
+
+/** A blow landing on an animal: a puff of fur and snow. */
+export function showStrike(point: Vector3, power: number, puffs: Puffs): void {
+  for (let i = 0; i < 6 + 10 * power; i++) {
+    drift.set(spread(1.6), 0.6 + Math.random() * 1.4, spread(1.6));
+    puffs.emit(point, drift, 0.6 + Math.random() * 0.5, 0.05 + Math.random() * 0.06, 0.8, i % 3 ? [0.3, 0.28, 0.26] : [0.33, 0.05, 0.04], 5);
+  }
+}

@@ -1,3 +1,10 @@
+import { ShaderChunk } from 'three';
+
+// Note how much light the lamps gave before the sun is added, so drifting clouds only dim the sun.
+ShaderChunk.lights_fragment_begin = ShaderChunk.lights_fragment_begin.replace('#if ( NUM_SUN_LIGHTS > 0 )', `
+  vec3 lampDiffuse = reflectedLight.directDiffuse, lampSpecular = reflectedLight.directSpecular;
+#if ( NUM_SUN_LIGHTS > 0 )`);
+
 /** Shader helpers shared by the terrain, props, sea and character. Needs the `shared` uniforms. */
 export const NOISE_GLSL = /* glsl */ `
   uniform sampler2D uNoise;
@@ -42,4 +49,4 @@ export const NOISE_GLSL = /* glsl */ `
 
 /** Paste after the lights so clouds dim the sun but not the sky. */
 export const CLOUD_LIGHT_GLSL = /* glsl */ `#include <lights_fragment_end>
-  { float cloud = tClouds(vWPos.xz, uTime); reflectedLight.directDiffuse *= cloud; reflectedLight.directSpecular *= cloud; }`;
+  { float cloud = tClouds(vWPos.xz, uTime); reflectedLight.directDiffuse = mix(lampDiffuse, reflectedLight.directDiffuse, cloud); reflectedLight.directSpecular = mix(lampSpecular, reflectedLight.directSpecular, cloud); }`;

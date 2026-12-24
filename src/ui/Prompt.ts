@@ -7,8 +7,9 @@ export class Prompt {
     parent.appendChild(this.root);
   }
 
-  show(key: string, text: string): void {
-    const html = `${key && `<kbd>${key}</kbd>`}${text}`;
+  /** Pairs of key and what it does. Leave the key empty for a plain message. */
+  show(...hints: [string, string][]): void {
+    const html = hints.map(([key, text]) => `<span>${key && `<kbd>${key}</kbd>`}${text}</span>`).join('');
     if (this.root.innerHTML !== html) this.root.innerHTML = html;
     this.root.classList.add('open');
   }

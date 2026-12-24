@@ -8,6 +8,7 @@ interface Hooks {
   loadSeed(seed: string): void;
   applyMood(mood: Mood): void;
   stats(): string;
+  callWolves(): void;
 }
 
 /** Live sliders over the config. Values here are for trying out; keep the good ones in config.ts. */
@@ -44,6 +45,7 @@ export class TuningPanel {
     const cam = this.gui.addFolder('Camera');
     cam.add(CONFIG.camera, 'followTurn', 0.3, 6).name('follow speed');
     cam.add(CONFIG.camera, 'sensitivity', 0.0005, 0.008).name('mouse speed');
+    cam.add(CONFIG.camera, 'aimDistance', 0.3, 1).name('right-click zoom');
     cam.add(CONFIG.camera, 'lookUp', 0, 80).name('look up limit');
     cam.add(CONFIG.camera, 'lookSmoothing', 2, 25).name('look smoothing');
     cam.add(CONFIG.camera, 'lookDrift', 0, 0.8).name('look drift');
@@ -58,6 +60,13 @@ export class TuningPanel {
     cam.add(CONFIG.camera, 'frameAhead', 0, 0.5).name('look ahead');
     cam.add(shared.uWindow.value, 'x', 0, 4).name('window, clear');
     cam.add(shared.uWindow.value, 'y', 0.2, 6).name('window, edge');
+
+    const wild = this.gui.addFolder('Wolves');
+    wild.add(CONFIG.wolves, 'enabled');
+    wild.add({ call: () => hooks.callWolves() }, 'call').name('call a pack now');
+    wild.add(CONFIG.wolves, 'pack', 1, 6, 1).name('pack size');
+    wild.add(CONFIG.wolves, 'between', 30, 900).name('seconds between packs');
+    wild.add(CONFIG.wolves, 'bite', 0, 1).name('bite damage');
 
     const audio = this.gui.addFolder('Sound');
     audio.add(CONFIG.audio, 'master', 0, 1.5);

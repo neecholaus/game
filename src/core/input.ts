@@ -10,6 +10,8 @@ export class Input {
   private look = { x: 0, y: 0 };
   private travelled = 0;
   private clicked = false;
+  /** Right button held: look closer. */
+  aiming = false;
   private mouseLook = false;
   /** Esc was pressed: leave the view alone until the next click. */
   private paused = false;
@@ -32,7 +34,10 @@ export class Input {
       this.held.add(e.code);
     });
     addEventListener('keyup', (e) => this.held.delete(e.code));
-    addEventListener('blur', () => { this.held.clear(); this.cursor = null; });
+    addEventListener('blur', () => { this.held.clear(); this.cursor = null; this.aiming = false; });
+    // Mouse rather than pointer events, which stay silent when a second button joins the first.
+    surface.addEventListener('mousedown', (e) => { if (e.button === 2) this.aiming = true; });
+    addEventListener('mouseup', (e) => { if (e.button === 2) this.aiming = false; });
     surface.addEventListener('wheel', (e) => {
       e.preventDefault();
       this.wheel += e.deltaY;
