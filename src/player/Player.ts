@@ -82,6 +82,8 @@ export class Player {
   down = false;
   /** Where the nearest threat within reach stands, if any. An axe goes for that before any tree. */
   foe: (heading: number, reach: number) => Vector3 | null = () => null;
+  /** Whether that one is down on the ground. */
+  foeLow: () => boolean = () => false;
   /** Everyone his shots can hit. Set once in main. */
   foes!: Foes;
   private facingFoe = false;
@@ -240,7 +242,8 @@ export class Player {
     this.swingHeading = foe ? Math.atan2(foe.x - this.position.x, foe.z - this.position.z) : heading;
     const chop = this.target && PROPS[this.target.kind].chop!;
     if (this.target) this.mark = closestOn(this.target, this.position.x, this.position.z);
-    this.animator.swing.start(chop?.style ?? 'side', chop !== null && !moving, moving ? (chop?.style === 'down' ? 0.45 : 0) : chop?.dip ?? 0, moving);
+    const under = foe !== null && !moving && this.foeLow();
+    this.animator.swing.start(under ? 'down' : chop?.style ?? 'side', chop !== null && !moving, under ? 0.75 : moving ? (chop?.style === 'down' ? 0.45 : 0) : chop?.dip ?? 0, moving);
   }
 
   /** Vault whatever is just ahead, or hop if the way is clear. */

@@ -24,6 +24,7 @@ export class Blood {
   private pools: { slot: Slot; size: number; age: number }[] = [];
   /** Which stain holds each place, since the oldest are used again. */
   private born: number[] = [];
+  private gushes: { at: () => Vector3; age: number; seconds: number }[] = [];
   private made = 0;
 
   constructor() {
@@ -84,11 +85,19 @@ export class Blood {
     if (w) w.left = Math.max(w.left, left); else this.wounds.set(who, { left, due: 0, x: who.position.x, z: who.position.z });
   }
 
+  /** Pumping from a fresh cut: `at` says where it is now. */
+  gush(at: () => Vector3, seconds = 1.6): void { if (CONFIG.blood.drops > 0) this.gushes.push({ at, age: 0, seconds }); }
+
   close(who: Bleeder): void { this.wounds.delete(who); }
 
   update(dt: number, world: World, puffs: Puffs): void {
     const c = CONFIG.blood, any = () => Math.random() - 0.5;
     this.falling = this.falling.filter((f) => { if ((f.wait -= dt) > 0) return true; this.stain(f.x, f.z, f.size, world); return false; });
+    this.gushes = this.gushes.filter((g) => {
+      const beat = Math.max(0, Math.sin(g.age * 15)) * (1 - g.age / g.seconds), from = g.at();
+      for (let n = beat * c.drops * dt * 150; Math.random() < n; n--) this.drop(from, this.drift.set(any() * 2.4, 0.6 + beat * 2.4 * Math.random(), any() * 2.4), 0.05 + Math.random() * 0.12, world, puffs);
+      return (g.age += dt) < g.seconds;
+    });
     for (const [who, w] of this.wounds) {
       const { x, y, z } = who.position;
       if (!who.alive) {
@@ -137,5 +146,5 @@ export class Blood {
     return slot;
   }
 
-  clear(): void { this.next = 0; this.mesh.count = 0; this.falling = []; this.pools = []; this.wounds.clear(); }
+  clear(): void { this.next = 0; this.mesh.count = 0; this.falling = []; this.pools = []; this.gushes = []; this.wounds.clear(); }
 }

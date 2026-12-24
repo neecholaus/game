@@ -1,10 +1,12 @@
 import { Group, Vector3 } from 'three';
 import { CONFIG } from '../config';
 import type { Blow, Foe, FoeGroup } from '../combat/Foes';
+import { cuts, landing, mark } from '../combat/wounds';
 import { cellSeed, createRng } from '../core/random';
 import { clamp, damp, lerp, smoothstep, wrapAngle } from '../core/math';
 import { num } from '../game/Save';
 import { DEAD } from '../people/looks';
+import type { Severed } from '../people/limbs';
 import { createPerson, type Person } from '../people/person';
 import type { Fires } from '../world/Fires';
 import type { Noise, Quarry, Senses } from '../world/Senses';
@@ -40,7 +42,11 @@ class Zombie extends Walker implements Foe {
   way: Barrier | null = null;
   shelter: Shelter | null = null;
   from = new Vector3();
-  readonly middle = 1.2;
+  /** A leg gone: it comes on along the ground. */
+  crawls = false;
+  /** Arms it can still hold on with. */
+  get arms(): number { return 2 - (this.rig.lost.has('foreL') ? 1 : 0) - (this.rig.lost.has('foreR') ? 1 : 0); }
+  get middle(): number { return this.lying ? 0.25 : 1.2; }
   readonly animator: ZombieAnimator;
   onHit: (blow: Blow) => void = () => {};
 
@@ -51,7 +57,9 @@ class Zombie extends Walker implements Foe {
     this.animator = new ZombieAnimator(rig);
   }
   get alive(): boolean { return this.mood !== 'dead'; }
-  get wound(): { x: number; z: number } { return { x: this.position.x + Math.sin(this.heading) * this.lying * 0.35, z: this.position.z + Math.cos(this.heading) * this.lying * 0.35 }; }
+  /** Which way to turn as it falls, so it goes down the way it was struck. */
+  falls: number | null = null;
+  get wound(): { x: number; z: number } { const a = this.falls ?? this.heading; return { x: this.position.x + Math.sin(a) * this.lying * 0.35, z: this.position.z + Math.cos(a) * this.lying * 0.35 }; }
   get girth(): number { return 0.25; }
   get stiff(): number { return 1 - smoothstep(0.06, 0.24, this.thaw); }
   holds(p: Vector3): boolean {
@@ -153,7 +161,7 @@ export class Zombies implements FoeGroup {
     rig.object.visible = true;
     this.group.add(rig.object);
     this.list.push(zed);
-    zed.animator.update({ x: spot.x, y: 0, z: spot.z, heading, speed: 0, reach: 0, grab: 0, beat: 0, reel: 0, stiff: 0, lying, heightAt: (a, b) => this.world.heightAt(a, b) }, 0.3);
+    zed.animator.update({ x: spot.x, y: 0, z: spot.z, heading, speed: 0, reach: 0, grab: 0, beat: 0, reel: 0, stiff: 0, lying, crawl: 0, heightAt: (a, b) => this.world.heightAt(a, b) }, 0.3);
     return zed;
   }
 
@@ -174,6 +182,9 @@ export class Zombies implements FoeGroup {
     return made;
   }
 
+  /** A piece has come off one. `way` is where the blow was going. */
+  onSever: (who: Foe & { rig: Person }, piece: Severed, way: { x: number; z: number }, power: number) => void = () => {};
+
   private forget(z: Zombie): void { if (!z.key.startsWith('+')) this.gone.add(z.key); }
 
   /** Whether any that are awake stand this close. */
@@ -184,6 +195,7 @@ export class Zombies implements FoeGroup {
     this.list.splice(this.list.indexOf(z), 1);
     this.spare[DEAD.indexOf(z.rig.look)].push(z.rig);
     z.rig.frost.value = 0;
+    z.rig.mend();
   }
 
   /** Wake land that has come close, and forget what is far behind. */
@@ -229,18 +241,27 @@ export class Zombies implements FoeGroup {
   private strike(z: Zombie, blow: Blow): void {
     if (!z.alive) return;
     const top = blow.at.y - z.position.y > 1.46 && !z.lying, head = blow.by === 'axe' ? z.lying !== 0 || (blow.power > 0.8 && Math.random() > CONFIG.zombies.glances) : blow.by === 'shot' && top;
-    z.health -= blow.power * (head ? CONFIG.zombies.headWorth : 1);
+    const way = landing(z.position, z.heading, blow), low = !z.lying && blow.at.y - z.position.y < 0.7;
+    z.health -= blow.power * (head && !low ? CONFIG.zombies.headWorth : 1);
+    const part = head && !low && z.health > 0.02 ? null : cuts(z.rig, blow, way.side, low, head && !low);
+    if (part && part !== 'head') z.health -= CONFIG.gore.limbHarm;
+    mark(z.rig, blow, way.side, way.front, low, head && !low);
+    z.animator.jolt.hit(way.side, way.front, blow.power * (blow.by === 'axe' ? 1 : 0.6));
+    const piece = part && z.rig.sever(part);
+    if (piece) this.onSever(z, piece, way, blow.power);
+    if (part?.startsWith('shin')) z.crawls = true;
     z.roused = 45;
     z.thaw = Math.max(z.thaw, 0.4);
-    if (blow.power > 0.15) z.push(this.world, blow.from, 0.12 + 0.3 * Math.min(1.4, blow.power));
+    if (blow.power > 0.15 && z.mood !== 'climb') z.knock(way.x, way.z, 0.15 + 0.45 * Math.min(1.4, blow.power));
     this.onSound('splat', z.position, Math.min(1, 0.4 + blow.power * 0.5));
-    if (z.health <= 0) {
-      const dx = z.position.x - blow.from.x, dz = z.position.z - blow.from.z, ahead = Math.sin(z.heading) * dx + Math.cos(z.heading) * dz;
+    if (z.health <= 0.02) {
+      const was = z.lying;
       z.turnTo('dead');
-      z.lying = ahead > 0 ? 1 : -1;
+      z.lying = was || (way.front > 0 ? 1 : -1);
+      if (!was) z.falls = Math.atan2(way.x, way.z) + (z.lying > 0 ? 0 : Math.PI);
       this.forget(z);
       this.moved.delete(z.key);
-    } else { z.turnTo('reel'); z.lying = 0; }
+    } else { z.turnTo('reel'); z.lying = z.crawls ? 1 : 0; }
   }
 
   update(victim: Victim, dt: number): void {
@@ -270,7 +291,7 @@ export class Zombies implements FoeGroup {
       const heat = this.fires.warmthAt(at.x, at.z), warm = z.roused > 0 || heat > 0.12 || this.mildness > z.hardy;
       z.thaw = clamp(z.thaw + (warm ? dt / (z.roused > 0 || heat > 0.12 ? 3.2 : 25) : -dt / 45), 0, z.lying && !warm ? 0.02 : 1);
       if (heat > 0.75 && !world.shelters.at(at.x, at.z)) { z.health -= c.fireHurts * dt; if (z.health <= 0) { z.turnTo('dead'); z.lying = 1; this.forget(z); return; } }
-      if (z.lying && z.thaw > 0.5) z.lying = 0;
+      if (z.lying && z.thaw > 0.5 && !z.crawls) z.lying = 0;
       if ((z.think -= dt) <= 0) { this.look(z, victim, 0.25); z.think = 0.25; }
       if ((z.mumble -= dt) <= 0 && z.stiff < 0.5) { z.mumble = (z.mood === 'chase' || z.mood === 'beat' ? 3 : 11) * (0.6 + Math.random()); this.onSound(z.mood === 'chase' ? 'rasp' : 'groan', at, z.mood === 'idle' ? 0.55 : 0.9); }
 
@@ -305,7 +326,7 @@ export class Zombies implements FoeGroup {
       } else if (z.mood === 'grab') {
         grab = 1; face = toHim; agility = 9;
         if (victim.down) z.turnTo('search');
-        else if (victim.struggle > c.breakFree) {
+        else if (victim.struggle > c.breakFree * (z.arms === 2 ? 1 : z.arms ? 0.55 : 0.2)) {
           victim.struggle = 0;
           this.slipping = c.slips;
           for (const o of living) if (o.mood === 'grab') this.shake(o, victim);
@@ -345,8 +366,10 @@ export class Zombies implements FoeGroup {
       } else if (z.mood === 'reel') { if (z.time > 1.1) z.turnTo('chase'); if (!z.goal) z.goal = { x: victim.position.x, z: victim.position.z }; }
       pace *= pushOn * (1 - z.stiff);
       agility *= 1 - z.stiff * 0.98;
-      if (z.lying) pace = agility = 0;
-    }
+      if (z.crawls) { pace = Math.min(pace, CONFIG.gore.crawl); agility = Math.min(agility, 1.6); }
+      else if (z.lying) pace = agility = 0;
+    } else if (z.falls !== null) z.heading = wrapAngle(z.heading + wrapAngle(z.falls - z.heading) * (1 - Math.exp(-7 * dt)));
+    if (z.mood !== 'climb') z.slide(world, dt);
     if (z.mood === 'climb') { /* moved above */ }
     else if (z.alive) z.walk(world, goal, pace, agility, living, dt, face);
     if (z.alive && z.mood !== 'grab' && z.mood !== 'climb' && d < 0.56 && !victim.down) z.push(world, victim.position, 0.56 - d);
@@ -356,7 +379,7 @@ export class Zombies implements FoeGroup {
     z.rig.frost.value = damp(z.rig.frost.value, z.alive ? z.stiff * 0.62 + (z.lying ? 0.12 : 0) : Math.min(0.45, z.time * 0.004), z.stiff > 0.5 ? 0.6 : 1.4, dt);
     z.animator.update({
       x: at.x, y: at.y, z: at.z, heading: z.heading, speed: z.alive ? z.speed : 0, reach, grab, beat, reel: z.mood === 'reel' ? 1 - z.time / 1.1 : 0,
-      stiff: z.alive ? z.stiff : 0, lying: z.lying, heightAt: (x, y) => z.mood === 'climb' ? at.y : world.heightAt(x, y),
+      stiff: z.alive ? z.stiff : 0, lying: z.lying, crawl: z.alive && z.crawls ? 1 : 0, heightAt: (x, y) => z.mood === 'climb' ? at.y : world.heightAt(x, y),
     }, dt);
   }
   /** Where the camera is, for how much detail to draw. */

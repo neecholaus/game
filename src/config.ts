@@ -235,6 +235,15 @@ export const CONFIG = {
     breathSteadies: 0.12, // and while holding a breath
     breathSeconds: 4.5,
   },
+  /** What the axe does to a body. Chances for each blow that lands. */
+  gore: {
+    limbs: 0.55, // a full swing takes an arm, or a leg if he looks down
+    limbsGlancing: 0.08, // a quick one on the move
+    heads: 0.65, // a killing blow to the head takes it off
+    limbHarm: 0.2, // extra, against a full blow's 1
+    crawl: 0.55, // metres a second, with a leg gone
+    stop: 0.07, // seconds everything catches as a blow lands
+  },
   blood: {
     drops: 1.8, // how much shows on a hit; 0 turns it off
     stains: 1000, // spots kept on the ground before the oldest go

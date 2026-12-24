@@ -64,6 +64,20 @@ export class Walker {
     return left;
   }
 
+  private thrown = { x: 0, z: 0 };
+  /** Sent staggering that way, over a moment. Call `slide` each frame. */
+  knock(x: number, z: number, metres: number): void { this.thrown.x += x * metres * 7; this.thrown.z += z * metres * 7; }
+  slide(world: World, dt: number): void {
+    const { thrown: t } = this;
+    if (Math.hypot(t.x, t.z) < 0.03) return;
+    this.next.set(this.position.x + t.x * dt, 0, this.position.z + t.z * dt);
+    const s = world.gen.sample(this.next.x, this.next.z), k = Math.exp(-7 * dt);
+    t.x *= k; t.z *= k;
+    if (s.waterDepth > 0 && s.ice === 0) return;
+    world.resolveCollisions(this.next, this.radius);
+    this.position.set(this.next.x, world.heightAt(this.next.x, this.next.z), this.next.z);
+  }
+
   /** Shoved, by a blow or a struggle. */
   push(world: World, from: Spot, distance: number): void {
     const dx = this.position.x - from.x, dz = this.position.z - from.z, d = Math.hypot(dx, dz) || 1;

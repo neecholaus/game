@@ -1,0 +1,71 @@
+import { BufferGeometry, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
+import { JOINT_NAMES, restOf, type JointName } from './skeleton';
+
+/** What can come off: everything from this joint outwards. */
+export type Part = 'head' | 'armL' | 'armR' | 'foreL' | 'foreR' | 'shinL' | 'shinR';
+const PARTS: Record<Part, { with: JointName[]; way: Vector3; middle: number; stump: number }> = {
+  head: { with: ['head'], way: new Vector3(0, 1, 0), middle: 0.12, stump: 0.062 },
+  armL: { with: ['armL', 'foreL', 'handL'], way: new Vector3(1, -1, 0).normalize(), middle: 0.3, stump: 0.062 },
+  armR: { with: ['armR', 'foreR', 'handR'], way: new Vector3(-1, -1, 0).normalize(), middle: 0.3, stump: 0.062 },
+  foreL: { with: ['foreL', 'handL'], way: new Vector3(1, -1, 0).normalize(), middle: 0.18, stump: 0.048 },
+  foreR: { with: ['foreR', 'handR'], way: new Vector3(-1, -1, 0).normalize(), middle: 0.18, stump: 0.048 },
+  shinL: { with: ['shinL', 'footL'], way: new Vector3(0, -1, 0), middle: 0.22, stump: 0.062 },
+  shinR: { with: ['shinR', 'footR'], way: new Vector3(0, -1, 0), middle: 0.22, stump: 0.062 },
+};
+export const partsBelow = (part: Part): Part[] => (part === 'armL' ? ['armL', 'foreL'] : part === 'armR' ? ['armR', 'foreR'] : [part]);
+
+const pieces = new WeakMap<BufferGeometry, Map<Part, BufferGeometry>>();
+/** The faces of a body that belong to a part, sharing its points. */
+export function pieceOf(body: BufferGeometry, part: Part): BufferGeometry {
+  let made = pieces.get(body);
+  if (!made) pieces.set(body, (made = new Map()));
+  const had = made.get(part);
+  if (had) return had;
+  const bones = PARTS[part].with.map((n) => JOINT_NAMES.indexOf(n)), index = body.getAttribute('skinIndex'), weight = body.getAttribute('skinWeight'), faces = body.getIndex()!;
+  const inside = (v: number) => { let sum = 0; for (let k = 0; k < 4; k++) if (bones.includes(index.getComponent(v, k))) sum += weight.getComponent(v, k); return sum > 0.5; };
+  const kept: number[] = [];
+  for (let i = 0; i < faces.count; i += 3) { const t = [faces.getX(i), faces.getX(i + 1), faces.getX(i + 2)]; if (t.filter(inside).length > 1) kept.push(...t); }
+  const g = new BufferGeometry();
+  for (const name of ['position', 'normal', 'color', 'finish', 'grain']) g.setAttribute(name, body.getAttribute(name));
+  g.setIndex(kept);
+  made.set(part, g);
+  return g;
+}
+
+const flesh = new MeshStandardMaterial({ color: 0x4a0705, roughness: 0.3 }), bone = new MeshStandardMaterial({ color: 0xb8a68a, roughness: 0.6 });
+const lump = new IcosahedronGeometry(1, 2);
+{
+  const p = lump.getAttribute('position'), v = new Vector3();
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); v.multiplyScalar(0.92 + 0.16 * Math.sin(v.x * 7 + v.y * 5) * Math.cos(v.z * 8 + v.y * 3)); p.setXYZ(i, v.x, v.y * 0.55, v.z); }
+  lump.computeVertexNormals();
+}
+const shard = new CylinderGeometry(0.2, 0.26, 0.55, 7);
+const UP = new Vector3(0, 1, 0);
+
+/** The raw end where something was cut, facing `way`. */
+function rawEnd(size: number, way: Vector3): Group {
+  const g = new Group(), meat = new Mesh(lump, flesh), stub = new Mesh(shard, bone);
+  stub.position.set(0.08, 0.5, 0.05); stub.rotation.set(0.12, 0, -0.16);
+  meat.castShadow = true;
+  g.add(meat, stub);
+  g.scale.setScalar(size);
+  g.quaternion.setFromUnitVectors(UP, way);
+  return g;
+}
+
+/** What is left behind on the body, to be put on the joint above. */
+export const stumpFor = (part: Part): Group => rawEnd(PARTS[part].stump, PARTS[part].way);
+
+/** A piece on its own, centred on its middle. `along` is its long way at rest. */
+export interface Severed { object: Group; along: Vector3; thick: number }
+export function severed(body: BufferGeometry, material: MeshStandardMaterial, part: Part, joint: Vector3, turn: Quaternion): Severed {
+  const { way, middle, stump } = PARTS[part], object = new Group(), mesh = new Mesh(pieceOf(body, part), material), centre = restOf(part).addScaledVector(way, middle);
+  mesh.position.copy(centre).negate();
+  mesh.castShadow = mesh.receiveShadow = true;
+  const end = rawEnd(stump * 0.95, way.clone().negate());
+  end.position.copy(way).multiplyScalar(-middle);
+  object.add(mesh, end);
+  object.quaternion.copy(turn);
+  object.position.copy(way).multiplyScalar(middle).applyQuaternion(turn).add(joint);
+  return { object, along: way, thick: part === 'head' ? 0.11 : 0.055 };
+}

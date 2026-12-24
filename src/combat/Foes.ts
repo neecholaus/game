@@ -2,7 +2,10 @@ import type { Vector3 } from 'three';
 import { wrapAngle } from '../core/math';
 
 /** One blow, however it was struck. `power` is against a full axe swing's 1. */
-export interface Blow { power: number; from: Vector3; at: Vector3; by: 'axe' | 'shot' | 'teeth' | 'hands' }
+export interface Blow { power: number; from: Vector3; at: Vector3; by: 'axe' | 'shot' | 'teeth' | 'hands';
+  /** The way the weapon was moving, if not straight from `from`. */
+  way?: { x: number; z: number };
+}
 
 /** Anything alive or once alive that can be hit. */
 export interface Foe {

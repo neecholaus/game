@@ -36,6 +36,8 @@ class Wolf implements Foe {
   /** Which way it is stepping round something in its path. */
   dodge = 0;
   dodgeTime = 0;
+  /** Still being thrown by a blow, metres a second. */
+  thrown = new Vector3();
   leapDir = new Vector3();
 
   onHit: (blow: Blow) => void = () => {};
@@ -115,7 +117,7 @@ export class Wolves {
       w.heading = from + Math.PI;
       w.slot = (i / count) * Math.PI * 2;
       w.animator.onStep = (x, z, h) => this.onStep(x, z, h);
-      w.onHit = (blow) => this.strike(w, blow.power, blow.from);
+      w.onHit = (blow) => this.strike(w, blow.power, blow.from, blow.way);
       this.list.push(w);
       this.group.add(w.rig.object);
       this.howls.push({ at: i * 1.3 + Math.random() * 0.5, from: w });
@@ -124,11 +126,12 @@ export class Wolves {
   }
 
   /** An axe blow. Any hit breaks an attack; enough of them kill. */
-  strike(w: Wolf, power: number, from: Vector3): void {
+  strike(w: Wolf, power: number, from: Vector3, way?: { x: number; z: number }): void {
     w.health -= power;
     const dx = w.position.x - from.x, dz = w.position.z - from.z, d = Math.hypot(dx, dz) || 1;
-    this.next.set(w.position.x + (dx / d) * 0.5, 0, w.position.z + (dz / d) * 0.5);
-    this.settle(w);
+    const hard = Math.min(1.4, power), sin = Math.sin(w.heading), cos = Math.cos(w.heading), x = way ? way.x : dx / d, z = way ? way.z : dz / d;
+    w.thrown.set(x, 0, z).multiplyScalar(2.6 + 4 * hard);
+    w.animator.jolt(x * cos - z * sin, x * sin + z * cos, hard);
     this.onSound('yelp', w.position, 1);
     if (w.health <= 0.02) {
       w.turnTo('dead');
@@ -286,6 +289,7 @@ export class Wolves {
     }
     w.speed = damp(w.speed, want, w.mood === 'dead' ? 6 : 4.5, dt);
     this.move(w, prey, dt);
+    if (w.thrown.lengthSq() > 0.01) { this.next.copy(w.position).addScaledVector(w.thrown, dt); this.settle(w); w.thrown.multiplyScalar(Math.exp(-7 * dt)); }
 
     const close = dist < 16 && w.mood !== 'flee';
     w.rig.object.visible = true;

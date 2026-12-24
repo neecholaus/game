@@ -7,6 +7,7 @@ import { createGuns } from '../gear/firearms';
 import { GEAR } from '../gear/gear';
 import type { Arms } from '../gear/types';
 import { AxeSwing } from './AxeSwing';
+import { Jolt } from '../people/Jolt';
 import { poseLeg } from '../people/legs';
 import { LEG, type Rig } from '../people/skeleton';
 
@@ -76,6 +77,8 @@ export class Animator {
   readonly guns = createGuns();
   readonly loadout = new Loadout();
   readonly gear: Carrier;
+  /** Thrown about by blows. */
+  readonly jolt = new Jolt();
   private tow = 0;
   private aimAt = new Vector3();
   private aimUp = new Vector3();
@@ -310,6 +313,8 @@ export class Animator {
     bones.head.rotation.x += raise * 0.13 * tuck + kick * 0.05;
     bones.head.rotation.z += raise * 0.17 * tuck;
 
+    this.jolt.update(dt);
+    this.jolt.body(bones);
     poseLeg(bones, 'L', feet[0]);
     poseLeg(bones, 'R', feet[1]);
     this.poseArm('L', 1, -late, -later, breath, rest);

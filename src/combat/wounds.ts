@@ -1,0 +1,32 @@
+import { CONFIG } from '../config';
+import type { Part } from '../people/limbs';
+import type { Person } from '../people/person';
+import type { Blow } from './Foes';
+
+/** The way a blow travels, in the world and in the body's own space (+X its left, +Z its front). */
+export function landing(at: { x: number; z: number }, heading: number, blow: Blow) {
+  let x = blow.way?.x ?? at.x - blow.from.x, z = blow.way?.z ?? at.z - blow.from.z;
+  const d = Math.hypot(x, z) || 1, sin = Math.sin(heading), cos = Math.cos(heading);
+  x /= d; z /= d;
+  return { x, z, side: x * cos - z * sin, front: x * sin + z * cos };
+}
+
+/** What an axe takes off, if anything. `head` when it was the head it found, and it is finished. */
+export function cuts(body: Person, blow: Blow, side: number, low: boolean, head: boolean): Part | null {
+  if (blow.by !== 'axe') return null;
+  const c = CONFIG.gore, full = blow.power > 0.8;
+  if (Math.random() > (head ? c.heads : full ? c.limbs : c.limbsGlancing) * (head && !full ? 0.3 : 1)) return null;
+  if (head) return body.lost.has('head') ? null : 'head';
+  // It meets the side it came from.
+  const near = side < 0 ? 'L' : 'R', far = near === 'L' ? 'R' : 'L';
+  const tries: Part[] = low ? [`shin${near}`, `shin${far}`] : Math.random() < 0.55 ? [`fore${near}`, `arm${near}`] : [`arm${near}`, `fore${far}`];
+  return tries.find((p) => !body.lost.has(p)) ?? null;
+}
+
+/** Open a wound in the cloth where a blow landed. */
+export function mark(body: Person, blow: Blow, side: number, front: number, low: boolean, head: boolean): void {
+  const s = side < 0 ? 1 : -1, face = front < 0 ? 1 : -1, any = (n: number) => (Math.random() - 0.5) * n, size = blow.by === 'axe' ? 0.13 + 0.09 * Math.min(1, blow.power) : 0.09;
+  if (head) body.gash(s * 0.05, 1.62 + any(0.06), face * 0.1, size * 0.9);
+  else if (low) body.gash(s * 0.1, 0.55 + any(0.2), face * 0.06, size * 0.9);
+  else body.gash(s * (0.05 + Math.random() * 0.1), 1.27 + any(0.2), face * 0.12, size);
+}

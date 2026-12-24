@@ -18,6 +18,9 @@ export class ShellCount {
     parent.appendChild(this.root);
   }
 
+  /** Bring it up now, such as when he checks what he has. */
+  show(): void { this.left = 3.5; }
+
   /** `ammo` is null with no gun in hand. The one in the chamber comes last, nearest the count. */
   update(ammo: ItemId | null, busy: boolean, chambered: boolean, stored: number, most: number, spare: number, dt: number): void {
     const now = `${ammo}${chambered}${stored}/${spare}`;

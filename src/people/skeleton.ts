@@ -31,6 +31,8 @@ const JOINTS = {
 export type JointName = keyof typeof JOINTS;
 export type Bones = Record<JointName, Bone>;
 export const JOINT_NAMES = Object.keys(JOINTS) as JointName[];
+/** Where a joint is on a body at rest. */
+export const restOf = (name: JointName): Vector3 => JOINTS[name].at.clone();
 export const LEG = { thigh: 0.41, shin: 0.4, ankle: 0.09, hipWidth: 0.1 };
 
 export interface Rig {

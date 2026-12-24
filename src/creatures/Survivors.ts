@@ -1,5 +1,6 @@
 import { AdditiveBlending, CanvasTexture, Group, Sprite, SpriteMaterial, Vector3 } from 'three';
 import type { Blow, Foe, FoeGroup, Foes } from '../combat/Foes';
+import { cuts, landing, mark } from '../combat/wounds';
 import type { Shooter } from '../combat/Gunfire';
 import { CONFIG } from '../config';
 import { clamp, damp, DEG, lerp, smoothstep, wrapAngle } from '../core/math';
@@ -8,6 +9,7 @@ import { FIREARMS, FIREARM_IDS, isFirearm, type FirearmId, type Guns } from '../
 import type { GearId } from '../gear/types';
 import type { FindId } from '../items/Pickups';
 import { SURVIVORS } from '../people/looks';
+import type { Severed } from '../people/limbs';
 import { createPerson, type Person } from '../people/person';
 import { Animator } from '../player/Animator';
 import { PROPS } from '../world/props/catalog';
@@ -80,7 +82,9 @@ class Survivor extends Walker implements Foe, Shooter {
     this.guns = this.animator.guns;
   }
   get alive(): boolean { return this.mood !== 'dead'; }
-  get wound(): { x: number; z: number } { return { x: this.position.x + Math.sin(this.heading) * this.lying * 0.35, z: this.position.z + Math.cos(this.heading) * this.lying * 0.35 }; }
+  /** Which way to turn as it falls, so it goes down the way it was struck. */
+  falls: number | null = null;
+  get wound(): { x: number; z: number } { const a = this.falls ?? this.heading; return { x: this.position.x + Math.sin(a) * this.lying * 0.35, z: this.position.z + Math.cos(a) * this.lying * 0.35 }; }
   get gun(): FirearmId | null { return isFirearm(this.weapon) ? this.weapon : null; }
   holds(p: Vector3): boolean {
     const y = p.y - this.position.y, low = this.kneeling ? 0.55 : 0;
@@ -229,16 +233,21 @@ export class Survivors implements FoeGroup {
     if (!s.alive) return;
     const c = CONFIG.survivors, head = blow.at.y - s.position.y > (s.kneeling ? 0.95 : 1.48);
     s.health -= blow.power * (head ? c.headWorth : 1);
-    s.push(this.world, blow.from, 0.1 + 0.2 * Math.min(1.2, blow.power));
+    const way = landing(s.position, s.heading, blow), low = blow.at.y - s.position.y < 0.7;
+    mark(s.rig, blow, way.side, way.front, low, head);
+    s.animator.jolt.hit(way.side, way.front, blow.power * (blow.by === 'axe' ? 1 : 0.6));
+    s.knock(way.x, way.z, 0.12 + 0.35 * Math.min(1.2, blow.power));
     s.settled = 0;
     s.rest = Math.max(s.rest, 0.7);
     for (const id of FIREARM_IDS) s.guns[id].stop();
     this.onSound('splat', s.position, Math.min(1, 0.4 + blow.power * 0.4));
     if (s.health <= 0) {
-      const dx = s.position.x - blow.from.x, dz = s.position.z - blow.from.z;
-      s.lying = Math.sin(s.heading) * dx + Math.cos(s.heading) * dz > 0 ? 1 : -1;
+      s.lying = way.front > 0 ? 1 : -1;
+      s.falls = Math.atan2(way.x, way.z) + (s.lying > 0 ? 0 : Math.PI);
+      const part = cuts(s.rig, blow, way.side, low, head), piece = part && s.rig.sever(part);
+      if (piece) this.onSever(s, piece, way, blow.power);
       s.turnTo('dead');
-      s.fallen = new ZombieAnimator(s.rig);
+      s.fallen = new ZombieAnimator(s.rig, s.animator.jolt);
       const { loadout } = s.animator;
       this.gone.add(s.key);
       const drop = (i: number, what: FindId, count: number) => { const a = s.heading + i * 2.1, p = this.world.freeSpot(s.position.x + Math.sin(a) * 0.75, s.position.z + Math.cos(a) * 0.75, 0.1); this.onDrop(`fell:${s.key}:${what}`, p, what, count); };
@@ -258,6 +267,9 @@ export class Survivors implements FoeGroup {
     s.hold = Math.min(s.hold, 0.8);
     if (s.health < c.toughness * c.backsOff && s.hiding <= 0) { s.hiding = 5; s.hidden = this.cover(s, from.position, true); }
   }
+
+  /** A piece has come off one of them. */
+  onSever: (who: Foe & { rig: Person }, piece: Severed, way: { x: number; z: number }, power: number) => void = () => {};
 
   private nearOther(s: Survivor, reach: number): Foe | null {
     let best: Foe | null = null, least = reach;
@@ -308,9 +320,11 @@ export class Survivors implements FoeGroup {
     s.time += dt;
     const far = s.position.distanceTo(this.eye);
     s.rig.detail(far);
+    s.slide(world, dt);
     if (!s.alive) {
+      if (s.falls !== null) s.heading = wrapAngle(s.heading + wrapAngle(s.falls - s.heading) * (1 - Math.exp(-7 * dt)));
       s.rig.frost.value = Math.min(0.5, s.time * 0.004);
-      s.fallen!.update({ x: s.position.x, y: s.position.y, z: s.position.z, heading: s.heading, speed: 0, reach: 0, grab: 0, beat: 0, reel: 0, stiff: 0, lying: s.lying, heightAt: (x, z) => world.heightAt(x, z) }, dt);
+      s.fallen!.update({ x: s.position.x, y: s.position.y, z: s.position.z, heading: s.heading, speed: 0, reach: 0, grab: 0, beat: 0, reel: 0, stiff: 0, lying: s.lying, crawl: 0, heightAt: (x, z) => world.heightAt(x, z) }, dt);
       return;
     }
     if ((s.think -= dt) <= 0) { s.think = 0.2; this.look(s, quarry, 0.2); }

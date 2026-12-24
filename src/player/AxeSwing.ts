@@ -168,6 +168,9 @@ export class AxeSwing {
   /** The player set off mid-swing: let the blow go through without the body behind it. */
   loosen(): void { if (this.windingUp) this.run.bites = false; }
 
+  /** It struck a body and stuck: wrench it free rather than carry on through. Call as it lands. */
+  lodge(): void { if (!this.run.light) this.run.bites = true; }
+
   get windingUp(): boolean { return this.active && this.run.t < shapeOf(this.run).contact; }
   /** The blow has landed, so asking for another now counts. */
   get spent(): boolean { return this.active && !this.windingUp; }

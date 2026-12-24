@@ -6,6 +6,7 @@ import { FIREARMS, FIREARM_IDS, isFirearm } from './gear/firearms';
 import { GEAR } from './gear/gear';
 import type { GearId } from './gear/types';
 import { Blood } from './render/Blood';
+import { Limbs } from './render/Limbs';
 import { Homeward } from './ui/Homeward';
 import { ShellCount } from './ui/ShellCount';
 import { Sled } from './world/Sled';
@@ -127,7 +128,7 @@ fires.tended = (shelter) => survivors.living(shelter) > 0;
 const birds = new Birds(world);
 const sled = new Sled(world);
 const gunfire = new Gunfire();
-const blood = new Blood();
+const blood = new Blood(), limbs = new Limbs();
 const homeward = new Homeward(hudRoot);
 const shellCount = new ShellCount(hudRoot);
 const { loadout, guns } = player;
@@ -165,7 +166,7 @@ const self: Foe = {
 survivors.player = self;
 survivors.foes = new Foes([{ list: [self] }, zombies, wolves]);
 const map = new MapView(hudRoot, world.gen);
-scene.add(world.group, player.rig.object, snowfall.points, rain.lines, lightning.bolt, footprints.mesh, puffs.points, pickups.group, wood.group, fires.group, wildfire.group, torch.group, rolling.group, headlamp.group, wolves.group, zombies.group, survivors.group, birds.group, sensesView.group, sled.group, gunfire.group, blood.mesh, plane);
+scene.add(world.group, player.rig.object, snowfall.points, rain.lines, lightning.bolt, footprints.mesh, puffs.points, pickups.group, wood.group, fires.group, wildfire.group, torch.group, rolling.group, headlamp.group, wolves.group, zombies.group, survivors.group, birds.group, sensesView.group, sled.group, gunfire.group, blood.mesh, limbs.group, plane);
 
 function placePlayer(x: number, z: number): void {
   world.update(x, z, Infinity);
@@ -200,6 +201,7 @@ function startRun(): void {
   for (const id of FIREARM_IDS) guns[id].reset();
   gunfire.clear();
   blood.clear();
+  limbs.clear();
   const at = home?.layout.places.sled;
   sled.enter(world, home && at ? { ...home.toWorld(at.x, at.z), heading: home.plan.rotation + (at.turn?.[1] ?? 0) } : null);
   player.rig.backpack.visible = false;
@@ -438,15 +440,32 @@ function takeAim(): void {
   else mark3.set(position.x + Math.sin(heading) * 18, position.y + 1.3, position.z + Math.cos(heading) * 18);
 }
 player.onHandsFull = () => hud.notify('Put it down first');
+/** Seconds left of everything catching as a blow lands. */
+let caught = 0, severedNow = false;
+zombies.onSever = survivors.onSever = (who, piece, way, power) => {
+  severedNow = true;
+  limbs.toss(piece, way, power);
+  const from = piece.object.position.clone();
+  blood.spill(from, way, 1.3, world, puffs);
+  blood.gush(() => from.set(who.position.x, Math.max(who.position.y + 0.15, from.y - 0.02), who.position.z));
+  blood.open(who, 1.2);
+  playAt('splat', who.position, 1.3, 12);
+  playAt('chopWood', who.position, 0.4, 10);
+};
 player.onImpact = (hit) => {
   const foe = hit.target ? null : foes.inReach(player.position, hit.heading, 2.2);
   if (foe) {
-    at.copy(foe.position).setY(foe.position.y + foe.middle * (foe.middle > 1 ? 1.25 : 1));
+    // Looking down at someone standing goes for the legs.
+    const low = foe.middle > 1 && rig.mode === 'look' && rig.gazePitch < -0.22, h = hit.heading, across = hit.style === 'side' ? 0.85 : 0.1;
+    at.copy(foe.position).setY(foe.position.y + (low ? 0.5 : foe.middle * (foe.middle > 1 ? 1.25 : 1)));
     showStrike(at, hit.power, puffs);
     bleed(foe, at, player.position, 0.45 + 0.55 * hit.power);
     sound.play('thud', 0.6 + 0.4 * hit.power);
     rig.kick(hit.power);
-    foe.hit({ power: hit.power, from: player.position, at: at.clone(), by: 'axe' });
+    foe.hit({ power: hit.power, from: player.position, at: at.clone(), by: 'axe', way: { x: Math.sin(h) * 0.55 + Math.cos(h) * across, z: Math.cos(h) * 0.55 - Math.sin(h) * across } });
+    // Through a limb it carries on; into a body it sticks, and has to be wrenched out.
+    if (severedNow) severedNow = false; else player.animator.swing.lodge();
+    caught = CONFIG.gore.stop * (0.4 + 0.6 * hit.power);
     return;
   }
   if (!hit.target && hit.style === 'side') return; // a level swing at nothing just cuts air
@@ -467,7 +486,9 @@ wood.onEvent = (kind, where, dir, size) => {
   }
 };
 
-player.foe = (heading, reach) => foes.inReach(player.position, heading, reach)?.position ?? null;
+let aimedAt: Foe | null = null;
+player.foe = (heading, reach) => (aimedAt = foes.inReach(player.position, heading, reach))?.position ?? null;
+player.foeLow = () => (aimedAt?.middle ?? 1) < 0.4;
 
 /** How loud something is from here, and which side it is on: -1 hard left, 1 hard right. */
 function hear(where: { x: number; z: number }, carry: number): { near: number; pan: number } {
@@ -815,7 +836,8 @@ function handleItems(): void {
   const burn = fireAction(), loads = gun !== null && !bag.arms && !torch.lit && !burn?.hint;
   if (loads && !gun!.loaded && gun!.idle && spare) hints.push(['R', 'Load']);
   if (loads && input.wasPressed('KeyR')) {
-    if (gun!.full) hud.notify('Fully loaded'); else if (!spare) hud.notify(`No ${nameOf(FIREARMS[gunId!].ammo, 2)} left`); else loadWhenOut = true;
+    shellCount.show();
+    if (gun!.full) { /* The rounds say so. */ } else if (!spare) hud.notify(`No ${nameOf(FIREARMS[gunId!].ammo, 2)} left`); else loadWhenOut = true;
   } else if (input.wasPressed('KeyR') && !player.busy) burn?.run();
   else if (burn?.hint) hints.push(['R', burn.hint]);
   const light = handleTorch();
@@ -976,6 +998,7 @@ const breast = new Vector3();
 let within = 0;
 function update(dt: number): void {
   if (rescued) { finish(dt); input.endFrame(); return; }
+  if (caught > 0) { caught -= dt; dt *= 0.1; }
   shared.uTime.value += dt;
   const look = clock.update(dt);
   setLook(weather.update(fixedMood ?? look, dt));
@@ -1004,6 +1027,7 @@ function update(dt: number): void {
   rolling.update(player, puffs, dt);
   sled.update(player, dt);
   if (condition.bleeding) blood.open(self, 0.4);
+  limbs.update(dt, world, blood);
   blood.update(dt, world, puffs);
   const { gun, gunId } = player;
   if (gun && gunId) shellCount.update(loadout.ready === gunId ? FIREARMS[gunId].ammo : null, !gun.idle || player.raise > 0.5, gun.chambered, gun.stored, gun.numbers.holds, bag.count(FIREARMS[gunId].ammo), dt);

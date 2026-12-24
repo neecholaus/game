@@ -60,7 +60,12 @@ export class WolfAnimator {
   private down = [true, true, true, true];
   private target = new Vector3();
 
+  private joltAt = [0, 0]; private joltSpeed = [0, 0];
+
   constructor(private rig: WolfRig) {}
+
+  /** Struck: `x` is towards its left and `z` towards its nose, the way the blow was going. */
+  jolt(x: number, z: number, power: number): void { this.joltSpeed[0] += x * power * 11; this.joltSpeed[1] += z * power * 11; }
 
   update(s: WolfMotion, dt: number): void {
     const { bones, object } = this.rig;
@@ -73,6 +78,8 @@ export class WolfAnimator {
     this.snarl = damp(this.snarl, s.snarl, 8, dt);
     this.gaze = damp(this.gaze, clamp(s.gaze === null ? 0 : wrapAngle(s.gaze), -1.25, 1.25), 6, dt);
     this.bend = damp(this.bend, clamp(s.turnRate * 0.16, -0.4, 0.4), 6, dt);
+    for (let left = Math.min(dt, 0.1); left > 1e-5; left -= 1 / 120) for (const i of [0, 1]) { const h = Math.min(left, 1 / 120); this.joltSpeed[i] += (-this.joltAt[i] * 90 - this.joltSpeed[i] * 9) * h; this.joltAt[i] += this.joltSpeed[i] * h; }
+    const [jx, jz] = this.joltAt, jolted = Math.min(1, Math.hypot(jx, jz));
     const { move, trot, gallop, crouch } = this;
     const cycle = lerp(lerp(lerp(0.75, 1.05, clamp(s.speed / 1.6)), 1.7, trot), 3.1, gallop) * size;
     const duty = lerp(lerp(0.66, 0.46, trot), 0.27, gallop);
@@ -108,6 +115,11 @@ export class WolfAnimator {
     const wag = Math.sin(turn) * 0.12 * move + Math.sin(this.time * 1.1) * 0.08;
     bones.tail.rotation.set(s.afraid ? -0.35 : this.gallop * 0.75 + this.snarl * 0.45 + trot * 0.25, wag - this.bend * 0.6, 0);
     bones.tailEnd.rotation.set(s.afraid ? -0.4 : gallop * 0.35 + this.snarl * 0.25 + Math.sin(turn + 1) * 0.08 * move, wag * 1.4 - this.bend * 0.6, 0);
+    bones.hips.position.y -= jolted * 0.14; bones.hips.position.x += jx * 0.1;
+    bones.hips.rotation.z -= jx * 0.4; bones.hips.rotation.y += jx * 0.35;
+    bones.spine.rotation.y += jx * 0.4; bones.chest.rotation.y += jx * 0.45; bones.chest.rotation.x += jz * 0.3;
+    bones.neck.rotation.y -= jx * 0.8; bones.neck.rotation.x -= jz * 0.5 - jolted * 0.2;
+    bones.jaw.rotation.x += jolted * 0.4;
     object.updateMatrixWorld(true);
 
     LEGS.forEach((g, i) => {

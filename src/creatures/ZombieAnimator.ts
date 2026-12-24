@@ -1,4 +1,5 @@
 import { clamp, damp, lerp, smoothstep } from '../core/math';
+import { Jolt } from '../people/Jolt';
 import { poseLeg } from '../people/legs';
 import type { Person } from '../people/person';
 import { LEG } from '../people/skeleton';
@@ -11,6 +12,8 @@ export interface ZombieMotion {
   stiff: number;
   /** Flat on the ground, face down (1) or on its back (-1), or up (0). */
   lying: number;
+  /** Dragging itself along on its front, 0 or 1. */
+  crawl: number;
   heightAt(x: number, z: number): number;
 }
 
@@ -21,6 +24,8 @@ export class ZombieAnimator {
   private time = Math.random() * 60;
   private move = 0; private reach = 0; private grab = 0; private beat = 0; private reel = 0;
   private lie = 0;
+  private crawl = 0;
+  readonly jolt: Jolt;
   private rootY: number | null = null;
   private wasDown = [true, true];
   /** What is wrong with this one. */
@@ -31,7 +36,7 @@ export class ZombieAnimator {
   private hang = [Math.random(), Math.random()];
   private bow = 0.25 + Math.random() * 0.4;
 
-  constructor(private rig: Person) {}
+  constructor(private rig: Person, jolt = new Jolt()) { this.jolt = jolt; }
 
   /** Start already down, or already up. */
   settle(lying: number): void { this.lie = lying; this.rootY = null; }
@@ -45,7 +50,9 @@ export class ZombieAnimator {
     this.beat = damp(this.beat, s.beat, 6, awake);
     this.reel = damp(this.reel, s.reel, s.reel > this.reel ? 22 : 5, dt);
     this.lie = damp(this.lie, s.lying, s.lying === 0 ? 1.7 : 5.5, dt);
-    const { move, reach, grab, beat, reel, bad } = this, down = Math.abs(this.lie), run = smoothstep(2, 3.4, s.speed);
+    this.crawl = damp(this.crawl, s.crawl, 4, dt);
+    this.jolt.update(dt);
+    const { move, reach, grab, beat, reel, bad, crawl } = this, down = Math.abs(this.lie), run = smoothstep(2, 3.4, s.speed);
     const ground = s.heightAt(s.x, s.z);
     this.rootY = this.rootY === null || Math.abs(this.rootY - ground) > 1.5 ? ground : damp(this.rootY, ground, 14, dt);
     // Shivering loose from the ice.
@@ -82,6 +89,13 @@ export class ZombieAnimator {
     // The head hangs until there is something to look at, then lolls up at it.
     const bow = this.bow * (1 - Math.max(reach, grab) * 0.95);
     bones.head.rotation.set(bow - stoop * reach * 1.1 - reel * 0.5 + down * 0.3 - (grab > 0.3 ? 0.18 * Math.sin(this.time * 13) * grab : 0), -this.twist * 0.6 + slow * 0.12, this.tilt * 1.1 + lurch * 0.1 + shake * 2, 'YXZ');
+    // Dragging itself: chest up off the snow, head back, eyes on you.
+    bones.spine.rotation.x -= crawl * 0.22;
+    bones.chest.rotation.x -= crawl * 0.24;
+    bones.chest.rotation.y += crawl * sway * 0.16;
+    bones.hips.rotation.z += crawl * sway * 0.1;
+    bones.head.rotation.x = lerp(bones.head.rotation.x, -0.75, crawl);
+    this.jolt.body(bones);
     poseLeg(bones, 'L', feet[0], bad > 0 ? 0.5 : 0.1);
     poseLeg(bones, 'R', feet[1], bad < 0 ? 0.5 : 0.1);
 
@@ -95,8 +109,15 @@ export class ZombieAnimator {
       const bend = 0.2 + loose * 0.45 * (1 - raise) + 0.25 * raise + grab * 0.35 - bash * 0.5;
       bones[`fore${side}`].rotation.set(-bend * 0.75, sign * bend * -0.35, sign * bend * 0.25);
       bones[`hand${side}`].rotation.set(0.5 * raise - 0.2, 0, 0);
+      if (crawl > 0.01) {
+        // Hand over hand, reaching ahead and hauling.
+        const pull = Math.sin(turn + (sign > 0 ? 0 : Math.PI)), arm = bones[`arm${side}`].rotation, fore = bones[`fore${side}`].rotation;
+        arm.set(lerp(arm.x, -2.35 - 0.5 * pull * move, crawl), lerp(arm.y, 0, crawl), lerp(arm.z, -sign * 0.55, crawl));
+        fore.set(lerp(fore.x, -0.5 + 0.45 * pull * move, crawl), lerp(fore.y, 0, crawl), lerp(fore.z, 0, crawl));
+      }
       const leg = bones[`thigh${side}`].rotation;
       bones[`skirt${side}`].rotation.set(leg.x * (leg.x < 0 ? 0.62 : 0.5), 0, leg.z * 0.6);
     });
+    this.jolt.arms(bones);
   }
 }

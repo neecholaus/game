@@ -1,21 +1,23 @@
-import { MeshStandardMaterial } from 'three';
+import { MeshStandardMaterial, Vector4 } from 'three';
 import { CLOUD_LIGHT_GLSL, NOISE_GLSL } from '../render/glsl';
 import { PAINT_FINISH, PAINT_GLSL } from '../render/paint';
 import { shared } from '../render/uniforms';
 
-const BARE = { value: 0 };
+/** How many wounds show at once. */
+export const GASHES = 5;
+const BARE = { value: 0 }, UNHURT = { value: Array.from({ length: GASHES }, () => new Vector4(0, 0, 0, 0)) };
 
 /** Worn cloth, painted: strokes along each limb, folds where it bends, snow on the shoulders and a cool edge light. */
-export function createClothMaterial(frost: { value: number } = BARE): MeshStandardMaterial {
+export function createClothMaterial(frost: { value: number } = BARE, gashes: { value: Vector4[] } = UNHURT): MeshStandardMaterial {
   const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, shared, { uFrost: frost });
+    Object.assign(shader.uniforms, shared, { uFrost: frost, uGash: gashes });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 grain; attribute vec2 finish; varying vec2 vFinish; varying vec3 vGrain; varying vec3 vRest; varying vec3 vWPos;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvRest = position; vGrain = grain; vFinish = finish; vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform float uTime, uFrost; varying vec2 vFinish; varying vec3 vGrain; varying vec3 vRest; varying vec3 vWPos; ${NOISE_GLSL} ${PAINT_GLSL}
+        uniform float uTime, uFrost; uniform vec4 uGash[${GASHES}]; varying vec2 vFinish; varying vec3 vGrain; varying vec3 vRest; varying vec3 vWPos; ${NOISE_GLSL} ${PAINT_GLSL}
         float tCloth(vec3 p) {
           vec2 q = vec2(p.x + p.z * 0.8, p.y);
           return tFbm(q * 22.0) * 0.012 + (tNoise(vec2(q.x * 210.0, q.y * 60.0)) + tNoise(vec2(q.x * 60.0, q.y * 210.0))) * 0.0011 * (1.0 - 0.8 * uPaint);
@@ -93,8 +95,21 @@ export function createClothMaterial(frost: { value: number } = BARE): MeshStanda
           float stitch = 0.5 + 0.5 * sin(vRest.y * 900.0 + step(0.0, sin(round_ * 44.0)) * 3.14);
           diffuseColor.rgb *= mix(1.0, 0.56 + 0.58 * rib, rib > 0.0 ? 1.0 : 0.0) * (1.0 - 0.12 * stitch * step(0.01, rib));
           diffuseColor.rgb *= mix(0.94, 1.08, cuff) * (1.0 - 0.5 * smoothstep(0.006, 0.0, abs(vRest.y - 1.742)));
+        }
+        // Wounds: a torn slash, with blood soaked into the cloth round it and running down.
+        float soaked = 0.0;
+        for (int i = 0; i < ${GASHES}; i++) {
+          vec4 w = uGash[i];
+          if (w.w <= 0.0) continue;
+          vec3 d = vRest - w.xyz;
+          float torn = length(vec3(d.x * 0.75 + d.y * 0.35, d.y * 2.4 - d.x * 0.9, d.z * 0.8)) / w.w + (grime - 0.5) * 0.5;
+          float run = length(vec3(d.x, d.y > 0.0 ? d.y : d.y * (0.42 + 0.3 * tNoise(vec2(d.x * 70.0, w.y * 9.0))), d.z)) / w.w + (grime - 0.5) * 0.9;
+          float soak = 1.0 - smoothstep(0.55, 1.05, run), cut = 1.0 - smoothstep(0.16, 0.34, torn);
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.3, 0.05, 0.04) + vec3(0.13, 0.006, 0.004), soak * 0.93);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.055, 0.004, 0.003), cut);
+          soaked = max(soaked, soak);
         }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.5 + 0.22 * grime, smoothstep(0.4, 0.7, vFinish.x)); if (jacket.z > 0.5) roughnessFactor = 0.35;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.5 + 0.22 * grime, smoothstep(0.4, 0.7, vFinish.x)); if (jacket.z > 0.5) roughnessFactor = 0.35; roughnessFactor = mix(roughnessFactor, 0.36, soaked * 0.8);')
       .replace('#include <normal_fragment_maps>', `
         {
           const float e = 0.004;
