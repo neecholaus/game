@@ -214,8 +214,8 @@ Friendly survivors, dialogue, vehicles, base building beyond boards and repairs,
 - [x] 1. Runs and saving
 - [x] 2. Cold
 - [x] 3. Health and first aid
-- [ ] 4. Senses
-- [ ] 5. Better people
+- [x] 4. Senses
+- [x] 5. Better people
 - [ ] 6. Zombies
 - [ ] 7. Home and opening
 - [ ] 8. Shelters and loot
@@ -239,3 +239,7 @@ Choices made along the way, newest last: what, why, and where to change it.
 - **C is a switch**, not held. Running stands him up again.
 - **Birds** were asked for by the user during this work: a small flock and two ravens. They hide at night and in storms, and
   fly up from people, falling trees and shots. Numbers under `birds` in `src/config.ts`.
+- **Paint** covers people, wolves and packs. Not on trees, rocks or the cabin yet: to be tried in stage 12. Strength is
+  `paint` in `src/config.ts` and a slider under Atmosphere.
+- **The player keeps his hood down**, with a low hat and a scarf over the nose, so his outline from behind stays as it was.
+- **Noise and sight** numbers are all under `senses` in `src/config.ts`. Wolves do not use them yet.

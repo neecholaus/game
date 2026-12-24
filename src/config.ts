@@ -175,6 +175,24 @@ export const CONFIG = {
     patience: 7, // seconds between attacks, give or take
     toughness: 1, // full axe blows each one takes
   },
+  /** What hunters can hear, see and follow. Distances are metres on a calm day. */
+  senses: {
+    noise: { sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, cry: 26, beat: 24 },
+    stormCovers: 0.7, // share of a noise lost in the worst storm
+    wallsMuffle: 0.45, // share that gets out of a shut building
+    seeByDay: 48,
+    seeByNight: 13,
+    seeLit: 65, // carrying a torch or beside a fire in the dark
+    sneakHides: 0.55, // share of the distance left when bent low
+    stillHides: 0.75,
+    stormBlinds: 0.65,
+    boughsHide: 0.55, // what each tree's branches let through
+    trackLength: 500, // marks remembered, each a step or two
+    trackLasts: 1500, // seconds
+    snowFills: 7, // times faster in heavy snow
+  },
+  /** Brush strokes and stepped light on people and animals: 0 plain, 1 full. */
+  paint: 1,
   birds: {
     enabled: true,
     flock: 9, // small birds in the trees

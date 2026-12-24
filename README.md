@@ -52,7 +52,10 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | What grows where, snow depth | `src/world/biomes.ts` |
 | Add or resize a tree, rock or plant | `src/world/props/catalog.ts` |
 | How snow, rock and ice look | `src/world/terrainMaterial.ts` |
-| Outfit, colours and body shape | `src/player/survivor.ts` |
+| Who wears what, and in which colours | `src/people/looks.ts` |
+| The coats, hats, boots and builds to choose from | `src/people/wardrobe.ts` |
+| The painted look | `src/render/paint.ts`, `paint` in `src/config.ts` |
+| How far noise carries and how well you are seen | `senses` in `src/config.ts`, `src/world/Senses.ts`; the tuning panel can draw it |
 | Walk, run and idle motion | `src/player/Animator.ts` |
 | Axe swing poses and timing | `src/player/AxeSwing.ts` |
 | Add a weapon or tool, swap a model, where it hangs on his back | `src/gear/gear.ts` |

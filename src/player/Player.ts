@@ -11,7 +11,8 @@ import type { Shotgun } from '../gear/Shotgun';
 import { SHOTGUN } from '../gear/shotgunModel';
 import { Animator } from './Animator';
 import type { SwingStyle } from './AxeSwing';
-import { createSurvivor, type Rig } from './survivor';
+import { PLAYER } from '../people/looks';
+import { createPerson, type Person } from '../people/person';
 
 export interface MoveIntent {
   x: number;
@@ -39,7 +40,7 @@ export interface SwingImpact {
 export class Player {
   readonly position = new Vector3();
   readonly velocity = new Vector3();
-  readonly rig: Rig = createSurvivor();
+  readonly rig: Person = createPerson(PLAYER, true);
   readonly animator = new Animator(this.rig);
   heading = 0;
   snowDepth = 0;

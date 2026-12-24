@@ -1,6 +1,6 @@
 import { Color, Group, Mesh, Vector3, type BufferGeometry } from 'three';
-import { createClothMaterial } from '../player/clothMaterial';
-import { sculpt, type Shape } from '../player/sculpt';
+import { createClothMaterial } from '../people/clothMaterial';
+import { sculpt, type Shape } from '../people/sculpt';
 
 const v = (x: number, y: number, z = 0) => new Vector3(x, y, z);
 const COLORS = { pack: 0x666b4c, dark: 0x43463a, bedroll: 0x8b8069 };

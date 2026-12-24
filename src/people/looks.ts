@@ -1,0 +1,18 @@
+import type { Look } from './wardrobe';
+
+/** The one you play: a brown parka, warm enough to find against snow, hat low and scarf up. */
+export const PLAYER: Look = { build: 'broad', coat: 'parka', legs: 'trousers', boots: 'laced', head: 'beanie', scarf: true };
+
+/** People living in other shelters. Told apart by outline first, then colour. */
+export const SURVIVORS: Look[] = [
+  { build: 'heavy', coat: 'wool', legs: 'overalls', boots: 'felt', head: 'trapper', scarf: true, colors: { coat: 0x6b3029, coatDark: 0x33201d, trousers: 0x3c4248, scarf: 0x4d4a45, hat: 0x4a3a2c, fur: 0x7d6a55 } },
+  { build: 'lean', coat: 'parka', legs: 'trousers', boots: 'laced', head: 'hood', scarf: true, colors: { coat: 0x4a5648, coatDark: 0x2f382f, trousers: 0x3f3a35, scarf: 0x7c4b38, fur: 0x8c8271 } },
+  { build: 'broad', coat: 'quilted', legs: 'overalls', boots: 'laced', head: 'balaclava', scarf: false, colors: { coat: 0x39505f, coatDark: 0x22313b, trousers: 0x4a443c, hat: 0x33363a } },
+];
+
+/** The dead. Torn clothes and covered heads, in the last colours they wore. */
+export const DEAD: Look[] = [
+  { build: 'lean', coat: 'torn', legs: 'torn', boots: 'laced', head: 'wrapped', scarf: false, colors: { coat: 0x565a55, coatDark: 0x33363a, trousers: 0x3b3a3a, under: 0x5a5148, gloves: 0x4a4e50 } },
+  { build: 'broad', coat: 'torn', legs: 'trousers', boots: 'felt', head: 'iced', scarf: false, colors: { coat: 0x5d4a40, coatDark: 0x382c27, trousers: 0x44474a, hat: 0x3e4447, under: 0x4d5156, gloves: 0x43474a, patch: 0x3a3d40 } },
+  { build: 'heavy', coat: 'parka', legs: 'torn', boots: 'laced', head: 'hood', scarf: false, colors: { coat: 0x4d555b, coatDark: 0x30363a, trousers: 0x393632, fur: 0x77797a, scarf: 0x1a1816, under: 0x4c4540, gloves: 0x3f4346, lining: 0x6f7274 } },
+];

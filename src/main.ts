@@ -50,6 +50,8 @@ import type { PropInstance } from './world/scatter';
 import { Woodcutting } from './world/Woodcutting';
 import { Torch } from './items/Torch';
 import { Fires, type Fire } from './world/Fires';
+import { Senses } from './world/Senses';
+import { SensesView } from './ui/SensesView';
 import { Rolling } from './world/Rolling';
 import { Wildfire } from './world/Wildfire';
 import { World, type SavedEdits } from './world/World';
@@ -90,6 +92,8 @@ const wildfire = new Wildfire(world);
 const torch = new Torch();
 const rolling = new Rolling(world);
 const wolves = new Wolves(world, fires);
+const senses = new Senses(world);
+const sensesView = new SensesView(senses, (x, z) => world.heightAt(x, z));
 const birds = new Birds(world);
 const sled = new Sled(world);
 const gunfire = new Gunfire();
@@ -103,7 +107,7 @@ const medicine = new Medicine(player, bag, condition);
 const vignette = new Vignette(hudRoot);
 const ending = new EndScreen(hudRoot);
 const map = new MapView(hudRoot, world.gen);
-scene.add(world.group, player.rig.object, snowfall.points, rain.lines, lightning.bolt, footprints.mesh, puffs.points, pickups.group, wood.group, fires.group, wildfire.group, torch.group, rolling.group, wolves.group, birds.group, sled.group, gunfire.group, blood.mesh);
+scene.add(world.group, player.rig.object, snowfall.points, rain.lines, lightning.bolt, footprints.mesh, puffs.points, pickups.group, wood.group, fires.group, wildfire.group, torch.group, rolling.group, wolves.group, birds.group, sensesView.group, sled.group, gunfire.group, blood.mesh);
 
 function placePlayer(x: number, z: number): void {
   world.update(x, z, Infinity);
@@ -148,6 +152,7 @@ function startRun(): void {
   torch.snuff();
   wolves.enter(world);
   birds.enter(world, player.position);
+  senses.enter(world);
   condition.restore();
   cold.restore();
   clock.reset();
@@ -251,10 +256,12 @@ function resize(): void {
 
 const at = new Vector3(), drift = new Vector3();
 player.animator.onFootstep = (x, z, heading, side, strength) => {
-  sound.footstep(surfaceOf(world.siteAt(x, z)), strength, side);
+  sound.footstep(surfaceOf(world.siteAt(x, z)), strength * (player.sneaking ? 0.35 : 1), side);
+  senses.make(player.sneaking ? 'sneak' : Math.hypot(player.velocity.x, player.velocity.z) > 3 ? 'run' : 'walk', x, z);
   if (player.snowDepth < 0.07 || world.shelters.at(x, z)) return;
   const heightAt = (px: number, pz: number) => world.heightAt(px, pz);
   footprints.add(x, z, heading, 0.37, heightAt);
+  senses.step(x, z);
   for (let i = 0; i < 4 * strength; i++) {
     at.set(x, heightAt(x, z) + 0.05, z);
     drift.set((Math.random() - 0.5) * 1.2, 0.5 + Math.random() * 0.6, (Math.random() - 0.5) * 1.2).multiplyScalar(strength);
@@ -266,13 +273,14 @@ player.onLand = (hard) => {
   const { x, z } = player.position, side = Math.cos(player.heading) * 0.11, back = -Math.sin(player.heading) * 0.11;
   for (const s of [1, -1]) player.animator.onFootstep(x + side * s, z + back * s, player.heading, s, 0.8 + 0.4 * hard);
   rig.kick(0.35 * hard);
+  senses.make('vault', x, z, 0.6 + 0.4 * hard);
 };
-player.onWhoosh = () => sound.play('whoosh');
+player.onWhoosh = () => { sound.play('whoosh'); senses.make('swing', player.position.x, player.position.z); };
 loadout.onSwap = (_, out) => sound.play('cloth', out ? 0.8 : 0.6);
 loadout.onChange = () => bagView.render();
 gun.takeShell = () => bag.take('shells');
 gun.hasMore = () => bag.count('shells') > 0;
-gun.onFire = () => { sound.play('shot'); rig.kick(CONFIG.shotgun.kick); gunfire.fire(player, world, wolves, puffs); wolves.startle(player.position); birds.startle(player.position.x, player.position.z, 90); };
+gun.onFire = () => { sound.play('shot'); senses.make('shot', player.position.x, player.position.z); rig.kick(CONFIG.shotgun.kick); gunfire.fire(player, world, wolves, puffs); wolves.startle(player.position); birds.startle(player.position.x, player.position.z, 90); };
 gun.onPump = () => sound.play('pump');
 gun.onEject = () => gunfire.eject(player);
 gun.onInsert = () => sound.play('shell');
@@ -339,12 +347,13 @@ player.onImpact = (hit) => {
   showImpact(hit, puffs);
   sound.play(!hit.target ? 'chopSnow' : hit.material === 'wood' ? 'chopWood' : 'chopStone', 0.45 + 0.55 * hit.power);
   rig.kick(hit.target ? hit.power : 0.4);
+  if (hit.target) senses.make('chop', player.position.x, player.position.z, 0.5 + 0.5 * hit.power);
   if (hit.target) wood.hit(hit.target, hit.point, hit.power, player.heading);
 };
 
 wood.onEvent = (kind, where, dir, size) => {
   const near = 1 / (1 + where.distanceTo(player.position) / 14);
-  if (kind === 'crash') birds.startle(where.x, where.z, 30);
+  if (kind === 'crash') { birds.startle(where.x, where.z, 30); senses.make('treeFall', where.x, where.z, Math.min(1, 0.35 + size / 12)); }
   sound.play(kind, near * (kind === 'crash' ? Math.min(1, 0.35 + size / 12) : 1));
   if (kind === 'crash') {
     showCrash(where, dir, size, (x, z) => world.heightAt(x, z), puffs);
@@ -551,6 +560,7 @@ function handleItems(): void {
     if (door.open && door.doorwayBlocked(player.position.x, player.position.z)) return hud.notify('You are in the way');
     door.open = !door.open;
     sound.play('door', 0.8);
+    senses.make('door', player.position.x, player.position.z);
     return;
   }
   const hints: [string, string][] = [];
@@ -627,6 +637,7 @@ let fps = 60;
 let placeTimer = 0;
 const panel = new TuningPanel({
   seed: startSeed, loadSeed, applyMood, clock, weather,
+  senses: sensesView,
   callWolves: () => wolves.spawn(player),
   stats: () => `${fps.toFixed(0)} fps, ${(renderer.gl.info.render.triangles / 1e6).toFixed(2)}M tris, ${renderer.gl.info.render.calls} draws, ${resolution.ratio.toFixed(2)}x`,
 });
@@ -697,7 +708,17 @@ function feel(dt: number): void {
   // Said once each on the way down.
   for (const [below, words] of [[0.5, 'You are getting cold'], [0.22, 'You are freezing. Find a fire']] as const) if (cold.heat < below && numb >= below && !player.down) hud.notify(words);
   numb = cold.heat;
+  senses.night = clock.night;
+  senses.storm = stormy();
+  senses.snow = Math.min(1, now.snow / 2.5);
+  senses.lit = Math.max(torch.lit ? 1 : 0, Math.min(1, fire * 1.6));
+  senses.update(dt);
+  footprints.update(senses.snow, dt);
+  sensesView.update(dt);
 }
+
+/** 0 on a calm day to 1 in the thick of a storm. */
+const stormy = () => clamp(Math.max((shared.uWind.value - 1.6) / 3.6, weather.now.rain * 0.7, weather.now.snow / 2.8));
 
 const chest = new Vector3();
 /** 0 outdoors to 1 inside a shelter, eased. */
@@ -735,7 +756,7 @@ function update(dt: number): void {
   torch.update(player.leftPalm(palm), player.heading, puffs, dt);
   hearFire();
   wolves.update(player, dt);
-  birds.update(player.position, clock.night, Math.max(weather.now.cover * 0.9, weather.now.rain), dt);
+  birds.update(player.position, clock.night, stormy(), dt);
   feel(dt);
   vignette.health = condition.health;
   finish(dt);
@@ -801,4 +822,4 @@ requestAnimationFrame(frame);
 setTimeout(prepareWolves, 1500);
 
 // Handy in the browser console: blackfrost.goTo(x, z)
-if (import.meta.env.DEV) Object.assign(window, { blackfrost: { goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, gun, torch, wolves, birds, condition, cold, medicine, bag, gather, clock, weather, lightning, rain, applyMood, loadSeed, MOODS, update, save, keepRun, beginAgain, ending, vignette, hud, render: () => renderer.render(), gl: renderer.gl, get world() { return world; } } });
+if (import.meta.env.DEV) Object.assign(window, { blackfrost: { goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, gun, torch, wolves, birds, senses, sensesView, condition, cold, medicine, bag, gather, clock, weather, lightning, rain, applyMood, loadSeed, MOODS, update, save, keepRun, beginAgain, ending, vignette, hud, render: () => renderer.render(), gl: renderer.gl, get world() { return world; } } });

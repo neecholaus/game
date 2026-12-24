@@ -1,0 +1,255 @@
+import { Color, Vector3 } from 'three';
+import type { Shape } from './sculpt';
+import { JOINT_NAMES, type JointName } from './skeleton';
+
+const v = (x: number, y: number, z = 0) => new Vector3(x, y, z);
+
+/** Colours, all muted and worn. A look names only what it changes. */
+export const PALETTE = {
+  coat: 0x84583a, coatDark: 0x573a28, fur: 0xa08c72, lining: 0xb39d7c, trousers: 0x57524a, patch: 0x6e6657,
+  boots: 0x54402f, sole: 0x2a2320, gloves: 0x463b32, hat: 0x6d5f50, scarf: 0x6f7358, belt: 0x43463a, steel: 0x79828a,
+  under: 0x4b4640, // what shows where a coat is torn
+  dark: 0x15120f, // the shadow where a face would be
+  wrap: 0x8d8371, ice: 0xb9c8d4,
+};
+export type Tint = keyof typeof PALETTE;
+
+/** One person, put together from the sets below. Mix freely. */
+export interface Look {
+  build: 'broad' | 'lean' | 'heavy';
+  coat: 'parka' | 'wool' | 'quilted' | 'torn';
+  legs: 'trousers' | 'overalls' | 'torn';
+  boots: 'laced' | 'felt';
+  head: 'beanie' | 'hood' | 'trapper' | 'balaclava' | 'wrapped' | 'iced';
+  scarf: boolean;
+  colors?: Partial<Record<Tint, number>>;
+}
+
+type Add = (bone: JointName, a: Vector3, b: Vector3, ra: number, rb: number, color: Tint, blend?: number, flat?: number, hem?: number) => void;
+/** Runs once for each side of the body: `s` mirrors a point, `j` names that side's joint. */
+type Sided = (add: Add, s: (x: number, y: number, z?: number) => Vector3, j: (name: 'thigh' | 'shin' | 'foot' | 'arm' | 'fore' | 'hand' | 'skirt') => JointName, side: 1 | -1) => void;
+
+const GIRTH = { broad: { body: 1, limb: 1 }, lean: { body: 0.89, limb: 0.9 }, heavy: { body: 1.15, limb: 1.07 } };
+
+const HAND: Sided = (add, s, j) => {
+  // A mitten closed round whatever it holds: palm, fingers curling over, and a thumb across the front.
+  add(j('hand'), s(0.558, 1.062, 0), s(0.603, 1.008, 0.002), 0.043, 0.045, 'gloves', 0.012);
+  add(j('hand'), s(0.613, 0.996, 0.004), s(0.64, 0.961, 0.022), 0.039, 0.031, 'gloves', 0.014);
+  add(j('hand'), s(0.638, 0.957, 0.034), s(0.616, 0.968, 0.058), 0.027, 0.021, 'gloves', 0.008);
+  add(j('hand'), s(0.578, 1.05, 0.034), s(0.592, 1.008, 0.062), 0.021, 0.018, 'gloves', 0.01);
+};
+
+const BOOTS: Record<Look['boots'], Sided> = {
+  laced: (add, s, j) => {
+    add(j('shin'), s(0.1, 0.35, -0.008), s(0.1, 0.12, 0.002), 0.073, 0.056, 'boots', 0.01);
+    add(j('shin'), s(0.1, 0.345, -0.007), s(0.1, 0.33, -0.007), 0.083, 0.083, 'lining', 0.008);
+    for (const y of [0.16, 0.205, 0.25, 0.295]) add(j('shin'), s(0.079, y, 0.056), s(0.121, y - 0.012, 0.056), 0.01, 0.01, 'lining', 0.003);
+    add(j('foot'), s(0.1, 0.082, -0.03), s(0.108, 0.064, 0.145), 0.06, 0.054, 'boots', 0.03);
+    add(j('foot'), s(0.107, 0.07, 0.12), s(0.11, 0.066, 0.158), 0.056, 0.05, 'boots', 0.01);
+    add(j('foot'), s(0.1, 0.03, -0.045), s(0.108, 0.028, 0.158), 0.053, 0.052, 'sole', 0.006);
+  },
+  felt: (add, s, j) => {
+    add(j('shin'), s(0.1, 0.4, -0.008), s(0.1, 0.1, 0.002), 0.086, 0.07, 'boots', 0.02);
+    add(j('shin'), s(0.1, 0.4, -0.008), s(0.1, 0.392, -0.008), 0.092, 0.092, 'fur', 0.008);
+    add(j('shin'), s(0.1, 0.15), s(0.1, 0.145), 0.079, 0.079, 'coatDark', 0.004);
+    add(j('foot'), s(0.1, 0.085, -0.02), s(0.108, 0.068, 0.14), 0.069, 0.064, 'boots', 0.04);
+    add(j('foot'), s(0.1, 0.03, -0.035), s(0.108, 0.03, 0.15), 0.058, 0.056, 'sole', 0.006);
+  },
+};
+
+const LEGS: Record<Look['legs'], Sided> = {
+  trousers: (add, s, j) => {
+    add(j('thigh'), s(0.092, 0.88), s(0.1, 0.55, 0.012), 0.106, 0.079, 'trousers');
+    add(j('shin'), s(0.1, 0.51, 0.01), s(0.1, 0.37, -0.008), 0.077, 0.084, 'trousers');
+    add(j('thigh'), s(0.1, 0.56, 0.057), s(0.1, 0.51, 0.057), 0.039, 0.037, 'patch', 0.01);
+  },
+  overalls: (add, s, j) => {
+    add(j('thigh'), s(0.092, 0.88), s(0.1, 0.55, 0.01), 0.116, 0.092, 'trousers');
+    add(j('shin'), s(0.1, 0.51, 0.008), s(0.1, 0.33, -0.006), 0.09, 0.098, 'trousers');
+    add(j('shin'), s(0.1, 0.33, -0.006), s(0.1, 0.325, -0.006), 0.102, 0.102, 'patch', 0.006);
+  },
+  torn: (add, s, j, side) => {
+    add(j('thigh'), s(0.092, 0.88), s(0.1, 0.54, 0.01), 0.1, 0.074, 'trousers');
+    // One leg has lost its lower half.
+    add(j('shin'), s(0.1, 0.51, 0.008), s(0.1, side > 0 ? 0.43 : 0.36, -0.004), 0.072, 0.082, 'trousers', 0.02, 1, side > 0 ? 0.42 : 0.35);
+    add(j('shin'), s(0.1, 0.47, 0), s(0.1, 0.3, -0.004), 0.054, 0.05, 'under', 0.006);
+    add(j('thigh'), s(0.11, 0.6, 0.05), s(0.105, 0.54, 0.05), 0.036, 0.034, 'under', 0.004);
+  },
+};
+
+/** Sleeves shared by most coats: set in at the shoulder, drawn in at the wrist, with a turned cuff. */
+const sleeve = (add: Add, s: Parameters<Sided>[1], j: Parameters<Sided>[2], puff = 1, cuff: Tint = 'lining') => {
+  add(j('arm'), s(0.165, 1.438), s(0.29, 1.325), 0.092 * puff, 0.08 * puff, 'coat', 0.05);
+  add(j('arm'), s(0.29, 1.325), s(0.385, 1.235), 0.078 * puff, 0.068 * puff, 'coat', 0.03);
+  add(j('fore'), s(0.385, 1.235), s(0.45, 1.17), 0.072 * puff, 0.072 * puff, 'coat', 0.03);
+  add(j('fore'), s(0.45, 1.17), s(0.532, 1.088), 0.072 * puff, 0.05, 'coat', 0.03);
+  add(j('fore'), s(0.528, 1.092), s(0.544, 1.076), 0.061, 0.061, cuff, 0.008);
+};
+const tails = (add: Add, s: Parameters<Sided>[1], j: Parameters<Sided>[2], hem: number, flare = 1) => {
+  add(j('skirt'), s(0.062, 0.99), s(0.09, hem + 0.05, 0.004), 0.13, 0.146 * flare, 'coat', 0.05, 0.98, hem);
+  add(j('skirt'), s(0.09, hem + 0.02, 0.004), s(0.09, hem + 0.012, 0.004), 0.151 * flare, 0.151 * flare, 'coatDark', 0.006, 0.98, hem);
+};
+const pocket = (add: Add, s: Parameters<Sided>[1], j: Parameters<Sided>[2]) => {
+  add(j('skirt'), s(0.115, 0.92, 0.102), s(0.12, 0.85, 0.107), 0.052, 0.055, 'coat', 0.006, 0.7);
+  add(j('skirt'), s(0.115, 0.945, 0.111), s(0.12, 0.935, 0.111), 0.056, 0.056, 'coatDark', 0.005, 0.7);
+};
+
+const COATS: Record<Look['coat'], { sides: Sided; body(add: Add): void }> = {
+  parka: {
+    sides: (add, s, j) => {
+      sleeve(add, s, j);
+      add(j('fore'), s(0.4, 1.2, -0.037), s(0.425, 1.18, -0.037), 0.043, 0.043, 'patch', 0.008);
+      tails(add, s, j, 0.68);
+      pocket(add, s, j);
+      add('chest', s(0.13, 1.505, -0.035), s(0.07, 1.485, 0.1), 0.052, 0.038, 'fur', 0.02);
+    },
+    body: (add) => {
+      add('chest', v(-0.115, 1.4), v(0.115, 1.4), 0.138, 0.138, 'coat', 0.06, 0.88);
+      add('chest', v(0, 1.33, 0.014), v(0, 1.22, 0.012), 0.184, 0.168, 'coat', 0.06, 0.88);
+      add('spine', v(0, 1.18, 0.005), v(0, 1.06, 0.005), 0.164, 0.15, 'coat', 0.05, 0.88);
+      add('hips', v(0, 1.0), v(0, 0.92), 0.162, 0.172, 'coat', 0.04, 0.88);
+      add('spine', v(0, 1.05, 0.005), v(0, 1.035, 0.005), 0.164, 0.164, 'belt', 0.006, 0.88);
+      add('spine', v(-0.02, 1.043, 0.144), v(0.02, 1.043, 0.144), 0.021, 0.021, 'steel', 0.004, 0.7);
+      add('chest', v(0.015, 1.42, 0.14), v(0.015, 1.1, 0.147), 0.014, 0.014, 'coatDark', 0.005);
+      // Yoke across the shoulders, and the hood lying down behind.
+      add('chest', v(-0.13, 1.435, -0.045), v(0.13, 1.435, -0.045), 0.105, 0.105, 'coatDark', 0.02, 0.9);
+      add('chest', v(0, 1.5, -0.085), v(0, 1.445, -0.14), 0.115, 0.1, 'coat', 0.03);
+      add('chest', v(-0.12, 1.54, -0.075), v(0.12, 1.54, -0.075), 0.052, 0.052, 'fur', 0.02);
+    },
+  },
+  wool: {
+    sides: (add, s, j) => {
+      sleeve(add, s, j, 0.97, 'coatDark');
+      tails(add, s, j, 0.78, 0.96);
+      add('chest', s(0.085, 1.4, 0.115), s(0.09, 1.34, 0.12), 0.045, 0.047, 'coat', 0.006, 0.6);
+      add('chest', s(0.12, 1.515, -0.03), s(0.05, 1.46, 0.125), 0.042, 0.034, 'coatDark', 0.012);
+      add('chest', s(0.13, 1.42, 0.0), s(0.1, 1.2, 0.02), 0.128, 0.11, 'coat', 0.05, 0.9);
+    },
+    body: (add) => {
+      add('chest', v(-0.11, 1.4), v(0.11, 1.4), 0.136, 0.136, 'coat', 0.06, 0.88);
+      add('chest', v(0, 1.32, 0.012), v(0, 1.2, 0.01), 0.178, 0.172, 'coat', 0.06, 0.88);
+      add('spine', v(0, 1.18, 0.005), v(0, 1.02, 0.005), 0.168, 0.164, 'coat', 0.05, 0.88);
+      add('hips', v(0, 1.0), v(0, 0.92), 0.164, 0.168, 'coat', 0.04, 0.88);
+      add('chest', v(-0.09, 1.52, -0.07), v(0.09, 1.52, -0.07), 0.058, 0.058, 'coatDark', 0.012);
+      for (const y of [1.36, 1.26, 1.16, 1.06, 0.97]) add(y > 1.2 ? 'chest' : y > 1.02 ? 'spine' : 'hips', v(0.012, y, 0.158), v(0.014, y, 0.158), 0.013, 0.013, 'lining', 0.002);
+    },
+  },
+  quilted: {
+    sides: (add, s, j) => {
+      sleeve(add, s, j, 0.86, 'coatDark');
+      // Rolls of down stitched round the arms and body.
+      for (const [t, r] of [[0.1, 0.094], [0.42, 0.09], [0.74, 0.083]]) add(j('arm'), s(0.17 + 0.2 * t, 1.435 - 0.19 * t), s(0.2 + 0.2 * t, 1.407 - 0.19 * t), r, r, 'coat', 0.004);
+      for (const [t, r] of [[0.02, 0.08], [0.34, 0.077], [0.66, 0.068]]) add(j('fore'), s(0.39 + 0.15 * t, 1.23 - 0.15 * t), s(0.415 + 0.15 * t, 1.205 - 0.15 * t), r, r, 'coat', 0.004);
+      add(j('skirt'), s(0.06, 0.94), s(0.066, 0.9), 0.15, 0.148, 'coat', 0.02, 0.95, 0.86);
+    },
+    body: (add) => {
+      add('chest', v(-0.11, 1.41), v(0.11, 1.41), 0.138, 0.138, 'coat', 0.05, 0.9);
+      [[1.33, 0.188], [1.255, 0.189]].forEach(([y, r]) => add('chest', v(-0.03, y, 0.01), v(0.03, y, 0.01), r, r, 'coat', 0.005, 0.86));
+      [[1.18, 0.185], [1.105, 0.18]].forEach(([y, r]) => add('spine', v(-0.02, y, 0.008), v(0.02, y, 0.008), r, r, 'coat', 0.005, 0.86));
+      [[1.03, 0.179], [0.955, 0.178]].forEach(([y, r]) => add('hips', v(-0.02, y, 0.004), v(0.02, y, 0.004), r, r, 'coat', 0.005, 0.86));
+      add('chest', v(-0.05, 1.5, -0.02), v(0.05, 1.5, -0.02), 0.092, 0.092, 'coat', 0.012);
+      add('chest', v(0, 1.44, 0.135), v(0, 1.1, 0.162), 0.012, 0.012, 'coatDark', 0.004);
+    },
+  },
+  torn: {
+    sides: (add, s, j, side) => {
+      if (side > 0) sleeve(add, s, j, 0.9, 'coatDark');
+      else {
+        // This sleeve came away at the elbow.
+        add(j('arm'), s(0.165, 1.438), s(0.33, 1.29), 0.086, 0.078, 'coat', 0.05);
+        add(j('arm'), s(0.3, 1.32), s(0.385, 1.235), 0.056, 0.05, 'under', 0.006);
+        add(j('fore'), s(0.385, 1.235), s(0.54, 1.08), 0.05, 0.04, 'under', 0.02);
+        add(j('arm'), s(0.35, 1.24, 0.03), s(0.37, 1.16, 0.03), 0.026, 0.008, 'coat', 0.01);
+      }
+      add(j('skirt'), s(0.062, 0.99), s(0.088, side > 0 ? 0.72 : 0.84, 0.004), 0.126, 0.138, 'coat', 0.05, 0.98, side > 0 ? 0.7 : 0.82);
+      for (const [x, z, hem] of side > 0 ? [[0.17, 0.06, 0.6], [0.06, -0.12, 0.62]] : [[0.05, 0.12, 0.7], [0.17, -0.06, 0.74]]) add(j('skirt'), s(x, 0.84, z), s(x, hem, z), 0.04, 0.012, 'coat', 0.02);
+    },
+    body: (add) => {
+      add('chest', v(-0.11, 1.4), v(0.11, 1.4), 0.13, 0.13, 'coat', 0.06, 0.86);
+      add('chest', v(0, 1.32, 0.008), v(0, 1.2, 0.006), 0.168, 0.158, 'coat', 0.06, 0.86);
+      add('spine', v(0, 1.18, 0.003), v(0, 1.04, 0), 0.154, 0.146, 'coat', 0.05, 0.86);
+      add('hips', v(0, 1.0), v(0, 0.92), 0.15, 0.156, 'coat', 0.04, 0.86);
+      add('chest', v(-0.05, 1.33, 0.095), v(-0.075, 1.17, 0.09), 0.062, 0.05, 'under', 0.004, 0.9);
+      add('chest', v(0, 1.5, -0.06), v(0, 1.46, -0.1), 0.098, 0.09, 'coat', 0.03);
+    },
+  },
+};
+
+/** Nobody has a face. Something always covers it, or the hollow between hat and scarf is in shadow. */
+const HEADS: Record<Look['head'], (add: Add) => void> = {
+  beanie: (add) => {
+    add('head', v(0, 1.67, 0.005), v(0, 1.63, 0.018), 0.09, 0.082, 'dark', 0.02);
+    add('head', v(0, 1.6, 0.03), v(0, 1.618, 0.034), 0.088, 0.083, 'scarf', 0.006);
+    add('head', v(-0.05, 1.637, 0.078), v(0.05, 1.628, 0.08), 0.03, 0.031, 'scarf', 0.012);
+    add('head', v(0, 1.715, -0.012), v(0, 1.75, -0.022), 0.103, 0.088, 'hat', 0.01);
+    add('head', v(0, 1.694, 0.003), v(0, 1.713, -0.004), 0.111, 0.111, 'hat', 0.005);
+    add('head', v(0, 1.84, -0.024), v(0, 1.845, -0.024), 0.026, 0.026, 'fur', 0.008);
+  },
+  hood: (add) => {
+    add('head', v(0, 1.7, -0.03), v(0, 1.62, -0.03), 0.132, 0.122, 'coat', 0.03);
+    add('head', v(0, 1.79, -0.06), v(0, 1.72, -0.1), 0.06, 0.085, 'coat', 0.05);
+    add('head', v(0, 1.675, 0.03), v(0, 1.62, 0.03), 0.09, 0.084, 'dark', 0.004);
+    add('head', v(-0.03, 1.59, 0.07), v(0.03, 1.588, 0.07), 0.05, 0.05, 'scarf', 0.006);
+    for (let i = 0; i < 12; i++) {
+      const at = (k: number) => { const a = (k / 12) * Math.PI * 2; return v(Math.sin(a) * 0.098, 1.665 + Math.cos(a) * 0.112, 0.085 - Math.max(0, Math.cos(a)) * 0.01); };
+      add('head', at(i), at(i + 1), 0.03 + 0.004 * (i % 2), 0.031, 'fur', 0.006);
+    }
+  },
+  trapper: (add) => {
+    add('head', v(0, 1.67, 0.005), v(0, 1.63, 0.018), 0.09, 0.082, 'dark', 0.02);
+    add('head', v(0, 1.6, 0.03), v(0, 1.622, 0.034), 0.087, 0.083, 'scarf', 0.006);
+    add('head', v(-0.045, 1.637, 0.076), v(0.045, 1.63, 0.078), 0.03, 0.03, 'scarf', 0.012);
+    add('head', v(0, 1.72, -0.015), v(0, 1.765, -0.02), 0.11, 0.095, 'hat', 0.01, 0.95);
+    add('head', v(-0.055, 1.735, 0.088), v(0.055, 1.735, 0.088), 0.043, 0.043, 'fur', 0.006);
+    add('head', v(-0.07, 1.68, -0.085), v(0.07, 1.68, -0.085), 0.056, 0.056, 'fur', 0.012);
+    for (const s of [1, -1]) { add('head', v(0.103 * s, 1.72, 0.0), v(0.113 * s, 1.6, 0.012), 0.044, 0.038, 'fur', 0.01); add('head', v(0.113 * s, 1.58, 0.02), v(0.1 * s, 1.5, 0.06), 0.009, 0.007, 'hat', 0.004); }
+  },
+  balaclava: (add) => {
+    add('head', v(0, 1.71, -0.005), v(0, 1.63, 0.012), 0.099, 0.09, 'hat', 0.02);
+    add('head', v(0, 1.6, 0.045), v(0, 1.58, 0.03), 0.07, 0.085, 'hat', 0.02);
+    add('head', v(-0.04, 1.672, 0.069), v(0.04, 1.672, 0.069), 0.03, 0.03, 'dark', 0.003);
+    add('head', v(0, 1.735, 0), v(0, 1.75, -0.01), 0.101, 0.095, 'coatDark', 0.006);
+  },
+  wrapped: (add) => {
+    add('head', v(0, 1.68, -0.005), v(0, 1.62, 0.012), 0.096, 0.086, 'wrap', 0.02);
+    // Bands of cloth wound every way.
+    for (const [y0, z0, y1, z1, r] of [[1.73, 0.05, 1.68, 0.075, 0.034], [1.665, 0.078, 1.705, 0.066, 0.03], [1.625, 0.075, 1.645, 0.078, 0.032]]) add('head', v(-0.062, y0, z0), v(0.062, y1, z1), r, r, 'wrap', 0.003);
+    add('head', v(-0.03, 1.648, 0.092), v(0.035, 1.672, 0.091), 0.016, 0.015, 'dark', 0.003);
+    add('head', v(-0.02, 1.76, -0.03), v(0.05, 1.7, -0.07), 0.05, 0.05, 'wrap', 0.004);
+    add('head', v(0.07, 1.61, -0.05), v(0.1, 1.45, -0.06), 0.02, 0.012, 'wrap', 0.008);
+  },
+  iced: (add) => {
+    add('head', v(0, 1.69, -0.005), v(0, 1.62, 0.012), 0.094, 0.082, 'dark', 0.02);
+    add('head', v(0, 1.72, -0.012), v(0, 1.75, -0.022), 0.103, 0.09, 'hat', 0.01);
+    // Breath and meltwater frozen over the front, hanging in points.
+    add('head', v(-0.03, 1.675, 0.066), v(0.032, 1.655, 0.07), 0.046, 0.042, 'ice', 0.02);
+    for (const [x, long] of [[-0.05, 0.09], [-0.02, 0.13], [0.012, 0.1], [0.045, 0.12]]) add('head', v(x, 1.63, 0.085), v(x * 1.05, 1.63 - long, 0.095), 0.02, 0.005, 'ice', 0.014);
+  },
+};
+
+const SCARF = (add: Add) => {
+  add('chest', v(0, 1.51, 0.02), v(0, 1.53, 0.025), 0.104, 0.1, 'scarf', 0.01);
+  add('head', v(0, 1.558, 0.03), v(0, 1.572, 0.035), 0.091, 0.088, 'scarf', 0.008);
+  add('scarf', v(0.03, 1.48, 0.12), v(0.045, 1.35, 0.172), 0.038, 0.036, 'scarf', 0.01, 0.8);
+  add('scarfEnd', v(0.045, 1.33, 0.177), v(0.05, 1.19, 0.182), 0.036, 0.042, 'scarf', 0.01, 0.8);
+};
+
+/** Every shape that makes up a person dressed like this. */
+export function dress(look: Look): Shape[] {
+  const shapes: Shape[] = [], girth = GIRTH[look.build], colors = { ...PALETTE, ...look.colors };
+  const adder = (scale: number): Add => (bone, a, b, ra, rb, color, blend = 0.03, flat = 1, hem = -Infinity) =>
+    shapes.push({ bone: JOINT_NAMES.indexOf(bone), a, b, ra: ra * scale, rb: rb * scale, color: new Color(colors[color]), blend, flat, hem });
+  const body = adder(girth.body), limb = adder(girth.limb), plain = adder(1);
+  for (const side of [1, -1] as const) {
+    const s = (x: number, y: number, z = 0) => v(x * side, y, z), j = (name: string) => `${name}${side > 0 ? 'L' : 'R'}` as JointName;
+    LEGS[look.legs](limb, s, j, side);
+    BOOTS[look.boots](plain, s, j, side);
+    COATS[look.coat].sides((bone, ...rest) => (bone.startsWith('skirt') || bone === 'chest' ? body : limb)(bone, ...rest), s, j, side);
+    HAND(plain, s, j, side);
+  }
+  COATS[look.coat].body(body);
+  if (look.scarf) SCARF(plain);
+  else plain('chest', v(0, 1.5, 0.005), v(0, 1.57, 0.012), 0.078, 0.07, 'under', 0.01);
+  HEADS[look.head](plain);
+  return shapes;
+}

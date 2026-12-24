@@ -1,10 +1,13 @@
-import { CanvasTexture, InstancedMesh, Matrix4, MeshStandardMaterial, NoColorSpace, PlaneGeometry, Vector3 } from 'three';
+import { CanvasTexture, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshStandardMaterial, NoColorSpace, PlaneGeometry, Vector3 } from 'three';
 import { CONFIG } from '../config';
 
 /** A ring buffer of prints pressed into the snow. Anything that walks can leave them. */
 export class Footprints {
   readonly mesh: InstancedMesh;
   private next = 0;
+  /** Snow that has fallen, in seconds of a clear day, and how much had when each print was made. */
+  private fallen = { value: 0 };
+  private born: InstancedBufferAttribute;
   private m = new Matrix4();
   private forward = new Vector3();
   private side = new Vector3();
@@ -18,7 +21,17 @@ export class Footprints {
       polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
     });
     material.normalScale.set(1.6, 1.6);
-    this.mesh = new InstancedMesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), material, n);
+    // Snow slowly fills them in.
+    material.onBeforeCompile = (s) => {
+      s.uniforms.uFallen = this.fallen;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float born; uniform float uFallen; varying float vFill;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\nvFill = 1.0 - smoothstep(0.35, 1.0, (uFallen - born) / ${CONFIG.senses.trackLasts.toFixed(1)});`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFill;').replace('#include <alphamap_fragment>', '#include <alphamap_fragment>\ndiffuseColor.a *= vFill;');
+    };
+    const flat = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    this.born = new InstancedBufferAttribute(new Float32Array(n), 1);
+    flat.setAttribute('born', this.born);
+    this.mesh = new InstancedMesh(flat, material, n);
     this.mesh.count = 0;
     this.mesh.frustumCulled = false;
     this.mesh.receiveShadow = true;
@@ -34,9 +47,14 @@ export class Footprints {
     this.m.setPosition(x, heightAt(x, z) + 0.012, z);
     this.mesh.setMatrixAt(this.next, this.m);
     this.mesh.instanceMatrix.needsUpdate = true;
+    this.born.setX(this.next, this.fallen.value);
+    this.born.needsUpdate = true;
     this.next = (this.next + 1) % this.count;
     this.mesh.count = Math.max(this.mesh.count, this.next);
   }
+
+  /** `snow` is how hard it is falling. */
+  update(snow: number, dt: number): void { this.fallen.value += dt * (1 + snow * CONFIG.senses.snowFills); }
 
   clear(): void { this.next = 0; this.mesh.count = 0; }
 }

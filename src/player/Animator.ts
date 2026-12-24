@@ -6,7 +6,7 @@ import { Loadout } from '../gear/Loadout';
 import { Shotgun } from '../gear/Shotgun';
 import type { Arms } from '../gear/types';
 import { AxeSwing } from './AxeSwing';
-import { LEG, type Rig } from './survivor';
+import { LEG, type Rig } from '../people/skeleton';
 
 export interface MotionState {
   position: Vector3;

@@ -1,7 +1,8 @@
 import { Bone, BufferAttribute, BufferGeometry, Color, Group, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh, SphereGeometry, Vector3 } from 'three';
 import { CLOUD_LIGHT_GLSL, NOISE_GLSL } from '../render/glsl';
+import { PAINT_FINISH, PAINT_GLSL } from '../render/paint';
 import { shared } from '../render/uniforms';
-import { sculpt, type Shape } from '../player/sculpt';
+import { sculpt, type Shape } from '../people/sculpt';
 
 const v = (x: number, y: number, z = 0) => new Vector3(x, y, z);
 
@@ -177,7 +178,7 @@ function furMaterial(): MeshStandardMaterial {
       .replace('#include <project_vertex>', '#include <project_vertex>\nvRest = position; vFur = fur; vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform float uTime; varying vec3 vRest; varying vec3 vWPos; varying vec2 vFur; ${NOISE_GLSL}
+        uniform float uTime; varying vec3 vRest; varying vec3 vWPos; varying vec2 vFur; ${NOISE_GLSL} ${PAINT_GLSL}
         // One hair per cell on whichever two axes face outwards most: its height, and where in the clump it stands.
         float tHairs(vec3 p, vec3 n, float cells) {
           vec3 w = pow(abs(n), vec3(4.0)); w /= w.x + w.y + w.z;
@@ -194,7 +195,9 @@ function furMaterial(): MeshStandardMaterial {
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * mix(0.4, 1.32, h), clamp(vFur.x * 4.0, 0.0, 1.0));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.03, 0.028, 0.026), smoothstep(0.62, 0.95, h) * step(0.55, clump) * 0.55 * clamp(vFur.x * 1.5, 0.0, 1.0));
         // Snow caught along the back.
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.85, 0.92), smoothstep(0.76, 0.86, vRest.y) * smoothstep(0.6, 0.8, tNoise(vRest.xz * 24.0)) * smoothstep(0.5, 1.0, h) * 0.55 * step(vRest.z, 0.4));`)
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.85, 0.92), smoothstep(0.76, 0.86, vRest.y) * smoothstep(0.6, 0.8, tNoise(vRest.xz * 24.0)) * smoothstep(0.5, 1.0, h) * 0.55 * step(vRest.z, 0.4));
+        paintStrokes(vRest, vec3(0.0, 0.3, 0.95), 0.045);
+        diffuseColor.rgb = paintColour(diffuseColor.rgb);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (vFur.x < 0.03) roughnessFactor = 0.42;')
       .replace('#include <normal_fragment_maps>', `
         // Clumps part and catch the light.
@@ -203,7 +206,8 @@ function furMaterial(): MeshStandardMaterial {
         {
           float edge = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.5);
           reflectedLight.indirectDiffuse *= 1.15 + 1.1 * edge;
-        }`);
+        }`)
+      .replace('#include <opaque_fragment>', PAINT_FINISH);
     shader.vertexShader = shader.vertexShader.replace('attribute vec2 fur;', 'attribute vec2 fur; varying vec3 vSkinNormal;').replace('vRest = position;', 'vRest = position; vSkinNormal = normal;');
   };
   return mat;

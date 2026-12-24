@@ -13,6 +13,7 @@ interface Hooks {
   weather: Weather;
   stats(): string;
   callWolves(): void;
+  senses: { on: boolean };
 }
 
 /** Live sliders over the config. Values here are for trying out; keep the good ones in config.ts. */
@@ -62,6 +63,8 @@ export class TuningPanel {
     ];
     for (const c of sliders) c.onChange(push).show(state.mood in MOODS);
 
+    look.add(shared.uPaint, 'value', 0, 1).name('painted look');
+
     const cam = this.gui.addFolder('Camera');
     cam.add(CONFIG.camera, 'followTurn', 0.3, 6).name('follow speed');
     cam.add(CONFIG.camera, 'sensitivity', 0.0005, 0.008).name('mouse speed');
@@ -88,6 +91,12 @@ export class TuningPanel {
     wild.add(CONFIG.wolves, 'pack', 1, 6, 1).name('pack size');
     wild.add(CONFIG.wolves, 'between', 30, 900).name('seconds between packs');
     wild.add(CONFIG.wolves, 'bite', 0, 1).name('bite damage');
+
+    const sense = this.gui.addFolder('Senses');
+    sense.add(hooks.senses, 'on').name('show noise and sight');
+    sense.add(CONFIG.senses, 'seeByDay', 5, 120).name('seen by day');
+    sense.add(CONFIG.senses, 'seeByNight', 2, 60).name('seen by night');
+    sense.add(CONFIG.senses, 'stormCovers', 0, 1).name('storm covers noise');
 
     const audio = this.gui.addFolder('Sound');
     audio.add(CONFIG.audio, 'master', 0, 1.5);
