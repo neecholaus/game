@@ -122,7 +122,8 @@ export class Wolves {
       w.onHit = (blow) => this.strike(w, blow.power, blow.from, blow.way);
       this.list.push(w);
       this.group.add(w.rig.object);
-      this.howls.push({ at: i * 1.3 + Math.random() * 0.5, from: w });
+      // Each howl is the whole pack giving voice, so there is one, then an answer as it dies away.
+      if (this.howls.length < 2) this.howls.push({ at: this.howls.length * 6 + Math.random() * 1.5, from: w });
     }
     this.turn = from;
   }
