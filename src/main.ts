@@ -225,6 +225,13 @@ function giveAmmo(): void { for (const [id, n] of Object.entries(CONFIG.startAmm
 
 /** Whether this run has the full cabin, for trying things out. */
 let armed = false;
+/** Everything the full cabin would have held, straight into his hands: for a run already under way. */
+function armNow(): void {
+  armed = true;
+  for (const id of FIREARM_IDS) if (!loadout.owned.includes(id)) { loadout.gain(id, false); guns[id].reset(guns[id].numbers.holds); }
+  bag.stow('flare', CONFIG.flare.atStart);
+  giveAmmo();
+}
 /** Begin a fresh run in the current world: nothing on you, everything still to find. */
 function startRun(full = CONFIG.start.armed || askedArmed): void {
   armed = full;
@@ -345,6 +352,7 @@ function resume(file: SaveFile): void {
     startRun((file.parts.start as { armed?: boolean } | undefined)?.armed === true);
     reading.clear();
     save.restore(file);
+    if (!armed && (CONFIG.start.armed || askedArmed)) armNow();
   } catch (e) {
     console.warn('That save could not be read, so this is a new run', e);
     save.erase();
@@ -729,6 +737,7 @@ homestead.onSleep = () => {
 rest.pass = (hours) => {
   const seconds = (hours / 24) * CONFIG.time.dayMinutes * 60;
   for (let left = seconds; left > 0; left -= 2) { const dt = Math.min(2, left); clock.update(dt); weather.update(clock.update(0), dt); fires.update(player.position, puffs, wildfire.list, dt); feel(dt); }
+  condition.mend(CONFIG.health.sleepMends * hours);
   if (Math.random() < CONFIG.sleep.visitor * hours) zombies.summon(1, player.position, 34, player.position);
 };
 rest.disturbed = () => {
@@ -964,6 +973,7 @@ function update(dt: number): void {
   sound.setEngine(ride?.running ? 1 : 0, ride?.revs ?? 0, ride ? clamp(Math.abs(ride.speed) / CONFIG.snowmobile.topSpeed) : 0, player.position);
   headlamp.update(player.rig.bones.head.getWorldPosition(breast).setY(breast.y + 0.17), rig.sight(player.position, (px, pz) => world.heightAt(px, pz), at, drift), dt);
   hearFire();
+  wolves.quarryHealth = condition.health;
   wolves.unarmed = !loadout.owned.some((id) => isFirearm(id));
   wolves.update(player, dt);
   zombies.eye.setFromMatrixPosition(rig.camera.matrixWorld);

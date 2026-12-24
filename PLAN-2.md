@@ -402,3 +402,10 @@ Choices made along the way, newest last: what, why, and where to change it.
 - **Who gets on** is whoever is within 16 m of the plane when he does. Leaving someone takes a second press.
 - **Missing the plane** leaves the set running for another call, a day later than the first would be.
 - **A third passenger** rides on the empty sled, if it is towed behind the snowmobile.
+- **All guns at the start, for now** (asked for by the user on 24 December 2026): `start.armed` is `true`, the rifle has joined the rest in the cabin,
+  and a run already under way is handed them when it is next opened. `false` brings back waking with nothing.
+- **Sleep mends:** 5% of his health an hour (`sleepMends`), past the quarter that rest alone stops at. The story is now an hour or more, and
+  without it he only ever wore away. No new wolves come while he has under 40% (`sparesHurt`), and packs come a little further apart.
+- **Whole runs so far**, scripted player, starting with nothing: seven finished games, all lost, after 4 to 49 minutes. The best brought Ruth home. Most fell to
+  the dead before or soon after the first gun. The scripted player never sneaks and seldom gets away, so this shows it is hard, not that it cannot
+  be won. **No whole run has been won yet**, so stages 3 and 7 are not ticked.

@@ -208,6 +208,7 @@ export const CONFIG = {
   },
   health: {
     healSeconds: 420, // of good rest from nothing to full, though rest only finishes the quarter you are in
+    sleepMends: 0.05, // of all his health, for each hour asleep, past what rest alone can do
     fireHealing: 4, // times faster beside a good fire
     restSeconds: 7, // without a wound before healing starts
     bleedFrom: 0.14, // wounds at least this deep may bleed
@@ -261,7 +262,7 @@ export const CONFIG = {
   },
   /** How a run begins. */
   start: {
-    armed: false, // true for trying things out: every gun in the cabin, and `startAmmo` and flares in his pockets. `?armed` in the address does the same
+    armed: true, // for now, asked for by the user. False is the story as written, waking with nothing. True: every gun in the cabin, and `startAmmo` and flares in his pockets. `?armed` in the address does the same
   },
   /** Who he is looking for. */
   family: {
@@ -495,7 +496,8 @@ export const CONFIG = {
     firstVisit: 420, // seconds into a run before the first pack finds you
     sparesUnarmed: 1200, // but none comes before he has found a gun, for this many seconds at most
     afterGun: 150, // and never sooner than this once he has
-    between: 950, // and between packs, give or take a third
+    sparesHurt: 0.4, // no new pack comes for someone with less health than this
+    between: 1150, // and between packs, give or take a third
     spawnDistance: 48,
     speed: 7.6, // at a full charge
     bite: 0.16, // share of your health

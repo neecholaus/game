@@ -82,6 +82,7 @@ const SUPPLIES: { what: FindId; count: number; armed?: true; place: Exclude<Plac
   { what: 'shells', count: CONFIG.shotgun.boxOf, armed: true, place: 'shells' },
   { what: 'machinegun', count: 1, armed: true, place: 'heavy' },
   { what: 'belt', count: CONFIG.machinegun.boxOf, armed: true, place: 'belts' },
+  { what: 'rifle', count: 1, armed: true, place: 'long' },
   { what: 'pistol', count: 1, armed: true, place: 'pistol' },
   { what: 'bullets', count: CONFIG.pistol.boxOf, armed: true, place: 'bullets' },
   { what: 'flare', count: CONFIG.flare.inCabin, armed: true, place: 'flares' },

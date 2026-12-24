@@ -71,6 +71,8 @@ export class Wolves {
   rivals: FoeGroup | null = null;
   /** Burning flares, which they keep clear of. */
   flares: readonly { x: number; z: number }[] = [];
+  /** How much health whoever they would come for has left. */
+  quarryHealth = 1;
   private rival = { position: new Vector3(), velocity: new Vector3(), heading: 0, down: false };
   private untilVisit = CONFIG.wolves.firstVisit;
   /** He has nothing to shoot with yet. Set each frame. */
@@ -171,6 +173,7 @@ export class Wolves {
     const hunting = this.list.filter((w) => w.mood !== 'dead' && w.mood !== 'flee');
     if (!hunting.length && CONFIG.wolves.enabled && !prey.down) {
       this.untilVisit -= dt;
+      if (this.quarryHealth < CONFIG.wolves.sparesHurt) this.untilVisit = Math.max(this.untilVisit, 60);
       if (this.unarmed && (this.spared += dt) < CONFIG.wolves.sparesUnarmed) this.untilVisit = Math.max(this.untilVisit, CONFIG.wolves.afterGun);
       if (this.untilVisit <= 0) { this.untilVisit = this.gap(); this.spawn(prey, this.visits++ ? CONFIG.wolves.pack : CONFIG.wolves.firstPack); }
     }

@@ -45,7 +45,10 @@ things out.
 
 You wake in your own cabin with your family gone: an axe, a backpack, bandages, a little kindling and a sled outside. Guns,
 ammunition, flares and kits are out in the other shelters. The compass in the bottom right corner points north; the way back is
-on your map. For testing, `?armed` in the address starts you with everything in the cabin (or set `start.armed` in `src/config.ts`).
+on your map.
+
+**For now** every gun is in the cabin and your pockets are full of ammunition. Set `start.armed` to `false` in `src/config.ts` to wake with
+nothing, as described above; `?armed` in the address then does it for one run.
 
 Plans and reminders are in [TASKS.md](TASKS.md).
 

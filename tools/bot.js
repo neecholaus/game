@@ -73,6 +73,7 @@ export class Bot {
       return true;
     }
     // Wolves that only circle are no reason to stand still.
+    if (!indoors && near && near.f.tires === undefined && B.wolves.list.includes(near.f) && near.d < 30 && B.bag.count('flare') && !B.flares.held && !B.bag.arms) this.tap('Digit5');
     const circling = near?.f.mood === 'circle' || near?.f.mood === 'retreat' || near?.f.mood === 'flee';
     if (!near || near.d > (near.f.lookout !== undefined ? 45 : 26) || (circling && near.d > 3)) { B.input.aiming = B.input.chopping = false; return false; }
     const seen = this.sightTo(near.f) > 0.1;
@@ -116,7 +117,7 @@ export class Bot {
 
   retry() { for (const l of this.later ?? []) if (this.t > l[0]) this.skip.delete(l[1]); this.later = (this.later ?? []).filter((l) => this.t <= l[0]); }
 
-  canTake(p) { return ['note', 'backpack', 'axe', 'shotgun', 'pistol', 'rifle', 'machinegun'].includes(p.what) || this.B.bag.fits(p.what); }
+  canTake(p) { return !['scarf', 'drawing', 'mitten'].includes(p.what) && (['note', 'backpack', 'axe', 'shotgun', 'pistol', 'rifle', 'machinegun'].includes(p.what) || this.B.bag.fits(p.what)); }
 
   /** Pick up something lying about. True while still at it. */
   fetch(test, within = 5) {
@@ -199,7 +200,8 @@ export class Bot {
     if (B.cold.heat > 0.8 && !mending) this.freezing = false;
     if (!this.freezing) return false;
     const lit = B.fires.list.filter((f) => f.fuel > 20).map((f) => ({ f, at: f.stove?.stand ?? { x: f.x + 1.1, z: f.z } })).sort((a, b) => this.dist(a.at) - this.dist(b.at))[0];
-    if (lit && this.dist(lit.at) < 220) { this.goal('warming up'); this.walk(lit.at, 0.8, true); return true; }
+    // Back to an old fire only if it is close, or there is nothing to make a new one with.
+    if (lit && this.dist(lit.at) < (B.bag.count('kindling') >= B.CONFIG.fire.kindlingToBuild ? 45 : 220)) { this.goal('warming up'); this.walk(lit.at, 0.8, true); return true; }
     if (B.bag.count('kindling') >= B.CONFIG.fire.kindlingToBuild && !B.world.shelters.at(this.at.x, this.at.z)) { this.goal('building a fire'); this.still(); if (!B.player.busy) this.tap('KeyE'); return true; }
     if (this.chopWood(4)) { this.goal('cutting wood to keep warm'); return true; }
     this.freezing = false;
@@ -234,6 +236,20 @@ export class Bot {
     }
     return false;
   }
+  /** Badly hurt and nothing to treat it with: home, a warm stove, and bed. */
+  sleepOff() {
+    const B = this.B, h = B.condition.health, home = B.home, G = B.signal;
+    if (h < 0.5 && !B.bag.count('kit') && this.dist(home.plan) < 700 && G.stage === 'dead') this.ill = true;
+    if (h > 0.85 || G.stage !== 'dead') this.ill = false;
+    if (!this.ill) return false;
+    const stove = B.fires.list.find((f) => f.stove?.shelter === home), b = home.layout.bunk, by = home.toWorld(b.x1 + 0.35, (b.z0 + b.z1) / 2);
+    this.goal('sleeping it off');
+    if (home.contains(this.at.x, this.at.z) || this.dist(home.plan) < 40) {
+      if (stove.fuel < 300) { if (B.bag.count('kindling')) { if (this.tend(300)) return true; } else if (this.chopWood(6)) return true; }
+    }
+    if (this.walk(by, 0.5, this.dist(by) > 40)) this.tap('KeyZ');
+    return true;
+  }
   /** On the ice with everyone, and aboard. */
   boardStep() {
     const B = this.B, F = B.family, G = B.signal, L = B.leaving, s = L.stand;
@@ -257,6 +273,7 @@ export class Bot {
     if (G.stage === 'asked') { this.goal('answering'); if (this.walk(T.toWorld(0, 3.15), 0.5)) { this.face(T.at.rotation + Math.PI); this.tap(this.lies ? 'KeyX' : 'KeyG'); } return; }
     if (G.stage === 'warming') { this.goal('holding the tower'); if (this.walk(T.toWorld(0, 3.4), 0.9)) this.face(T.at.rotation + this.t * 0.8); return; }
     if (this.thaw()) return;
+    if (this.sleepOff()) return;
     if (this.kinStep()) return;
     if (this.fetch((p) => useful(p), 7)) return;
     if (B.pickups.list.some((p) => p.what === 'backpack')) { this.goal('fetching the pack'); if (this.fetch((p) => p.what === 'backpack', 140)) return; }
@@ -351,6 +368,7 @@ export class Bot {
 /** Whole runs on one seed after another. Look at window.trials while it works. */
 export async function trials(B, seeds, seconds = 7200) {
   window.requestAnimationFrame = () => 0;
+  B.CONFIG.start.armed = false; // the story as written
   window.trials = [];
   for (const seed of seeds) {
     B.loadSeed(seed);
