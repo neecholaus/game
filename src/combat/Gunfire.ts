@@ -1,10 +1,10 @@
 import { AdditiveBlending, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, PointLight, Quaternion, ShaderMaterial, Vector3, CylinderGeometry } from 'three';
 import { DEG } from '../core/math';
-import type { Wolves } from '../creatures/Wolves';
 import type { Player } from '../player/Player';
 import { FIREARMS, type FirearmId } from '../gear/firearms';
 import type { Puffs } from '../render/Puffs';
 import type { World } from '../world/World';
+import type { Foes } from './Foes';
 import { trace, type Struck } from './Ballistics';
 
 const CASES = 24;
@@ -51,7 +51,7 @@ export class Gunfire {
   }
 
   /** One pull of the trigger from whichever gun he holds. */
-  fire(id: FirearmId, player: Player, world: World, wolves: Wolves, puffs: Puffs): void {
+  fire(id: FirearmId, player: Player, world: World, foes: Foes, puffs: Puffs): void {
     const { pellets, spread, range } = player.guns[id].numbers;
     const size = (this.size = FIREARMS[id].flash);
     const from = player.shoulderPoint(new Vector3());
@@ -60,7 +60,7 @@ export class Gunfire {
     const hits: Struck[] = [];
     for (let i = 0; i < pellets; i++) {
       const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * Math.tan(spread * DEG);
-      const hit = trace(world, wolves, from, this.dir.copy(aim).addScaledVector(across, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r).normalize(), range);
+      const hit = trace(world, foes, from, this.dir.copy(aim).addScaledVector(across, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r).normalize(), range);
       if (hit) hits.push(hit);
     }
     for (const h of hits) this.scatter(h, aim, puffs);
@@ -83,7 +83,7 @@ export class Gunfire {
 
   /** Snow, bark or splinters where a pellet lands. */
   private scatter(h: Struck, aim: Vector3, puffs: Puffs): void {
-    if (h.what === 'animal') return;
+    if (h.what === 'body') return;
     const snow = h.what === 'ground';
     for (let i = 0; i < (snow ? 3 : 4); i++) {
       this.drift.copy(aim).multiplyScalar(-(0.6 + Math.random() * 1.6)).add(this.dir.set(Math.random() - 0.5, Math.random() * (snow ? 2.4 : 1), Math.random() - 0.5));

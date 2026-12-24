@@ -216,7 +216,7 @@ Friendly survivors, dialogue, vehicles, base building beyond boards and repairs,
 - [x] 3. Health and first aid
 - [x] 4. Senses
 - [x] 5. Better people
-- [ ] 6. Zombies
+- [x] 6. Zombies
 - [ ] 7. Home and opening
 - [ ] 8. Shelters and loot
 - [ ] 9. Survivors
@@ -245,3 +245,10 @@ Choices made along the way, newest last: what, why, and where to change it.
 - **Noise and sight** numbers are all under `senses` in `src/config.ts`. Wolves do not use them yet.
 - **Pistol**, asked for by the user during this work: on the cabin table with 21 rounds. Weaker than the shotgun but quieter,
   quick to draw, and it leaves a hand free for a torch. Numbers under `pistol` in `src/config.ts`.
+- **Aim dot, jacket, beanie and headlamp**, asked for by the user during this work. The dot is black over bright ground and white
+  over dark (`aimDot`). The player wears a waxed canvas jacket and a knitted beanie (`src/people/looks.ts`). The headlamp (**L**) is
+  worn from the start, needs no battery, and gives you away in the dark (`headlamp`).
+- **Zombies** kill with one clean axe blow to the head, but about one full swing in three glances off and only staggers them.
+  Each bite costs 14% of health. Moving breaks a grip in under a second. Three are survivable with care, ten are not. All under
+  `zombies` in `src/config.ts`. Wolves will turn on them if they come close.
+- **Doors** hold one of the dead for about 22 seconds, a group for less; a window for about four. Boards add about 11 each.

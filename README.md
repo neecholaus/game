@@ -20,6 +20,7 @@ things out.
 | R | Build a fire from two kindling, or feed the one beside you |
 | R with a gun | Load it: shells one at a time, or a whole pistol magazine. A fire or stove beside you comes first |
 | T | Light a kindling at a fire to carry as a torch, or put it out. One hand means weak swings only |
+| L | Headlamp on or off. It shines where the camera points, and the dead can see it coming |
 | G | Take what the prompt names. Log rounds are carried in both arms, so no running or swinging |
 | G at the sled | Pull it, take a log off, or put on the round you are carrying |
 | C | Sneak, bent low. Running stands you up again |
@@ -83,6 +84,13 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | How flames and embers look | `src/render/flame.ts`, `src/render/embers.ts` |
 | Woodpiles at each stage of a fire | `buildCampfire` in `src/world/props/wood.ts` |
 | The torch | `src/items/Torch.ts` |
+| The dead: how many, how fast, how hard they bite | `zombies` in `src/config.ts`, `src/creatures/Zombies.ts` |
+| How the dead move | `src/creatures/ZombieAnimator.ts` |
+| How long doors, windows and boards hold | `home` in `src/config.ts` |
+| Finding a way on foot, round and into buildings | `src/creatures/Walker.ts`, `way` in `src/world/shelters/Shelters.ts` |
+| What counts as something that can be hit | `src/combat/Foes.ts` |
+| The headlamp | `headlamp` in `src/config.ts`, `src/items/Headlamp.ts` |
+| The jacket's seams, wax and the beanie's knitting | `src/people/clothMaterial.ts` |
 | How wolves behave | `src/creatures/Wolves.ts` |
 | How wolves look and move | `src/creatures/wolfModel.ts`, `src/creatures/WolfAnimator.ts` |
 | Wounds, bleeding and dying | `health` in `src/config.ts`, `src/player/Condition.ts` |
@@ -107,6 +115,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Sound of each area | `src/audio/soundscapes.ts` |
 | The sound of fire | `src/audio/FireBed.ts`, and `crackle`, `pop`, `flare` in `src/audio/Foley.ts` |
 | Wind layers, footstep surfaces | `src/audio/Wind.ts`, `src/audio/Footsteps.ts` |
+| Aim dot: size, colours, when it turns white | `aimDot` in `src/config.ts` |
 | Sharpness against frame rate | `src/render/AdaptiveResolution.ts` |
 | Film grading | `src/render/Renderer.ts` |
 

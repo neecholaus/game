@@ -12,6 +12,8 @@ export interface Shape {
   flat: number;
   /** Cut off level below this height, for a coat hem or cuff. */
   hem: number;
+  /** What it is made of, where that changes how it is painted: waxed canvas, or ribbed knitting. */
+  finish?: 'waxed' | 'knit';
 }
 
 function distance(s: Shape, x: number, y: number, z: number): number {
@@ -113,7 +115,8 @@ export function sculpt(shapes: Shape[], boneCount: number, cell = 0.017): Buffer
   const skinIndex = new Uint16Array(count * 4);
   const skinWeight = new Float32Array(count * 4);
   const boneDist = new Float32Array(boneCount);
-  const tint = new Color(), grain = new Float32Array(count * 3), way = new Vector3();
+  const tint = new Color(), grain = new Float32Array(count * 3), way = new Vector3(), finish = new Float32Array(count * 2);
+  let made: Shape['finish'];
   for (let v = 0; v < count; v++) {
     const [x, y, z] = [positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]];
     boneDist.fill(Infinity);
@@ -122,11 +125,12 @@ export function sculpt(shapes: Shape[], boneCount: number, cell = 0.017): Buffer
       const d = distance(s, x, y, z);
       boneDist[s.bone] = Math.min(boneDist[s.bone], d);
       // Later shapes win ties, so layers such as cuffs sit on top.
-      if (d < nearest + 0.002) { nearest = Math.min(nearest, d); tint.copy(s.color); if (s.a.distanceToSquared(s.b) > 4e-4) way.subVectors(s.b, s.a).normalize(); else way.set(0, 1, 0); }
+      if (d < nearest + 0.002) { nearest = Math.min(nearest, d); tint.copy(s.color); made = s.finish; if (s.a.distanceToSquared(s.b) > 4e-4) way.subVectors(s.b, s.a).normalize(); else way.set(0, 1, 0); }
     }
     // The brush runs along whatever the shape is, up being the same as down.
     if (way.y < 0) way.negate();
     grain.set([way.x, way.y, way.z], v * 3);
+    finish.set([made === 'waxed' ? 1 : 0, made === 'knit' ? 1 : 0], v * 2);
     // Darken creases: a little way out from the surface, is something else close by?
     const reach = 0.05;
     const [ox, oy, oz] = [x + normals.getX(v) * reach, y + normals.getY(v) * reach, z + normals.getZ(v) * reach];
@@ -143,6 +147,7 @@ export function sculpt(shapes: Shape[], boneCount: number, cell = 0.017): Buffer
   }
 
   g.setAttribute('color', new BufferAttribute(colors, 3));
+  g.setAttribute('finish', new BufferAttribute(finish, 2));
   g.setAttribute('grain', new BufferAttribute(grain, 3));
   g.setAttribute('skinIndex', new BufferAttribute(skinIndex, 4));
   g.setAttribute('skinWeight', new BufferAttribute(skinWeight, 4));

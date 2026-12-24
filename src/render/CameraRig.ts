@@ -102,6 +102,16 @@ export class CameraRig {
     return wrapAngle(this.aim + Math.PI + Math.atan2(off, reach));
   }
 
+  /** The spot in the world the middle of the view rests on, looking past the player. `level` keeps it from falling at their feet. */
+  sight(player: Vector3, heightAt: (x: number, z: number) => number, out: Vector3, dir: Vector3): Vector3 {
+    this.camera.getWorldDirection(dir);
+    if (this.mode === 'follow') { dir.y = Math.max(dir.y, -0.09); dir.normalize(); return out.copy(player).addScaledVector(dir, 20).setY(player.y + 1.7 + dir.y * 20); }
+    const from = this.camera.position;
+    let t = Math.max(0, (player.x - from.x) * dir.x + (player.y + 1.6 - from.y) * dir.y + (player.z - from.z) * dir.z) + 1.5;
+    for (let i = 0; i < 16; i++, t *= 1.22) { out.copy(from).addScaledVector(dir, t); if (t > 55 || out.y < heightAt(out.x, out.z)) break; }
+    return out;
+  }
+
   /** A knock from something heavy landing. 1 is a solid axe blow. */
   kick(strength: number): void { this.jolt = strength; this.joltAge = 0; }
 

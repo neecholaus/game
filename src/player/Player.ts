@@ -87,6 +87,9 @@ export class Player {
   frail = 0;
   /** Bent low, to be quiet and hard to see. */
   sneaking = false;
+  /** Something has hold of him, and how long he has been pulling away. */
+  grabbed = false;
+  struggle = 0;
   /** How badly he holds an aim, 0 to 1. */
   get unsteady(): number { return clamp(0.12 + 0.75 * this.shiver + 0.55 * this.frail + 0.4 * clamp(Math.hypot(this.velocity.x, this.velocity.z) / 2) - (this.sneaking ? 0.08 : 0)); }
   /** A torch takes one hand, which leaves only quick, weak swings. */
@@ -145,6 +148,7 @@ export class Player {
     if (this.load) speed = Math.min(speed, cfg.walkSpeed) * heavy(CONFIG.inventory.carrySpeed);
     if (this.drag > 0) speed = Math.min(speed, cfg.walkSpeed * 1.35) * (1 - this.drag);
     speed *= (1 - 0.35 * this.raise) * (1 - CONFIG.cold.slowest * this.shiver) * (1 - CONFIG.health.slowest * this.frail);
+    if (this.grabbed) { speed *= 0.2; if (moving) this.struggle += dt; }
     if (this.pushing) speed = Math.min(speed, cfg.walkSpeed * CONFIG.rolling.pushSpeed);
     if (moving && intent.aim !== null) speed *= this.strafeSpeed(intent.x, intent.z);
     if (swing.active) speed *= swing.light ? cfg.lightSwingSpeed : cfg.swingMoveSpeed;
@@ -235,7 +239,7 @@ export class Player {
 
   /** Vault whatever is just ahead, or hop if the way is clear. */
   jump(): void {
-    if (this.leap || this.down || this.animator.swing.active) return;
+    if (this.leap || this.down || this.grabbed || this.animator.swing.active) return;
     if (this.load) return this.onHandsFull();
     this.task = null;
     const speed = Math.hypot(this.velocity.x, this.velocity.z);

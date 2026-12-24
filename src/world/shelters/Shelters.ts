@@ -3,15 +3,40 @@ import { CONFIG } from '../../config';
 import { clamp, damp, lerp } from '../../core/math';
 import { MOST_OPENINGS } from '../../render/shelterLight';
 import { shared } from '../../render/uniforms';
+import { num } from '../../game/Save';
 import type { WorldGen } from '../WorldGen';
 import { createCabin, type CabinModel } from './cabinModel';
-import { ceilingAt, LAYOUTS, type Box, type Layout, type ShelterPlan } from './layout';
+import { ceilingAt, LAYOUTS, type Box, type Layout, type Opening, type ShelterPlan } from './layout';
+
+/** What stands between someone outside and a way in: a door or a pane, and any boards nailed over it. */
+export class Barrier {
+  /** 1 sound, 0 broken through. */
+  body = 1;
+  /** Boards nailed across, up to CONFIG.home.mostBoards. A part of one is a board coming loose. */
+  boards = 0;
+  constructor(readonly opening: Opening) {}
+  get isDoor(): boolean { return this.opening.bottom === 0; }
+  get broken(): boolean { return this.body <= 0 && this.boards <= 0; }
+  /** Returns true if that was what broke it. */
+  hit(force: number): boolean {
+    if (this.broken) return false;
+    if (this.boards > 0) this.boards = Math.max(0, this.boards - force / CONFIG.home.boardStrength);
+    else this.body = Math.max(0, this.body - force / (this.isDoor ? CONFIG.home.doorStrength : CONFIG.home.glassStrength));
+    return this.broken;
+  }
+}
 
 /** One building: turns questions about the world into its own space, and answers them there. */
 export class Shelter {
   readonly layout: Layout;
   readonly floor: number;
-  open = false;
+  /** The door first, then each window. */
+  readonly barriers: Barrier[];
+  private ajar = false;
+  get door(): Barrier { return this.barriers[0]; }
+  /** Nothing holds a broken door shut. */
+  get open(): boolean { return this.ajar || this.door.broken; }
+  set open(open: boolean) { this.ajar = open; }
   /** 0 shut, 1 wide open. */
   swing = 0;
   /** How well its stove burns. */
@@ -25,6 +50,7 @@ export class Shelter {
   constructor(readonly plan: ShelterPlan) {
     const l = (this.layout = LAYOUTS[plan.kind]);
     this.floor = plan.level + l.step;
+    this.barriers = [l.door, ...l.windows].map((o) => new Barrier(o));
     this.sin = Math.sin(plan.rotation);
     this.cos = Math.cos(plan.rotation);
     const t = l.wallThick / 2 + 0.01, X = l.halfX + t, Z = l.halfZ + t, a = l.door.along - l.door.width / 2 + 0.07, b = l.door.along + l.door.width / 2 - 0.07;
@@ -93,11 +119,50 @@ export class Shelter {
     if (this.layout.furniture.some((b) => y < 0.8 && inside(b))) return true;
     if (!this.open && y < l.door.height && inside(this.leaf)) return true;
     if (!this.walls.some(inside)) return false;
-    return !l.windows.some((o) => {
+    return !l.windows.some((o, i) => {
+      if (this.barriers[i + 1].boards > 1) return false;
       const along = o.wall === 'front' || o.wall === 'back' ? p.x : p.z, far = o.wall === 'front' ? p.z > 0 : o.wall === 'back' ? p.z < 0 : o.wall === 'left' ? p.x < 0 : p.x > 0;
       const thisWall = o.wall === 'front' || o.wall === 'back' ? Math.abs(p.z) > l.halfZ - 0.2 : Math.abs(p.x) > l.halfX - 0.2;
       return thisWall && far && Math.abs(along - o.along) < o.width / 2 && y > o.bottom && y < o.bottom + o.height;
     });
+  }
+
+  /** A place beside a way in: `out` metres outside the wall, or inside if negative. */
+  beside(o: Opening, out: number): { x: number; z: number } {
+    const l = this.layout;
+    return o.wall === 'front' ? this.toWorld(o.along, l.halfZ + out) : o.wall === 'back' ? this.toWorld(o.along, -l.halfZ - out) : o.wall === 'left' ? this.toWorld(-l.halfX - out, o.along) : this.toWorld(l.halfX + out, o.along);
+  }
+
+  /** The next place to walk to on the way from one spot to another: round the walls, and in or out by the door. */
+  way(from: { x: number; z: number }, to: { x: number; z: number }): { x: number; z: number } {
+    const l = this.layout, p = this.toLocal(from.x, from.z), q = this.toLocal(to.x, to.z), along = l.door.along, edge = l.halfZ + l.wallThick / 2;
+    const within = (a: { x: number; z: number }) => Math.abs(a.x) < l.halfX + 0.1 && Math.abs(a.z) < edge;
+    const inside = within(p), there = within(q);
+    if (inside && there) return to;
+    const lined = Math.abs(p.x - along) < 0.32;
+    if (inside) return lined || p.z > l.halfZ - 0.25 ? this.toWorld(along, edge + 0.9) : this.toWorld(along, l.halfZ - 0.55);
+    if (there && lined && p.z > 0 && p.z < edge + 1.2) return this.toWorld(along, l.halfZ - 0.7);
+    // Outside: straight there unless the building is in the way.
+    const goal = there ? { x: along, z: edge + 0.85 } : q;
+    const X = l.halfX + 0.3, Z = l.halfZ + 0.3;
+    const crosses = (a: { x: number; z: number }, b: { x: number; z: number }) => {
+      let t0 = 0, t1 = 1;
+      for (const [s, d, m] of [[a.x, b.x - a.x, X], [a.z, b.z - a.z, Z]]) {
+        if (Math.abs(d) < 1e-6) { if (Math.abs(s) >= m) return false; continue; }
+        const u = (-m - s) / d, w = (m - s) / d;
+        t0 = Math.max(t0, Math.min(u, w)); t1 = Math.min(t1, Math.max(u, w));
+      }
+      return t1 - t0 > 0.02;
+    };
+    if (!crosses(p, goal)) return this.toWorld(goal.x, goal.z);
+    let best = goal, least = Infinity;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const c = { x: sx * (X + 0.55), z: sz * (Z + 0.55) }, near = Math.hypot(c.x - p.x, c.z - p.z);
+      if (near < 0.3) continue;
+      const cost = near + Math.hypot(c.x - goal.x, c.z - goal.z) + (crosses(p, c) ? 40 : 0) + (crosses(c, goal) ? 8 : 0);
+      if (cost < least) { least = cost; best = c; }
+    }
+    return this.toWorld(best.x, best.z);
   }
 
   /** Whether the camera may be here: clear of walls, roof and a shut door. */
@@ -152,9 +217,23 @@ export class Shelters {
     return s?.contains(x, z) ? s : null;
   }
 
-  /** Which doors stand open. */
-  save(): boolean[] { return this.list.map((s) => s.open); }
-  load(saved: boolean[]): void { this.list.forEach((s, i) => { s.open = saved[i] === true; s.swing = s.open ? 1 : 0; }); }
+  /** Walk from here towards there without going through any walls. */
+  way(from: { x: number; z: number }, to: { x: number; z: number }): { x: number; z: number } {
+    const s = this.near(from.x, from.z, 12) ?? this.near(to.x, to.z, 7);
+    return s ? s.way(from, to) : to;
+  }
+
+  /** Which doors stand open, and what has been broken or boarded. */
+  save() { return this.list.map((s) => ({ open: s.open, barriers: s.barriers.map((b) => [b.body, b.boards]) })); }
+  load(saved: ReturnType<Shelters['save']>): void {
+    this.list.forEach((s, i) => {
+      const was = saved[i];
+      if (!was) return;
+      s.open = was.open === true;
+      s.barriers.forEach((b, k) => { const [body, boards] = was.barriers[k] ?? [1, 0]; b.body = num(body); b.boards = num(boards); });
+      s.swing = s.open ? 1 : 0;
+    });
+  }
 
   update(x: number, z: number, dt: number): void {
     for (const s of this.list) {
@@ -167,7 +246,12 @@ export class Shelters {
       }
       if (s.model) s.model.object.visible = visible;
       s.swing = damp(s.swing, s.open ? 1 : 0, 4.5, dt);
-      if (s.model) s.model.door.rotation.y = s.swing * 1.9;
+      if (s.model) {
+        const { door, panes, boards } = s.model, gone = s.door.body <= 0;
+        door.rotation.set(gone ? 0.1 : 0, gone ? 1.35 : s.swing * 1.9, gone ? -0.09 : 0);
+        panes.forEach((pane, i) => { pane.visible = s.barriers[i + 1].body > 0; });
+        boards.forEach((row, i) => row.forEach((b, k) => { b.visible = k < Math.ceil(s.barriers[i].boards); }));
+      }
     }
   }
 

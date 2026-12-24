@@ -42,7 +42,7 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
 
 .aim-dot {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-  border-radius: 50%; pointer-events: none; transition: opacity 0.2s;
+  border-radius: 50%; pointer-events: none; transition: opacity 0.2s, background 0.15s;
 }
 
 .bag {

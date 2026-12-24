@@ -1,6 +1,6 @@
 export type FoleySound = 'whoosh' | 'chopWood' | 'chopStone' | 'chopSnow' | 'cloth' | 'creak' | 'crash' | 'thud' | 'clunk' | 'door'
   | 'thunder' | 'thunderClose' | 'crackle' | 'pop' | 'flare' | 'hiss' | 'howl' | 'growl' | 'snarl' | 'yelp' | 'bite'
-  | 'chirp' | 'croak' | 'flutter' | 'shot' | 'pump' | 'pistolShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled';
+  | 'groan' | 'rasp' | 'beat' | 'glass' | 'ice' | 'splat' | 'chirp' | 'croak' | 'flutter' | 'shot' | 'pump' | 'pistolShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled';
 
 type Synth = (t: number, noise: () => number) => number;
 
@@ -143,6 +143,31 @@ export const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: 
     seconds: 0.3, level: 0.75,
     make: () => { const low = smoother(), rip = smoother(); return (t, n) => { const w = n(); return low(w, 0.6) * Math.exp(-t * 130) + Math.sin(2 * Math.PI * 95 * t) * Math.exp(-t * 26) + rip(w, 0.25) * Math.exp(-(((t - 0.09) / 0.05) ** 2)) * 0.6; }; },
   },
+  // The dead: a slack, breathy moan, and a harsher one when they have someone.
+  groan: { seconds: 2.4, level: 0.4, make: () => voiceless(72 + Math.random() * 38, 2.4, 0.5) },
+  rasp: { seconds: 1.3, level: 0.6, make: () => voiceless(115 + Math.random() * 55, 1.3, 1.1) },
+  // Flat hands and forearms on heavy boards.
+  beat: {
+    seconds: 0.6, level: 0.75,
+    make: () => {
+      const low = smoother(), mid = band(210, 3), f = 74 + Math.random() * 16;
+      let phase = 0;
+      return (t, n) => { const w = n(); phase += (f * (1 + 0.7 * Math.exp(-t * 40))) / 48000; return Math.sin(6.283 * phase) * Math.exp(-t * 15) * 1.1 + low(w, 0.12) * Math.exp(-t * 26) * 2 + mid(w) * Math.exp(-t * 19) * 0.8; };
+    },
+  },
+  glass: {
+    seconds: 1.3, level: 0.55,
+    make: () => {
+      const bits = Array.from({ length: 26 }, () => ({ at: Math.random() ** 2 * 0.75, f: 2300 + Math.random() * 5200, fade: 18 + Math.random() * 40, size: 0.1 + Math.random() * 0.3 }));
+      return (t, n) => n() * Math.exp(-t * 34) * 0.8 + bits.reduce((s, b) => (t < b.at ? s : s + Math.sin((t - b.at) * b.f * 6.283) * Math.exp(-(t - b.at) * b.fade) * b.size), 0);
+    },
+  },
+  // Ice cracking off cloth.
+  ice: {
+    seconds: 0.9, level: 0.4,
+    make: () => { const cracks = Array.from({ length: 11 }, () => ({ at: Math.random() * 0.75, size: 0.3 + Math.random() * 0.7 })), high = band(3100, 1.6); return (t, n) => high(cracks.reduce((s, c) => (t < c.at ? s : s + Math.exp(-(t - c.at) * 170) * c.size), 0) * n()) * 2.6; },
+  },
+  splat: { seconds: 0.4, level: 0.5, make: () => { const low = smoother(), wet = band(780, 1.4); return (t, n) => { const w = n(); return low(w, 0.1) * Math.exp(-t * 24) * 3 + wet(w) * Math.exp(-t * 17) * (0.6 + 0.4 * Math.sin(t * 150)) * 0.8; }; } },
   // Three calls a chickadee makes: a clear two-note whistle, thin quick notes, or its own name.
   chirp: {
     seconds: 1.25, level: 0.3,
@@ -300,6 +325,18 @@ function rumble(seconds: number, close: boolean): Synth {
     if (Math.random() < 0.004 * Math.exp(-t * 4)) crack = 1;
     crack *= 0.997;
     return (roll + tear(w, 0.45) * (crack * 0.7 + Math.exp(-t * 9)) * Math.exp(-t * 2.2) * 1.3) * Math.min(1, (seconds - t) * 1.5);
+  };
+}
+
+/** Breath dragged over slack cords: `harsh` adds grit and lifts the pitch in the middle. */
+function voiceless(pitch: number, seconds: number, harsh: number): Synth {
+  const throat_ = band(430 + 120 * harsh, 2.4), mouth = band(980 + 300 * harsh, 2), breath = band(1700, 0.9), rough = smoother(), bend = Math.random() * 6;
+  let phase = 0;
+  return (t, n) => {
+    const w = n(), k = t / seconds, swell = Math.sin(Math.PI * Math.min(1, k)) ** 0.7;
+    phase += (pitch * (0.85 + 0.35 * Math.sin(Math.PI * k) * (0.5 + harsh * 0.5)) * (1 + 0.05 * Math.sin(t * 5 + bend) + rough(w, 0.02) * (0.6 + harsh))) / 48000;
+    const p = phase % 1, cords = Math.exp(-p * 6) - 0.16 + (Math.floor(phase) % 2 ? 0.14 * harsh : 0);
+    return (throat_(cords) * 1.5 + mouth(cords + w * 0.12 * harsh) * 0.7 + breath(w) * (0.12 + 0.12 * harsh)) * swell;
   };
 }
 

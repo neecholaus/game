@@ -79,11 +79,25 @@ export class TuningPanel {
     cam.add(CONFIG.camera, 'lookSway', 0, 4).name('walking sway');
     cam.add(CONFIG.aimDot, 'size', 0, 20).name('dot size');
     cam.addColor(CONFIG.aimDot, 'color').name('dot colour');
+    cam.addColor(CONFIG.aimDot, 'onDark').name('dot on dark');
     cam.add(CONFIG.camera, 'pitchNear', 4, 60).name('angle, zoomed in');
     cam.add(CONFIG.camera, 'pitchFar', 10, 80).name('angle, zoomed out');
     cam.add(CONFIG.camera, 'frameAhead', 0, 0.5).name('look ahead');
     cam.add(shared.uWindow.value, 'x', 0, 4).name('window, clear');
     cam.add(shared.uWindow.value, 'y', 0.2, 6).name('window, edge');
+
+    const dead = this.gui.addFolder('The dead');
+    dead.add(CONFIG.zombies, 'enabled').name('about');
+    dead.add(CONFIG.zombies, 'nearHome', 0, 2).name('near home');
+    dead.add(CONFIG.zombies, 'farOut', 0, 4).name('far out');
+    dead.add(CONFIG.zombies, 'chase', 0.5, 4).name('chasing speed');
+    dead.add(CONFIG.zombies, 'fast', 0, 1).name('share that run');
+    dead.add(CONFIG.zombies, 'bite', 0, 0.5);
+    const lamp = this.gui.addFolder('Headlamp');
+    lamp.add(CONFIG.headlamp, 'light', 0, 400).name('brightness');
+    lamp.add(CONFIG.headlamp, 'width', 10, 110);
+    lamp.add(CONFIG.headlamp, 'softness', 0, 1);
+    lamp.add(CONFIG.headlamp, 'range', 10, 150);
 
     const wild = this.gui.addFolder('Wolves');
     wild.add(CONFIG.wolves, 'enabled');

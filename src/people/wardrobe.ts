@@ -17,7 +17,7 @@ export type Tint = keyof typeof PALETTE;
 /** One person, put together from the sets below. Mix freely. */
 export interface Look {
   build: 'broad' | 'lean' | 'heavy';
-  coat: 'parka' | 'wool' | 'quilted' | 'torn';
+  coat: 'canvas' | 'parka' | 'wool' | 'quilted' | 'torn';
   legs: 'trousers' | 'overalls' | 'torn';
   boots: 'laced' | 'felt';
   head: 'beanie' | 'hood' | 'trapper' | 'balaclava' | 'wrapped' | 'iced';
@@ -95,6 +95,36 @@ const pocket = (add: Add, s: Parameters<Sided>[1], j: Parameters<Sided>[2]) => {
 };
 
 const COATS: Record<Look['coat'], { sides: Sided; body(add: Add): void }> = {
+  // A waxed canvas work jacket cut like a denim one: to the waist, corduroy collar, flapped chest pockets.
+  // Its seams, stitching and buttons are painted on in clothMaterial.ts, in the places given there.
+  canvas: {
+    sides: (add, s, j) => {
+      add(j('arm'), s(0.16, 1.442), s(0.28, 1.335), 0.087, 0.075, 'coat', 0.045);
+      add(j('arm'), s(0.28, 1.335), s(0.385, 1.235), 0.075, 0.064, 'coat', 0.03);
+      add(j('fore'), s(0.385, 1.235), s(0.525, 1.095), 0.066, 0.051, 'coat', 0.025);
+      add(j('fore'), s(0.505, 1.115), s(0.54, 1.08), 0.0555, 0.053, 'coat', 0.004);
+      // Collar points folded down over the chest.
+      add('chest', s(0.1, 1.522, -0.045), s(0.082, 1.505, 0.055), 0.036, 0.03, 'coatDark', 0.012);
+      add('chest', s(0.082, 1.505, 0.06), s(0.062, 1.452, 0.128), 0.03, 0.016, 'coatDark', 0.012);
+      // Pocket flaps stand a little proud.
+      add('chest', s(0.066, 1.352, 0.146), s(0.118, 1.352, 0.13), 0.023, 0.023, 'coat', 0.01, 0.7);
+      add('chest', s(0.07, 1.29, 0.147), s(0.112, 1.29, 0.133), 0.04, 0.04, 'coat', 0.02, 0.55);
+      // Trousers up to the waist, with nothing hanging over them.
+      add('hips', s(0.06, 0.95, -0.012), s(0.085, 0.86, -0.006), 0.122, 0.112, 'trousers', 0.04, 0.96);
+    },
+    body: (add) => {
+      add('chest', v(-0.118, 1.402), v(0.118, 1.402), 0.128, 0.128, 'coat', 0.055, 0.9);
+      add('chest', v(-0.03, 1.32, 0.012), v(-0.02, 1.22, 0.01), 0.156, 0.146, 'coat', 0.05, 0.9);
+      add('chest', v(0.03, 1.32, 0.012), v(0.02, 1.22, 0.01), 0.156, 0.146, 'coat', 0.05, 0.9);
+      add('spine', v(-0.02, 1.19, 0.006), v(-0.022, 1.05, 0.003), 0.148, 0.143, 'coat', 0.045, 0.9);
+      add('spine', v(0.02, 1.19, 0.006), v(0.022, 1.05, 0.003), 0.148, 0.143, 'coat', 0.045, 0.9);
+      // The waistband, drawn in below a slight blouse.
+      add('hips', v(-0.024, 1.012, 0.001), v(0.024, 1.012, 0.001), 0.147, 0.147, 'coat', 0.006, 0.9, 0.972);
+      add('hips', v(-0.02, 0.965), v(0.02, 0.965), 0.136, 0.136, 'belt', 0.006, 0.92);
+      add('chest', v(-0.08, 1.525, -0.07), v(0.08, 1.525, -0.07), 0.042, 0.042, 'coatDark', 0.012);
+      add('chest', v(0, 1.5, 0.005), v(0, 1.555, 0.018), 0.082, 0.078, 'scarf', 0.01);
+    },
+  },
   parka: {
     sides: (add, s, j) => {
       sleeve(add, s, j);
@@ -177,13 +207,17 @@ const COATS: Record<Look['coat'], { sides: Sided; body(add: Add): void }> = {
 
 /** Nobody has a face. Something always covers it, or the hollow between hat and scarf is in shadow. */
 const HEADS: Record<Look['head'], (add: Add) => void> = {
+  // Snug knitting with the edge turned up, over a head narrower than it is deep, and a neckerchief up past the nose.
   beanie: (add) => {
-    add('head', v(0, 1.67, 0.005), v(0, 1.63, 0.018), 0.09, 0.082, 'dark', 0.02);
-    add('head', v(0, 1.6, 0.03), v(0, 1.618, 0.034), 0.088, 0.083, 'scarf', 0.006);
-    add('head', v(-0.05, 1.637, 0.078), v(0.05, 1.628, 0.08), 0.03, 0.031, 'scarf', 0.012);
-    add('head', v(0, 1.715, -0.012), v(0, 1.75, -0.022), 0.103, 0.088, 'hat', 0.01);
-    add('head', v(0, 1.694, 0.003), v(0, 1.713, -0.004), 0.111, 0.111, 'hat', 0.005);
-    add('head', v(0, 1.84, -0.024), v(0, 1.845, -0.024), 0.026, 0.026, 'fur', 0.008);
+    add('head', v(0, 1.66, -0.014), v(0, 1.652, 0.02), 0.081, 0.079, 'dark', 0.02);
+    add('head', v(0, 1.6, -0.004), v(0, 1.612, 0.026), 0.078, 0.074, 'scarf', 0.008);
+    add('head', v(0, 1.632, 0.066), v(0, 1.59, 0.07), 0.036, 0.04, 'scarf', 0.02);
+    add('head', v(-0.05, 1.628, 0.036), v(0.05, 1.628, 0.036), 0.038, 0.038, 'scarf', 0.014);
+    add('head', v(0, 1.732, -0.022), v(0, 1.734, 0.006), 0.083, 0.081, 'hat', 0.008, 0.95);
+    add('head', v(0, 1.768, -0.024), v(0, 1.79, -0.034), 0.064, 0.046, 'hat', 0.045);
+    // The turned-up edge, level all round and standing a little proud.
+    add('head', v(0, 1.694, -0.02), v(0, 1.694, 0.008), 0.0885, 0.0865, 'hat', 0.004, 0.95);
+    add('head', v(0, 1.716, -0.02), v(0, 1.716, 0.008), 0.0895, 0.0875, 'hat', 0.005, 0.95);
   },
   hood: (add) => {
     add('head', v(0, 1.7, -0.03), v(0, 1.62, -0.03), 0.132, 0.122, 'coat', 0.03);
@@ -238,7 +272,7 @@ const SCARF = (add: Add) => {
 export function dress(look: Look): Shape[] {
   const shapes: Shape[] = [], girth = GIRTH[look.build], colors = { ...PALETTE, ...look.colors };
   const adder = (scale: number): Add => (bone, a, b, ra, rb, color, blend = 0.03, flat = 1, hem = -Infinity) =>
-    shapes.push({ bone: JOINT_NAMES.indexOf(bone), a, b, ra: ra * scale, rb: rb * scale, color: new Color(colors[color]), blend, flat, hem });
+    shapes.push({ bone: JOINT_NAMES.indexOf(bone), a, b, ra: ra * scale, rb: rb * scale, color: new Color(colors[color]), blend, flat, hem, finish: color === 'hat' ? 'knit' : color === 'coat' && look.coat === 'canvas' ? 'waxed' : undefined });
   const body = adder(girth.body), limb = adder(girth.limb), plain = adder(1);
   for (const side of [1, -1] as const) {
     const s = (x: number, y: number, z = 0) => v(x * side, y, z), j = (name: string) => `${name}${side > 0 ? 'L' : 'R'}` as JointName;

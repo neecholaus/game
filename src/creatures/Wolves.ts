@@ -1,6 +1,7 @@
 import { Group, Vector3 } from 'three';
 import { CONFIG } from '../config';
 import { clamp, damp, wrapAngle } from '../core/math';
+import type { Blow, Foe, FoeGroup } from '../combat/Foes';
 import type { Fires } from '../world/Fires';
 import type { World } from '../world/World';
 import { WolfAnimator } from './WolfAnimator';
@@ -17,7 +18,7 @@ export interface Prey { position: Vector3; velocity: Vector3; heading: number; d
 const REACH = 1.6; // how close jaws must be to land a bite
 const LEAP_FROM = 3.1, LEAP_SECONDS = 0.55;
 
-class Wolf {
+class Wolf implements Foe {
   readonly position = new Vector3();
   readonly rig: WolfRig;
   readonly animator: WolfAnimator;
@@ -37,6 +38,18 @@ class Wolf {
   dodgeTime = 0;
   leapDir = new Vector3();
 
+  onHit: (blow: Blow) => void = () => {};
+  readonly middle = 0.62;
+  get alive(): boolean { return this.mood !== 'dead'; }
+  /** One coming straight in leads with its head, a good way ahead of its middle. */
+  get girth(): number { return this.mood === 'charge' || this.mood === 'leap' ? 0.9 : 0.3; }
+  holds(p: Vector3): boolean {
+    const size = this.rig.object.scale.x, sin = Math.sin(this.heading), cos = Math.cos(this.heading), dx = p.x - this.position.x, dz = p.z - this.position.z;
+    const along = clamp(dx * sin + dz * cos, -0.42 * size, 0.62 * size), y = this.position.y + (0.66 + Math.max(0, along - 0.35) * 0.9) * size;
+    return Math.hypot(dx - sin * along, p.y - y, dz - cos * along) < 0.23 * size;
+  }
+  hit(blow: Blow): void { this.onHit(blow); }
+
   constructor(size: number) {
     this.rig = createWolf(size);
     this.animator = new WolfAnimator(this.rig);
@@ -51,6 +64,9 @@ export class Wolves {
   onSound: (kind: WolfSound, at: Vector3, loudness: number) => void = () => {};
   onBite: (from: Vector3) => void = () => {};
   onStep: (x: number, z: number, heading: number) => void = () => {};
+  /** Others the pack will fight: the dead, if they come close. */
+  rivals: FoeGroup | null = null;
+  private rival = { position: new Vector3(), velocity: new Vector3(), heading: 0, down: false };
   private untilVisit = CONFIG.wolves.firstVisit;
   private untilAttack = 0;
   /** Drifts down as the pack closes in. */
@@ -96,28 +112,12 @@ export class Wolves {
       w.heading = from + Math.PI;
       w.slot = (i / count) * Math.PI * 2;
       w.animator.onStep = (x, z, h) => this.onStep(x, z, h);
+      w.onHit = (blow) => this.strike(w, blow.power, blow.from);
       this.list.push(w);
       this.group.add(w.rig.object);
       this.howls.push({ at: i * 1.3 + Math.random() * 0.5, from: w });
     }
     this.turn = from;
-  }
-
-  /** The living wolf most in the way of a swing, or null. */
-  inReach(from: Vector3, heading: number, reach: number, arc = 1.15): Wolf | null {
-    let best: Wolf | null = null, bestScore = Infinity;
-    for (const w of this.list) {
-      if (w.mood === 'dead') continue;
-      const dx = w.position.x - from.x, dz = w.position.z - from.z;
-      // One coming straight in leads with its head, a good way ahead of its middle.
-      const lead = w.mood === 'charge' || w.mood === 'leap' ? 0.9 : 0.3;
-      const d = Math.max(0, Math.hypot(dx, dz) - lead);
-      const off = Math.abs(wrapAngle(Math.atan2(dx, dz) - heading));
-      if (d > reach || (off > arc && d > 0.7)) continue;
-      const score = d + off;
-      if (score < bestScore) { bestScore = score; best = w; }
-    }
-    return best;
   }
 
   /** An axe blow. Any hit breaks an attack; enough of them kill. */
@@ -146,16 +146,6 @@ export class Wolves {
     this.untilAttack = Math.max(this.untilAttack, 3.5);
   }
 
-  /** The living wolf whose body holds this point, if any. */
-  bodyAt(p: Vector3, near: readonly Wolf[]): Wolf | null {
-    return near.find((w) => {
-      const size = w.rig.object.scale.x, sin = Math.sin(w.heading), cos = Math.cos(w.heading), dx = p.x - w.position.x, dz = p.z - w.position.z;
-      const along = clamp(dx * sin + dz * cos, -0.42 * size, 0.62 * size);
-      const y = w.position.y + (0.66 + Math.max(0, along - 0.35) * 0.9) * size;
-      return Math.hypot(dx - sin * along, p.y - y, dz - cos * along) < 0.23 * size;
-    }) ?? null;
-  }
-
   /** The whole pack gives up. */
   scatter(): void { for (const w of this.list) if (w.mood !== 'dead') w.turnTo('flee'); }
 
@@ -172,7 +162,9 @@ export class Wolves {
 
     for (let i = this.list.length - 1; i >= 0; i--) {
       const w = this.list[i];
-      this.act(w, prey, dt);
+      const foe = this.nearRival(w, prey);
+      if (foe) { this.rival.position.copy(foe.position); if (w.mood === 'circle' && w.time > 1.4) w.turnTo('charge'); }
+      this.act(w, foe ? this.rival : prey, dt, foe);
       const far = w.position.distanceTo(prey.position);
       if (far > (w.mood === 'dead' ? 110 : w.mood === 'flee' ? 65 : 130)) {
         this.group.remove(w.rig.object);
@@ -214,7 +206,15 @@ export class Wolves {
     this.untilAttack = CONFIG.wolves.patience * (0.65 + Math.random() * 0.7);
   }
 
-  private act(w: Wolf, prey: Prey, dt: number): void {
+  /** One of the dead close enough to be the greater worry. */
+  private nearRival(w: Wolf, prey: Prey): Foe | null {
+    if (!this.rivals || w.mood === 'dead' || w.mood === 'flee') return null;
+    let best: Foe | null = null, least = Math.min(10, w.position.distanceTo(prey.position));
+    for (const f of this.rivals.list) { const d = f.alive ? w.position.distanceTo(f.position) : 99; if (d < least) { least = d; best = f; } }
+    return best;
+  }
+
+  private act(w: Wolf, prey: Prey, dt: number, foe: Foe | null = null): void {
     w.time += dt;
     w.snarl = Math.max(0, w.snarl - dt);
     const dx = prey.position.x - w.position.x, dz = prey.position.z - w.position.z;
@@ -248,7 +248,7 @@ export class Wolves {
       if (!w.bitten && w.time > 0.34 && dist < REACH && Math.abs(wrapAngle(toPrey - w.heading)) < 1.2) {
         w.bitten = true;
         this.onSound('bite', w.position, 1);
-        this.onBite(w.position);
+        if (foe) foe.hit({ power: 0.5, from: w.position, at: new Vector3(foe.position.x, foe.position.y + 1, foe.position.z), by: 'teeth' }); else this.onBite(w.position);
       }
       if (w.time > LEAP_SECONDS) w.turnTo('retreat');
     } else if (w.mood === 'retreat') {

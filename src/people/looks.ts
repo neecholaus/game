@@ -1,7 +1,10 @@
 import type { Look } from './wardrobe';
 
-/** The one you play: a brown parka, warm enough to find against snow, hat low and scarf up. */
-export const PLAYER: Look = { build: 'broad', coat: 'parka', legs: 'trousers', boots: 'laced', head: 'beanie', scarf: true };
+/** The one you play: a waxed canvas work jacket, a knitted beanie and a neckerchief over the nose. */
+export const PLAYER: Look = {
+  build: 'broad', coat: 'canvas', legs: 'trousers', boots: 'laced', head: 'beanie', scarf: false,
+  colors: { coat: 0x946c3c, coatDark: 0x4a3220, hat: 0x7d4a35, scarf: 0x565c4c, trousers: 0x3f454d, patch: 0x4b525b, belt: 0x33251b },
+};
 
 /** People living in other shelters. Told apart by outline first, then colour. */
 export const SURVIVORS: Look[] = [

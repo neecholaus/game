@@ -7,6 +7,7 @@ import { createGuns } from '../gear/firearms';
 import { GEAR } from '../gear/gear';
 import type { Arms } from '../gear/types';
 import { AxeSwing } from './AxeSwing';
+import { poseLeg } from '../people/legs';
 import { LEG, type Rig } from '../people/skeleton';
 
 export interface MotionState {
@@ -112,7 +113,6 @@ export class Animator {
   private headTurn = 0;
   private headPitch = 0;
   rootY: number | null = null;
-  private q = new Quaternion();
   private axis = new Vector3();
 
   constructor(private rig: Rig) { this.gear = new Carrier(rig.bones, this.swing, this.guns, this.loadout); }
@@ -310,8 +310,8 @@ export class Animator {
     bones.head.rotation.x += raise * 0.13 * tuck + kick * 0.05;
     bones.head.rotation.z += raise * 0.17 * tuck;
 
-    this.poseLeg('L', feet[0]);
-    this.poseLeg('R', feet[1]);
+    poseLeg(bones, 'L', feet[0]);
+    poseLeg(bones, 'R', feet[1]);
     this.poseArm('L', 1, -late, -later, breath, rest);
     // The axe weighs its arm down, so that side swings less.
     const laden = this.loadout.inHand === 'axe' ? 0.5 * this.loadout.drawn : 0;
@@ -405,24 +405,6 @@ export class Animator {
     const lowerTurn = upperTurn.clone().invert().multiply(new Quaternion().setFromUnitVectors(REST[side], lower));
     arm.quaternion.slerp(upperTurn, amount);
     fore.quaternion.slerp(lowerTurn, amount);
-  }
-
-  /** Two-bone IK, solved in the hips' own space. */
-  private poseLeg(side: 'L' | 'R', foot: { x: number; y: number; z: number; pitch: number }): void {
-    const { bones } = this.rig;
-    const hips = bones.hips, thigh = bones[`thigh${side}`], shin = bones[`shin${side}`], ankle = bones[`foot${side}`];
-    const target = this.axis.set(foot.x, foot.y, foot.z).sub(hips.position)
-      .applyQuaternion(this.q.copy(hips.quaternion).invert()).sub(thigh.position);
-    const { thigh: a, shin: b } = LEG;
-    const dist = clamp(target.length(), 0.25, a + b - 0.002);
-    const out = Math.atan2(target.x, -target.y);
-    const forward = Math.atan2(target.z, Math.hypot(target.x, target.y));
-    const hipBend = Math.acos(clamp((a * a + dist * dist - b * b) / (2 * a * dist), -1, 1));
-    const knee = Math.PI - Math.acos(clamp((a * a + b * b - dist * dist) / (2 * a * b), -1, 1));
-    thigh.rotation.set(-(forward + hipBend), 0, out, 'ZYX');
-    shin.rotation.set(knee, 0, 0);
-    // Toes point out a little, as everyone's do.
-    ankle.rotation.set(foot.pitch + forward + hipBend - knee - hips.rotation.x, side === 'L' ? 0.14 : -0.14, -out * 0.7 - hips.rotation.z * 0.6);
   }
 
   /** `swing` moves the upper arm; `trail` is the same motion later, so the forearm and hand drag behind. */

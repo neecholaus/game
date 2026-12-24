@@ -30,4 +30,3 @@ Short list of things to remember. Tick or delete as they land.
 
 ## Polish
 - [ ] Branches still cross the view in thick forest
-- [ ] Black aim dot is hard to see at night

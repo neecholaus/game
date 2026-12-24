@@ -1,0 +1,387 @@
+import { Group, Vector3 } from 'three';
+import { CONFIG } from '../config';
+import type { Blow, Foe, FoeGroup } from '../combat/Foes';
+import { cellSeed, createRng } from '../core/random';
+import { clamp, damp, lerp, smoothstep, wrapAngle } from '../core/math';
+import { num } from '../game/Save';
+import { DEAD } from '../people/looks';
+import { createPerson, type Person } from '../people/person';
+import type { Fires } from '../world/Fires';
+import type { Noise, Quarry, Senses } from '../world/Senses';
+import type { Barrier, Shelter } from '../world/shelters/Shelters';
+import type { World } from '../world/World';
+import { Walker, type Spot } from './Walker';
+import { ZombieAnimator } from './ZombieAnimator';
+
+export type ZombieSound = 'groan' | 'rasp' | 'bite' | 'beat' | 'glass' | 'ice' | 'splat';
+type Mood = 'idle' | 'check' | 'chase' | 'search' | 'grab' | 'beat' | 'climb' | 'reel' | 'dead';
+
+/** What they need from whoever they are after. */
+export interface Victim extends Quarry { down: boolean; heading: number; grabbed: boolean; struggle: number }
+
+class Zombie extends Walker implements Foe {
+  mood: Mood = 'idle';
+  time = 0;
+  health = CONFIG.zombies.toughness;
+  /** 0 frozen solid to 1 as quick as it gets. */
+  thaw = 1;
+  /** Seconds it stays loose whatever the weather, after a blow or a loud fright. */
+  roused = 0;
+  /** How cold it must be before this one seizes up. */
+  hardy: number;
+  fast: boolean;
+  /** Builds as it makes someone out. */
+  notice = 0;
+  goal: Spot | null = null;
+  lying = 0;
+  bites = 0;
+  think = Math.random() * 0.3;
+  mumble = 2 + Math.random() * 12;
+  way: Barrier | null = null;
+  shelter: Shelter | null = null;
+  from = new Vector3();
+  readonly middle = 1.2;
+  readonly animator: ZombieAnimator;
+  onHit: (blow: Blow) => void = () => {};
+
+  constructor(readonly key: string, readonly rig: Person, rng: () => number) {
+    super(0.27);
+    this.hardy = 0.08 + rng() * 0.5;
+    this.fast = rng() < CONFIG.zombies.fast;
+    this.animator = new ZombieAnimator(rig);
+  }
+  get alive(): boolean { return this.mood !== 'dead'; }
+  get girth(): number { return 0.25; }
+  get stiff(): number { return 1 - smoothstep(0.06, 0.24, this.thaw); }
+  holds(p: Vector3): boolean {
+    const dx = p.x - this.position.x, dz = p.z - this.position.z, y = p.y - this.position.y;
+    if (this.lying) { const along = -(dx * Math.sin(this.heading) + dz * Math.cos(this.heading)) * this.lying; return y > 0 && y < 0.42 && Math.abs(along) < 0.95 && Math.abs(dx * Math.cos(this.heading) - dz * Math.sin(this.heading)) < 0.3; }
+    return y > 0 && y < 1.82 && Math.hypot(dx, dz) < (y > 1.5 ? 0.19 : 0.27);
+  }
+  hit(blow: Blow): void { this.onHit(blow); }
+  turnTo(mood: Mood): void { this.mood = mood; this.time = 0; }
+}
+export type { Zombie };
+
+/** The dead: dealt out over the land by the seed, woken by noise, light and warmth, and stopped by the cold. */
+export class Zombies implements FoeGroup {
+  readonly group = new Group();
+  readonly list: Zombie[] = [];
+  onSound: (kind: ZombieSound, at: Vector3, loudness: number) => void = () => {};
+  onBite: (from: Vector3) => void = () => {};
+  onStep: (x: number, z: number, heading: number, dragged: boolean) => void = () => {};
+  onBreak: (shelter: Shelter, barrier: Barrier) => void = () => {};
+  /** Others the dead will go for: wolves, and people in other shelters. */
+  prey: FoeGroup[] = [];
+  /** Asks whether a place could be seen on screen just now. */
+  inView: (x: number, z: number) => boolean = () => false;
+  /** 0 bitter to 1 mild, set each frame. */
+  mildness = 1;
+  /** Any crowd not placed by the land, such as those a noise calls up. */
+  private extra = 0;
+  private gone = new Set<string>();
+  private moved = new Map<string, { x: number; z: number; heading: number }>();
+  private spare: Person[][] = DEAD.map(() => []);
+  private home: Spot = { x: 0, z: 0 };
+  private cellAt = '';
+  private untilScan = 0;
+
+  constructor(private world: World, private fires: Fires, private senses: Senses) { senses.listen((n) => this.hear(n)); }
+
+  enter(world: World): void {
+    for (const z of [...this.list]) this.remove(z);
+    this.world = world;
+    this.gone.clear();
+    this.moved.clear();
+    const s = world.shelters.list[0]?.plan;
+    this.home = s ? { x: s.x, z: s.z } : world.gen.findSpawn();
+    this.cellAt = '';
+    this.extra = 0;
+  }
+
+  save() {
+    for (const z of this.list) if (z.alive && !z.key.startsWith('+')) this.moved.set(z.key, { x: z.position.x, z: z.position.z, heading: z.heading });
+    return { gone: [...this.gone], moved: [...this.moved].map(([key, m]) => [key, m.x, m.z, m.heading] as [string, number, number, number]), extra: this.extra };
+  }
+  load(s: ReturnType<Zombies['save']>): void {
+    for (const z of [...this.list]) this.remove(z);
+    this.gone = new Set(s.gone);
+    this.extra = num(s.extra);
+    this.moved = new Map(s.moved.map(([key, x, z, heading]) => [key, { x: num(x), z: num(z), heading: num(heading) }]));
+    this.cellAt = '';
+  }
+
+  /** Who the seed puts in one square of land. */
+  private dealt(cx: number, cz: number): { key: string; x: number; z: number; heading: number; look: number; lying: number; rng: () => number }[] {
+    const c = CONFIG.zombies, rng = createRng(cellSeed(this.world.gen.seed, cx, cz, 77)), size = c.cell, mx = (cx + 0.5) * size, mz = (cz + 0.5) * size;
+    const far = Math.hypot(mx - this.home.x, mz - this.home.z), half = CONFIG.world.size / 2 - 20;
+    const close = this.world.shelters.list.slice(1).some((s) => Math.hypot(s.plan.x - mx, s.plan.z - mz) < size * 0.9);
+    let wanted = lerp(c.nearHome, c.farOut, smoothstep(50, c.farFrom, far)) + (close ? c.byShelters : 0);
+    wanted *= 0.4 + rng() * 1.2;
+    // Now and then a whole knot of them.
+    if (far > 170 && rng() < 0.06) wanted += 4 + rng() * 4;
+    const n = Math.floor(wanted + rng()), out = [], hub = { x: rng(), z: rng() };
+    for (let i = 0; i < n; i++) {
+      const loose = n > 3 ? 0.3 : 1, x = (cx + clamp(hub.x + (rng() - 0.5) * loose, 0.02, 0.98)) * size, z = (cz + clamp(hub.z + (rng() - 0.5) * loose, 0.02, 0.98)) * size;
+      const heading = rng() * 6.28, look = Math.floor(rng() * DEAD.length), lying = rng() < c.lying ? (rng() < 0.7 ? 1 : -1) : 0, own = createRng(Math.floor(rng() * 1e9));
+      if (Math.abs(x) > half || Math.abs(z) > half || Math.hypot(x - this.home.x, z - this.home.z) < 32) continue;
+      const s = this.world.gen.sample(x, z);
+      if ((s.waterDepth > 0 && s.ice === 0) || this.world.shelters.near(x, z, 6)) continue;
+      out.push({ key: `${cx},${cz},${i}`, x, z, heading, look, lying, rng: own });
+    }
+    return out;
+  }
+
+  private bring(key: string, x: number, z: number, heading: number, look: number, lying: number, rng: () => number): Zombie {
+    const rig = this.spare[look].pop() ?? createPerson(DEAD[look]), zed = new Zombie(key, rig, rng);
+    const spot = this.world.freeSpot(x, z, 0.35);
+    zed.place(this.world, spot.x, spot.z, heading);
+    zed.lying = lying;
+    zed.thaw = this.mildness > zed.hardy ? 1 : 0;
+    // Only the still ones lie about in fair weather.
+    if (lying && zed.thaw > 0.5) zed.thaw = 0.02;
+    zed.animator.settle(lying);
+    zed.animator.onStep = (sx, sz, h, dragged) => this.onStep(sx, sz, h, dragged);
+    zed.onHit = (blow) => this.strike(zed, blow);
+    rig.object.visible = true;
+    this.group.add(rig.object);
+    this.list.push(zed);
+    zed.animator.update({ x: spot.x, y: 0, z: spot.z, heading, speed: 0, reach: 0, grab: 0, beat: 0, reel: 0, stiff: 0, lying, heightAt: (a, b) => this.world.heightAt(a, b) }, 0.3);
+    return zed;
+  }
+
+  /** Bring some in from out of sight, already coming. Used for anything that calls them from far off. */
+  summon(count: number, around: Spot, distance: number, towards: Spot, awake = 90): Zombie[] {
+    const made: Zombie[] = [], start = Math.random() * 6.28;
+    for (let i = 0; i < count && this.list.length < CONFIG.zombies.most; i++) {
+      for (let tries = 0; tries < 12; tries++) {
+        const a = start + i * 0.5 + tries * 0.7, d = distance * (0.85 + Math.random() * 0.4), x = around.x + Math.sin(a) * d, z = around.z + Math.cos(a) * d, s = this.world.gen.sample(x, z);
+        if ((s.waterDepth > 0 && s.ice === 0) || this.world.shelters.near(x, z, 6) || (d < 70 && this.inView(x, z))) continue;
+        const zed = this.bring(`+${this.extra++}`, x, z, a + Math.PI, Math.floor(Math.random() * DEAD.length), 0, Math.random);
+        zed.thaw = 1; zed.roused = awake; zed.goal = { x: towards.x, z: towards.z };
+        zed.turnTo('check');
+        made.push(zed);
+        break;
+      }
+    }
+    return made;
+  }
+
+  private forget(z: Zombie): void { if (!z.key.startsWith('+')) this.gone.add(z.key); }
+
+  private remove(z: Zombie): void {
+    this.group.remove(z.rig.object);
+    this.list.splice(this.list.indexOf(z), 1);
+    this.spare[DEAD.indexOf(z.rig.look)].push(z.rig);
+    z.rig.frost.value = 0;
+  }
+
+  /** Wake land that has come close, and forget what is far behind. */
+  private scan(at: Vector3): void {
+    const { cell, appear, most } = CONFIG.zombies, cx = Math.floor(at.x / cell), cz = Math.floor(at.z / cell), first = this.cellAt === '';
+    this.cellAt = `${cx},${cz}`;
+    for (const z of [...this.list]) {
+      const d = Math.hypot(z.position.x - at.x, z.position.z - at.z);
+      if (d < appear + 14) continue;
+      if (z.alive && !z.key.startsWith('+')) this.moved.set(z.key, { x: z.position.x, z: z.position.z, heading: z.heading });
+      this.remove(z);
+    }
+    const here = new Set(this.list.map((z) => z.key)), reach = Math.ceil(appear / cell);
+    for (let j = -reach; j <= reach; j++) for (let i = -reach; i <= reach; i++) for (const d of this.dealt(cx + i, cz + j)) {
+      if (this.list.length >= most || here.has(d.key) || this.gone.has(d.key)) continue;
+      const was = this.moved.get(d.key), x = was?.x ?? d.x, z = was?.z ?? d.z, far = Math.hypot(x - at.x, z - at.z);
+      if (far > appear || (!first && far < appear - 14 && this.inView(x, z))) continue;
+      this.bring(d.key, x, z, was?.heading ?? d.heading, d.look, was ? 0 : d.lying, d.rng);
+    }
+  }
+
+  private hear(n: Noise): void {
+    for (const z of this.list) {
+      if (!z.alive || z.mood === 'grab' || z.mood === 'climb') continue;
+      const d = Math.hypot(z.position.x - n.x, z.position.z - n.z);
+      if (d > n.reach || n.kind === 'beat' && d < 1.5) continue;
+      const plain = 1 - d / n.reach;
+      // Ice holds them until something is loud and near.
+      if (z.stiff > 0.5) { if (plain < 0.55) continue; if (z.roused <= 0) this.onSound('ice', z.position, 0.9); z.roused = 30 + plain * 30; continue; }
+      z.roused = Math.max(z.roused, plain * 25);
+      if (z.mood === 'chase' || z.mood === 'beat' || z.mood === 'reel') continue;
+      // They go to where they think it was, better the closer it was.
+      const off = d * 0.16 * Math.random(), a = Math.random() * 6.28;
+      z.goal = { x: n.x + Math.sin(a) * off, z: n.z + Math.cos(a) * off };
+      if (z.mood !== 'check') { z.turnTo('check'); if (Math.random() < 0.5) this.onSound('groan', z.position, 0.8); }
+      z.time = 0;
+    }
+    // Loud enough, and more come from beyond what is awake.
+    if (n.reach > 120) this.untilScan = 0;
+  }
+
+  /** Any blow staggers one. A full swing takes the head; bullets need to find it. */
+  private strike(z: Zombie, blow: Blow): void {
+    if (!z.alive) return;
+    const top = blow.at.y - z.position.y > 1.46 && !z.lying, head = blow.by === 'axe' ? z.lying !== 0 || (blow.power > 0.8 && Math.random() > CONFIG.zombies.glances) : blow.by === 'shot' && top;
+    z.health -= blow.power * (head ? CONFIG.zombies.headWorth : 1);
+    z.roused = 45;
+    z.thaw = Math.max(z.thaw, 0.4);
+    if (blow.power > 0.15) z.push(this.world, blow.from, 0.12 + 0.3 * Math.min(1.4, blow.power));
+    this.onSound('splat', z.position, Math.min(1, 0.4 + blow.power * 0.5));
+    if (z.health <= 0) {
+      const dx = z.position.x - blow.from.x, dz = z.position.z - blow.from.z, ahead = Math.sin(z.heading) * dx + Math.cos(z.heading) * dz;
+      z.turnTo('dead');
+      z.lying = ahead > 0 ? 1 : -1;
+      this.forget(z);
+      this.moved.delete(z.key);
+    } else { z.turnTo('reel'); z.lying = 0; }
+  }
+
+  update(victim: Victim, dt: number): void {
+    if ((this.untilScan -= dt) <= 0) { this.untilScan = 0.7; if (CONFIG.zombies.enabled) this.scan(victim.position); else for (const z of [...this.list]) this.remove(z); }
+    victim.grabbed = false;
+    const living = this.list.filter((z) => z.alive);
+    for (const z of [...this.list]) this.act(z, victim, living, dt);
+    if (!victim.grabbed) victim.struggle = 0;
+  }
+
+  /** The nearest thing worth biting that is not the player. */
+  private other(z: Zombie, reach: number): Foe | null {
+    let best: Foe | null = null, least = reach;
+    for (const g of this.prey) for (const f of g.list) { const d = f.alive ? z.position.distanceTo(f.position) : 99; if (d < least) { least = d; best = f; } }
+    return best;
+  }
+
+  private act(z: Zombie, victim: Victim, living: Zombie[], dt: number): void {
+    const c = CONFIG.zombies, { world } = this, at = z.position, dx = victim.position.x - at.x, dz = victim.position.z - at.z, d = Math.hypot(dx, dz), toHim = Math.atan2(dx, dz);
+    z.time += dt;
+    z.roused = Math.max(0, z.roused - dt);
+    let goal: Spot | null = null, pace = 0, agility = 2.2, face: number | null = null, reach = 0, grab = 0, beat = 0;
+    if (z.alive) {
+      // Cold stiffens them over a minute or so. Fire and blows loosen them fast.
+      const heat = this.fires.warmthAt(at.x, at.z), warm = z.roused > 0 || heat > 0.12 || this.mildness > z.hardy;
+      z.thaw = clamp(z.thaw + (warm ? dt / (z.roused > 0 || heat > 0.12 ? 3.2 : 25) : -dt / 45), 0, z.lying && !warm ? 0.02 : 1);
+      if (heat > 0.75 && !world.shelters.at(at.x, at.z)) { z.health -= c.fireHurts * dt; if (z.health <= 0) { z.turnTo('dead'); z.lying = 1; this.forget(z); return; } }
+      if (z.lying && z.thaw > 0.5) z.lying = 0;
+      if ((z.think -= dt) <= 0) { this.look(z, victim, 0.25); z.think = 0.25; }
+      if ((z.mumble -= dt) <= 0 && z.stiff < 0.5) { z.mumble = (z.mood === 'chase' || z.mood === 'beat' ? 3 : 11) * (0.6 + Math.random()); this.onSound(z.mood === 'chase' ? 'rasp' : 'groan', at, z.mood === 'idle' ? 0.55 : 0.9); }
+
+      const pushOn = lerp(0.5, 1, z.thaw), hurry = z.fast ? c.run : c.chase;
+      if (z.mood === 'idle') {
+        if (!z.goal && Math.random() < dt * 0.09) { const a = Math.random() * 6.28, r = 3 + Math.random() * 9; z.goal = { x: at.x + Math.sin(a) * r, z: at.z + Math.cos(a) * r }; }
+        goal = z.goal; pace = c.walk;
+        if (z.goal && (Math.hypot(z.goal.x - at.x, z.goal.z - at.z) < 0.6 || z.stuck > 1.5)) z.goal = null;
+      } else if (z.mood === 'check') {
+        goal = z.goal; pace = c.chase * 0.85;
+        if (!z.goal || Math.hypot(z.goal.x - at.x, z.goal.z - at.z) < 1.2 || z.time > 60) { z.goal = null; z.turnTo('search'); }
+        this.blocked(z, goal);
+      } else if (z.mood === 'search') {
+        // Casting about, or following tracks in the snow if it finds them.
+        const track = this.senses.trackNear(at.x, at.z, 3.2);
+        if (track && !z.goal) z.goal = { x: track.x, z: track.z };
+        else if (!z.goal && Math.random() < dt * 0.5) { const a = z.heading + (Math.random() - 0.5) * 3; z.goal = { x: at.x + Math.sin(a) * 5, z: at.z + Math.cos(a) * 5 }; }
+        goal = z.goal; pace = c.walk * 1.25;
+        if (z.goal && (Math.hypot(z.goal.x - at.x, z.goal.z - at.z) < 0.8 || z.stuck > 1.2)) z.goal = null;
+        if (z.time > c.forgets) { z.notice = 0; z.turnTo('idle'); }
+      } else if (z.mood === 'chase') {
+        const rival = d > 4 ? this.other(z, 6) : null;
+        if (rival) {
+          goal = rival.position; pace = hurry; reach = 1;
+          if (at.distanceTo(rival.position) < 1 + rival.girth && z.time > 1.2) { z.time = 0; rival.hit({ power: 0.3, from: at, at: new Vector3(rival.position.x, rival.position.y + rival.middle, rival.position.z), by: 'teeth' }); this.onSound('bite', at, 0.7); }
+        } else {
+          goal = z.goal; pace = hurry; agility = 3.4; reach = smoothstep(7, 2.5, d);
+          if (z.goal && Math.hypot(z.goal.x - at.x, z.goal.z - at.z) < 0.9 && d > 1.4) { z.goal = null; z.turnTo('search'); }
+          if (d < c.grabs && !victim.down && Math.abs(victim.position.y - at.y) < 1.2 && Math.abs(wrapAngle(toHim - z.heading)) < 0.9 && !this.walled(z, victim)) { z.turnTo('grab'); z.bites = 0; this.onSound('rasp', at, 1); }
+          else this.blocked(z, goal);
+        }
+      } else if (z.mood === 'grab') {
+        grab = 1; face = toHim; agility = 9;
+        if (victim.down) z.turnTo('search');
+        else if (victim.struggle > c.breakFree) { victim.struggle = 0; this.shake(z, victim); }
+        else if (d > c.grabs + 0.4) z.turnTo('chase');
+        // Pulls itself in close.
+        else if (d > 0.75) { goal = victim.position; pace = 2.2; }
+        else {
+          victim.grabbed = true;
+          if (z.time > 0.75 + z.bites * c.biteEvery) { z.bites++; this.onSound('bite', at, 1); this.onBite(at); }
+        }
+      } else if (z.mood === 'beat') {
+        const { way, shelter } = z;
+        if (!way || !shelter || (way.isDoor && shelter.open)) z.turnTo('chase');
+        else {
+          const stand = shelter.beside(way.opening, 0.5), side = Math.atan2(shelter.beside(way.opening, 0).x - at.x, shelter.beside(way.opening, 0).z - at.z);
+          goal = stand; pace = 0.7; face = side; beat = 1;
+          if (way.broken) { if (way.isDoor) z.turnTo('chase'); else { z.turnTo('climb'); z.from.copy(at); } }
+          else if (z.time > 0.84) {
+            z.time = 0;
+            this.onSound('beat', at, way.boards > 0 ? 0.8 : 1);
+            this.senses.make('beat', at.x, at.z);
+            if (way.hit(1)) { this.onSound(way.isDoor ? 'beat' : 'glass', at, 1.3); this.onBreak(shelter, way); }
+          }
+          // It loses heart if nothing has stirred for a long while.
+          if ((z.notice -= dt * 0.012) <= 0) { z.goal = null; z.turnTo('search'); }
+        }
+      } else if (z.mood === 'climb') {
+        // Over the sill and down inside.
+        const way = z.way!, shelter = z.shelter!, inside = shelter.beside(way.opening, -0.75), t = clamp(z.time / 2.4);
+        at.x = lerp(z.from.x, inside.x, smoothstep(0.1, 0.9, t)); at.z = lerp(z.from.z, inside.z, smoothstep(0.1, 0.9, t));
+        at.y = lerp(world.heightAt(z.from.x, z.from.z), shelter.floor, smoothstep(0.3, 0.8, t)) + Math.sin(Math.PI * t) * 0.55;
+        z.heading = Math.atan2(inside.x - z.from.x, inside.z - z.from.z);
+        z.speed = 0;
+        reach = 1;
+        if (t >= 1) z.turnTo('chase');
+      } else if (z.mood === 'reel') { if (z.time > 1.1) z.turnTo('chase'); if (!z.goal) z.goal = { x: victim.position.x, z: victim.position.z }; }
+      pace *= pushOn * (1 - z.stiff);
+      agility *= 1 - z.stiff * 0.98;
+      if (z.lying) pace = agility = 0;
+    }
+    if (z.mood === 'climb') { /* moved above */ }
+    else if (z.alive) z.walk(world, goal, pace, agility, living, dt, face);
+    if (z.alive && z.mood !== 'grab' && z.mood !== 'climb' && d < 0.56 && !victim.down) z.push(world, victim.position, 0.56 - d);
+
+    const far = z.rig.object.position.distanceTo(this.eye);
+    z.rig.detail(far);
+    z.rig.frost.value = damp(z.rig.frost.value, z.alive ? z.stiff * 0.62 + (z.lying ? 0.12 : 0) : Math.min(0.45, z.time * 0.004), z.stiff > 0.5 ? 0.6 : 1.4, dt);
+    z.animator.update({
+      x: at.x, y: at.y, z: at.z, heading: z.heading, speed: z.alive ? z.speed : 0, reach, grab, beat, reel: z.mood === 'reel' ? 1 - z.time / 1.1 : 0,
+      stiff: z.alive ? z.stiff : 0, lying: z.lying, heightAt: (x, y) => z.mood === 'climb' ? at.y : world.heightAt(x, y),
+    }, dt);
+  }
+  /** Where the camera is, for how much detail to draw. */
+  readonly eye = new Vector3();
+
+  private look(z: Zombie, victim: Victim, dt: number): void {
+    if (z.stiff > 0.6 || z.mood === 'grab' || z.mood === 'climb') return;
+    const seen = victim.down ? 0 : this.senses.sees(z.position, 1.5, z.mood === 'chase' ? null : z.heading, victim);
+    z.notice = clamp(z.notice + (seen > 0.05 ? seen * dt * (victim.sneaking ? 0.6 : 1.7) : -dt * 0.12), 0, 1);
+    if (z.mood === 'chase' || z.mood === 'beat') { if (seen > 0.05) { z.goal = { x: victim.position.x, z: victim.position.z }; z.notice = 1; } return; }
+    if (z.notice >= 0.55 && seen > 0.05) {
+      z.goal = { x: victim.position.x, z: victim.position.z };
+      if (z.mood !== 'reel') { z.turnTo('chase'); this.onSound('rasp', z.position, 1); this.senses.make('cry', z.position.x, z.position.z, 0.7); }
+    } else if (z.notice > 0.2 && z.mood === 'idle' && seen > 0.05) { z.goal = { x: victim.position.x, z: victim.position.z }; z.turnTo('check'); }
+    else if (z.mood === 'idle' && this.other(z, 9)) z.turnTo('chase');
+  }
+
+  /** Is there a wall or shut door between them? */
+  private walled(z: Zombie, victim: Victim): boolean {
+    const a = this.world.shelters.at(z.position.x, z.position.z), b = this.world.shelters.at(victim.position.x, victim.position.z);
+    return a !== b && !(a ?? b)!.open;
+  }
+
+  /** Up against a shut building with what it wants inside: pick a way in and start on it. */
+  private blocked(z: Zombie, goal: Spot | null): void {
+    if (!goal) return;
+    const inside = this.world.shelters.at(goal.x, goal.z), here = this.world.shelters.at(z.position.x, z.position.z);
+    const shelter = inside && inside !== here ? inside : here && here !== inside ? here : null;
+    if (!shelter || shelter.open) return;
+    const reach = (b: Barrier) => { const s = shelter.beside(b.opening, 0.5); return Math.hypot(s.x - z.position.x, s.z - z.position.z); };
+    // Within arm's length of a window it will do, unless others have it already; most end up at the door.
+    const taken = (b: Barrier) => this.list.filter((o) => o !== z && o.way === b && (o.mood === 'beat' || o.mood === 'climb')).length;
+    const ways = here ? [shelter.door] : shelter.barriers.filter((b) => taken(b) < 2);
+    const best = ways.sort((a, b) => reach(a) - reach(b))[0];
+    if (best && reach(best) < 1.3) { z.way = best; z.shelter = shelter; z.notice = 1; z.turnTo('beat'); }
+    else if (best && !best.isDoor && z.stuck > 0.5) z.goal = shelter.beside(best.opening, 0.4);
+  }
+
+  /** He has pulled free. */
+  private shake(z: Zombie, victim: Victim): void {
+    z.push(this.world, victim.position, 0.7);
+    z.turnTo('reel');
+  }
+}

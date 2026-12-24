@@ -102,6 +102,15 @@ export const CONFIG = {
     thrift: 0.6, // how fast it burns wood against an open fire
     glow: 0.42, // light against a campfire's 1
   },
+  headlamp: {
+    light: 95,
+    range: 60, // metres
+    width: 46, // degrees across
+    softness: 0.75, // how gradually the edge of the beam falls away
+    fade: 1.35, // how fast it weakens with distance
+    follow: 16, // how quickly it catches up with the camera
+    showsYou: 0.8, // how plainly it gives you away in the dark, against a torch's 1
+  },
   torch: {
     burnSeconds: 240, // how long one kindling lasts as a torch
     light: 20,
@@ -179,11 +188,41 @@ export const CONFIG = {
     frightens: 0.55, // chance that each wolf in earshot runs
   },
   blood: { drops: 1, stains: 260 }, // how much shows on a hit; 0 turns it off
+  home: {
+    doorStrength: 26, // blows from the dead a sound door takes
+    glassStrength: 5,
+    boardStrength: 13, // each board
+    mostBoards: 3,
+  },
+  zombies: {
+    enabled: true,
+    cell: 52, // metres; the land is dealt out in squares this big
+    nearHome: 0.1, // how many to a square close to the cabin
+    farOut: 0.95, // and at `farFrom` metres and beyond
+    farFrom: 420,
+    byShelters: 1.6, // extra in a square with another shelter in it
+    appear: 88, // metres off they come into being, and further off they are forgotten
+    most: 26,
+    fast: 0.08, // share that can run
+    lying: 0.3, // share found lying down
+    walk: 0.65, // metres a second, wandering
+    chase: 1.85,
+    run: 3.9,
+    toughness: 1.35, // full axe blows to the body; one to the head is enough
+    headWorth: 3, // how much more a hit to the head does
+    bite: 0.14, // share of your health
+    grabs: 1.25, // metres off it can take hold
+    glances: 0.35, // chance a full swing misses the head and only staggers it
+    biteEvery: 1.25, // seconds, while it holds on
+    breakFree: 0.85, // seconds of pulling away
+    forgets: 14, // seconds of searching before it gives up
+    fireHurts: 0.14, // a second, standing in one
+  },
   wolves: {
     enabled: true,
     pack: 3,
-    firstVisit: 150, // seconds into a run before the first pack finds you
-    between: 260, // and between packs, give or take a third
+    firstVisit: 420, // seconds into a run before the first pack finds you
+    between: 700, // and between packs, give or take a third
     spawnDistance: 48,
     speed: 7.6, // at a full charge
     bite: 0.2, // share of your health
@@ -216,7 +255,8 @@ export const CONFIG = {
     croakEvery: 55,
   },
   /** Shown in mouse look, where the camera is aimed. */
-  aimDot: { size: 3, color: '#000000' },
+  /** `color` over anything bright, `onDark` once what is behind it is darker than `darkBelow` (0 black, 1 white). */
+  aimDot: { size: 3, color: '#000000', onDark: '#ffffff', darkBelow: 0.4 },
   camera: {
     fov: 32,
     /** Over the shoulder, inside a shelter. */

@@ -333,28 +333,43 @@ function createGlass(): ShaderMaterial {
   });
 }
 
-export interface CabinModel { object: Group; door: Mesh; glass: ShaderMaterial; stoveLogs: Mesh[] }
-let parts: { shell: BufferGeometry; stove: BufferGeometry; door: BufferGeometry; wood: BufferGeometry; timber: MeshStandardMaterial; glass: ShaderMaterial } | null = null;
+export interface CabinModel { object: Group; door: Mesh; /** One for each window. */ panes: Mesh[]; /** Boards that can be nailed over each way in, the door first. */ boards: Mesh[][]; glass: ShaderMaterial; stoveLogs: Mesh[] }
+let parts: { shell: BufferGeometry; stove: BufferGeometry; door: BufferGeometry; wood: BufferGeometry; board: BufferGeometry; timber: MeshStandardMaterial; glass: ShaderMaterial } | null = null;
 
 /** One cabin. The heavy parts are made once and shared by them all. */
 export function createCabin(l: Layout): CabinModel {
   if (!parts) {
     const wood = new Carpentry();
     wood.log(v(-0.2, 0, 0), v(0.2, 0, 0), 0.055, LOG, 9);
-    parts = { shell: buildShell(l), stove: buildStove(l), door: buildDoor(l), wood: wood.build(), timber: createMaterial(), glass: createGlass() };
+    const board = new Carpentry();
+    board.box(v(0, 0, 0), v(1, 0.15, 0.028), PLANK, WOOD, 'x');
+    parts = { shell: buildShell(l), stove: buildStove(l), door: buildDoor(l), wood: wood.build(), board: board.build(), timber: createMaterial(), glass: createGlass() };
   }
   const object = new Group(), solid = (g: BufferGeometry) => { const mesh = new Mesh(g, parts!.timber); mesh.castShadow = mesh.receiveShadow = true; return mesh; };
   object.add(solid(parts.shell), solid(parts.stove));
   const door = solid(parts.door);
   door.position.set(l.door.along - l.door.width / 2 + 0.08, 0, l.halfZ);
   object.add(door);
+  const panes: Mesh[] = [];
   for (const o of l.windows) {
     const pane = new Mesh(new PlaneGeometry(o.width - 0.1, o.height), parts.glass);
     pane.position.copy(onWall(l, o.wall, o.along, o.bottom + o.height / 2));
     if (o.wall === 'left' || o.wall === 'right') pane.rotation.y = Math.PI / 2;
     pane.renderOrder = 18;
     object.add(pane);
+    panes.push(pane);
   }
+  // Nailed on the inside, each a little crooked.
+  const boards = [l.door, ...l.windows].map((o, i) => [0, 1, 2].map((k) => {
+    const mesh = solid(parts!.board), side = o.wall === 'left' || o.wall === 'right', inward = o.wall === 'front' || o.wall === 'right' ? -1 : 1;
+    mesh.position.copy(onWall(l, o.wall, o.along, o.bottom + o.height * [0.5, 0.22, 0.78][k]));
+    mesh.position[side ? 'x' : 'z'] += inward * (l.wallThick / 2 + 0.02);
+    mesh.rotation.set(0, side ? Math.PI / 2 : 0, ((i * 5 + k * 7) % 5 - 2) * 0.045, 'YXZ');
+    mesh.scale.x = o.width + 0.24;
+    mesh.visible = false;
+    object.add(mesh);
+    return mesh;
+  }));
   const stoveLogs = [[-0.02, 0.35, 0.02, 0.12], [0.02, 0.36, -0.12, -0.1], [0, 0.45, -0.04, 0.3]].map(([x, y, z, turn]) => {
     const mesh = solid(parts!.wood);
     mesh.position.set(l.stove.x + x, y, l.stove.z + z);
@@ -363,5 +378,5 @@ export function createCabin(l: Layout): CabinModel {
     object.add(mesh);
     return mesh;
   });
-  return { object, door, glass: parts.glass, stoveLogs };
+  return { object, door, panes, boards, glass: parts.glass, stoveLogs };
 }

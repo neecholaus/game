@@ -17,7 +17,12 @@ import { num, Save, type SaveFile } from './game/Save';
 import { askedFor, nextSeed, pin, slot } from './game/Session';
 import { Input } from './core/input';
 import { Birds } from './creatures/Birds';
+import { Headlamp } from './items/Headlamp';
 import { Wolves } from './creatures/Wolves';
+import { Zombies } from './creatures/Zombies';
+import { Foes, type Foe } from './combat/Foes';
+import { preparePeople } from './people/person';
+import { DEAD } from './people/looks';
 import { prepareWolves } from './creatures/wolfModel';
 import { Gather } from './items/Gather';
 import { Inventory } from './items/Inventory';
@@ -91,11 +96,16 @@ const bagView = new InventoryView(hudRoot, bag);
 const fires = new Fires(world);
 fires.sparks = puffs;
 const wildfire = new Wildfire(world);
+const headlamp = new Headlamp(player.rig.bones.head);
 const torch = new Torch();
 const rolling = new Rolling(world);
 const wolves = new Wolves(world, fires);
 const senses = new Senses(world);
 const sensesView = new SensesView(senses, (x, z) => world.heightAt(x, z));
+const zombies = new Zombies(world, fires, senses);
+zombies.prey = [wolves];
+wolves.rivals = zombies;
+const foes = new Foes([wolves, zombies]);
 const birds = new Birds(world);
 const sled = new Sled(world);
 const gunfire = new Gunfire();
@@ -109,7 +119,7 @@ const medicine = new Medicine(player, bag, condition);
 const vignette = new Vignette(hudRoot);
 const ending = new EndScreen(hudRoot);
 const map = new MapView(hudRoot, world.gen);
-scene.add(world.group, player.rig.object, snowfall.points, rain.lines, lightning.bolt, footprints.mesh, puffs.points, pickups.group, wood.group, fires.group, wildfire.group, torch.group, rolling.group, wolves.group, birds.group, sensesView.group, sled.group, gunfire.group, blood.mesh);
+scene.add(world.group, player.rig.object, snowfall.points, rain.lines, lightning.bolt, footprints.mesh, puffs.points, pickups.group, wood.group, fires.group, wildfire.group, torch.group, rolling.group, headlamp.group, wolves.group, zombies.group, birds.group, sensesView.group, sled.group, gunfire.group, blood.mesh);
 
 function placePlayer(x: number, z: number): void {
   world.update(x, z, Infinity);
@@ -152,7 +162,9 @@ function startRun(): void {
   wildfire.enter(world);
   rolling.enter(world);
   torch.snuff();
+  headlamp.on = false;
   wolves.enter(world);
+  zombies.enter(world);
   birds.enter(world, player.position);
   senses.enter(world);
   condition.restore();
@@ -189,7 +201,7 @@ function loadSeed(seed: string): void {
 const save = new Save(slot)
   .add('world', { save: () => world.save([...wood.loose, ...rolling.loose], fires.piles), load: () => {} }) // put back before any land is built
   .add('clock', clock).add('weather', weather)
-  .add('doors', { save: () => world.shelters.save(), load: (d: boolean[]) => world.shelters.load(d) })
+  .add('doors', { save: () => world.shelters.save(), load: (d: ReturnType<World['shelters']['save']>) => world.shelters.load(d) })
   .add('fires', fires).add('pickups', pickups).add('gear', loadout).add('guns', {
     save: () => Object.fromEntries(FIREARM_IDS.map((id) => [id, guns[id].save()])),
     load: (s: Record<string, ReturnType<Firearm['save']>>) => { for (const id of FIREARM_IDS) guns[id].load(s[id]); },
@@ -206,7 +218,7 @@ const save = new Save(slot)
       if (bag.arms) player.carry(world.mover(ITEMS[bag.arms.id].prop, bag.arms.variant).mesh, bag.arms.scale, ITEMS[bag.arms.id].weight);
     },
   })
-  .add('sled', sled).add('torch', torch).add('wolves', wolves).add('condition', condition).add('cold', cold).add('camera', rig);
+  .add('sled', sled).add('torch', torch).add('headlamp', headlamp).add('wolves', wolves).add('zombies', zombies).add('condition', condition).add('cold', cold).add('camera', rig);
 
 /** Pick up a saved run. If any of it is damaged, start afresh. */
 function resume(file: SaveFile): void {
@@ -292,7 +304,7 @@ for (const id of FIREARM_IDS) {
     sound.play(sounds.shot);
     const { reach } = senses.make(noise, x, z);
     rig.kick(kick);
-    gunfire.fire(id, player, world, wolves, puffs);
+    gunfire.fire(id, player, world, foes, puffs);
     wolves.startle(player.position, frightens);
     birds.startle(x, z, reach / 2);
   };
@@ -303,11 +315,11 @@ for (const id of FIREARM_IDS) {
   gun.onDry = () => { sound.play('dry'); hud.notify(bag.count(ammo) ? 'Empty. Press R to load' : `Out of ${nameOf(ammo, 2)}`); };
 }
 gunfire.onHits = (hits) => {
-  const shot = new Map<(typeof wolves.list)[number], { pellets: number; at: Vector3 }>();
-  for (const h of hits) if (h.what === 'animal') { const s = shot.get(h.wolf); if (s) s.pellets++; else shot.set(h.wolf, { pellets: 1, at: h.at }); }
-  for (const [wolf, { pellets, at: where }] of shot) {
+  const shot = new Map<Foe, { pellets: number; at: Vector3 }>();
+  for (const h of hits) if (h.what === 'body') { const s = shot.get(h.foe); if (s) { s.pellets++; if (h.at.y > s.at.y) s.at = h.at; } else shot.set(h.foe, { pellets: 1, at: h.at }); }
+  for (const [foe, { pellets, at: where }] of shot) {
     bleed(where, player.position, 0.5 + pellets * 0.12);
-    wolves.strike(wolf, pellets * player.gun!.numbers.power, player.position);
+    foe.hit({ power: pellets * player.gun!.numbers.power, from: player.position, at: where, by: 'shot' });
   }
   const wall = hits.find((h) => h.what === 'prop' || h.what === 'building');
   if (wall) playAt('chopWood', wall.at, 0.5, 10);
@@ -338,27 +350,27 @@ function takeAim(): void {
     // Start level with him, so nothing behind his back can be aimed at.
     const skip = Math.max(0, wound.copy(position).setY(position.y + 1.4).sub(from).dot(dir)) + 0.5;
     from.addScaledVector(dir, skip);
-    const hit = trace(world, wolves, from, dir, range);
+    const hit = trace(world, foes, from, dir, range);
     mark3.copy(hit ? hit.at : from.addScaledVector(dir, range));
     // Never back at himself.
     if (mark3.distanceTo(position) < 1.6) mark3.copy(position).addScaledVector(dir, 8).setY(position.y + 1.4 + dir.y * 8);
     return;
   }
-  const foe = wolves.inReach(position, heading, 36, assist * DEG);
+  const foe = foes.inReach(position, heading, 36, assist * DEG);
   player.locked = foe !== null;
-  if (foe) mark3.copy(foe.position).setY(foe.position.y + 0.62);
+  if (foe) mark3.copy(foe.position).setY(foe.position.y + foe.middle);
   else mark3.set(position.x + Math.sin(heading) * 18, position.y + 1.3, position.z + Math.cos(heading) * 18);
 }
 player.onHandsFull = () => hud.notify('Put it down first');
 player.onImpact = (hit) => {
-  const wolf = hit.target ? null : wolves.inReach(player.position, hit.heading, 2.2);
-  if (wolf) {
-    at.copy(wolf.position).setY(wolf.position.y + 0.6);
+  const foe = hit.target ? null : foes.inReach(player.position, hit.heading, 2.2);
+  if (foe) {
+    at.copy(foe.position).setY(foe.position.y + foe.middle * (foe.middle > 1 ? 1.25 : 1));
     showStrike(at, hit.power, puffs);
     bleed(at, player.position, 0.45 + 0.55 * hit.power);
     sound.play('thud', 0.6 + 0.4 * hit.power);
     rig.kick(hit.power);
-    wolves.strike(wolf, hit.power, player.position);
+    foe.hit({ power: hit.power, from: player.position, at: at.clone(), by: 'axe' });
     return;
   }
   if (!hit.target && hit.style === 'side') return; // a level swing at nothing just cuts air
@@ -379,7 +391,7 @@ wood.onEvent = (kind, where, dir, size) => {
   }
 };
 
-player.foe = (heading, reach) => wolves.inReach(player.position, heading, reach)?.position ?? null;
+player.foe = (heading, reach) => foes.inReach(player.position, heading, reach)?.position ?? null;
 
 /** How loud something is from here, and which side it is on: -1 hard left, 1 hard right. */
 function hear(where: { x: number; z: number }, carry: number): { near: number; pan: number } {
@@ -418,6 +430,17 @@ wolves.onSound = (kind, where, loudness) => playAt(kind, where, loudness, kind =
 wolves.onStep = (x, z, heading) => {
   if (Math.hypot(x - player.position.x, z - player.position.z) < 28 && world.siteAt(x, z).snowDepth > 0.07) footprints.add(x, z, heading, 0.15, (px, pz) => world.heightAt(px, pz));
 };
+zombies.onSound = (kind, where, loudness) => playAt(kind, where, loudness, kind === 'beat' || kind === 'glass' ? 16 : 13);
+zombies.onStep = (x, z, heading, dragged) => {
+  if (Math.hypot(x - player.position.x, z - player.position.z) < 32 && world.siteAt(x, z).snowDepth > 0.07) footprints.add(x, z, heading, dragged ? 0.46 : 0.36, (px, pz) => world.heightAt(px, pz));
+};
+zombies.onBite = (from) => {
+  condition.hurt(CONFIG.zombies.bite, 'The dead pulled you down.');
+  bleed(wound.copy(player.position).setY(player.position.y + 1.3), from, 0.6);
+};
+zombies.onBreak = (_, way) => hud.notify(way.isDoor ? 'The door has given way' : 'They are coming through a window');
+const peek = new Vector3();
+zombies.inView = (x, z) => { peek.set(x, world.gen.sample(x, z).height + 1, z).project(rig.camera); return peek.z < 1 && Math.abs(peek.x) < 1.15 && Math.abs(peek.y) < 1.3; };
 wolves.onBite = (from) => {
   condition.hurt(CONFIG.wolves.bite, 'Wolves brought you down.');
   bleed(wound.copy(player.position).setY(player.position.y + 1), from, 0.75);
@@ -577,6 +600,7 @@ function handleItems(): void {
     prompt.show(['G', door.open ? 'Close door' : 'Open door']);
     if (!take) return;
     if (door.open && door.doorwayBlocked(player.position.x, player.position.z)) return hud.notify('You are in the way');
+    if (door.door.broken) return hud.notify('The door is broken');
     door.open = !door.open;
     sound.play('door', 0.8);
     senses.make('door', player.position.x, player.position.z);
@@ -730,7 +754,7 @@ function feel(dt: number): void {
   senses.night = clock.night;
   senses.storm = stormy();
   senses.snow = Math.min(1, now.snow / 2.5);
-  senses.lit = Math.max(torch.lit ? 1 : 0, Math.min(1, fire * 1.6));
+  senses.lit = Math.max(torch.lit ? 1 : 0, headlamp.on ? CONFIG.headlamp.showsYou : 0, Math.min(1, fire * 1.6));
   senses.update(dt);
   footprints.update(senses.snow, dt);
   sensesView.update(dt);
@@ -754,6 +778,7 @@ function update(dt: number): void {
   if (input.wasPressed('Space')) player.jump();
   if (input.wasPressed('KeyC')) player.sneaking = !player.sneaking;
   if (input.wasPressed('KeyH') && !player.down) { const why = medicine.use(); if (why) hud.notify(why); }
+  if (input.wasPressed('KeyL') && !player.down) { headlamp.toggle(); sound.play('dry', 0.4); }
   if (input.wasPressed('Backquote')) panel.toggle();
   if (input.wasPressed('KeyN')) hud.notify(sound.toggleMute() ? 'Sound off' : 'Sound on');
   rig.handleInput(input, dt);
@@ -775,8 +800,12 @@ function update(dt: number): void {
   fires.update(player.position, puffs, wildfire.list, dt);
   player.torch = torch.lit;
   torch.update(player.leftPalm(palm), player.heading, puffs, dt);
+  headlamp.update(player.rig.bones.head.getWorldPosition(chest).setY(chest.y + 0.17), rig.sight(player.position, (px, pz) => world.heightAt(px, pz), at, drift), dt);
   hearFire();
   wolves.update(player, dt);
+  zombies.eye.setFromMatrixPosition(rig.camera.matrixWorld);
+  zombies.mildness = 1 - 0.55 * clock.night - 0.5 * stormy();
+  zombies.update(player, dt);
   birds.update(player.position, clock.night, stormy(), dt);
   feel(dt);
   vignette.health = condition.health;
@@ -810,7 +839,7 @@ function update(dt: number): void {
   map.update(player.position.x, player.position.z, player.heading);
   gunfire.update(world, rig.camera, dt);
   homeward.update(player.position, homeCabin()?.plan ?? null, rig.camera);
-  aimDot.update(rig.mode === 'look');
+  aimDot.update(rig.mode === 'look', renderer.glance.brightness);
   panel.update();
 
   placeTimer -= dt;
@@ -842,6 +871,7 @@ if (kept && (!askedFor() || askedFor() === kept.seed)) resume(kept); else startR
 if (rig.mode === 'look') input.setMouseLook(true);
 requestAnimationFrame(frame);
 setTimeout(prepareWolves, 1500);
+setTimeout(() => preparePeople(DEAD), 2200);
 
 // Handy in the browser console: blackfrost.goTo(x, z)
-if (import.meta.env.DEV) Object.assign(window, { blackfrost: { goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, guns, get gun() { return player.gun; }, torch, wolves, birds, senses, sensesView, condition, cold, medicine, bag, gather, clock, weather, lightning, rain, applyMood, loadSeed, MOODS, update, save, keepRun, beginAgain, ending, vignette, hud, render: () => renderer.render(), gl: renderer.gl, get world() { return world; } } });
+if (import.meta.env.DEV) Object.assign(window, { blackfrost: { goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, guns, get gun() { return player.gun; }, torch, wolves, zombies, foes, birds, senses, sensesView, headlamp, condition, cold, medicine, bag, gather, clock, weather, lightning, rain, applyMood, loadSeed, MOODS, update, save, keepRun, beginAgain, ending, vignette, hud, render: () => renderer.render(), gl: renderer.gl, get world() { return world; } } });
