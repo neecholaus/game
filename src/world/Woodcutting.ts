@@ -19,7 +19,7 @@ interface Yield {
 }
 
 /** What each standing tree gives. Bigger trees make timber for rounds, small ones make poles for kindling. */
-const TREES: Partial<Record<PropKind, Yield>> = {
+export const TREES: Partial<Record<PropKind, Yield>> = {
   spruceTall: { hits: 8, cut: 0.7, height: 12, trunk: 0.23, stump: 'stump', piece: 'timber', lengths: [1.15, 1, 0.82] },
   spruce: { hits: 6, cut: 0.65, height: 7.5, trunk: 0.16, stump: 'stump', piece: 'timber', lengths: [0.88, 0.72] },
   snag: { hits: 5, cut: 0.6, height: 5.4, trunk: 0.19, stump: 'stump', piece: 'timber', lengths: [0.9] },

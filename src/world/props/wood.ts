@@ -98,3 +98,32 @@ export function buildCampfire(rng: Rng, state: 'sticks' | 'logs' | 'ashes'): Buf
   }
   return m.build();
 }
+
+/** What a burnt tree leaves standing: a black spike one metre tall at scale 1, stretched to fit. */
+export function buildCharred(rng: Rng): BufferGeometry {
+  const m = new MeshBuilder();
+  const lean = v((rng() - 0.5) * 0.1, 1, (rng() - 0.5) * 0.1), mid = lean.clone().multiplyScalar(0.7);
+  m.tube(v(0, -0.06, 0), mid, 0.15, 0.1, 8, CHAR);
+  m.tube(mid, lean, 0.1, 0.012, 6, CHAR);
+  for (let i = 0; i < 7; i++) {
+    const a = i * 2.4 + rng(), from = lean.clone().multiplyScalar(0.3 + 0.09 * i), l = 0.16 + rng() * 0.3;
+    m.tube(from, from.clone().add(v(Math.cos(a) * l, 0.03 + rng() * 0.05, Math.sin(a) * l)), 0.024, 0.006, 4, CHAR);
+  }
+  return m.build();
+}
+
+/** Black lumps and flakes lying in a patch of ash. */
+export function buildCharcoal(rng: Rng): BufferGeometry {
+  const m = new MeshBuilder(), ash = new Color(0x3a3836);
+  m.tube(v(0, -0.02, 0), v(0, 0.02, 0), 0.3, 0.2, 11, ash);
+  m.tube(v(0, 0.02, 0), v(0, 0.025, 0), 0.2, 0, 11, ash);
+  for (let i = 0; i < 13; i++) {
+    const a = rng() * 6.28, r = rng() * 0.36, turn = rng() * 6.28, l = 0.03 + rng() * 0.07, s = 0.018 + rng() * 0.026;
+    const at = v(Math.cos(a) * r, s * 0.8 + 0.01, Math.sin(a) * r), d = v(Math.cos(turn) * l, (rng() - 0.5) * 0.03, Math.sin(turn) * l);
+    const from = at.clone().sub(d), to = at.clone().add(d), out = d.clone().normalize();
+    m.tube(from, to, s, s * 0.8, 5, CHAR);
+    cap(m, from, out.clone().negate(), s, 5);
+    cap(m, to, out, s * 0.8, 5);
+  }
+  return m.build();
+}

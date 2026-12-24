@@ -1,7 +1,7 @@
-import { BufferAttribute, BufferGeometry, Color, CustomBlending, Group, Mesh, MeshStandardMaterial, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, PointLight, ShaderMaterial, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Color, Group, Mesh, MeshStandardMaterial, PointLight, Vector3 } from 'three';
 import { CONFIG } from '../config';
 import { clamp, damp, lerp } from '../core/math';
-import { NOISE_GLSL } from '../render/glsl';
+import { createFlame, dropFlame, setFlame, type Flame } from '../render/flame';
 import type { Puffs } from '../render/Puffs';
 import { shared } from '../render/uniforms';
 import type { PropKind } from './props/catalog';
@@ -16,57 +16,30 @@ export interface Fire {
   heat: number;
   logs: number;
   prop: PropInstance;
-  flame: Mesh<PlaneGeometry, ShaderMaterial>;
+  flame: Flame;
   scorch: Mesh;
   /** Smoke and spark timers. */
   smoke: number;
   spark: number;
 }
 
-const FLAME_VERTEX = /* glsl */ `
-  uniform float uHeat; varying vec2 vUv;
-  void main() {
-    vUv = uv;
-    // Turns about its upright axis to face the camera, leaning a little when seen from above.
-    vec3 origin = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-    vec3 away = normalize(origin - cameraPosition);
-    vec3 right = normalize(cross(away, vec3(0.0, 1.0, 0.0)));
-    vec3 up = normalize(vec3(0.0, 1.0, 0.0) - away * away.y * 0.55);
-    float size = 0.3 + 0.7 * uHeat;
-    vec3 p = origin + right * position.x * mix(0.55, 1.0, uHeat) + up * position.y * size;
-    gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
-  }`;
-const FLAME_FRAGMENT = /* glsl */ `
-  uniform float uHeat, uTime, uSeed, uWind; varying vec2 vUv;
-  ${NOISE_GLSL}
-  void main() {
-    vec2 p = vec2((vUv.x - 0.5) * 2.0, vUv.y);
-    float t = uTime * 1.5 + uSeed;
-    // Tongues rise, waver more towards the top, and tear off.
-    p.x += (tNoise(vec2(p.y * 2.6 - t * 1.9, uSeed)) - 0.5) * 0.75 * p.y + 0.10 * uWind * p.y * p.y;
-    float lick = tNoise(vec2(p.x * 4.6 + uSeed, p.y * 2.5 - t * 2.3)) * 0.6 + tNoise(vec2(p.x * 9.5, p.y * 5.0 - t * 4.1) + uSeed) * 0.4;
-    float width = 0.62 * pow(max(0.0, 1.0 - p.y), 0.62) * smoothstep(-0.05, 0.14, p.y);
-    float body = 1.0 - abs(p.x) / max(width, 0.001);
-    float f = body * 1.15 + (lick - 0.6) * (1.1 + 2.7 * p.y);
-    float shape = smoothstep(0.02, 0.32, f);
-    float core = smoothstep(0.35, 1.0, f) * (1.0 - 0.6 * p.y);
-    vec3 c = mix(vec3(1.1, 0.13, 0.01), vec3(2.2, 0.62, 0.06), smoothstep(0.08, 0.55, f));
-    c = mix(c, vec3(3.0, 1.55, 0.36), core * 0.85);
-    float a = shape * smoothstep(0.0, 0.25, uHeat);
-    if (a < 0.01) discard;
-    // Partly solid, so it still shows against bright snow.
-    gl_FragColor = vec4(c * a, a * 0.72);
-  }`;
+/** Anything big enough on fire to light and be heard from a distance. */
+export interface Blaze { x: number; y: number; z: number; heat: number; /** Against a campfire's 1. */ power: number }
 
 /** Campfires: what burns, for how long, and the light, smoke and sparks they give off. */
 export class Fires {
   readonly group = new Group();
   /** Asked for every so often by the nearest burning fire. */
   onCrackle: (at: Vector3, heat: number) => void = () => {};
+  /** Fresh fuel catching, or a fire dying out. */
+  onFlare: (at: Fire) => void = () => {};
+  onOut: (at: Fire) => void = () => {};
   readonly list: Fire[] = [];
   /** One light, given to the closest fire: every extra one would cost time on every pixel. */
   private light = new PointLight(0xff8636, 0, CONFIG.fire.lightRange, 1.7);
   private crackle = 0;
+  private lit: Blaze | null = null;
+  private bright = 0;
   private at = new Vector3();
   private drift = new Vector3();
 
@@ -76,6 +49,8 @@ export class Fires {
     this.world = world;
     for (const f of this.list) this.discard(f);
     this.list.length = 0;
+    this.lit = null;
+    this.bright = 0;
   }
 
   /** Why a fire cannot be built here, or null if it can. */
@@ -88,19 +63,13 @@ export class Fires {
 
   build(x: number, z: number): Fire {
     const y = this.world.heightAt(x, z);
-    const seed = Math.random() * 50;
-    const flame = new Mesh(new PlaneGeometry(1.7, 1.6).translate(0, 0.72, 0), new ShaderMaterial({
-      uniforms: { ...shared, uHeat: { value: 0 }, uSeed: { value: seed } },
-      vertexShader: FLAME_VERTEX, fragmentShader: FLAME_FRAGMENT, transparent: true, depthWrite: false,
-      blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
-    }));
+    const flame = createFlame(1.7, 1.6);
     flame.position.set(x, y + 0.06, z);
-    flame.frustumCulled = false;
-    flame.renderOrder = 20;
     const scorch = this.scorch(x, z);
     this.group.add(flame, scorch);
     const fire: Fire = { x, y, z, fuel: CONFIG.fire.kindlingSeconds * CONFIG.fire.kindlingToBuild, heat: 0, logs: 0, prop: this.setProp(null, 'campfire', x, y, z), flame, scorch, smoke: 0, spark: 0 };
     this.list.push(fire);
+    this.onFlare(fire);
     return fire;
   }
 
@@ -114,6 +83,7 @@ export class Fires {
     const want: PropKind = fire.logs > 0 ? 'campfireLogs' : 'campfire';
     if (fire.prop.kind !== want) fire.prop = this.setProp(fire.prop, want, fire.x, fire.y, fire.z);
     for (let i = 0; i < 16; i++) this.throwSpark(fire, 1.6);
+    this.onFlare(fire);
   }
 
   nearest(x: number, z: number, reach: number): Fire | null {
@@ -133,7 +103,8 @@ export class Fires {
     return this.list.reduce((most, f) => Math.max(most, f.heat * clamp(1.4 - Math.hypot(f.x - x, f.z - z) / 4.5)), 0);
   }
 
-  update(viewer: Vector3, puffs: Puffs, dt: number): void {
+  /** `others` are blazes that are not campfires but share the light. */
+  update(viewer: Vector3, puffs: Puffs, others: Blaze[], dt: number): void {
     const time = shared.uTime.value;
     for (const f of this.list) {
       const burning = f.fuel > 0;
@@ -143,10 +114,10 @@ export class Fires {
       f.heat = damp(f.heat, target, target > f.heat ? 0.9 : 0.35, dt);
       if (burning && f.fuel === 0) {
         f.logs = 0;
+        this.onOut(f);
         f.prop = this.setProp(f.prop, 'ashes', f.x, f.y, f.z);
       }
-      f.flame.material.uniforms.uHeat.value = f.heat;
-      f.flame.visible = f.heat > 0.03;
+      setFlame(f.flame, f.heat);
       if (Math.hypot(f.x - viewer.x, f.z - viewer.z) > 70) continue;
       f.smoke -= dt;
       f.spark -= dt * f.heat;
@@ -159,17 +130,30 @@ export class Fires {
       if (f.spark <= 0) { f.spark = 0.12 + Math.random() * 0.3; if (f.heat > 0.15) this.throwSpark(f, 1); }
     }
 
-    const near = this.nearest(viewer.x, viewer.z, 90);
-    if (!near) { this.light.intensity = 0; return; }
+    // The brightest blaze from where the viewer stands gets the light and the sound.
+    const glow = (b: Blaze) => (b.heat * b.power) / ((b.x - viewer.x) ** 2 + (b.z - viewer.z) ** 2 + 9);
+    const best = [...this.list.map((f) => ({ x: f.x, y: f.y, z: f.z, heat: f.heat, power: 1 })), ...others]
+      .reduce<Blaze | null>((a, b) => (b.heat > 0.03 && (!a || glow(b) > glow(a)) ? b : a), null);
+    // Changing over, it dims before it moves, so nothing jumps.
+    const moved = !best || !this.lit || Math.hypot(best.x - this.lit.x, best.z - this.lit.z) > 0.1;
+    if (!moved) this.lit = best;
+    else if (this.bright < 0.03) this.lit = best;
+    this.bright = damp(this.bright, moved || !best ? 0 : best.heat * best.power, 6, dt);
+    if (!this.lit) { this.light.intensity = 0; return; }
+    const { x, y, z, power } = this.lit;
     const flicker = 0.86 + 0.1 * Math.sin(time * 11.3) * Math.sin(time * 7.1) + 0.07 * Math.sin(time * 23.7) + 0.05 * Math.sin(time * 3.1);
-    this.light.position.set(near.x + Math.sin(time * 9.1) * 0.04, near.y + 0.75 + near.heat * 0.35, near.z + Math.sin(time * 7.7) * 0.04);
-    this.light.intensity = CONFIG.fire.light * near.heat * flicker;
+    this.light.position.set(x + Math.sin(time * 9.1) * 0.04, y + 0.75 + this.lit.heat * 0.35 + (power - 1) * 1.2, z + Math.sin(time * 7.7) * 0.04);
+    this.light.distance = CONFIG.fire.lightRange * Math.sqrt(power);
+    this.light.intensity = CONFIG.fire.light * this.bright * flicker;
     this.crackle -= dt;
-    if (this.crackle <= 0 && near.heat > 0.05) {
-      this.crackle = 1.5;
-      this.onCrackle(this.light.position, near.heat);
+    if (this.crackle <= 0 && this.lit.heat > 0.05) {
+      this.crackle = 0.9 + Math.random() * 1.1;
+      this.onCrackle(this.light.position, Math.min(1.5, this.lit.heat * power));
     }
   }
+
+  /** The blaze being lit and heard, if any. */
+  get loudest(): Blaze | null { return this.lit; }
 
   private throwSpark(f: Fire, force: number): void {
     this.at.set(f.x + (Math.random() - 0.5) * 0.3, f.y + 0.4, f.z + (Math.random() - 0.5) * 0.3);
@@ -217,9 +201,8 @@ export class Fires {
   }
 
   private discard(f: Fire): void {
-    this.group.remove(f.flame, f.scorch);
-    f.flame.geometry.dispose();
-    f.flame.material.dispose();
+    dropFlame(f.flame);
+    this.group.remove(f.scorch);
     f.scorch.geometry.dispose();
     (f.scorch.material as MeshStandardMaterial).dispose();
   }

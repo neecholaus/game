@@ -1,14 +1,14 @@
 import type { BufferGeometry } from 'three';
 import type { Rng } from '../../core/random';
 import { buildBirch, buildLog, buildSnag, buildSpruce } from './trees';
-import { buildCampfire, buildKindling, buildRound, buildStump, buildTimber } from './wood';
+import { buildCampfire, buildCharcoal, buildCharred, buildKindling, buildRound, buildStump, buildTimber } from './wood';
 import { buildGrass, buildRock, buildTwigs } from './ground';
 
 export type PropKind =
   | 'spruceTall' | 'spruce' | 'spruceYoung' | 'birch' | 'snag' | 'log' | 'driftwood'
   | 'boulder' | 'stone' | 'twigs' | 'grass'
   | 'timber' | 'pole' | 'poleBirch' | 'stump' | 'stumpBirch' | 'round' | 'kindling'
-  | 'campfire' | 'campfireLogs' | 'ashes';
+  | 'charred' | 'charcoal' | 'campfire' | 'campfireLogs' | 'ashes';
 
 export interface PropDef {
   layer: 'large' | 'cover';
@@ -73,6 +73,8 @@ export const PROPS: Record<PropKind, PropDef> = {
   stumpBirch: { ...MADE, vault: 1, layer: 'large', variants: 1, radius: 0.2, surface: 'birch', build: (r) => buildStump(r, 0xcfcac0) },
   round: { ...MADE, vault: 0.36, chop: FALLEN, variants: 2, radius: 0.17, surface: 'cut', build: buildRound },
   kindling: { ...MADE, variants: 2, radius: 0, build: buildKindling },
+  charred: { ...MADE, low: false, layer: 'large', variants: 2, radius: 0.15, build: buildCharred },
+  charcoal: { ...MADE, variants: 2, radius: 0, build: buildCharcoal },
   campfire: { ...MADE, variants: 1, radius: 0.42, build: (r) => buildCampfire(r, 'sticks') },
   campfireLogs: { ...MADE, variants: 1, radius: 0.42, build: (r) => buildCampfire(r, 'logs') },
   ashes: { ...MADE, variants: 1, radius: 0, build: (r) => buildCampfire(r, 'ashes') },

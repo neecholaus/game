@@ -37,7 +37,7 @@ export const CONFIG = {
     vaultHeight: 1.25, // the tallest thing that can be vaulted
     vaultSpan: 3.8, // and the widest
     hopHeight: 0.34,
-    foeHaste: 0.72, // a full swing at an animal takes this share of the time
+    foeHaste: 0.52, // a full swing at an animal takes this share of the time
     weakPower: 0.35, // how much of a full hit it counts for
     swingReach: 1.5, // how far away something can be and still be the target
     swingMoveSpeed: 0.55, // share of normal speed if you set off during a full swing
@@ -67,6 +67,18 @@ export const CONFIG = {
     lightRange: 20, // metres
     fearRadius: 8, // how far a big fire keeps wolves back
     reach: 2.1, // how close you must be to feed it
+  },
+  torch: {
+    burnSeconds: 240, // how long one kindling lasts as a torch
+    light: 20,
+    range: 24, // metres
+  },
+  wildfire: {
+    reach: 1.8, // metres past the edge of the boughs that a roaring campfire can still light them
+    catching: 0.04, // chance each second when the fire is right against a tree
+    spread: 0.25, // chance that each tree touching a burning one catches from it
+    burnSeconds: 38,
+    mostAtOnce: 8,
   },
   health: {
     healSeconds: 150, // from nothing to full
@@ -123,6 +135,6 @@ export const CONFIG = {
     snowflakes: 3500,
     footprints: 1600,
   },
-  audio: { master: 0.8, wind: 0.55, footsteps: 0.5, actions: 0.6 }, // per-area levels are in audio/soundscapes.ts
+  audio: { master: 0.8, wind: 0.55, footsteps: 0.5, actions: 0.6, fire: 0.6 }, // per-area levels are in audio/soundscapes.ts
   atmosphere: 'lowSun' as 'lowSun' | 'overcast' | 'blueHour' | 'night',
 };

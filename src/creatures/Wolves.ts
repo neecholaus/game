@@ -104,7 +104,10 @@ export class Wolves {
     let best: Wolf | null = null, bestScore = Infinity;
     for (const w of this.list) {
       if (w.mood === 'dead') continue;
-      const dx = w.position.x - from.x, dz = w.position.z - from.z, d = Math.hypot(dx, dz);
+      const dx = w.position.x - from.x, dz = w.position.z - from.z;
+      // One coming straight in leads with its head, a good way ahead of its middle.
+      const lead = w.mood === 'charge' || w.mood === 'leap' ? 0.9 : 0.3;
+      const d = Math.max(0, Math.hypot(dx, dz) - lead);
       const off = Math.abs(wrapAngle(Math.atan2(dx, dz) - heading));
       if (d > reach || (off > arc && d > 0.7)) continue;
       const score = d + off;
@@ -214,7 +217,7 @@ export class Wolves {
     } else if (w.mood === 'leap') {
       face = Math.atan2(w.leapDir.x, w.leapDir.z);
       want = w.time < LEAP_SECONDS * 0.7 ? 6 : 3;
-      if (!w.bitten && w.time > 0.2 && dist < REACH && Math.abs(wrapAngle(toPrey - w.heading)) < 1.2) {
+      if (!w.bitten && w.time > 0.34 && dist < REACH && Math.abs(wrapAngle(toPrey - w.heading)) < 1.2) {
         w.bitten = true;
         this.onSound('bite', w.position, 1);
         this.onBite(w.position);

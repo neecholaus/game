@@ -56,6 +56,8 @@ export class Player {
   /** Where the nearest threat within reach stands, if any. An axe goes for that before any tree. */
   foe: (heading: number, reach: number) => Vector3 | null = () => null;
   private facingFoe = false;
+  /** A torch takes one hand, which leaves only quick, weak swings. */
+  torch = false;
   /** Off the ground: over an obstacle, or just a hop. */
   private leap: { t: number; seconds: number; lift: number; crest: number; over: { from: Vector3; to: Vector3 } | null } | null = null;
   onLand: (hard: number) => void = () => {};
@@ -92,7 +94,7 @@ export class Player {
     if (intent.swing && swing.spent) this.again = true;
     if ((intent.swing && !swing.active) || (this.again && swing.ready)) {
       this.again = false;
-      if (this.load) this.onHandsFull(); else this.startSwing(intent.aim?.heading ?? this.heading, moving);
+      if (this.load) this.onHandsFull(); else this.startSwing(intent.aim?.heading ?? this.heading, moving || this.torch);
     }
     if (!swing.active) this.again = false;
     const heavy = (share: number) => lerp(1, share, this.burden);
@@ -132,7 +134,7 @@ export class Player {
     this.animator.update({
       position: this.position, velocity: this.velocity, heading: this.heading, turnRate, snowDepth: this.snowDepth,
       look: intent.aim && { turn: wrapAngle(intent.aim.heading - this.heading), pitch: intent.aim.pitch },
-      carrying: this.load !== null, kneeling: this.task !== null || this.down,
+      carrying: this.load !== null, kneeling: this.task !== null || this.down, torch: this.torch,
       leap: this.leap && { t: this.leap.t, lift: this.leap.lift * Math.sin(Math.PI * this.arc(this.leap)), over: this.leap.over !== null },
       heightAt: (x, z) => this.world.heightAt(x, z),
     }, dt);
@@ -218,6 +220,12 @@ export class Player {
     this.position.lerpVectors(from, to, next);
     // The snow under the obstacle does not matter; ease between where the feet left and where they land.
     this.position.y = lerp(from.y, to.y, next);
+  }
+
+  /** Where the left palm is in the world. */
+  leftPalm(out: Vector3): Vector3 {
+    this.rig.object.updateWorldMatrix(true, true);
+    return this.rig.bones.handL.localToWorld(out.set(0.045, -0.045, 0.012));
   }
 
   get busy(): boolean { return this.task !== null; }

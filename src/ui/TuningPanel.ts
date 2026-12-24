@@ -73,6 +73,7 @@ export class TuningPanel {
     audio.add(CONFIG.audio, 'wind', 0, 1.5);
     audio.add(CONFIG.audio, 'footsteps', 0, 1.5);
     audio.add(CONFIG.audio, 'actions', 0, 1.5);
+    audio.add(CONFIG.audio, 'fire', 0, 1.5);
 
     const move = this.gui.addFolder('Player');
     move.add(CONFIG.player, 'walkSpeed', 0.5, 4);

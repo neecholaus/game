@@ -16,6 +16,8 @@ export interface MotionState {
   carrying: boolean;
   /** Down on one knee, working at something on the ground. */
   kneeling: boolean;
+  /** Holding a light up in the left hand. */
+  torch: boolean;
   /** In the air: progress from 0 to 1, height right now, and whether it is over an obstacle. */
   leap: { t: number; lift: number; over: boolean } | null;
   heightAt(x: number, z: number): number;
@@ -72,6 +74,7 @@ export class Animator {
   private load = 0;
   private kneel = 0;
   private air = 0;
+  private torch = 0;
   private vaulting = false;
   /** Knees giving on the way down from a leap. */
   private absorb = new Spring(150, 14);
@@ -113,6 +116,7 @@ export class Animator {
     const lean = accel * 0.02 + this.run * 0.17 + this.move * 0.05;
     this.load = damp(this.load, s.carrying ? 1 : 0, 9, dt);
     this.kneel = damp(this.kneel, s.kneeling ? 1 : 0, 6, dt);
+    this.torch = damp(this.torch, s.torch ? 1 : 0, 8, dt);
     const { load, kneel } = this;
     const { leap } = s;
     this.air = leap ? Math.sin(Math.PI * clamp(leap.t)) ** 0.6 : damp(this.air, 0, 18, dt);
@@ -252,9 +256,10 @@ export class Animator {
       // One hand pushes off the obstacle; without one, both arms swing up for balance.
       const push = this.vaulting ? smoothstep(0, 0.2, leap?.t ?? 1) * (1 - smoothstep(0.5, 0.85, leap?.t ?? 1)) : 0;
       this.reach('L', new Vector3(0.42, -0.02, 0.2), air * 0.75);
-      this.reach('L', new Vector3(0.3, -0.44, 0.16), push);
+      this.reach('L', new Vector3(0.3, -0.44, 0.16), push * (1 - this.torch));
       this.reach('R', new Vector3(-0.42, -0.06, 0.22), air * 0.6);
     }
+    if (this.torch > 0.01) this.reach('L', new Vector3(0.4, -0.02 + bob * 0.012 * move, 0.36), this.torch);
     this.holdLoad();
     this.holdAxe(act, bob, dt);
     this.swingGear(bob, step, speed, s.turnRate, dt);
@@ -283,7 +288,7 @@ export class Animator {
     if (this.kneel > 0.01) {
       // Hands busy near the ground, one after the other.
       const work = (offset: number) => Math.sin(this.time * 7 + offset);
-      this.reach('L', new Vector3(0.09 + work(0) * 0.03, -0.3 + work(1.3) * 0.03, 0.4), this.kneel);
+      this.reach('L', new Vector3(0.09 + work(0) * 0.03, -0.3 + work(1.3) * 0.03, 0.4), this.kneel * (1 - this.torch));
       this.reach('R', new Vector3(-0.09 + work(2.2) * 0.03, -0.3 + work(3.6) * 0.03, 0.4), this.kneel);
     }
     if (this.load < 0.01) return;
@@ -299,7 +304,7 @@ export class Animator {
     if (act > 0) {
       this.reach('R', hand, act, this.swing.pose.elbow);
       const butt = hand.clone().addScaledVector(dir, 0.06 - grip);
-      this.reach('L', butt, act);
+      this.reach('L', butt, act * (1 - this.torch));
     }
     // Follow the arm down to the palm, in the chest's space.
     const palm = PALM.R.clone().add(bones.handR.position).applyQuaternion(bones.foreR.quaternion)

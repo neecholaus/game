@@ -1,4 +1,5 @@
 import { CONFIG } from '../config';
+import { FireBed } from './FireBed';
 import { Foley, type FoleySound } from './Foley';
 import { Footsteps, type Surface } from './Footsteps';
 import { soundscapeFor, type Soundscape } from './soundscapes';
@@ -15,6 +16,9 @@ export class Sound {
   private wind!: Wind;
   private steps!: Footsteps;
   private foley!: Foley;
+  private fire!: FireBed;
+  private fireLevel = 0;
+  private firePan = 0;
   private scape: Soundscape = soundscapeFor('');
   private target: Soundscape = this.scape;
   private muted = false;
@@ -40,6 +44,9 @@ export class Sound {
     if (this.ctx?.state === 'running') this.steps.play(surface, strength, side);
   }
 
+  /** How loud the nearest blaze is from here, and which side it is on. */
+  setFire(level: number, pan: number): void { this.fireLevel = level; this.firePan = pan; }
+
   play(name: FoleySound, loudness = 1, pan = 0): void {
     if (this.ctx?.state === 'running') this.foley.play(name, loudness, pan);
   }
@@ -52,13 +59,14 @@ export class Sound {
     this.scape = next;
 
     const now = this.ctx.currentTime;
-    const { master, wind, footsteps, actions } = CONFIG.audio;
+    const { master, wind, footsteps, actions, fire } = CONFIG.audio;
     this.master.gain.setTargetAtTime(this.muted ? 0 : master, now, 0.15);
     this.wind.output.gain.setTargetAtTime(wind, now, 0.1);
     this.steps.output.gain.setTargetAtTime(footsteps * next.footsteps, now, 0.1);
     this.foley.output.gain.setTargetAtTime(actions, now, 0.1);
     this.echo.gain.setTargetAtTime(next.echo, now, 0.3);
     this.wind.update(windStrength, next, dt);
+    this.fire.update(this.fireLevel * fire, this.firePan, dt);
   }
 
   private build(): void {
@@ -66,6 +74,7 @@ export class Sound {
     this.wind = new Wind(ctx);
     this.steps = new Footsteps(ctx);
     this.foley = new Foley(ctx);
+    this.fire = new FireBed(ctx);
     this.master = ctx.createGain();
     this.master.gain.value = 0;
     const limiter = ctx.createDynamicsCompressor();
@@ -73,6 +82,7 @@ export class Sound {
     limiter.ratio.value = 8;
     this.master.connect(limiter).connect(ctx.destination);
     this.wind.output.connect(this.master);
+    this.fire.output.connect(this.master);
     this.steps.output.connect(this.master);
     this.foley.output.connect(this.master);
 

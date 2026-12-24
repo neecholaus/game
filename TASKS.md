@@ -3,8 +3,9 @@
 Short list of things to remember. Tick or delete as they land.
 
 ## Next up
-- [ ] Fire: burns log rounds and kindling
-- [ ] Split rounds into firewood
+- [ ] Aim down sights: hook into the right-click zoom (`CameraRig.zoom`)
+- [ ] Charcoal as an item, once it has a use
+- [ ] Burning trees should hurt if you stand in them, and scare wolves
 - [ ] Warmth: body heat, wind chill, wetness
 - [ ] Day and night, with storms that roll in
 
@@ -15,10 +16,9 @@ Short list of things to remember. Tick or delete as they land.
 - [ ] Thin ice that cracks, and falling in soaks you
 
 ## Threats (all natural for now)
-- [ ] Wolves: hunt in packs, circle, wary of fire
 - [ ] Bears: rare, best avoided
 - [ ] Moose: fine until you get too close
-- [ ] Axe as a weapon (the weak moving swing is ready for it); later bow, flares, scarce rifle ammo
+- [ ] More weapons: bow, flares, scarce rifle ammo
 
 ## Sound
 - [ ] Tune wind and footsteps for each area (`src/audio/soundscapes.ts`)

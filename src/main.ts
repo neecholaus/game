@@ -28,7 +28,9 @@ import { TuningPanel } from './ui/TuningPanel';
 import { Vignette } from './ui/Vignette';
 import type { PropInstance } from './world/scatter';
 import { Woodcutting } from './world/Woodcutting';
+import { Torch } from './items/Torch';
 import { Fires } from './world/Fires';
+import { Wildfire } from './world/Wildfire';
 import { World } from './world/World';
 import { WorldGen } from './world/WorldGen';
 
@@ -59,11 +61,13 @@ const gather = new Gather(player, bag, wood);
 const bagView = new InventoryView(hudRoot, bag);
 const fires = new Fires(world);
 fires.sparks = puffs;
+const wildfire = new Wildfire(world);
+const torch = new Torch();
 const wolves = new Wolves(world, fires);
 const condition = new Condition();
 const vignette = new Vignette(hudRoot);
 const map = new MapView(hudRoot, world.gen);
-scene.add(world.group, player.rig.object, snowfall.points, footprints.mesh, puffs.points, pickups.group, wood.group, fires.group, wolves.group);
+scene.add(world.group, player.rig.object, snowfall.points, footprints.mesh, puffs.points, pickups.group, wood.group, fires.group, wildfire.group, torch.group, wolves.group);
 
 function placePlayer(x: number, z: number): void {
   world.update(x, z, Infinity);
@@ -72,6 +76,7 @@ function placePlayer(x: number, z: number): void {
   footprints.clear();
 }
 
+const palm = new Vector3();
 let wakeIn = 0;
 
 /** Begin a fresh run in the current world: axe in hand, everything else still to find. */
@@ -83,6 +88,8 @@ function startRun(): void {
   bag.clear();
   wood.enter(world);
   fires.enter(world);
+  wildfire.enter(world);
+  torch.snuff();
   wolves.enter(world);
   condition.restore();
   wakeIn = 0;
@@ -162,21 +169,39 @@ wood.onEvent = (kind, where, dir, size) => {
 
 player.foe = (heading, reach) => wolves.inReach(player.position, heading, reach)?.position ?? null;
 
-/** Play a sound out in the world: quieter with distance, and from the side it came from. */
-function playAt(name: Parameters<Sound['play']>[0], where: Vector3, loudness: number, carry: number): void {
+/** How loud something is from here, and which side it is on: -1 hard left, 1 hard right. */
+function hear(where: { x: number; z: number }, carry: number): { near: number; pan: number } {
   const dx = where.x - player.position.x, dz = where.z - player.position.z, d = Math.hypot(dx, dz);
   const e = rig.camera.matrixWorld.elements; // its first column points right
-  const pan = d < 0.5 ? 0 : ((dx * e[0] + dz * e[2]) / d) * 0.75 * Math.min(1, d / 4);
-  sound.play(name, loudness / (1 + (d / carry) ** 1.5), pan);
+  return { near: 1 / (1 + (d / carry) ** 1.5), pan: d < 0.5 ? 0 : ((dx * e[0] + dz * e[2]) / d) * 0.75 * Math.min(1, d / 4) };
 }
-fires.onCrackle = (where, heat) => playAt('crackle', where, 0.35 + 0.65 * heat, 6);
+function playAt(name: Parameters<Sound['play']>[0], where: { x: number; z: number }, loudness: number, carry: number): void {
+  const { near, pan } = hear(where, carry);
+  sound.play(name, loudness * near, pan);
+}
+fires.onCrackle = (where, heat) => {
+  playAt('crackle', where, 0.4 + 0.6 * heat, 6);
+  if (Math.random() < 0.35) playAt('pop', where, 0.3 + Math.random() * 0.7, 6);
+};
+fires.onFlare = (fire) => playAt('flare', fire, 0.8, 6);
+fires.onOut = (fire) => playAt('hiss', fire, 1, 6);
+wildfire.onCatch = (tree) => { playAt('flare', tree, 1.4, 14); hud.notify('The tree has caught fire'); };
+torch.onOut = () => { sound.play('hiss', 0.6); hud.notify('Your torch burned out'); };
+
+/** The steady roar of the nearest blaze, with the torch fluttering close to the ear. */
+function hearFire(): void {
+  const blaze = fires.loudest;
+  const { near, pan } = blaze ? hear(blaze, 5 * blaze.power) : { near: 0, pan: 0 };
+  const loud = blaze ? near * blaze.heat * Math.min(1.5, blaze.power) : 0, own = torch.lit ? 0.16 : 0;
+  sound.setFire(loud + own, (pan * loud) / (loud + own || 1));
+}
 wolves.onSound = (kind, where, loudness) => playAt(kind, where, loudness, kind === 'howl' ? 60 : 12);
 wolves.onStep = (x, z, heading) => {
   if (Math.hypot(x - player.position.x, z - player.position.z) < 28 && world.siteAt(x, z).snowDepth > 0.07) footprints.add(x, z, heading, 0.15, (px, pz) => world.heightAt(px, pz));
 };
 wolves.onBite = () => condition.hurt(CONFIG.wolves.bite);
 condition.onHurt = () => { vignette.flash(); rig.kick(1.6); };
-condition.onCollapse = () => { player.down = true; wakeIn = 4.2; };
+condition.onCollapse = () => { torch.snuff(); player.down = true; wakeIn = 4.2; };
 
 /** Black out, then come round by the last fire, or where the run began. */
 function recover(dt: number): void {
@@ -217,9 +242,26 @@ function fireAction(): { hint: string | null; run: () => void } | null {
     player.kneelFor(CONFIG.fire.buildSeconds, () => {
       for (let i = 0; i < need; i++) bag.take('kindling');
       fires.build(spot.x, spot.z);
+      warnOfTrees(spot.x, spot.z);
     });
   } };
 }
+
+/** T lights one kindling at a fire to carry as a torch, or puts it out again. */
+function handleTorch(): [string, string] | null {
+  const fire = fires.nearest(player.position.x, player.position.z, CONFIG.fire.reach);
+  const kindling = bag.list.find((i) => i.id === 'kindling')?.count ?? 0;
+  const ready = !torch.lit && !bag.arms && kindling > 0 && fire !== null && fire.heat > 0.08;
+  if (!input.wasPressed('KeyT')) return ready ? ['T', 'Light a torch'] : null;
+  if (torch.lit) { torch.snuff(); sound.play('hiss', 0.6); }
+  else if (ready) { bag.take('kindling'); torch.ignite(); sound.play('flare', 0.5); }
+  else if (bag.arms) hud.notify('Put it down first');
+  else hud.notify(kindling > 0 ? 'Light it at a burning fire' : 'A torch needs kindling');
+  return null;
+}
+
+/** A word of warning when a fire is close enough to set a tree alight. */
+function warnOfTrees(x: number, z: number): void { if (wildfire.risky(x, z)) hud.notify('Close enough to set the trees alight'); }
 
 /** Keys that take, put down and burn. The prompt always names what will happen. */
 let toldAboutFire = false;
@@ -242,8 +284,10 @@ function handleItems(): void {
   const burn = fireAction();
   if (input.wasPressed('KeyR') && !player.busy) burn?.run();
   else if (burn?.hint) hints.push(['R', burn.hint]);
+  const light = handleTorch();
+  if (light) hints.push(light);
   const loose = gather.nearest(world);
-  const problem = loose && gather.obstacle(loose.id);
+  const problem = loose && (torch.lit && !ITEMS[loose.id].stows ? 'Needs both hands' : gather.obstacle(loose.id));
   if (loose && !problem) {
     const { name, stows } = ITEMS[loose.id];
     hints.push(['G', `${stows ? 'Take' : 'Carry'} ${name.toLowerCase()}`]);
@@ -317,7 +361,11 @@ function update(dt: number): void {
   player.update({ ...rig.steer(x, y), run: input.running, swing: input.swing, aim: rig.mode === 'look' ? { heading: rig.heading, pitch: rig.gazePitch } : null }, dt);
   world.update(player.position.x, player.position.z);
   wood.update(dt);
-  fires.update(player.position, puffs, dt);
+  wildfire.update(fires.list, puffs, dt);
+  fires.update(player.position, puffs, wildfire.list, dt);
+  player.torch = torch.lit;
+  torch.update(player.leftPalm(palm), player.heading, puffs, dt);
+  hearFire();
   wolves.update(player, dt);
   condition.update(fires.warmthAt(player.position.x, player.position.z), dt);
   vignette.health = condition.health;
@@ -366,4 +414,4 @@ startRun();
 requestAnimationFrame(frame);
 
 // Handy in the browser console: blackfrost.goTo(x, z)
-if (import.meta.env.DEV) Object.assign(window, { blackfrost: { goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wolves, condition, bag, gather, applyMood, loadSeed, MOODS, update, render: () => renderer.render(), gl: renderer.gl, get world() { return world; } } });
+if (import.meta.env.DEV) Object.assign(window, { blackfrost: { goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, torch, wolves, condition, bag, gather, applyMood, loadSeed, MOODS, update, render: () => renderer.render(), gl: renderer.gl, get world() { return world; } } });

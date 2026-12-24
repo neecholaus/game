@@ -12,6 +12,10 @@ Open http://localhost:5173. Add `?seed=anything` for a different world.
 | WASD / arrows | Move, relative to the camera |
 | Shift | Run |
 | Click, or hold Space | Swing the axe. A full blow needs you standing still; on the move it is quick and weak |
+| Right click, held | Zoom in, with a slower, finer look |
+| V | Vault a log, rock or stump in front of you, or hop if there is nothing there |
+| R | Build a fire from two kindling, or feed the one beside you |
+| T | Light a kindling at a fire to carry as a torch, or put it out. One hand means weak swings only |
 | G | Take what the prompt names. Log rounds are carried in both arms, so no running or swinging |
 | X | Put down what you are carrying |
 | I or Tab | Open or close your pack |
@@ -38,6 +42,14 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Axe swing poses and timing | `src/player/AxeSwing.ts` |
 | Items, their weight, what can be stowed | `src/items/items.ts` |
 | Hits to fell a tree and what it gives | `src/world/Woodcutting.ts` |
+| Fires: fuel, light, what frightens wolves | `fire` in `src/config.ts`, `src/world/Fires.ts` |
+| Trees catching fire | `wildfire` in `src/config.ts`, `src/world/Wildfire.ts` |
+| How flames look | `src/render/flame.ts` |
+| The torch | `src/items/Torch.ts` |
+| How wolves behave | `src/creatures/Wolves.ts` |
+| How wolves look and move | `src/creatures/wolfModel.ts`, `src/creatures/WolfAnimator.ts` |
+| Health and blacking out | `health` in `src/config.ts`, `src/player/Condition.ts` |
+| What can be vaulted | `vault` in `src/world/props/catalog.ts` |
 | Picking up and putting down | `src/items/Gather.ts` |
 | The backpack you find, where it lies | `src/items/Pickups.ts` |
 | Which swing suits which prop | `chop` in `src/world/props/catalog.ts` |
@@ -46,11 +58,14 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Clouds, stars, aurora, sun and moon | `src/render/Sky.ts` |
 | Camera angle and following | `src/render/CameraRig.ts` |
 | Sound of each area | `src/audio/soundscapes.ts` |
+| The sound of fire | `src/audio/FireBed.ts`, and `crackle`, `pop`, `flare` in `src/audio/Foley.ts` |
 | Wind layers, footstep surfaces | `src/audio/Wind.ts`, `src/audio/Footsteps.ts` |
 | Sharpness against frame rate | `src/render/AdaptiveResolution.ts` |
 | Film grading | `src/render/Renderer.ts` |
 
-Trees fall into logs. Big logs are cut into rounds, thin ones and brush split into kindling. `World` remembers every
+Trees fall into logs. Big logs are cut into rounds, thin ones and brush split into kindling, and so do rounds.
+Kindling gives a small fire a real boost and barely helps a big one; rounds are worth most once it is roaring. A fire
+within about three metres of a tree may set it alight, and that can spread to a tree touching it. `World` remembers every
 change, so felled trees stay felled when you come back, until the page reloads.
 
 `WorldGen` is a pure function of seed and position and knows nothing about rendering. `World` streams chunks around

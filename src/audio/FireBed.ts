@@ -1,0 +1,47 @@
+import { noiseLoop } from './Wind';
+
+/** The steady part of a fire: a low breathing roar, a warm flutter, and a thin hiss of sap. */
+export class FireBed {
+  readonly output: GainNode;
+  private side: StereoPannerNode;
+  private layers: { gain: GainNode; share: number; flutter: number }[];
+  private until = 0;
+
+  constructor(private ctx: BaseAudioContext) {
+    this.output = ctx.createGain();
+    this.side = ctx.createStereoPanner();
+    this.side.connect(this.output);
+    const noise = noiseLoop(ctx, 7);
+    this.layers = [
+      this.layer(noise, 'lowpass', 150, 0.6, 1.5, 0.45),
+      this.layer(noise, 'bandpass', 430, 0.7, 0.55, 0.7),
+      this.layer(noise, 'highpass', 4200, 0.5, 0.1, 0.5),
+    ];
+  }
+
+  /** `level` is how loud it is from here, 0 to about 1.5. */
+  update(level: number, pan: number, dt: number): void {
+    this.until -= dt;
+    if (this.until > 0) return;
+    // Flames gulp air unevenly, a few times a second.
+    this.until = 0.07 + Math.random() * 0.13;
+    const now = this.ctx.currentTime;
+    this.side.pan.setTargetAtTime(pan, now, 0.1);
+    for (const l of this.layers) l.gain.gain.setTargetAtTime(level * l.share * (1 - l.flutter * Math.random()), now, 0.06);
+  }
+
+  private layer(noise: AudioBuffer, type: BiquadFilterType, frequency: number, q: number, share: number, flutter: number) {
+    const source = this.ctx.createBufferSource();
+    source.buffer = noise;
+    source.loop = true;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = type;
+    filter.frequency.value = frequency;
+    filter.Q.value = q;
+    const gain = this.ctx.createGain();
+    gain.gain.value = 0;
+    source.connect(filter).connect(gain).connect(this.side);
+    source.start(0, Math.random() * noise.duration);
+    return { gain, share, flutter };
+  }
+}

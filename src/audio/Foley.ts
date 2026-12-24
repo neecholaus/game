@@ -1,5 +1,5 @@
 export type FoleySound = 'whoosh' | 'chopWood' | 'chopStone' | 'chopSnow' | 'cloth' | 'creak' | 'crash' | 'thud' | 'clunk'
-  | 'crackle' | 'howl' | 'growl' | 'snarl' | 'yelp' | 'bite';
+  | 'crackle' | 'pop' | 'flare' | 'hiss' | 'howl' | 'growl' | 'snarl' | 'yelp' | 'bite';
 
 type Synth = (t: number, noise: () => number) => number;
 
@@ -65,19 +65,31 @@ const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: () => S
       return (t) => taps.reduce((sum, { at, hz }) => sum + (t > at ? Math.sin(2 * Math.PI * hz * (t - at)) * Math.exp(-(t - at) * 70) : 0), 0);
     },
   },
-  // Small snaps over a soft roar. Fades at both ends so one can follow another without a seam.
+  // A scatter of small dry snaps, a few of them hard. The steady burn underneath is FireBed.
   crackle: {
-    seconds: 2.4, level: 0.5,
+    seconds: 1.8, level: 0.6,
     make: () => {
-      const low = smoother(), roar = smoother();
-      let snap = 0, tone = 900;
+      const low = smoother();
+      let snap = 0, tone = 0.4, fade = 0.99;
       return (t, n) => {
-        if (Math.random() < 0.00045) { snap = 0.25 + Math.random() ** 3 * 1.6; tone = 0.25 + Math.random() * 0.5; }
-        snap *= 0.9945;
-        const w = n();
-        return (low(w, tone) * snap + roar(w, 0.02) * (1.6 + 0.7 * Math.sin(t * 17))) * Math.sin(Math.PI * Math.min(1, t / 2.4)) ** 0.7;
+        if (Math.random() < 0.0004) { snap = 0.2 + Math.random() ** 3 * 1.8; tone = 0.2 + Math.random() * 0.55; fade = 0.982 + Math.random() * 0.013; }
+        snap *= fade;
+        return low(n(), tone) * snap * Math.sin(Math.PI * Math.min(1, t / 1.8)) ** 0.4;
       };
     },
+  },
+  // Sap bursting: a hollow knock with a crack on the front.
+  pop: {
+    seconds: 0.22, level: 0.7,
+    make: () => { const crack = smoother(), pitch = 260 + Math.random() * 240; return (t, n) => crack(n(), 0.6) * Math.exp(-t * 170) * 1.3 + Math.sin(2 * Math.PI * pitch * t * (1 - t * 0.8)) * Math.exp(-t * 55) * 0.6; },
+  },
+  flare: {
+    seconds: 1.3, level: 0.6,
+    make: () => { const low = smoother(), sub = smoother(); return (t, n) => { const e = Math.min(1, t * 7) * Math.exp(-t * 3.2); const w = n(); return (low(w, 0.03 + 0.12 * e) * 1.6 + sub(w, 0.008) * 3) * e * (1 + 0.35 * Math.sin(t * 70 + 9 * Math.sin(t * 13))); }; },
+  },
+  hiss: {
+    seconds: 1.4, level: 0.35,
+    make: () => { const low = smoother(); return (t, n) => { const w = n(); return (w - low(w, 0.35)) * Math.min(1, t * 30) * Math.exp(-t * 3.4) * (0.7 + 0.3 * Math.random()); }; },
   },
   howl: {
     seconds: 3.6, level: 0.5,

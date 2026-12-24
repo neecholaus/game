@@ -62,7 +62,7 @@ export class Wind {
 }
 
 /** Stereo pink noise, with its tail folded into its head so the loop has no seam. */
-function noiseLoop(ctx: BaseAudioContext, seconds: number): AudioBuffer {
+export function noiseLoop(ctx: BaseAudioContext, seconds: number): AudioBuffer {
   const n = Math.floor(seconds * ctx.sampleRate);
   const fade = Math.floor(ctx.sampleRate * 0.5);
   const buffer = ctx.createBuffer(2, n, ctx.sampleRate);

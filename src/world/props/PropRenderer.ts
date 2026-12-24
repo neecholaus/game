@@ -8,7 +8,7 @@ import { PROPS, type PropDef, type PropKind } from './catalog';
 interface Batch { mesh: InstancedMesh | null; geometry: BufferGeometry; kind: PropKind; far: boolean }
 interface Source { props: PropInstance[]; far: boolean; ring: number; version: number }
 /** One free-moving model. Raise `wither` from 0 to 1 to make it break up and vanish. */
-export interface Mover { mesh: InstancedMesh; wither: { value: number } }
+export interface Mover { mesh: InstancedMesh; wither: { value: number }; /** Raise from 0 to 1 to blacken it. */ char: { value: number } }
 
 /** Small ground cover is not drawn further out than this many chunks. */
 const COVER_RING = 2;
@@ -48,7 +48,7 @@ export class PropRenderer {
   }
 
   mover(kind: PropKind, variant: number, cut: number): Mover {
-    const wither = { value: 0 };
+    const wither = { value: 0 }, char = { value: 0 };
     let geometry = this.batches.get(`${kind}:${variant}:false`)!.geometry;
     if (cut > 0) {
       // Squash everything below the cut onto it, and make that the origin.
@@ -56,12 +56,12 @@ export class PropRenderer {
       const p = geometry.getAttribute('position');
       for (let i = 0; i < p.count; i++) p.setY(i, Math.max(0, p.getY(i) - cut));
     }
-    const material = createPropMaterial(PROPS[kind], wither);
+    const material = createPropMaterial(PROPS[kind], wither, char);
     const mesh = new InstancedMesh(geometry, material, 1);
     mesh.frustumCulled = false;
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.addEventListener('dispose', () => { material.dispose(); if (cut > 0) geometry.dispose(); });
-    return { mesh, wither };
+    return { mesh, wither, char };
   }
 
   private pack(chunk: Source): Map<string, Float32Array> {
@@ -123,13 +123,13 @@ const UP = new Vector3(0, 1, 0), TILT = new Vector3(0, 0, 1);
 const SURFACE = { bark: 0, birch: 1, rock: 2, cut: 3 };
 
 /** Matte surface that sways in the wind, collects snow, and fades where it hides the player. */
-function createPropMaterial(def: PropDef, wither?: { value: number }): MeshStandardMaterial {
+function createPropMaterial(def: PropDef, wither?: { value: number }, char = { value: 0 }): MeshStandardMaterial {
   const surface = SURFACE[def.surface ?? 'bark'];
   const fades = def.layer === 'large' && !def.low; // ground cover is too small to hide anyone
   const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, side: DoubleSide });
   mat.customProgramCacheKey = () => `prop:${def.thin ?? false}:${surface}:${fades}:${!!wither}`;
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, shared, { uSway: { value: def.sway }, uWither: wither ?? { value: 0 } });
+    Object.assign(shader.uniforms, shared, { uSway: { value: def.sway }, uWither: wither ?? { value: 0 }, uChar: char });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec3 frond; varying vec3 vFrond; varying vec3 vWPos; varying vec3 vLocal; varying float vUp;
@@ -152,7 +152,7 @@ function createPropMaterial(def: PropDef, wither?: { value: number }): MeshStand
         #endif`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform vec3 uPlayerView; uniform vec2 uWindow; uniform float uTime, uWither;
+        uniform vec3 uPlayerView; uniform vec2 uWindow; uniform float uTime, uWither, uChar;
         varying float vTint, vMark; varying vec3 vFrond; varying vec3 vWPos; varying vec3 vLocal; varying float vUp;
         ${NOISE_GLSL}
         float gOutline, gNeedle;`)
@@ -190,6 +190,12 @@ function createPropMaterial(def: PropDef, wither?: { value: number }): MeshStand
           diffuseColor.rgb = mix(diffuseColor.rgb, SNOW * (0.86 + 0.16 * lump), smoothstep(-0.02, 0.2, pad) * (gl_FrontFacing ? 0.95 : 0.1));
         }
         ${SURFACE_GLSL[surface]}
+        ${wither ? `{
+          // Blackens in patches.
+          float patch_ = tNoise(vLocal.xz * 3.0 + vLocal.y * 2.3);
+          float burnt = smoothstep(patch_ - 0.12, patch_ + 0.12, uChar * 1.3 - 0.14);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.010, 0.009), burnt);
+        }` : ''}
         if (vMark > 0.0) {
           // What the axe would hit: a soft lift along its edges, a trace over the rest.
           float rim = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition)));
