@@ -23,10 +23,8 @@ export interface Layout {
   stove: { x: number; z: number };
   /** Furniture you cannot walk through. */
   furniture: Box[];
-  /** Things a story can use: a bed (its middle, pillow towards -z), somewhere to stand beside it, and spots for supplies. */
-  places: { bed: Place; besideBed: Place; axe: Place; gun: Place; shells: Place; sled: Place };
-  /** Where the camera watches someone wake from, and what it looks at. */
-  wakeShot: { from: Place; at: Place };
+  /** Things a story can use: where a run starts, and spots for supplies. */
+  places: { start: Place; axe: Place; gun: Place; shells: Place; sled: Place };
 }
 
 export const TRAPPER_CABIN: Layout = {
@@ -46,14 +44,12 @@ export const TRAPPER_CABIN: Layout = {
     { x0: 2.4, x1: 3.17, z0: -0.65, z1: 0.65 }, // table
   ],
   places: {
-    bed: { x: -2.685, y: 0.57, z: -1.45 },
-    besideBed: { x: -1.78, y: 0, z: -1.25 },
+    start: { x: -1.78, y: 0, z: -1.25 },
     axe: { x: 0.8, y: 0.01, z: 2.17, turn: [0.32, 0, 0.04] }, // leaning under the window
     gun: { x: 2.53, y: 0.808, z: -0.2, turn: [0, 0.05, Math.PI / 2] }, // on its side along the table
     shells: { x: 2.74, y: 0.785, z: -0.44, turn: [0, 0.3, 0] },
     sled: { x: 2.5, y: 0, z: 4.1, turn: [0, 0.45, 0] }, // outside, a few steps from the door
   },
-  wakeShot: { from: { x: -0.55, y: 1.35, z: -0.25 }, at: { x: -2.6, y: 0.72, z: -1.5 } },
 };
 
 export const LAYOUTS = { trapperCabin: TRAPPER_CABIN };

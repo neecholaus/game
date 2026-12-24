@@ -95,12 +95,13 @@ export class Player {
   enter(world: World, x: number, z: number): void {
     this.world = world;
     this.position.set(x, world.heightAt(x, z), z);
+    this.animator.rootY = this.position.y;
     this.velocity.set(0, 0, 0);
   }
 
   update(intent: MoveIntent, dt: number): void {
     const cfg = CONFIG.player;
-    if (this.down || this.animator.waking.active) intent = { x: 0, z: 0, run: false, swing: false, aim: this.down ? null : intent.aim, raise: false };
+    if (this.down) intent = { x: 0, z: 0, run: false, swing: false, aim: null, raise: false };
     const ready = this.loadout.ready, trigger = intent.swing && ready !== null && GEAR[ready].use === 'shoot';
     this.shoulder(intent.raise || trigger, trigger, ready === 'shotgun', dt);
     if (this.raise > 0.4) intent = { ...intent, run: false };
@@ -165,7 +166,7 @@ export class Player {
     }
     const event = swing.update(dt, swing.light ? cfg.lightSwingSeconds : cfg.swingSeconds * (this.facingFoe ? cfg.foeHaste : 1));
     // Belts, ropes, logs and fires all want his hands.
-    this.loadout.update(this.load !== null || this.task !== null || this.down || this.animator.waking.active || (this.pushing && !swing.active) || (this.leap?.over ?? null) !== null, dt);
+    this.loadout.update(this.load !== null || this.task !== null || this.down || (this.pushing && !swing.active) || (this.leap?.over ?? null) !== null, dt);
     this.gun.update(dt);
     this.aimDir.copy(this.mark3).sub(this.position).setY(this.mark3.y - this.position.y - 1.42).normalize();
     this.animator.update({
@@ -221,7 +222,7 @@ export class Player {
 
   /** Vault whatever is just ahead, or hop if the way is clear. */
   jump(): void {
-    if (this.leap || this.down || this.animator.swing.active || this.animator.waking.active) return;
+    if (this.leap || this.down || this.animator.swing.active) return;
     if (this.load) return this.onHandsFull();
     this.task = null;
     const speed = Math.hypot(this.velocity.x, this.velocity.z);
@@ -291,7 +292,7 @@ export class Player {
   }
 
   get airborne(): boolean { return this.leap !== null; }
-  get canPush(): boolean { return !this.towing && this.raise < 0.3 && !this.animator.waking.active && !this.leap && !this.down && !this.task && !this.animator.swing.active; }
+  get canPush(): boolean { return !this.towing && this.raise < 0.3 && !this.leap && !this.down && !this.task && !this.animator.swing.active; }
 
   /** Move him bodily, when something solid needs the room. */
   nudge(x: number, z: number): void {

@@ -6,7 +6,7 @@ import { Blood } from './render/Blood';
 import { Homeward } from './ui/Homeward';
 import { ShellCount } from './ui/ShellCount';
 import { Sled } from './world/Sled';
-import { clamp, damp, DEG, smoothstep } from './core/math';
+import { clamp, damp, DEG } from './core/math';
 import { surfaceOf } from './audio/Footsteps';
 import { Sound } from './audio/Sound';
 import { CONFIG } from './config';
@@ -104,32 +104,13 @@ function placePlayer(x: number, z: number): void {
 const palm = new Vector3();
 let wakeIn = 0;
 
-/** The cabin you wake in, which the pointer in the corner leads back to. */
+/** The cabin you start in, which the pointer in the corner leads back to. */
 const homeCabin = () => (CONFIG.shelters.nearSpawn > 0 ? world.shelters.list[0] ?? null : null);
 
 /** Where a run begins: beside the bunk, or out in the open if there is no cabin. */
 function startSpot(): { x: number; z: number } {
-  const home = homeCabin(), place = home?.layout.places.besideBed;
+  const home = homeCabin(), place = home?.layout.places.start;
   return home && place ? home.toWorld(place.x, place.z) : world.gen.findSpawn();
-}
-
-let unveil = 0;
-/** Come round in a stranger's bunk, with the stove burned low. */
-function wakeUp(): void {
-  const home = homeCabin();
-  rig.shot = null;
-  player.animator.waking.stop();
-  if (!home) return;
-  const { places, wakeShot } = home.layout, bed = home.toWorld(places.bed.x, places.bed.z);
-  player.animator.waking.start({ x: bed.x, y: home.floor + places.bed.y, z: bed.z, rotation: home.plan.rotation });
-  const spot = (p: { x: number; y: number; z: number }) => { const w = home.toWorld(p.x, p.z); return new Vector3(w.x, home.floor + p.y, w.z); };
-  rig.shot = { from: spot(wakeShot.from), at: spot(wakeShot.at), weight: 1 };
-  rig.beginIndoors(1);
-  vignette.words = '';
-  vignette.closed = true;
-  unveil = 0.9;
-  const stove = fires.list.find((f) => f.stove?.shelter === home);
-  if (stove) { fires.feed(stove, 'kindling'); fires.feed(stove, 'round'); }
 }
 
 /** Begin a fresh run in the current world: nothing on you, everything still to find. */
@@ -158,8 +139,11 @@ function startRun(): void {
   wakeIn = 0;
   player.down = vignette.closed = false;
   pickups.reset(world, spawn, home);
-  if (!home) loadout.gain('axe');
-  wakeUp();
+  if (!home) { loadout.gain('axe'); return; }
+  // Straight in: on your feet by a low stove, with the camera already at his shoulder.
+  rig.beginIndoors(1);
+  const stove = fires.list.find((f) => f.stove?.shelter === home);
+  if (stove) { fires.feed(stove, 'kindling'); fires.feed(stove, 'round'); fires.settle(stove); }
 }
 
 function loadSeed(seed: string): void {
@@ -348,7 +332,7 @@ condition.onCollapse = () => { torch.snuff(); player.down = true; wakeIn = 4.2; 
 function recover(dt: number): void {
   if (wakeIn <= 0) return;
   wakeIn -= dt;
-  if (wakeIn < 3.2) { vignette.words = 'You blacked out'; vignette.closed = true; }
+  if (wakeIn < 3.2) vignette.closed = true;
   if (wakeIn > 0) return;
   const camp = fires.list.filter((f) => !f.stove || f.fuel > 0).pop();
   const start = startSpot();
@@ -459,7 +443,7 @@ function sledAction(): { hint: string; distance: number; run: () => void } | nul
 /** Keys that take, put down and burn. The prompt always names what will happen. */
 let toldAboutFire = false, loadWhenOut = false;
 function handleItems(): void {
-  if (player.down || player.animator.waking.active) return prompt.hide();
+  if (player.down) return prompt.hide();
   handleGear();
   // Asked for while the gun was still coming off his back.
   if (loadWhenOut && loadout.ready === 'shotgun' && gun.idle) { gun.reload(); loadWhenOut = false; }
@@ -630,10 +614,6 @@ function update(dt: number): void {
 
   const { x, y } = input.move;
   if (x || y) hud.dimHelp();
-  const { waking } = player.animator;
-  if (x || y) waking.hurry = true;
-  if (rig.shot) { rig.shot.weight = 1 - smoothstep(0.58, 1, waking.progress); if (!waking.active) rig.shot = null; }
-  if (unveil > 0 && (unveil -= dt) <= 0) vignette.closed = false;
   takeAim();
   player.update({ raise: input.aiming, ...rig.steer(x, y), run: input.running, swing: input.swing, aim: rig.mode === 'look' ? { heading: rig.heading, pitch: rig.gazePitch } : null }, dt);
   world.update(player.position.x, player.position.z);
@@ -679,7 +659,7 @@ function update(dt: number): void {
   map.update(player.position.x, player.position.z, player.heading);
   gunfire.update(world, rig.camera, dt);
   homeward.update(player.position, homeCabin()?.plan ?? null, rig.camera);
-  aimDot.update(rig.mode === 'look' && !waking.active);
+  aimDot.update(rig.mode === 'look');
   panel.update();
 
   placeTimer -= dt;
@@ -687,7 +667,7 @@ function update(dt: number): void {
     placeTimer = 1;
     const site = world.siteAt(player.position.x, player.position.z);
     sound.setArea(site.biome.name);
-    if (!waking.active) hud.setPlace(home ? 'A trapper’s cabin' : site.ice > 0 ? (site.north < 0.17 ? 'Sea ice' : 'Frozen water') : site.biome.name);
+    hud.setPlace(home ? 'A trapper’s cabin' : site.ice > 0 ? (site.north < 0.17 ? 'Sea ice' : 'Frozen water') : site.biome.name);
   }
   input.endFrame();
 }

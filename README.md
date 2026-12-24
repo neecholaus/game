@@ -32,7 +32,7 @@ Open http://localhost:5173. Add `?seed=anything` for a different world.
 | N | Sound on or off |
 | ` | Tuning panel |
 
-You wake in a stranger's cabin with an axe, a shotgun and a box of shells in it, and a sled outside. A faint arrowhead
+You start in a stranger's cabin with an axe, a shotgun and a box of shells in it, and a sled outside. A faint arrowhead
 in the bottom right corner points back there once you have wandered off.
 
 Plans and reminders are in [TASKS.md](TASKS.md).
@@ -56,8 +56,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | What a shot hits, muzzle flash, smoke | `src/combat/Ballistics.ts`, `src/combat/Gunfire.ts` |
 | Blood | `blood` in `src/config.ts`, `src/render/Blood.ts` |
 | The zoom, and the view along the gun | `camera` in `src/config.ts` (`aim...`, `sights`) |
-| Waking up | `src/player/Waking.ts` |
-| Where the cabin's supplies, bed and sled are | `places` in `src/world/shelters/layout.ts` |
+| Where the cabin's supplies and sled are, and where you start | `places` in `src/world/shelters/layout.ts` |
 | The sled: weight, glide, how many logs | `sled` in `src/config.ts`, `src/world/Sled.ts` |
 | The pointer back to the cabin | `src/ui/Homeward.ts` |
 | Items, their weight, what can be stowed | `src/items/items.ts` |

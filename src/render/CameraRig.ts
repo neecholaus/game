@@ -85,8 +85,6 @@ export class CameraRig {
   /** Asks whether a building outdoors fills a spot, so the camera can stay in front of it. */
   building: ((at: Vector3) => boolean) | null = null;
   private inFront = 1;
-  /** A fixed view to hold instead, given up as its weight falls from 1 to 0. */
-  shot: { from: Vector3; at: Vector3; weight: number } | null = null;
 
   toggleMode(): CameraMode {
     this.mode = this.mode === 'follow' ? 'look' : 'follow';
@@ -241,7 +239,6 @@ export class CameraRig {
     this.gaze.add(p);
     if (room > 0) this.overShoulder(p, orbit, dt);
     this.stayInFront(p, tall, dt);
-    if (this.shot && this.shot.weight > 0) { p.lerp(this.shot.from, this.shot.weight); this.gaze.lerp(this.shot.at, this.shot.weight); }
     this.camera.lookAt(this.gaze);
 
     this.joltAge += dt;

@@ -101,6 +101,7 @@ export class Fires {
   private crackle = 0;
   private lit: Blaze | null = null;
   private bright = 0;
+  private settled = false;
   private at = new Vector3();
   private drift = new Vector3();
 
@@ -112,6 +113,7 @@ export class Fires {
     this.list.length = 0;
     this.lit = null;
     this.bright = 0;
+    this.settled = false;
     for (const s of world.shelters.list) this.install(s);
   }
 
@@ -173,6 +175,14 @@ export class Fires {
     this.onFlare(fire);
   }
 
+  /** Have a fire already burning at its full height, light and all, instead of catching. */
+  settle(fire: Fire): void {
+    fire.heat = this.burnAt(fire);
+    this.settled = true;
+  }
+
+  private burnAt(f: Fire): number { return f.fuel > 0 ? lerp(0.14, 1, clamp(f.fuel / CONFIG.fire.roaring) ** 0.6) : 0; }
+
   nearest(x: number, z: number, reach: number): Fire | null {
     let best: Fire | null = null, bestD = reach;
     for (const f of this.list) {
@@ -200,7 +210,7 @@ export class Fires {
       f.fuel = Math.max(0, f.fuel - dt * (f.stove ? CONFIG.stove.thrift : f.bulk ** 0.6));
       if (!f.stove) f.bulk = damp(f.bulk, bulkOf(f.fuel), 0.9, dt);
       // Burns high with plenty of wood, sinks as the last of it goes.
-      const target = burning ? lerp(0.14, 1, clamp(f.fuel / CONFIG.fire.roaring) ** 0.6) : 0;
+      const target = this.burnAt(f);
       f.heat = damp(f.heat, target, target > f.heat ? 0.9 : 0.35, dt);
       if (burning && f.fuel === 0) {
         f.logs = 0;
@@ -242,6 +252,7 @@ export class Fires {
     if (!moved) this.lit = best;
     else if (this.bright < 0.03) this.lit = best;
     this.bright = damp(this.bright, moved || !best ? 0 : best.heat * best.power, 6, dt);
+    if (this.settled && best) { this.lit = best; this.bright = best.heat * best.power; this.settled = false; }
     if (!this.lit) { this.light.intensity = 0; return; }
     const { x, y, z, power } = this.lit;
     const flicker = 0.86 + 0.1 * Math.sin(time * 11.3) * Math.sin(time * 7.1) + 0.07 * Math.sin(time * 23.7) + 0.05 * Math.sin(time * 3.1);

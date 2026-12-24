@@ -6,7 +6,6 @@ import { Loadout } from '../gear/Loadout';
 import { Shotgun } from '../gear/Shotgun';
 import type { Arms } from '../gear/types';
 import { AxeSwing } from './AxeSwing';
-import { Waking } from './Waking';
 import { LEG, type Rig } from './survivor';
 
 export interface MotionState {
@@ -75,7 +74,6 @@ export class Animator {
   readonly gun = new Shotgun();
   readonly loadout = new Loadout();
   readonly gear: Carrier;
-  readonly waking = new Waking();
   private tow = 0;
   private aimAt = new Vector3();
   private aimUp = new Vector3();
@@ -111,7 +109,7 @@ export class Animator {
   private pivot = 0;
   private headTurn = 0;
   private headPitch = 0;
-  private rootY: number | null = null;
+  rootY: number | null = null;
   private q = new Quaternion();
   private axis = new Vector3();
 
@@ -320,7 +318,6 @@ export class Animator {
       arms: this.arms, move, run, bob, time: this.time, dt, leftBusy: Math.max(this.torch, towHand),
       aim: this.aimAt.copy(s.aim).applyQuaternion(this.chestTurn), up: this.aimUp.set(0, 1, 0).applyQuaternion(this.chestTurn),
     }, this.rig.backpack.visible);
-    this.waking.apply(this.rig, dt);
     this.swingGear(bob, step, speed, s.turnRate, dt);
   }
 
