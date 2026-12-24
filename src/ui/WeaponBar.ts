@@ -20,6 +20,7 @@ export class WeaponBar {
   }
 
   show(): void { this.left = 3.5; }
+  get shown(): boolean { return this.left > 0; }
 
   update(owned: readonly GearId[], chosen: GearId | null, dt: number): void {
     const now = `${owned.join()}|${chosen}`;

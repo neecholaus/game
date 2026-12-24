@@ -737,6 +737,9 @@ function collect(what: FindId, count: number): string | null {
 }
 const FOUND: Partial<Record<ItemId, string>> = { shells: '. R loads the shotgun', bullets: '. R loads the pistol', cartridges: '. R loads the rifle', tin: '. V to eat', battery: ' for a radio', fuse: ' for a radio', handset: ' for a radio', kit: '. H treats your wounds', bandage: '. H stops bleeding' };
 
+/** Whether the display is up: he pressed R or a number, or is loading. */
+function checking(): boolean { return weaponBar.shown || (player.gun?.loading ?? false); }
+
 /** Number keys take things off your back and put them away. */
 function handleGear(): void {
   if (input.wasPressed('KeyR')) weaponBar.show();
@@ -1114,7 +1117,7 @@ function update(dt: number): void {
   feel(dt);
   rest.update(`${String(Math.floor(clock.hour)).padStart(2, '0')}:${String(Math.floor((clock.hour % 1) * 60)).padStart(2, '0')}`, dt);
   vignette.health = condition.health;
-  vitals.update({ health: condition.health, warmth: cold.heat });
+  vitals.update({ health: condition.health, warmth: cold.heat }, checking());
   finish(dt);
   if ((sinceSave += dt) > CONFIG.saveEvery) keepRun();
   handleItems();
@@ -1146,7 +1149,7 @@ function update(dt: number): void {
   breathe(dt);
   map.update(player.position.x, player.position.z, player.heading, charted.marks(world), notes.known);
   gunfire.update(world, rig.camera, puffs, dt);
-  homeward.update(player.position, homeCabin()?.plan ?? null, rig.camera);
+  homeward.update(player.position, homeCabin()?.plan ?? null, rig.camera, checking());
   const through = rig.through > 0.55;
   scopeView.update(rig.through);
   player.rig.object.visible = !through;
