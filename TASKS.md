@@ -9,7 +9,8 @@ Short list of things to remember. Tick or delete as they land.
 - [ ] Charcoal as an item, once it has a use
 - [ ] Start time is set to evening for now (`time.startHour`)
 - [ ] Pick real names for the family: Ruth, Ada and Tom are made up (`family` in `src/config.ts`)
-- [ ] The cabin is full of guns for now, as asked: set `start.armed` to `false` to go back to waking with nothing
+- [ ] All four guns are in the cabin while testing: set `start.armed` to `false` for a normal run, with only the shotgun and pistol
+- [ ] Say how many rounds a normal run should start with: 6 shells and 7 bullets is a guess (`start` in `src/config.ts`)
 
 ## World
 - [ ] More kinds of shelter: fishing village, crashed plane, mine

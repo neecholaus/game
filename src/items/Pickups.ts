@@ -75,16 +75,16 @@ export const nameOf = (what: FindId, count = 1): string => {
   return count > 1 ? `${name}s` : name;
 };
 
-/** Left in the cabin; those marked `armed` only when he starts armed. Add a line, and a place for it in the shelter's layout. */
-const SUPPLIES: { what: FindId; count: number; armed?: true; place: Exclude<PlaceId, 'start' | 'sled' | 'chest'> }[] = [
+/** Left in the cabin; those marked `armed` only when he starts armed, and `full` is how many there are then. Add a line, and a place for it in the shelter's layout. */
+const SUPPLIES: { what: FindId; count: number; full?: number; armed?: true; place: Exclude<PlaceId, 'start' | 'sled' | 'chest'> }[] = [
   { what: 'axe', count: 1, place: 'axe' },
-  { what: 'shotgun', count: 1, armed: true, place: 'gun' },
-  { what: 'shells', count: CONFIG.shotgun.boxOf, armed: true, place: 'shells' },
+  { what: 'shotgun', count: 1, place: 'gun' },
+  { what: 'shells', count: CONFIG.start.shells, full: CONFIG.shotgun.boxOf, place: 'shells' },
   { what: 'machinegun', count: 1, armed: true, place: 'heavy' },
   { what: 'belt', count: CONFIG.machinegun.boxOf, armed: true, place: 'belts' },
   { what: 'rifle', count: 1, armed: true, place: 'long' },
-  { what: 'pistol', count: 1, armed: true, place: 'pistol' },
-  { what: 'bullets', count: CONFIG.pistol.boxOf, armed: true, place: 'bullets' },
+  { what: 'pistol', count: 1, place: 'pistol' },
+  { what: 'bullets', count: CONFIG.start.bullets, full: CONFIG.pistol.boxOf, place: 'bullets' },
   { what: 'flare', count: CONFIG.flare.inCabin, armed: true, place: 'flares' },
   { what: 'kit', count: 1, armed: true, place: 'kit' },
   { what: 'bandage', count: 2, place: 'cloth' },
@@ -112,7 +112,7 @@ export class Pickups {
     // The same key wherever it lies, so older saves still know it.
     const corner = home?.layout.places.pack;
     if (home && corner) this.lay(home, 'backpack', corner, 'backpack', 1); else this.leavePack(world, spawn);
-    if (home) for (const { what, count, place, armed: extra } of SUPPLIES) { if (extra && !armed) continue; const at = home.layout.places[place]; if (at) this.lay(home, `home:${place}`, at, what, count); }
+    if (home) for (const { what, count, full, place, armed: extra } of SUPPLIES) { if (extra && !armed) continue; const at = home.layout.places[place]; if (at) this.lay(home, `home:${place}`, at, what, armed ? full ?? count : count); }
     // Then whatever the seed left everywhere else, the best of it in the best places.
     world.shelters.list.forEach((s, n) => {
       if (s === home) return;

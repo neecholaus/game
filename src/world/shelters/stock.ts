@@ -37,12 +37,12 @@ export function stockShelters(gen: WorldGen): Stock[] {
   PARTS.forEach((part, i) => { if (holders[i]) holders[i].part = part; });
   shuffle([...lived]).slice(0, Math.max(2, Math.round(lived.length / 2))).forEach((s) => s.goods.push({ what: 'kit', count: 1 }));
   const some = (low: number, high: number) => low + Math.floor(rng() * (high - low + 1));
-  // Guns. The nearest empty place always has the pistol, so the first walk is worth it.
+  // The shotgun and the pistol are at home. The nearest empty place always has a kit and rounds, so the first walk is worth it.
   const empty = others.filter((s) => !s.people), first = empty[0] ?? others[0];
-  first?.goods.unshift({ what: 'pistol', count: 1 }, { what: 'bullets', count: CONFIG.pistol.holds * 2 });
-  // The shotgun is a little further, in an empty place if one is near enough, or else beside the pistol.
-  const near = (list: typeof others) => list.find((s) => s !== first && s.far < c.shotgunWithin), second = near(empty) ?? near(others) ?? first;
-  second?.goods.unshift({ what: 'shotgun', count: 1 }, { what: 'shells', count: some(6, 8) });
+  first?.goods.unshift({ what: 'kit', count: 1 }, { what: 'bullets', count: CONFIG.pistol.holds * 2 });
+  // A little further there is a second kit, in an empty place if one is near enough.
+  const near = (list: typeof others) => list.find((s) => s !== first && s.far < c.suppliesWithin), second = near(empty) ?? near(others) ?? first;
+  second?.goods.unshift({ what: 'kit', count: 1 }, { what: 'shells', count: some(6, 8) });
   // The rifle is furthest off, carried by a lookout or left standing in the corner.
   const watch = [...lived].reverse().find((s) => s !== second);
   if (watch) {

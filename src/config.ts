@@ -262,7 +262,8 @@ export const CONFIG = {
   },
   /** How a run begins. */
   start: {
-    armed: true, // for now, asked for by the user. False is the story as written, waking with nothing. True: every gun in the cabin, and `startAmmo` and flares in his pockets. `?armed` in the address does the same
+    shells: 6, bullets: 7, // beside the shotgun and the pistol in the cabin, besides what is already in them
+    armed: true, // while the game is being built. False is a normal run, with only the shotgun and the pistol. True: every gun in the cabin, and `startAmmo` and flares in his pockets. `?armed` in the address does the same
   },
   /** Who he is looking for. */
   family: {
@@ -387,7 +388,7 @@ export const CONFIG = {
   stock: {
     lived: 0.45, // share of shelters with people in them
     fuel: 0.4, plug: 0.2, // chance of a can, and of a spark plug, in each shelter
-    shotgunWithin: 420, // metres from home; with no other shelter that near, it lies beside the pistol
+    suppliesWithin: 420, // metres from home that a second kit and a few shells lie; with no other shelter that near, they are in the first
   },
   food: {
     lasts: 300, // seconds a meal goes on helping

@@ -43,12 +43,12 @@ things out.
 | N | Sound on or off |
 | ` | Tuning panel |
 
-You wake in your own cabin with your family gone: an axe, a backpack, bandages, a little kindling and a sled outside. Guns,
-ammunition, flares and kits are out in the other shelters. The compass in the bottom right corner points north; the way back is
+You wake in your own cabin with your family gone: a shotgun and a pistol with a few rounds each, an axe, a backpack, bandages, a
+little kindling and a sled outside. The rifle, the machine gun, flares, kits and most ammunition are out in the other shelters. The compass in the bottom right corner points north; the way back is
 on your map.
 
-**For now** every gun is in the cabin and your pockets are full of ammunition. Set `start.armed` to `false` in `src/config.ts` to wake with
-nothing, as described above; `?armed` in the address then does it for one run.
+**While the game is being built** all four guns are in the cabin and your pockets are full of ammunition. To turn that off and start as
+described above, set `start.armed` to `false` in `src/config.ts` and begin a new run; `?armed` in the address then turns it on for one run.
 
 Plans and reminders are in [TASKS.md](TASKS.md).
 

@@ -400,18 +400,6 @@ export function guns(B, seeds) {
   });
 }
 
-/** From nothing to the pistol, played with keys, on one seed after another. Look at window.firsts. */
-export async function firstGun(B, seeds, seconds = 2400) {
-  window.requestAnimationFrame = () => 0; window.firsts = []; window.firstsDone = false;
-  for (const seed of seeds) {
-    B.loadSeed(seed);
-    const b = (window.bot = new Bot(B).quest()); b.wants = 'pistol';
-    const end = await b.play(seconds, () => B.loadout.owned.includes('pistol'));
-    window.firsts.push({ seed, got: B.loadout.owned.includes('pistol'), dead: end.dead, minutes: +(b.t / 60).toFixed(1), health: end.health, coldest: end.coldest, log: b.log });
-  }
-  window.firstsDone = true;
-}
-
 /** Start (or go on with) a run and report after at most `wall` real milliseconds. */
 export async function run(B, seconds, { wall = 25000, fresh = true, make = () => new Bot(B) } = {}) {
   window.requestAnimationFrame = () => 0;
@@ -430,7 +418,7 @@ export async function run(B, seconds, { wall = 25000, fresh = true, make = () =>
 }
 
 /** From the doorstep of the shelter that has it, can he walk in and pick this up? Seconds taken for each seed, or what stopped him. */
-export async function reachable(B, seeds, what = 'pistol') {
+export async function reachable(B, seeds, what = 'machinegun') {
   window.requestAnimationFrame = () => 0;
   const out = {};
   for (const seed of seeds) {

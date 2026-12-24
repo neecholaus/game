@@ -9,7 +9,8 @@ this one wins. The old rule still decides open choices: **what keeps you alive a
 ## Settled by the user
 
 - The player is a man looking for his family. He wakes up in the cabin. The goal is to rescue them.
-- Equipment is found around the other shelters.
+- **A run starts with the shotgun and the pistol** in the cabin. For testing, all four guns are there.
+- Other equipment is found around the other shelters.
 - There are more zombies.
 - Snowmobiles stand at some shelters, at random.
 - Weapons feel weighty when they hit. The shotgun's feel is good already. More limbs come off. The machine gun obliterates.
@@ -25,7 +26,8 @@ this one wins. The old rule still decides open choices: **what keeps you alive a
 - Someone freed is brought back to the cabin and waits there while he looks for the next.
 - Rescue is not the end: the radio tower brings the plane, and the family leaves on it. Its three parts lie in the same shelters
   as the family, so there are three great raids in a run, not six.
-- The cabin starts with only the axe, the pack, a headlamp, a bandage and a little kindling. Every gun is out in the world.
+- Besides the shotgun and the pistol, the cabin starts with only the axe, the pack, a headlamp, a bandage and a little kindling. How many
+  rounds the two guns come with was not said, so it is a modest amount (`start.shells` and `start.bullets`).
 - "Wakes up" means the run starts by the bunk, as now. The user had an earlier wake-up scene taken out, so do not bring it back.
 - Limbs come off the dead. Living people bleed and fall, as now.
 - Winter gets worse with no fixed last day, there is no hunger bar, and nothing carries over between runs but a record of them.
@@ -83,17 +85,19 @@ the views indoors, aiming and lying down stay as they are unless they now look o
 **Done when** each weapon has been filmed frame by frame hitting the dead at close and middle range, the numbers above hold over
 50 tries, and the shotgun feels as it did except for more limbs. Whether it feels right is for the user to say.
 
-### 2. Waking with nothing
+### 2. Waking with little
 
 - A run starts by the bunk in a cabin that has been turned over: a chair down, the door ajar, small signs of three other people,
   and tracks leading off that the snow soon fills. A short note or two lines of thought say who is missing. No cutscene.
-- Move guns, ammunition, flares and kits out to the shelters (`src/world/shelters/stock.ts`). Better finds lie further out or are
-  better guarded. A pistol is always in the nearest empty shelter, and the shotgun within about 400 m.
+- The cabin has the shotgun and the pistol, with a few rounds for each. The rifle, the machine gun and most ammunition, flares and kits
+  are out in the shelters (`src/world/shelters/stock.ts`). Better finds lie further out or are better guarded. The nearest empty
+  shelter always has ammunition or a kit.
 - One machine gun per world with one or two boxes, and one rifle, never in the same place.
-- `startAmmo` and the full cabin become a switch for testing, off in a normal run. It must stay easy to turn on.
+- `startAmmo` and the full cabin become a switch for testing: all four guns in the cabin and plenty of rounds. It stays on
+  while the game is being built, and the README says how to turn it off.
 - Replace the note about the tower on the cabin table. The tower is learned of later.
 
-**Done when** in 20 seeds the pistol can be reached alive by a careful player, and every kind of gun turns up in each world.
+**Done when** in 20 seeds the rifle and the machine gun both turn up in each world, and the two starting guns can be picked up at home.
 
 ### 3. More of the dead
 
@@ -318,7 +322,7 @@ an earlier draft of this plan, waits too.
 
 - [x] 0. Clear the decks
 - [x] 1. Weight, and a closer camera
-- [x] 2. Waking with nothing
+- [x] 2. Waking with little
 - [ ] 3. More of the dead
 - [x] 4. Snowmobiles
 - [x] 5. The family
@@ -360,11 +364,11 @@ Choices made along the way, newest last: what, why, and where to change it.
 - **Burning trees** burn whoever stands under them (`wildfire.hurts`), and keep wolves off as a flare does.
 - **Fires have their own key, E** (asked for by the user), for building, lighting and feeding, stoves too. R only reloads or shows weapons.
   B was taken by boarding up.
-- **Waking with nothing** replaces what the user had asked for earlier "for now" (piles of ammunition, the machine gun and flares in the
+- **Waking with nothing** (since changed: see the last of these) replaces what the user had asked for earlier "for now" (piles of ammunition, the machine gun and flares in the
   cabin). That cabin is still there behind `?armed` or `start.armed`. The axe, backpack, two bandages and kindling stay at home.
 - **The family** is called Ruth, Ada and Tom (`family` in `src/config.ts`). The names are invented; the user has not chosen any.
 - **The tower** is learned of from a note in the nearest empty shelter, and the next few notes say who has its parts.
-- **The first guns:** in 20 worlds the pistol is 181 to 348 m off, unguarded, and can be walked in to and picked up in every one. Each world
+- **The first guns** (since changed: see the last of these): in 20 worlds the pistol is 181 to 348 m off, unguarded, and can be walked in to and picked up in every one. Each world
   has a shotgun, one rifle and one machine gun with one or two boxes, never together (`src/world/shelters/stock.ts`).
 - **Saved runs** from before stage 2 are dropped (`VERSION` 6 in `src/game/Save.ts`), since they belong to the other story.
 - **Wolves wait for the gun:** three wolves against an axe killed two of the first runs, so no pack comes until he has had a gun for 150
@@ -409,3 +413,8 @@ Choices made along the way, newest last: what, why, and where to change it.
 - **Whole runs so far**, scripted player, starting with nothing: seven finished games, all lost, after 4 to 49 minutes. The best brought Ruth home. Most fell to
   the dead before or soon after the first gun. The scripted player never sneaks and seldom gets away, so this shows it is hard, not that it cannot
   be won. **No whole run has been won yet**, so stages 3 and 7 are not ticked.
+- **The shotgun and the pistol are at home in every run** (the user, 24 December 2026: "we should have the shotgun and pistol to start. all guns in
+  testing."). This replaces every gun being out in the world. Six shells and seven bullets lie beside them, besides the two and six already loaded:
+  my numbers, `start.shells` and `start.bullets`. The rifle and the machine gun turn up once each in all of 20 worlds. Where the pistol and the shotgun
+  used to lie there is now a first aid kit, with the same rounds beside it as before.
+- **Whole runs with the two guns** have not been played yet. The seven lost games above started with nothing.
