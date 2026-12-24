@@ -36,7 +36,7 @@ export class Bot {
     const B = this.B, out = [];
     for (const z of B.zombies.list) if (z.alive && z.stiff < 0.5) out.push(z);
     for (const w of B.wolves.list) if (w.alive) out.push(w);
-    for (const s of B.survivors?.list ?? []) if (s.alive && s.mood === 'fight') out.push(s);
+    for (const s of B.survivors?.list ?? []) if (s.alive && (s.mood === 'fight' || this.angry)) out.push(s);
     return out.map((f) => ({ f, d: this.dist(f.position) })).sort((a, b) => a.d - b.d);
   }
   sightTo(f) { const V = this.at.constructor, a = this.at.clone(), b = f.position.clone(); a.y += 1.45; b.y += f.middle; return this.B.senses.clear(new V(a.x, a.y, a.z), b); }
@@ -142,6 +142,9 @@ export class Bot {
     if (this.tend(500)) return;
     this.walk(stove.stove.stand, 1);
   }
+
+  /** Walk up to a place, fighting whatever turns on him. For testing fights. */
+  raid(spot) { this.think = () => { if (this.fight() || this.heal()) return; this.B.input.chopping = this.B.input.aiming = false; this.walk(spot, 2.5); }; return this; }
 
   /** Play for this many simulated seconds, or until he dies or `until` says so. */
   async play(seconds, until = () => false) {

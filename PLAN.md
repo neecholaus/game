@@ -219,8 +219,8 @@ Friendly survivors, dialogue, vehicles, base building beyond boards and repairs,
 - [x] 6. Zombies
 - [x] 7. Home and opening
 - [x] 8. Shelters and loot
-- [ ] 9. Survivors
-- [ ] 10. Sniper rifle
+- [x] 9. Survivors
+- [x] 10. Sniper rifle
 - [ ] 11. Radio tower
 - [ ] 12. Balance and polish
 
@@ -265,3 +265,12 @@ Choices made along the way, newest last: what, why, and where to change it.
   nearest home that could be lived in always stands empty. `shelters` and `stock`. Checked over 24 seeds.
 - **Map marks** appear within 45 m of a place (`shelters.chartedFrom`).
 - **Test player:** `tools/bot.js` plays by pressing keys, much faster than real time, and is not part of the build.
+- **Survivors:** a quarter carry shotguns, three in ten pistols, the rest axes. Everything under `survivors` in `src/config.ts`. By
+  day they notice someone walking up at about 40 m and someone sneaking at about 20; at night, with their door shut, hardly at
+  all. The first shot always comes at least 1.6 seconds after a shout. `harm` is how hard they hit.
+- **They do not sleep in their bunks** or tend wounds. At night they kneel by the stove or stand about indoors.
+- **What they drop:** the weapon, some of its rounds, and a bandage from the first of each household. A gun you already own gives
+  its few rounds instead.
+- **Killed survivors stay dead** after a reload, but their bodies are gone, as with zombies.
+- **Rifle:** looks through the scope only in mouse look; in the follow camera it aims like the shotgun. Sights are set for 75 m.
+  Checked to hit at 25, 75 and 150 m. Bullets go through one wall at 60% strength. `rifle` and `scope`.

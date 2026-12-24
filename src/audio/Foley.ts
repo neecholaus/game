@@ -1,6 +1,6 @@
 export type FoleySound = 'whoosh' | 'chopWood' | 'chopStone' | 'chopSnow' | 'cloth' | 'creak' | 'crash' | 'thud' | 'clunk' | 'door'
   | 'thunder' | 'thunderClose' | 'crackle' | 'pop' | 'flare' | 'hiss' | 'howl' | 'growl' | 'snarl' | 'yelp' | 'bite'
-  | 'groan' | 'rasp' | 'beat' | 'glass' | 'ice' | 'splat' | 'chirp' | 'croak' | 'flutter' | 'shot' | 'rifleShot' | 'bolt' | 'knock' | 'pump' | 'pistolShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled';
+  | 'groan' | 'rasp' | 'beat' | 'glass' | 'ice' | 'splat' | 'chirp' | 'croak' | 'flutter' | 'shot' | 'rifleShot' | 'bolt' | 'knock' | 'mutter' | 'shout' | 'hurt' | 'pump' | 'pistolShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled';
 
 type Synth = (t: number, noise: () => number) => number;
 
@@ -143,6 +143,10 @@ export const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: 
     seconds: 0.3, level: 0.75,
     make: () => { const low = smoother(), rip = smoother(); return (t, n) => { const w = n(); return low(w, 0.6) * Math.exp(-t * 130) + Math.sin(2 * Math.PI * 95 * t) * Math.exp(-t * 26) + rip(w, 0.25) * Math.exp(-(((t - 0.09) / 0.05) ** 2)) * 0.6; }; },
   },
+  // People, muffled by a scarf: a low "hm?", a shout, a cry of pain. No words.
+  mutter: { seconds: 0.6, level: 0.42, make: () => { const f = 98 + Math.random() * 34; return voiced(0.5, (t) => f * (1 + 0.28 * smooth(t / 0.4)), [320, 900, 2300], 0.1); } },
+  shout: { seconds: 0.85, level: 0.85, make: () => { const f = 165 + Math.random() * 50; return voiced(0.7, (t) => f * (1 + 0.5 * Math.sin(Math.min(1, t / 0.45) * 2.4)), [620, 1250, 2600], 0.5); } },
+  hurt: { seconds: 0.5, level: 0.7, make: () => { const f = 190 + Math.random() * 50; return voiced(0.38, (t) => f * (1.25 - 1.1 * t), [560, 1080, 2500], 0.6); } },
   // The dead: a slack, breathy moan, and a harsher one when they have someone.
   groan: { seconds: 2.4, level: 0.4, make: () => voiceless(72 + Math.random() * 38, 2.4, 0.5) },
   rasp: { seconds: 1.3, level: 0.6, make: () => voiceless(115 + Math.random() * 55, 1.3, 1.1) },
@@ -429,4 +433,17 @@ export function render(ctx: BaseAudioContext, { seconds, level, make }: (typeof 
   }
   for (let i = 0; i < n; i++) out[i] *= level / peak;
   return buffer;
+}
+
+const smooth = (x: number) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); };
+/** A human throat: a buzz at `pitch`, shaped by the mouth into a vowel, with breath and roughness as it strains. */
+function voiced(seconds: number, pitch: (t: number) => number, mouth: number[], strain: number): (t: number, n: () => number) => number {
+  const shapes = mouth.map((f) => band(f, 5)), scarf = smoother(), wobble = 5 + Math.random() * 3;
+  let phase = 0;
+  return (t, n) => {
+    phase += (pitch(t) * (1 + 0.012 * Math.sin(t * wobble * 6.28) + strain * 0.05 * (n() - 0.0))) / 48000;
+    const p = phase % 1, buzz = (p < 0.55 ? Math.sin((Math.PI * p) / 0.55) ** 2 : 0) - 0.27, air = n() * (0.05 + 0.12 * strain), source = buzz + air;
+    const said = shapes[0](source) * 1.6 + shapes[1](source) * 0.9 + shapes[2](source) * 0.35, end = Math.max(0, 1 - t / seconds);
+    return Math.tanh(scarf(said, 0.4) * (2.2 + 2 * strain)) * smooth(t / 0.05) * end ** 0.7;
+  };
 }

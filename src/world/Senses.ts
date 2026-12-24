@@ -51,9 +51,9 @@ export class Senses {
     return Math.max(plain, lerp(0, c.seeLit, this.lit * this.night)) * (q.sneaking ? c.sneakHides : 1) * (1 - c.stormBlinds * this.storm);
   }
 
-  /** How plainly `q` is seen from a pair of eyes: 0 not at all, 1 unmistakable. `heading` null looks all round. */
-  sees(from: Vector3, eyeHeight: number, heading: number | null, q: Quarry): number {
-    const range = this.sightRange(q), dx = q.position.x - from.x, dz = q.position.z - from.z, d = Math.hypot(dx, dz);
+  /** How plainly `q` is seen from a pair of eyes: 0 not at all, 1 unmistakable. `heading` null looks all round, and `keen` eyes see further. */
+  sees(from: Vector3, eyeHeight: number, heading: number | null, q: Quarry, keen = 1): number {
+    const range = this.sightRange(q) * keen, dx = q.position.x - from.x, dz = q.position.z - from.z, d = Math.hypot(dx, dz);
     let seen = clamp((1 - d / range) * 1.6);
     if (seen > 0 && heading !== null && d > 1.5) {
       const facing = (Math.sin(heading) * dx + Math.cos(heading) * dz) / d;

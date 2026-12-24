@@ -26,10 +26,11 @@ import { Opening } from './game/Opening';
 import { ScopeView } from './ui/ScopeView';
 import { Headlamp } from './items/Headlamp';
 import { Wolves } from './creatures/Wolves';
+import { Survivors } from './creatures/Survivors';
 import { Zombies } from './creatures/Zombies';
 import { Foes, type Foe } from './combat/Foes';
 import { preparePeople } from './people/person';
-import { DEAD } from './people/looks';
+import { DEAD, SURVIVORS } from './people/looks';
 import { prepareWolves } from './creatures/wolfModel';
 import { Gather } from './items/Gather';
 import { Inventory } from './items/Inventory';
@@ -111,9 +112,12 @@ const wolves = new Wolves(world, fires);
 const senses = new Senses(world);
 const sensesView = new SensesView(senses, (x, z) => world.heightAt(x, z));
 const zombies = new Zombies(world, fires, senses);
-zombies.prey = [wolves];
-wolves.rivals = zombies;
-const foes = new Foes([wolves, zombies]);
+const survivors = new Survivors(world, senses);
+zombies.prey = [wolves, survivors];
+wolves.rivals = { get list() { return [...zombies.list, ...survivors.list]; } };
+const foes = new Foes([wolves, zombies, survivors]);
+survivors.others = [zombies, wolves];
+fires.tended = (shelter) => survivors.living(shelter) > 0;
 const birds = new Birds(world);
 const sled = new Sled(world);
 const gunfire = new Gunfire();
@@ -134,8 +138,19 @@ const homestead = new Homestead(player, bag);
 const opening = new Opening();
 const charted = new Charted();
 player.foes = foes;
+/** The player as others see him: something that can be shot at and struck. */
+const self: Foe = {
+  position: player.position, girth: 0.25, middle: 1.25, get alive() { return !player.down; },
+  holds: (p) => { const y = p.y - player.position.y, tall = player.sneaking ? 1.35 : 1.8; return y > 0 && y < tall && Math.hypot(p.x - player.position.x, p.z - player.position.z) < (y > tall - 0.3 ? 0.17 : 0.26); },
+  hit: (blow) => {
+    condition.hurt(Math.min(0.62, blow.power * CONFIG.survivors.harm * (blow.at.y - player.position.y > 1.5 ? 1.5 : 1)), blow.by === 'shot' ? 'You were shot by someone who lived here.' : 'You were cut down by someone who lived here.');
+    bleed(wound.copy(player.position).setY(player.position.y + 1.2), blow.from, 0.7);
+  },
+};
+survivors.player = self;
+survivors.foes = new Foes([{ list: [self] }, zombies, wolves]);
 const map = new MapView(hudRoot, world.gen);
-scene.add(world.group, player.rig.object, snowfall.points, rain.lines, lightning.bolt, footprints.mesh, puffs.points, pickups.group, wood.group, fires.group, wildfire.group, torch.group, rolling.group, headlamp.group, wolves.group, zombies.group, birds.group, sensesView.group, sled.group, gunfire.group, blood.mesh);
+scene.add(world.group, player.rig.object, snowfall.points, rain.lines, lightning.bolt, footprints.mesh, puffs.points, pickups.group, wood.group, fires.group, wildfire.group, torch.group, rolling.group, headlamp.group, wolves.group, zombies.group, survivors.group, birds.group, sensesView.group, sled.group, gunfire.group, blood.mesh);
 
 function placePlayer(x: number, z: number): void {
   world.update(x, z, Infinity);
@@ -181,6 +196,7 @@ function startRun(): void {
   headlamp.on = false;
   wolves.enter(world);
   zombies.enter(world);
+  survivors.enter(world);
   birds.enter(world, player.position);
   senses.enter(world);
   chest.clear();
@@ -240,7 +256,7 @@ const save = new Save(slot)
       if (bag.arms) player.carry(world.mover(ITEMS[bag.arms.id].prop, bag.arms.variant).mesh, bag.arms.scale, ITEMS[bag.arms.id].weight);
     },
   })
-  .add('sled', sled).add('torch', torch).add('headlamp', headlamp).add('wolves', wolves).add('zombies', zombies).add('condition', condition).add('cold', cold).add('chest', chest).add('food', food).add('opening', opening).add('charted', charted).add('camera', rig);
+  .add('sled', sled).add('torch', torch).add('headlamp', headlamp).add('wolves', wolves).add('zombies', zombies).add('survivors', survivors).add('condition', condition).add('cold', cold).add('chest', chest).add('food', food).add('opening', opening).add('charted', charted).add('camera', rig);
 
 /** Pick up a saved run. If any of it is damaged, start afresh. */
 function resume(file: SaveFile): void {
@@ -477,6 +493,25 @@ zombies.onBite = (from) => {
   condition.hurt(CONFIG.zombies.bite, 'The dead pulled you down.');
   bleed(wound.copy(player.position).setY(player.position.y + 1.3), from, 0.6);
 };
+survivors.onSound = (kind, where, loudness) => playAt(kind, where, loudness, kind === 'shout' ? 30 : 13);
+survivors.onStep = (x, z, heading, side) => {
+  const d = Math.hypot(x - player.position.x, z - player.position.z), site = world.siteAt(x, z);
+  if (d < 24) sound.footstep(surfaceOf(site), 0.8 * hear({ x, z }, 7).near, 0);
+  if (d < 40 && site.snowDepth > 0.07 && !world.shelters.at(x, z)) footprints.add(x, z, heading, 0.36, (px, pz) => world.heightAt(px, pz));
+  void side;
+};
+survivors.onShoot = (who, id) => {
+  playAt(FIREARMS[id].sounds.shot, who.position, 1.2, id === 'rifle' ? 160 : 70);
+  gunfire.fire(id, who, world, puffs);
+  birds.startle(who.position.x, who.position.z, 80);
+};
+survivors.onGun = (who, id, does) => {
+  if (does === 'eject') return gunfire.eject(id, who);
+  const { cycle, insert, unload } = FIREARMS[id].sounds, what = does === 'cycle' ? cycle : does === 'insert' ? insert : unload;
+  if (what) playAt(what, who.position, 0.8, 7);
+};
+survivors.onDoor = (where, broken) => { playAt(broken ? 'beat' : 'door', where, broken ? 1.3 : 0.8, 12); if (broken) hud.notify('The door has given way'); };
+survivors.onDrop = (key, spot, what, count) => pickups.drop(world, key, spot.x, spot.z, what, count);
 zombies.onBreak = (_, way) => hud.notify(way.isDoor ? 'The door has given way' : 'They are coming through a window');
 const peek = new Vector3();
 zombies.inView = (x, z) => { peek.set(x, world.gen.sample(x, z).height + 1, z).project(rig.camera); return peek.z < 1 && Math.abs(peek.x) < 1.15 && Math.abs(peek.y) < 1.3; };
@@ -570,6 +605,12 @@ function collect(what: FindId, count: number): string | null {
   if (what === 'backpack') { player.rig.backpack.visible = true; bag.wearPack(true); return 'Backpack equipped'; }
   if (what in GEAR) {
     const id = what as GearId;
+    if (loadout.has(id)) {
+      if (!isFirearm(id)) { hud.notify('You have one already'); return null; }
+      const { ammo } = FIREARMS[id], n = guns[id].numbers.foundWith;
+      if (!bag.stow(ammo, n)) { hud.notify('No room'); return null; }
+      return `Took ${n} ${nameOf(ammo, n)} from it`;
+    }
     loadout.gain(id, !(torch.lit && GEAR[id].twoHanded));
     return `${GEAR[id].name}: press ${loadout.owned.indexOf(id) + 1} to put away or take out`;
   }
@@ -642,6 +683,7 @@ rest.disturbed = () => {
   if (player.down) return '';
   if (condition.bleeding) return 'You are bleeding';
   if (cold.heat < CONFIG.sleep.wakesBelow) return 'The cold woke you';
+  if (survivors.list.some((s) => s.alive && s.mood !== 'calm' && s.position.distanceTo(player.position) < 50)) return 'Someone is outside';
   return zombies.near(player.position, 40) ? 'Something outside woke you' : null;
 };
 rest.onWake = (why) => { hud.notify(why ?? 'You slept through'); keepRun(); };
@@ -911,6 +953,11 @@ function update(dt: number): void {
   zombies.eye.setFromMatrixPosition(rig.camera.matrixWorld);
   zombies.mildness = 1 - 0.55 * clock.night - 0.5 * stormy();
   zombies.update(player, dt);
+  survivors.eye.copy(zombies.eye);
+  survivors.night = clock.night;
+  survivors.playerSpeed.copy(player.velocity);
+  survivors.playerLow = player.sneaking;
+  survivors.update(player, dt);
   birds.update(player.position, clock.night, stormy(), dt);
   food.update(dt);
   opening.update(dt);
@@ -985,7 +1032,7 @@ if (kept && (!askedFor() || askedFor() === kept.seed)) resume(kept); else startR
 if (rig.mode === 'look') input.setMouseLook(true);
 requestAnimationFrame(frame);
 setTimeout(prepareWolves, 1500);
-setTimeout(() => preparePeople(DEAD), 2200);
+setTimeout(() => preparePeople(DEAD, () => preparePeople(SURVIVORS)), 2200);
 
 // Handy in the browser console: blackfrost.goTo(x, z)
-if (import.meta.env.DEV) Object.assign(window, { blackfrost: { CONFIG, goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, guns, get gun() { return player.gun; }, torch, wolves, zombies, foes, birds, senses, sensesView, headlamp, rest, charted, food, chest, opening, homestead, condition, cold, medicine, bag, gather, clock, weather, lightning, rain, applyMood, loadSeed, MOODS, update, save, keepRun, beginAgain, ending, vignette, hud, render: () => renderer.render(), gl: renderer.gl, get world() { return world; }, get home() { return homeCabin(); } } });
+if (import.meta.env.DEV) Object.assign(window, { blackfrost: { CONFIG, goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, guns, get gun() { return player.gun; }, torch, wolves, zombies, survivors, foes, birds, senses, sensesView, headlamp, rest, charted, food, chest, opening, homestead, condition, cold, medicine, bag, gather, clock, weather, lightning, rain, applyMood, loadSeed, MOODS, update, save, keepRun, beginAgain, ending, vignette, hud, render: () => renderer.render(), gl: renderer.gl, get world() { return world; }, get home() { return homeCabin(); } } });

@@ -243,6 +243,33 @@ export const CONFIG = {
     boardStrength: 13, // each board
     mostBoards: 3,
   },
+  survivors: {
+    enabled: true,
+    appear: 150, // metres from a shelter before its people are there
+    toughness: 1.5, // against a full axe blow's 1
+    headWorth: 2.6,
+    backsOff: 0.45, // share of that left when he pulls back for a moment
+    harm: 0.17, // health lost by the player for the same blow or shot
+    shotguns: 0.25, pistols: 0.3, // share who carry each; the rest have axes
+    walk: 1.35, run: 3.3,
+    notices: 0.85, // how fast they make someone out
+    minds: 12, // metres at which they go for the dead or wolves
+    calls: 45, // how far a shout brings the others
+    warns: 1.6, // seconds between the shout and a first shot or blow, at least
+    lookoutWarns: 3.2,
+    lookoutSees: 2.1, // how much further the lookout sees
+    wonders: 3.5, // seconds spent looking before he comes to see
+    searches: 34,
+    loses: 14, // seconds without a sight of you before he goes back to searching
+    leash: 230, // metres from home he will follow tracks
+    aimWorst: 7, aimBest: 1.7, aimLookout: 0.55, // degrees off, before and after he has steadied
+    steadies: 5.5, // seconds
+    shotgunKeeps: 8, pistolKeeps: 12, rifleKeeps: 45, // metres each likes to fight from
+    shootsFrom: { shotgun: 17, pistol: 28, rifle: 130 },
+    firesEvery: { shotgun: 1.5, pistol: 0.75, rifle: 3.4 },
+    swingSeconds: 1.15, swingEvery: 1.7,
+    breaksDoors: 3,
+  },
   zombies: {
     enabled: true,
     cell: 52, // metres; the land is dealt out in squares this big
