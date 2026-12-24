@@ -26,9 +26,9 @@ export async function hits(B, id, metres, tries = 50, burst = 0, up = 1.2) {
       if (!z.alive && dead === null) dead = shots;
     }
     run(20);
-    notes.push({ shots: dead ?? 99, off: z.rig.lost.size, apart: z.wrecked, back: most });
+    notes.push({ shots: dead ?? 99, off: z.rig.lost.size, head: z.rig.lost.has('head'), apart: z.wrecked, back: most });
   }
   Z.scan = scan;
   const kills = notes.map((n) => n.shots).sort((a, b) => a - b), mean = (f) => +(notes.reduce((s, n) => s + f(n), 0) / notes.length).toFixed(2);
-  return { id, metres, burst, shotsToKill: mean((n) => n.shots), typical: kills[kills.length >> 1], worst: kills[kills.length - 1], in4: mean((n) => (n.shots <= 4 ? 1 : 0)), lostSomething: mean((n) => (n.off ? 1 : 0)), partsOff: mean((n) => n.off), apart: mean((n) => (n.apart ? 1 : 0)), back: mean((n) => n.back) };
+  return { id, metres, burst, shotsToKill: mean((n) => n.shots), typical: kills[kills.length >> 1], worst: kills[kills.length - 1], in4: mean((n) => (n.shots <= 4 ? 1 : 0)), lostSomething: mean((n) => (n.off ? 1 : 0)), heads: mean((n) => (n.head ? 1 : 0)), partsOff: mean((n) => n.off), apart: mean((n) => (n.apart ? 1 : 0)), back: mean((n) => n.back) };
 }

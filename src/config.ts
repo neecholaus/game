@@ -352,7 +352,8 @@ export const CONFIG = {
     glancing: 0.3, // share of the chance that is left to a quick swing on the move
     legs: 0.36, // share of blows to the body that find a leg; looking down always goes for one
     wholeLegs: 0.5, // share of those off at the hip, not the knee
-    shotClose: 5, shotFar: 19, // metres; a load of shot is as likely as it gets, and never
+    shotClose: 16, shotFar: 46, // metres; a load of shot is as likely as it gets, and never
+    shotWhole: 0.3, // share of the pellets that is enough to do it as surely as all of them
     burstGap: 0.45, // seconds without a hit before everything may catch again
     wreckedAt: 0.9, // how far past dead a machine gun has to go before nothing holds together
     pieces: 40, // lying about before the oldest go
@@ -364,16 +365,17 @@ export const CONFIG = {
    * How each weapon's blow is felt. `drives` is metres it throws one of the dead back, `jolts` how hard the view jumps on top of the
    * weapon's own kick, `stops` seconds everything catches, `thump` how loud the low knock under the wet sound is, `blood` how much is thrown.
    * `limb`, `head` and `body` are chances of something coming off, by where it lands; `more` that another goes with it, up to `most`.
+   * `heads` is the chance that a shot to the body which kills one of the dead takes its head as well.
    * `breaks` is what it does to a door or boards, against one blow from the dead.
    * The shotgun is the one the others are measured by.
    */
   impact: {
-    axe: { drives: 0.82, jolts: 0, stops: 0.075, thump: 0.7, blood: 1, limb: 0.82, head: 0.88, body: 0.82, more: 0.12, most: 2, wrecks: false, breaks: 0 },
-    shotgun: { drives: 0.94, jolts: 0, stops: 0, thump: 0.5, blood: 1, limb: 0.95, head: 0.95, body: 0.95, more: 0.55, most: 4, wrecks: false, breaks: 0.8 },
-    pistol: { drives: 0.46, jolts: 0.5, stops: 0.022, thump: 0.45, blood: 0.75, limb: 0.24, head: 0.18, body: 0.03, more: 0, most: 1, wrecks: false, breaks: 0.8 },
-    rifle: { drives: 1.25, jolts: 2.2, stops: 0.06, thump: 1, blood: 1.3, limb: 0.95, head: 1, body: 0.4, more: 0.2, most: 2, wrecks: false, breaks: 4 },
-    snowmobile: { drives: 2.4, jolts: 2.5, stops: 0.03, thump: 0.9, blood: 1.3, limb: 0.9, head: 0.6, body: 0.8, more: 0.5, most: 4, wrecks: false, breaks: 0 },
-    machinegun: { drives: 0.17, jolts: 0.5, stops: 0.05, thump: 0.6, blood: 0.6, limb: 0.7, head: 0.7, body: 0.45, more: 0.25, most: 2, wrecks: true, breaks: 1.4 },
+    axe: { drives: 0.82, jolts: 0, stops: 0.075, thump: 0.7, blood: 1, limb: 0.82, head: 0.88, body: 0.82, more: 0.12, most: 2, heads: 0, wrecks: false, breaks: 0 },
+    shotgun: { drives: 0.94, jolts: 0, stops: 0, thump: 0.5, blood: 1, limb: 1, head: 1, body: 1, more: 0.72, most: 5, heads: 0.55, wrecks: false, breaks: 0.8 },
+    pistol: { drives: 0.46, jolts: 0.5, stops: 0.022, thump: 0.45, blood: 0.75, limb: 0.24, head: 0.18, body: 0.03, more: 0, most: 1, heads: 0, wrecks: false, breaks: 0.8 },
+    rifle: { drives: 1.25, jolts: 2.2, stops: 0.06, thump: 1, blood: 1.3, limb: 1, head: 1, body: 0.96, more: 0.35, most: 3, heads: 0.3, wrecks: false, breaks: 4 },
+    snowmobile: { drives: 2.4, jolts: 2.5, stops: 0.03, thump: 0.9, blood: 1.3, limb: 0.9, head: 0.6, body: 0.8, more: 0.5, most: 4, heads: 0, wrecks: false, breaks: 0 },
+    machinegun: { drives: 0.17, jolts: 0.5, stops: 0.05, thump: 0.6, blood: 0.6, limb: 0.96, head: 1, body: 0.92, more: 0.35, most: 3, heads: 0.4, wrecks: true, breaks: 1.4 },
   },
   blood: {
     drops: 1.8, // how much shows on a hit; 0 turns it off

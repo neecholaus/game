@@ -418,3 +418,7 @@ Choices made along the way, newest last: what, why, and where to change it.
   my numbers, `start.shells` and `start.bullets`. The rifle and the machine gun turn up once each in all of 20 worlds. Where the pistol and the shotgun
   used to lie there is now a first aid kit, with the same rounds beside it as before.
 - **Whole runs with the two guns** have not been played yet. The seven lost games above started with nothing.
+- **Heavy guns take something off nearly every time** (asked for by the user, "heads too"). Over 30 tries each, the shotgun, rifle and machine gun left
+  a whole body once in 150. The shotgun used to manage it 9 times in 10 at 6 m, 4 in 10 at 14 m and never at 24 m; now it takes about four parts, and the head
+  6 to 9 times in 10. A heavy round to the head finishes one of the dead outright, and a killing one to the body may take the head too (`heads` under
+  `impact`, `shotClose`, `shotFar` and `shotWhole` under `gore`). This replaces leaving the shotgun's limbs alone. The pistol is as it was.
