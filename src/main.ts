@@ -1149,7 +1149,7 @@ function update(dt: number): void {
   breathe(dt);
   map.update(player.position.x, player.position.z, player.heading, charted.marks(world), notes.known);
   gunfire.update(world, rig.camera, puffs, dt);
-  homeward.update(player.position, homeCabin()?.plan ?? null, rig.camera, checking());
+  homeward.update(player.position, homeCabin()?.plan ?? null, rig.camera);
   const through = rig.through > 0.55;
   scopeView.update(rig.through);
   player.rig.object.visible = !through;
