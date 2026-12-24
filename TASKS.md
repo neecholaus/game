@@ -23,7 +23,7 @@ Short list of things to remember. Tick or delete as they land.
 
 ## Sound
 - [ ] Tune wind and footsteps for each area (`src/audio/soundscapes.ts`)
-- [ ] Swap the made-up zombie voices for real recordings. All CC0 on opengameart.org: zombies-sound-pack, zomby-sfx-pack, zombie-noises-and-moans, zombie-moans, monster-sound-pack-volume-1, hungry-ghoul
+- [ ] Pick real screams for the zombies on the listening page (`audition/index.html`), then add them to `src/audio/voices` as `scream.*.mp3`
 - [ ] Listen to every sound and adjust (`level` in `src/audio/Foley.ts`): loudness is balanced by measurement, but nobody has heard them
 
 ## Polish

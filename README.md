@@ -87,6 +87,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Woodpiles at each stage of a fire | `buildCampfire` in `src/world/props/wood.ts` |
 | The torch | `src/items/Torch.ts` |
 | Flares | `src/items/Flares.ts`, `flare` in `src/config.ts` |
+| Recorded zombie voices | `src/audio/voices` (drop files in; see its README) |
 | The dead: how many, how fast, how hard they bite | `zombies` in `src/config.ts`, `src/creatures/Zombies.ts` |
 | How the dead move | `src/creatures/ZombieAnimator.ts` |
 | How long doors, windows and boards hold | `home` in `src/config.ts` |

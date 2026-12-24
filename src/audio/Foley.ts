@@ -1,9 +1,10 @@
+/// <reference types="vite/client" />
 import type { Space, Spot } from './Space';
 import { growl, roar, shriek } from './throat';
 
 export type FoleySound = 'whoosh' | 'chopWood' | 'chopStone' | 'chopSnow' | 'cloth' | 'creak' | 'crash' | 'thud' | 'clunk' | 'door'
   | 'thunder' | 'thunderClose' | 'crackle' | 'pop' | 'flare' | 'fizz' | 'hiss' | 'howl' | 'growl' | 'snarl' | 'yelp' | 'bite'
-  | 'groan' | 'rasp' | 'scream' | 'beat' | 'glass' | 'ice' | 'splat' | 'chirp' | 'croak' | 'flutter' | 'shot' | 'rifleShot' | 'bolt' | 'knock' | 'chug' | 'static' | 'voice' | 'engine' | 'mutter' | 'shout' | 'hurt' | 'pump' | 'pistolShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled';
+  | 'groan' | 'rasp' | 'pained' | 'scream' | 'beat' | 'glass' | 'ice' | 'splat' | 'chirp' | 'croak' | 'flutter' | 'shot' | 'rifleShot' | 'bolt' | 'knock' | 'chug' | 'static' | 'voice' | 'engine' | 'mutter' | 'shout' | 'hurt' | 'pump' | 'pistolShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled';
 
 type Synth = (t: number, noise: () => number) => number;
 
@@ -169,6 +170,7 @@ export const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: 
   // The dead still have human throats: see throat.ts.
   groan: { seconds: 2.4, level: 0.5, make: () => growl(2.3) },
   rasp: { seconds: 1.4, level: 0.62, make: () => roar(1.3) },
+  pained: { seconds: 0.8, level: 0.62, make: () => roar(0.7) },
   scream: { seconds: 2, level: 0.62, make: () => shriek(1.9) },
   // Flat hands and forearms on heavy boards.
   beat: {
@@ -327,11 +329,14 @@ export const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: 
   },
 };
 const VARIANTS = 3;
+/** Real recordings, which take the place of the made-up sound they are named after. See voices/README.md. */
+const RECORDED = import.meta.glob<string>('./voices/*.mp3', { eager: true, query: '?url', import: 'default' });
 
 /** One-off sounds for actions, synthesised at start-up like the footsteps. */
 export class Foley {
   readonly output: GainNode;
   private buffers = {} as Record<FoleySound, AudioBuffer[]>;
+  private last: Partial<Record<FoleySound, AudioBuffer>> = {};
 
   constructor(private ctx: BaseAudioContext, private space: Space) {
     this.output = ctx.createGain();
@@ -341,11 +346,28 @@ export class Foley {
     const waiting = Array.from({ length: VARIANTS }, () => names).flat();
     const makeNext = () => {
       const name = waiting.shift();
-      if (!name) return;
+      if (!name) { void this.bringRecorded(); return; }
       this.buffers[name].push(render(ctx, SOUNDS[name]));
       setTimeout(makeNext, 30);
     };
     makeNext();
+  }
+
+  /** Bring in the recordings, each made as loud as what it replaces so the balance of everything holds. */
+  private async bringRecorded(): Promise<void> {
+    const found = new Map<FoleySound, AudioBuffer[]>();
+    await Promise.all(Object.entries(RECORDED).map(async ([path, url]) => {
+      const name = path.split('/').pop()!.split('.')[0] as FoleySound;
+      if (!(name in SOUNDS)) return console.warn(`No sound called ${name}: ${path}`);
+      try {
+        const buffer = await this.ctx.decodeAudioData(await (await fetch(url)).arrayBuffer()), was = this.buffers[name];
+        const target = was.reduce((sum, b) => sum + loudest(b).body, 0) / was.length, { body, peak } = loudest(buffer);
+        const gain = Math.min(target / Math.max(body, 1e-4), 0.98 / Math.max(peak, 1e-4)), data = buffer.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] *= gain;
+        found.set(name, [...(found.get(name) ?? []), buffer]);
+      } catch (e) { console.warn(`Could not load ${path}`, e); }
+    }));
+    for (const [name, list] of found) this.buffers[name] = list;
   }
 
   /** Without a place it is his own: at his ears. `follow` keeps it with whatever is at `from` as that moves. */
@@ -353,14 +375,29 @@ export class Foley {
     const source = this.ctx.createBufferSource();
     const made = this.buffers[name];
     if (!made.length) made.push(render(this.ctx, SOUNDS[name]));
-    source.buffer = made[Math.floor(Math.random() * made.length)];
+    // Never the same one twice running, if there is a choice.
+    let pick = Math.floor(Math.random() * made.length);
+    if (made.length > 1 && made[pick] === this.last[name]) pick = (pick + 1) % made.length;
+    source.buffer = this.last[name] = made[pick];
     source.playbackRate.value = 0.93 + Math.random() * 0.14;
     const gain = this.ctx.createGain();
     gain.gain.value = loudness;
     source.connect(gain);
-    (from ? this.space.from(gain, from, follow ? SOUNDS[name].seconds * 1.1 : 0) : gain).connect(this.output);
+    (from ? this.space.from(gain, from, follow ? source.buffer.duration * 1.1 : 0) : gain).connect(this.output);
     source.start();
   }
+}
+
+/** How loud the loudest quarter second is, and the highest point. */
+function loudest(buffer: AudioBuffer): { body: number; peak: number } {
+  const data = buffer.getChannelData(0), span = Math.floor(buffer.sampleRate / 4);
+  let body = 0, peak = 0;
+  for (let at = 0; at < data.length; at += span) {
+    let sum = 0;
+    for (let i = at; i < Math.min(data.length, at + span); i++) { sum += data[i] * data[i]; peak = Math.max(peak, Math.abs(data[i])); }
+    body = Math.max(body, Math.sqrt(sum / span));
+  }
+  return { body, peak };
 }
 
 /** Several overlapping booms, each duller than the last. */

@@ -15,7 +15,7 @@ import type { World } from '../world/World';
 import { Walker, type Spot } from './Walker';
 import { ZombieAnimator } from './ZombieAnimator';
 
-export type ZombieSound = 'groan' | 'rasp' | 'scream' | 'bite' | 'beat' | 'glass' | 'ice' | 'splat';
+export type ZombieSound = 'groan' | 'rasp' | 'pained' | 'scream' | 'bite' | 'beat' | 'glass' | 'ice' | 'splat';
 type Mood = 'idle' | 'check' | 'lured' | 'chase' | 'search' | 'grab' | 'beat' | 'climb' | 'reel' | 'dead';
 
 /** What they need from whoever they are after. */
@@ -275,7 +275,7 @@ export class Zombies implements FoeGroup {
       if (!was) z.falls = Math.atan2(way.x, way.z) + (z.lying > 0 ? 0 : Math.PI);
       this.forget(z);
       this.moved.delete(z.key);
-    } else { z.turnTo('reel'); z.lying = z.crawls ? 1 : 0; if (piece) this.cry(z, 0.7); }
+    } else { z.turnTo('reel'); z.lying = z.crawls ? 1 : 0; if (piece) this.cry(z, 0.7); else this.onSound('pained', z.position, 1); }
   }
 
   update(victim: Victim, dt: number): void {
