@@ -24,6 +24,7 @@ import { Homestead } from './game/Homestead';
 import { Charted } from './game/Charted';
 import { Opening } from './game/Opening';
 import { Trail } from './game/Trail';
+import { Winter } from './game/Winter';
 import { Raid } from './game/Raid';
 import { Leaving } from './game/Leaving';
 import type { Shelter } from './world/shelters/Shelters';
@@ -101,6 +102,7 @@ const input = new Input(renderer.gl.domElement);
 const atmosphere = new Atmosphere(scene);
 const clock = new DayCycle();
 const weather = new Weather();
+const winter = new Winter();
 const rain = new Rain();
 const lightning = new Lightning();
 const snowfall = new Snowfall();
@@ -274,6 +276,7 @@ function startRun(full = CONFIG.start.armed || askedArmed): void {
   cold.restore();
   clock.reset();
   weather.reset();
+  winter.reset(world.gen.seed);
   fading = 0;
   over = rescued = player.down = false;
   signal.reset();
@@ -321,7 +324,7 @@ function loadSeed(seed: string): void {
 const save = new Save(slot)
   .add('start', { save: () => ({ armed }), load: () => {} }) // read before anything is laid out
   .add('world', { save: () => world.save([...wood.loose, ...rolling.loose], fires.piles), load: () => {} }) // put back before any land is built
-  .add('clock', clock).add('weather', weather)
+  .add('clock', clock).addLater('winter', { save: () => winter.save(), load: (w: ReturnType<Winter['save']> | null) => winter.load(w, clock.lasted) }).add('weather', weather)
   .add('doors', { save: () => world.shelters.save(), load: (d: ReturnType<World['shelters']['save']>) => world.shelters.load(d) })
   .add('fires', fires).add('pickups', { save: () => pickups.save(), load: (s: ReturnType<Pickups['save']>) => pickups.load(s, world) }).add('gear', loadout).add('guns', {
     save: () => Object.fromEntries(FIREARM_IDS.map((id) => [id, guns[id].save()])),
@@ -719,7 +722,7 @@ function finish(dt: number): void {
   ending.show('You died', [causeOfDeath, `You lasted ${span(clock.lasted)}.`]);
 }
 
-bagView.state = () => [
+bagView.state = () => `Day ${clock.day}. ` + [
   condition.bleeding ? 'Bleeding' : condition.health > 0.9 ? 'Unhurt' : condition.health > 0.6 ? 'Hurt' : condition.health > 0.3 ? 'Badly hurt' : 'Close to death',
   cold.heat > 0.6 ? 'warm' : cold.heat > 0.3 ? 'cold' : 'freezing', ...(cold.wet > 0.35 ? ['wet through'] : [])].join(', ');
 bagView.gear = () => loadout.owned.map((id) => [GEAR[id].name, `${isFirearm(id) ? `${guns[id].loaded} loaded, ` : ''}${loadout.inHand === id ? 'in hand' : GEAR[id].slung.belt ? 'on your belt' : 'on your back'}`]);
@@ -736,9 +739,9 @@ homestead.onSleep = () => {
 /** Hours go by all at once: the fire burns down, he cools or warms, wounds knit, weather moves on. */
 rest.pass = (hours) => {
   const seconds = (hours / 24) * CONFIG.time.dayMinutes * 60;
-  for (let left = seconds; left > 0; left -= 2) { const dt = Math.min(2, left); clock.update(dt); weather.update(clock.update(0), dt); fires.update(player.position, puffs, wildfire.list, dt); feel(dt); }
+  for (let left = seconds; left > 0; left -= 2) { const dt = Math.min(2, left); clock.update(dt); season(); weather.update(clock.update(0), dt); fires.update(player.position, puffs, wildfire.list, dt); feel(dt); }
   condition.mend(CONFIG.health.sleepMends * hours);
-  if (Math.random() < CONFIG.sleep.visitor * hours) zombies.summon(1, player.position, 34, player.position);
+  if (Math.random() < CONFIG.sleep.visitor * winter.from(1, CONFIG.winter.visitor) * hours) zombies.summon(1, player.position, 34, player.position);
 };
 rest.disturbed = () => {
   if (player.down) return '';
@@ -805,7 +808,7 @@ const panel = new TuningPanel({
   stats: () => `${fps.toFixed(0)} fps, ${(renderer.gl.info.render.triangles / 1e6).toFixed(2)}M tris, ${renderer.gl.info.render.calls} draws, ${resolution.ratio.toFixed(2)}x`,
 });
 
-weather.onChange = (front) => hud.notify(front.notice);
+weather.onChange = (front) => { if (front.notice) hud.notify(front.notice); };
 /** Thunder still on its way: light arrives at once, sound takes three seconds a kilometre. */
 let thunder: { wait: number; distance: number; way: number }[] = [];
 weather.onStrike = (distance) => {
@@ -877,6 +880,7 @@ function feel(dt: number): void {
   cold.update({
     night: clock.night, wind: shared.uWind.value, rain: now.rain, snow: now.snow, depth: player.snowDepth, moving: clamp(Math.hypot(player.velocity.x, player.velocity.z) / 4),
     roof: home !== null, room: home?.warmth ?? 0, fire: Math.max(fire, engine), torch: torch.lit, fed: food.fed,
+    winter: winter.depth, bitter: weather.kind === 'great' ? CONFIG.winter.great.bites : 1,
   }, dt);
   fires.weather.rain = now.rain;
   fires.weather.wind = shared.uWind.value;
@@ -905,6 +909,16 @@ function feel(dt: number): void {
 /** 0 on a calm day to 1 in the thick of a storm. */
 const stormy = () => clamp(Math.max((shared.uWind.value - 1.6) / 3.6, weather.now.rain * 0.7, weather.now.snow / 2.8));
 
+/** Winter comes on a little with every hour. */
+function season(): void {
+  winter.update(clock.lasted);
+  weather.script = winter.storm;
+  weather.depth = winter.depth;
+  clock.shorter = CONFIG.winter.darker * Math.min(1, winter.depth);
+  zombies.winter = Math.floor(winter.depth * 8) / 8;
+}
+// It holds off while a plane is on its way.
+winter.waits = () => ['answered', 'landing', 'waiting'].includes(signal.stage);
 /** Hours since the first midnight. */
 const hoursIn = () => (clock.day - 1) * 24 + clock.hour;
 
@@ -916,6 +930,7 @@ function update(dt: number): void {
   dt = blows.pass(dt);
   shared.uTime.value += dt;
   const look = clock.update(dt);
+  season();
   setLook(weather.update(fixedMood ?? look, dt));
   shared.uBlown.value += shared.uWind.value * dt;
   lightning.update(dt);
@@ -986,7 +1001,7 @@ function update(dt: number): void {
   survivors.update(player, dt);
   family.eye.copy(zombies.eye);
   family.update(dt);
-  birds.update(player.position, clock.night, stormy(), dt);
+  birds.update(player.position, clock.night, weather.kind === 'hush' ? 1 : stormy(), dt);
   food.update(dt);
   opening.update(dt);
   raid.update(player.position, hoursIn(), senses.snow, dt);
@@ -1071,4 +1086,4 @@ setTimeout(prepareWolves, 1500);
 setTimeout(() => preparePeople(DEAD, () => preparePeople([...KIN.map((k) => k.look), ...SURVIVORS])), 2200);
 
 // Handy in the browser console: blackfrost.goTo(x, z)
-if (import.meta.env.DEV) Object.assign(window, { blackfrost: { family, raid, leaving, trail, garage, CONFIG, GEAR, puffs, limbs, goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, guns, get gun() { return player.gun; }, torch, wolves, zombies, survivors, foes, birds, senses, sensesView, flares, headlamp, rest, charted, food, chest, opening, homestead, signal, notes, reading, condition, cold, medicine, bag, gather, clock, weather, lightning, rain, applyMood, loadSeed, MOODS, update, save, keepRun, beginAgain, ending, vignette, hud, render: () => renderer.render(), sizeTo: (w: number, h: number, ratio: number) => { drawHeight = renderer.resize(w, h, ratio); rig.camera.aspect = w / h; rig.camera.updateProjectionMatrix(); }, gl: renderer.gl, get world() { return world; }, get home() { return homeCabin(); } } });
+if (import.meta.env.DEV) Object.assign(window, { blackfrost: { family, raid, leaving, trail, garage, CONFIG, GEAR, puffs, limbs, goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, guns, get gun() { return player.gun; }, torch, wolves, zombies, survivors, foes, birds, senses, sensesView, flares, headlamp, rest, charted, food, chest, opening, homestead, signal, notes, reading, condition, cold, medicine, bag, gather, clock, weather, winter, lightning, rain, applyMood, loadSeed, MOODS, update, save, keepRun, beginAgain, ending, vignette, hud, render: () => renderer.render(), sizeTo: (w: number, h: number, ratio: number) => { drawHeight = renderer.resize(w, h, ratio); rig.camera.aspect = w / h; rig.camera.updateProjectionMatrix(); }, gl: renderer.gl, get world() { return world; }, get home() { return homeCabin(); } } });

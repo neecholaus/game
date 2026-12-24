@@ -131,7 +131,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Zombie growls and screams | `growl`, `roar`, `shriek` in `src/audio/throat.ts`; how often in `zombies.screams` and `screamGap` |
 | Where sounds are heard from: direction, distance, walls | `src/audio/Space.ts` |
 | How zombies walk, run and flail | `src/creatures/ZombieAnimator.ts`; see a stride with `tools/gait.js` |
-| How hard each weapon hits: knock-back, jolt, thump, blood, limbs, doors | `impact` in `src/config.ts`, one row a weapon; `src/combat/impact.ts`. `tools/hits.js` measures it |
+| How hard each weapon hits: knock-back, jolt, thump, blood, limbs, doors | `impact` in `src/config.ts`, one row a weapon; `src/combat/impact.ts`. `tools/hits.js` measures it, `tools/duel.js` tries whole fights |
 | What a blow does to a body: limbs, wounds, recoil | `gore` in `src/config.ts`; `src/combat/wounds.ts`, `src/people/limbs.ts`, `src/people/Jolt.ts` (the whole body), `src/people/Flinch.ts` (the part that was hit), `src/render/Limbs.ts` |
 | Reticle for each gun | `src/ui/AimDot.ts` |
 | How guns are held lying down | `Lying` in `src/gear/holds.ts` |
@@ -150,6 +150,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Which mood belongs to which hour | `src/render/DayCycle.ts` |
 | Storms: strength, wind, sight | `FRONTS` in `src/render/Weather.ts` |
 | How often storms come, lightning brightness | `weather` in `src/config.ts` |
+| How winter deepens, great storms, how soon | `winter` in `src/config.ts`, `src/game/Winter.ts` |
 | Rain and lightning | `src/render/Rain.ts`, `src/render/Lightning.ts` |
 | Clouds, stars, aurora, sun and moon | `src/render/Sky.ts` |
 | What his hands do: take, drop, feed fires, flares, torch, number keys | `src/game/hands.ts` |

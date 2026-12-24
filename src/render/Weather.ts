@@ -1,10 +1,10 @@
 import { Color } from 'three';
 import { CONFIG } from '../config';
-import { lerp, smoothstep } from '../core/math';
+import { damp, lerp, smoothstep } from '../core/math';
 import { num } from '../game/Save';
 import type { Mood } from './Atmosphere';
 
-export type WeatherKind = 'clear' | 'wind' | 'snow' | 'rain' | 'thunder';
+export type WeatherKind = 'clear' | 'wind' | 'snow' | 'rain' | 'thunder' | 'hush' | 'great';
 
 interface Front {
   /** How far cloud closes over the sky, and how much of the light it takes. */
@@ -16,7 +16,7 @@ interface Front {
   snow: number; drift: number; rain: number;
   /** Lightning strikes a minute. */
   strikes: number;
-  /** Shown as it arrives. */
+  /** Shown as it arrives, if anything. */
   notice: string;
 }
 
@@ -27,6 +27,9 @@ export const FRONTS: Record<WeatherKind, Front> = {
   snow: { cover: 1, dim: 0.45, sight: 0.22, wind: 5, snow: 2.57, drift: 1.6, rain: 0, strikes: 0, notice: 'A snowstorm is rolling in' },
   rain: { cover: 0.95, dim: 0.4, sight: 0.62, wind: 1.6, snow: 0, drift: 0, rain: 0.7, strikes: 0, notice: 'It is starting to rain' },
   thunder: { cover: 1, dim: 0.62, sight: 0.55, wind: 2.8, snow: 0, drift: 0, rain: 1, strikes: 5, notice: 'Thunder in the distance' },
+  // The great storm, and the dead calm before it. Neither is announced.
+  hush: { cover: 0.94, dim: 0.52, sight: 0.8, wind: 0, snow: 0, drift: 0, rain: 0, strikes: 0, notice: '' },
+  great: { cover: 1, dim: 0.6, sight: 0.13, wind: 7.5, snow: 3.4, drift: 2.4, rain: 0, strikes: 0, notice: '' },
 };
 const STORMS = ['wind', 'snow', 'rain', 'thunder'] as const;
 const TINTS = ['sky', 'ground', 'fog', 'zenith', 'cloudLit', 'cloudDark'] as const;
@@ -47,6 +50,13 @@ export class Weather {
   private untilStrike = 0;
   private gust = 0;
   private time = 0;
+  /** Set while something larger than chance decides the weather. */
+  script: WeatherKind | null = null;
+  /** How far winter has come, from 0. Storms run longer, and rain gives way to snow. */
+  depth = 0;
+  private scripted = false;
+  /** 1 while the air has gone still. */
+  private still = 0;
   private look: Mood | null = null;
   private tints = Object.fromEntries(TINTS.map((k) => [k, new Color()])) as Record<(typeof TINTS)[number], Color>;
 
@@ -55,6 +65,9 @@ export class Weather {
     this.kind = 'clear';
     this.before = { ...FRONTS.clear };
     this.t = 1;
+    this.script = null;
+    this.scripted = false;
+    this.still = 0;
     this.left = this.spell('clear');
   }
 
@@ -65,6 +78,8 @@ export class Weather {
     this.t = 1;
     this.left = num(s.left);
     this.untilStrike = 6;
+    this.scripted = this.kind === 'hush' || this.kind === 'great';
+    this.still = this.kind === 'hush' ? 1 : 0;
   }
 
   /** Bring one in now and keep it, or pass null to let the weather change by itself again. */
@@ -87,7 +102,12 @@ export class Weather {
   /** Lay the weather over a look. The same object comes back every time. */
   update(base: Mood, dt: number): Mood {
     this.time += dt;
-    if (!this.held && CONFIG.weather.changes) {
+    if (!this.held && this.script) {
+      this.scripted = true;
+      // Slow to gather and quick to break.
+      if (this.kind !== this.script) this.change(this.script, this.script === 'hush' ? 110 : 35);
+    } else if (!this.held && this.scripted) { this.scripted = false; this.change('clear', 90); }
+    else if (!this.held && CONFIG.weather.changes) {
       this.left -= dt;
       if (this.left <= 0) this.change(this.kind === 'clear' ? this.pick() : 'clear');
     }
@@ -122,20 +142,21 @@ export class Weather {
     look.glow = base.glow * (1 - 0.8 * cover);
     look.fogNear = base.fogNear * sight * sight;
     look.fogFar = base.fogFar * sight;
-    look.wind = Math.max(base.wind, now.wind * (1 + 0.28 * this.gust));
-    look.snowfall = now.rain > 0.02 ? base.snowfall * Math.max(0, 1 - now.rain * 4) : Math.max(base.snowfall, now.snow);
+    this.still = damp(this.still, this.kind === 'hush' ? 1 : 0, 0.05, dt);
+    look.wind = Math.max(base.wind * (1 - 0.85 * this.still), now.wind * (1 + 0.28 * this.gust));
+    look.snowfall = now.rain > 0.02 || this.still > 0.3 ? base.snowfall * (1 - this.still) * Math.max(0, 1 - now.rain * 4) : Math.max(base.snowfall, now.snow);
     return look;
   }
 
   private pick(): WeatherKind {
-    const { odds } = CONFIG.weather;
+    const wet = 1 - CONFIG.winter.lessRain * Math.min(1, this.depth), o = CONFIG.weather.odds, odds = { ...o, rain: o.rain * wet, thunder: o.thunder * wet, snow: o.snow + (o.rain + o.thunder) * (1 - wet) };
     let roll = Math.random() * STORMS.reduce((sum, k) => sum + odds[k], 0);
     return STORMS.find((k) => (roll -= odds[k]) <= 0) ?? 'snow';
   }
 
   private spell(kind: WeatherKind): number {
     const { clearMinutes, stormMinutes, rollIn } = CONFIG.weather;
-    return (kind === 'clear' ? clearMinutes : stormMinutes) * 60 * (0.6 + Math.random() * 0.8) + rollIn;
+    return (kind === 'clear' ? clearMinutes * (1 - CONFIG.winter.clearShorter * Math.min(1, this.depth)) : stormMinutes * (1 + CONFIG.winter.stormsLonger * this.depth)) * 60 * (0.6 + Math.random() * 0.8) + rollIn;
   }
 }
 

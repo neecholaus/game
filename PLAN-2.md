@@ -422,3 +422,9 @@ Choices made along the way, newest last: what, why, and where to change it.
   a whole body once in 150. The shotgun used to manage it 9 times in 10 at 6 m, 4 in 10 at 14 m and never at 24 m; now it takes about four parts, and the head
   6 to 9 times in 10. A heavy round to the head finishes one of the dead outright, and a killing one to the body may take the head too (`heads` under
   `impact`, `shotClose`, `shotFar` and `shotWhole` under `gore`). This replaces leaving the shotgun's limbs alone. The pistol is as it was.
+- **The long winter:** `src/game/Winter.ts` and `winter` in `src/config.ts`. One curve, 0 for the first 24 hours, 1 by day 8, a little more after. It drives
+  the cold, the length of storms, rain turning to snow, the length of the day (`DayCycle` stretches the light to fit) and the dead near the cabin:
+  on day 1 about 12 lie within 200 m, on day 8 about 40.
+- **Great storms** break in the afternoon, the first on day 3 or 4, then about every three days. For four hours before, the wind drops, the sky closes
+  over and the birds stop, and nothing is said. Caught in the open he freezes in 2 to 3 minutes and dies in 5 to 6; beside a fire with six logs, or under any roof, he is not harmed. None comes while a plane is due.
+- **Shots pass over fires.** They used to be as tall as trees to a bullet (`height` in `src/world/props/catalog.ts`).

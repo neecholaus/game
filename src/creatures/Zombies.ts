@@ -99,6 +99,8 @@ export class Zombies implements FoeGroup {
   inView: (x: number, z: number) => boolean = () => false;
   /** 0 bitter to 1 mild, set each frame. */
   mildness = 1;
+  /** How far winter has come, in steps. More of them drift in round the cabin. */
+  winter = 0;
   /** Any crowd not placed by the land, such as those a noise calls up. */
   private extra = 0;
   private gone = new Set<string>();
@@ -136,9 +138,9 @@ export class Zombies implements FoeGroup {
   /** Who the seed puts in one square of land. */
   private dealt(cx: number, cz: number): { key: string; x: number; z: number; heading: number; look: number; lying: number; rng: () => number }[] {
     const c = CONFIG.zombies, rng = createRng(cellSeed(this.world.gen.seed, cx, cz, 77)), size = c.cell, mx = (cx + 0.5) * size, mz = (cz + 0.5) * size;
-    const far = Math.hypot(mx - this.home.x, mz - this.home.z), half = CONFIG.world.size / 2 - 20;
+    const w = Math.min(1, this.winter), far = Math.hypot(mx - this.home.x, mz - this.home.z), half = CONFIG.world.size / 2 - 20;
     const by = this.world.shelters.list.slice(1).find((s) => Math.hypot(s.plan.x - mx, s.plan.z - mz) < size * 0.9);
-    let wanted = lerp(c.nearHome, c.farOut, smoothstep(c.gentleTo, c.farFrom, far)) + (by && !by.stock.people ? c.byShelters : 0);
+    let wanted = lerp(lerp(c.nearHome, CONFIG.winter.nearHome, w), c.farOut, smoothstep(lerp(c.gentleTo, CONFIG.winter.gentleTo, w), c.farFrom, far)) + (by && !by.stock.people ? c.byShelters : 0);
     if (!by && this.world.shelters.list.some((s) => s.stock.people && Math.hypot(s.plan.x - mx, s.plan.z - mz) < size * 2.1)) wanted += c.roundPeople;
     // People keep the ground around them clear.
     if (by?.stock.people) wanted *= 0.25;
