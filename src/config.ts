@@ -112,7 +112,7 @@ export const CONFIG = {
     mode: 'follow' as 'follow' | 'look', // F switches in game
     followTurn: 1.7, // how briskly it swings
     sensitivity: 0.0024, // mouse look, radians per pixel
-    aimDistance: 0.58, // holding right click brings the camera in to this share of its distance
+    aimDistance: 0.42, // holding right click brings the camera in to this share of its distance
     aimSensitivity: 0.6, // and slows the mouse by this much
     lookUp: 50, // degrees above the horizon the view can tilt
     lookDown: 65,
