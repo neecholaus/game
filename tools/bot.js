@@ -79,7 +79,7 @@ export class Bot {
     return false;
   }
 
-  canTake(p) { return ['backpack', 'axe', 'shotgun', 'pistol', 'rifle'].includes(p.what) || this.B.bag.fits(p.what); }
+  canTake(p) { return ['note', 'backpack', 'axe', 'shotgun', 'pistol', 'rifle'].includes(p.what) || this.B.bag.fits(p.what); }
 
   /** Pick up something lying about. True while still at it. */
   fetch(test, within = 5) {
@@ -146,12 +146,67 @@ export class Bot {
   /** Walk up to a place, fighting whatever turns on him. For testing fights. */
   raid(spot) { this.think = () => { if (this.fight() || this.heal()) return; this.B.input.chopping = this.B.input.aiming = false; this.walk(spot, 2.5); }; return this; }
 
+  /** The whole story: gear up, sleep till light, take the parts, hold the tower, be on the ice. He knows where things are, but does it all with keys. */
+  quest() { this.think = () => this.questStep(); return this; }
+  goal(name) { if (this.doing !== name) { this.say(`${name} (hour ${this.B.clock.hour.toFixed(1)}, heat ${this.B.cold.heat.toFixed(2)}, health ${this.B.condition.health.toFixed(2)})`); this.doing = name; } }
+  /** The nearest burning stove or fire, to thaw out beside. */
+  thaw() {
+    const B = this.B;
+    if (B.cold.heat < 0.3) this.freezing = true;
+    if (B.cold.heat > 0.8) this.freezing = false;
+    if (!this.freezing) return false;
+    const lit = B.fires.list.filter((f) => f.fuel > 20).map((f) => ({ f, at: f.stove?.stand ?? { x: f.x + 1.1, z: f.z } })).sort((a, b) => this.dist(a.at) - this.dist(b.at))[0];
+    if (lit && this.dist(lit.at) < 220) { this.goal('warming up'); this.walk(lit.at, 0.8, true); return true; }
+    if (B.bag.count('kindling') >= B.CONFIG.fire.kindlingToBuild && !B.world.shelters.at(this.at.x, this.at.z)) { this.goal('building a fire'); this.still(); if (!B.player.busy) this.tap('KeyR'); return true; }
+    if (this.chopWood(4)) { this.goal('cutting wood to keep warm'); return true; }
+    this.freezing = false;
+    return false;
+  }
+  questStep() {
+    const B = this.B, G = B.signal, S = B.world.shelters.list, T = B.world.tower;
+    if (this.fight()) { this.fights = (this.fights ?? 0) + (this.doing === 'fight' ? 0 : 1); this.doing = 'fight'; return; }
+    if (this.heal()) return;
+    B.input.chopping = B.input.aiming = false;
+    const useful = (p) => this.canTake(p) && p.what !== 'kindling' && !(B.loadout.owned.includes(p.what));
+    if (B.rest.asleep) { this.still(); return; }
+    if (G.stage === 'warming') { this.goal('holding the tower'); if (this.walk(T.toWorld(0, 3.4), 0.9)) this.face(T.at.rotation + this.t * 0.8); return; }
+    if (this.thaw()) return;
+    if (this.fetch((p) => useful(p), 7)) return;
+    if (B.pickups.list.some((p) => p.what === 'backpack')) { this.goal('fetching the pack'); if (this.fetch((p) => p.what === 'backpack', 140)) return; }
+    const home = B.home, stove = B.fires.list.find((f) => f.stove?.shelter === home);
+    if (!this.did.has('slept')) {
+      if (B.clock.hour > 7 && B.clock.hour < 15) { this.did.add('slept'); return; }
+      if (B.bag.count('kindling') < 6 && !this.did.has('wood')) { this.goal('cutting wood'); if (this.chopWood(6)) return; }
+      this.did.add('wood');
+      if (stove.fuel < 500 && B.bag.count('kindling') > 0) { this.goal('tending the stove'); if (this.tend(500)) return; }
+      this.goal('going to bed');
+      const b = home.layout.bunk, by = home.toWorld(b.x1 + 0.35, (b.z0 + b.z1) / 2);
+      if (this.walk(by, 0.5)) { if ((this.bed = (this.bed ?? 0) + DT) > 40) { this.did.add('slept'); return; } this.tap('KeyZ'); }
+      return;
+    }
+    if (G.stage === 'dead') {
+      const need = G.missing.filter((p) => !B.bag.count(p));
+      const holders = need.map((p) => S.find((s) => s.stock.part === p)).sort((a, b) => this.dist(a.plan) - this.dist(b.plan));
+      if (holders[0]) {
+        const s = holders[0]; this.goal(`to ${s.layout.name} for the ${s.stock.part}`);
+        if (this.dist(s.plan) < 12 && this.fetch((p) => p.what === s.stock.part, 14)) return;
+        this.walk(s.toWorld(s.layout.door.along, s.layout.halfZ - 0.9), 0.6, this.dist(s.plan) > 60);
+        return;
+      }
+      this.goal('to the tower');
+      if (this.walk(T.toWorld(0, 3.15), 0.5, T.distance(this.at) > 60)) { this.face(T.at.rotation + Math.PI); this.tap('KeyG'); }
+      return;
+    }
+    if (G.stage === 'answered') { const l = B.world.gen.rescue; this.goal('to the lake'); this.walk(l, l.radius * 0.5, this.dist(l) > 60); return; }
+    this.goal(G.stage); this.still();
+  }
+
   /** Play for this many simulated seconds, or until he dies or `until` says so. */
   async play(seconds, until = () => false) {
     const B = this.B, end = this.t + seconds;
     let count = 0;
     for (const k of ['health', 'heat']) this[k] = 1;
-    while (this.t < end && !B.player.down && !until()) {
+    while (this.t < end && !B.player.down && B.signal.stage !== 'rescued' && !until()) {
       if (this.wait > 0) this.wait -= DT;
       this.think();
       B.update(DT);

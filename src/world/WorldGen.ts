@@ -33,6 +33,10 @@ export class WorldGen {
   readonly half = CONFIG.world.size / 2;
   readonly lakes: Lake[] = [];
   readonly shelters: ShelterPlan[] = [];
+  /** The radio tower, on high ground. */
+  tower?: { x: number; z: number; level: number; rotation: number };
+  /** The frozen lake they will land on. */
+  rescue?: Lake;
   private spawn: { x: number; z: number };
   private noise: Noise;
   private detail: Noise;
@@ -46,6 +50,7 @@ export class WorldGen {
     this.placeLakes();
     this.spawn = this.chooseSpawn();
     this.placeShelters();
+    this.placeTower();
   }
 
   sample(x: number, z: number): Sample {
@@ -68,6 +73,7 @@ export class WorldGen {
 
   /** Whether something growing here would be in the way of a shelter, or of the view to it from the start. */
   isCleared(x: number, z: number, tall: boolean): boolean {
+    if (this.tower && Math.hypot(this.tower.x - x, this.tower.z - z) < (tall ? 11 : 4.5)) return true;
     for (const s of this.shelters) {
       const d = Math.hypot(s.x - x, s.z - z);
       if (d < (tall ? 9.5 : 5.2)) return true;
@@ -127,8 +133,39 @@ export class WorldGen {
     this.shelters.push(...chosen);
   }
 
+  /** One tower, standing proud of the country around it, and a lake within reach of it to be fetched from. */
+  private placeTower(): void {
+    const rng = createRng(this.seed ^ 0x70e3), { nearest, furthest, fromShelters } = CONFIG.tower, { x: sx, z: sz } = this.spawn, edge = this.half * 0.82;
+    let best = { x: sx, z: sz }, bestScore = -Infinity;
+    for (let i = 0; i < 420; i++) {
+      const a = rng() * Math.PI * 2, d = nearest + rng() * (furthest - nearest), x = sx + Math.cos(a) * d, z = sz + Math.sin(a) * d;
+      if (Math.abs(x) > edge || Math.abs(z) > edge || this.shelters.some((s) => Math.hypot(s.x - x, s.z - z) < fromShelters)) continue;
+      const here = this.sample(x, z);
+      if (here.ice > 0 || here.waterDepth > 0) continue;
+      let around = 0, steep = 0;
+      for (let k = 0; k < 8; k++) {
+        const c = Math.cos(k * 0.785), s = Math.sin(k * 0.785);
+        around += this.sample(x + c * 80, z + s * 80).height / 8;
+        steep = Math.max(steep, Math.abs(this.sample(x + c * 16, z + s * 16).height - here.height) / 16);
+      }
+      // High, but never up among crags nobody could climb.
+      const score = (here.height - around) * 1.5 + Math.min(here.height, 60) * 0.12 - Math.max(0, steep - 0.3) * 80;
+      if (score <= bestScore) continue;
+      const rough = this.roughness(x, z);
+      if (rough !== null && rough < 3.5) { bestScore = score; best = { x, z }; }
+    }
+    const { x, z } = best, away = (l: Lake) => Math.abs(Math.hypot(l.x - x, l.z - z) - CONFIG.rescue.fromTower) - l.radius * 2;
+    const level = this.sample(x, z).height;
+    this.tower = { x, z, level, rotation: rng() * Math.PI * 2 };
+    this.rescue = [...this.lakes].sort((a, b) => away(a) - away(b))[0];
+  }
+
   /** Dig a flat pad out of the slope. */
   private levelForShelters(s: Sample, x: number, z: number): void {
+    if (this.tower && s.ice === 0) {
+      const d = Math.hypot(this.tower.x - x, this.tower.z - z);
+      if (d < 13) s.height = lerp(this.tower.level, s.height, smoothstep(5, 13, d));
+    }
     for (const h of this.shelters) {
       const d = Math.hypot(h.x - x, h.z - z);
       if (d < 12 && s.ice === 0) s.height = lerp(h.level, s.height, smoothstep(5.6, 12, d));

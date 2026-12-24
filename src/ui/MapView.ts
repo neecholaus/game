@@ -12,6 +12,7 @@ export class MapView {
   private canvas = document.createElement('canvas');
   private marker = document.createElement('i');
   private places = document.createElement('div');
+  private notes = document.createElement('ul');
   private shown = '';
   private row = 0;
   private image: ImageData;
@@ -24,7 +25,8 @@ export class MapView {
     this.image = this.ctx.createImageData(RES, RES);
     this.places.className = 'places';
     this.places.append(this.marker);
-    this.root.append(this.canvas, this.places);
+    this.notes.className = 'notes';
+    this.root.append(this.canvas, this.places, this.notes);
     parent.appendChild(this.root);
   }
 
@@ -37,8 +39,8 @@ export class MapView {
     this.ctx.putImageData(this.image, 0, 0);
   }
 
-  update(x: number, z: number, heading: number, marks: Mark[]): void {
-    const size = CONFIG.world.size, now = JSON.stringify(marks);
+  update(x: number, z: number, heading: number, marks: Mark[], notes: string[]): void {
+    const size = CONFIG.world.size, now = JSON.stringify([marks, notes]);
     if (now !== this.shown) {
       this.shown = now;
       this.places.replaceChildren(...marks.map((m) => {
@@ -49,6 +51,7 @@ export class MapView {
         b.style.top = `${(m.z / size + 0.5) * 100}%`;
         return b;
       }), this.marker);
+      this.notes.replaceChildren(...notes.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
     }
     this.marker.style.left = `${(x / size + 0.5) * 100}%`;
     this.marker.style.top = `${(z / size + 0.5) * 100}%`;

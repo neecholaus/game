@@ -16,7 +16,7 @@ import { createBackpack } from './backpack';
 import { ITEMS, type ItemId } from './items';
 
 /** Anything that can be found: something to wield, something to stow, or the backpack. */
-export type FindId = 'backpack' | GearId | ItemId;
+export type FindId = 'backpack' | 'note' | GearId | ItemId;
 export interface Pickup {
   /** Unique in this world, so a save knows which are gone. */
   key: string;
@@ -32,6 +32,7 @@ const LOOKS: Partial<Record<FindId, () => Object3D>> = {
   bullets: createRoundsBox,
   rifle: () => { const gun = createRifle(); gun.getObjectByName('slack')!.visible = false; return gun; },
   cartridges: createCartridgeBox,
+  note: () => { const m = new Mesh(new PlaneGeometry(0.15, 0.2, 3, 3).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: 0xd8cfb8, roughness: 1, side: DoubleSide })), p = m.geometry.getAttribute('position'); for (let i = 0; i < p.count; i++) p.setY(i, 0.006 + 0.012 * ((i * 7) % 5) / 5); m.geometry.computeVertexNormals(); const g = new Group(); g.add(m); return g; },
 };
 const goods = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
 const shapes = new Map<ItemId, BufferGeometry>();
@@ -45,7 +46,7 @@ function lookOf(what: FindId): Object3D {
   return mesh;
 }
 export const nameOf = (what: FindId, count = 1): string => {
-  if (what === 'backpack') return 'backpack';
+  if (what === 'backpack' || what === 'note') return what;
   const name = (what in GEAR ? GEAR[what as GearId].name : ITEMS[what as ItemId].name).toLowerCase();
   return count > 1 ? `${name}s` : name;
 };
@@ -97,6 +98,15 @@ export class Pickups {
 
   /** Long things lie on their side. */
   private settle(at: Place, what: FindId): Place { return what === 'rifle' ? { ...at, y: at.y + 0.025, turn: [0, at.turn?.[1] ?? 0, Math.PI / 2] } : at; }
+
+  /** Something the seed left out of doors, at an exact place. */
+  leave(key: string, at: { x: number; y: number; z: number }, what: FindId, count: number): void {
+    const thing = lookOf(what), holder = new Group();
+    holder.position.set(at.x, at.y, at.z);
+    holder.add(thing);
+    this.group.add(holder);
+    this.items.push({ key, what, count, name: nameOf(what, count), x: at.x, z: at.z, object: holder, taken: [thing] });
+  }
 
   /** Leave something on the ground, such as what the dead were carrying. It keeps its place in a save. */
   drop(world: World, key: string, x: number, z: number, what: FindId, count: number): void {

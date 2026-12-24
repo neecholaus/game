@@ -88,6 +88,12 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | How the dead move | `src/creatures/ZombieAnimator.ts` |
 | How long doors, windows and boards hold | `home` in `src/config.ts` |
 | Finding a way on foot, round and into buildings | `src/creatures/Walker.ts`, `way` in `src/world/shelters/Shelters.ts` |
+| Boarding up, the chest, sleeping | `src/game/Homestead.ts`, `src/game/Rest.ts` |
+| Who lives in each shelter and what is there | `src/world/shelters/stock.ts` |
+| People in other shelters | `src/creatures/Survivors.ts`, `survivors` in `src/config.ts` |
+| Rifle and scope | `rifle` and `scope` in `src/config.ts`, `src/gear/rifleModel.ts` |
+| Radio tower, siege and rescue | `src/game/Signal.ts`, `src/world/Tower.ts`, `tower` and `rescue` in `src/config.ts` |
+| Notes left in shelters | `src/game/Notes.ts` |
 | What counts as something that can be hit | `src/combat/Foes.ts` |
 | The headlamp | `headlamp` in `src/config.ts`, `src/items/Headlamp.ts` |
 | The jacket's seams, wax and the beanie's knitting | `src/people/clothMaterial.ts` |

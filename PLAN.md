@@ -221,7 +221,7 @@ Friendly survivors, dialogue, vehicles, base building beyond boards and repairs,
 - [x] 8. Shelters and loot
 - [x] 9. Survivors
 - [x] 10. Sniper rifle
-- [ ] 11. Radio tower
+- [ ] 11. Radio tower (built; still needs one scripted run from waking to rescue)
 - [ ] 12. Balance and polish
 
 ## Decisions
@@ -274,3 +274,13 @@ Choices made along the way, newest last: what, why, and where to change it.
 - **Killed survivors stay dead** after a reload, but their bodies are gone, as with zombies.
 - **Rifle:** looks through the scope only in mouse look; in the follow camera it aims like the shotgun. Sights are set for 75 m.
   Checked to hit at 25, 75 and 150 m. Bullets go through one wall at 60% strength. `rifle` and `scope`.
+- **Tower:** 420 to 850 m from the start, on the highest climbable ground. Over 60 seeds the tower, the lake and all three parts
+  can be reached on foot. Numbers under `tower` and `rescue` in `src/config.ts`; story in `src/game/Signal.ts`.
+- **Holding out:** 180 seconds, stopping if you go more than 22 m away. Fifteen of the dead come in six waves. A steady scripted
+  player with shotgun and pistol won three out of three unhurt, so this is probably too easy. Raise `tower.waves` in stage 12.
+- **Rescue:** a plane to a frozen lake about 480 m from the tower, at 8 in the morning, at least 6 hours after the call, waiting
+  3 hours. It comes once: miss it and that run cannot be won.
+- **Hints:** a note at home says where the tower is, notes in empty shelters say roughly who has each part, and with the battery
+  fitted you can listen at the set for a direction. Notes read are kept under the map.
+- **Stage 12 not started.** `new Bot(blackfrost).quest()` in `tools/bot.js` is written to play the whole story but has only been
+  run from the tower onwards.

@@ -21,6 +21,24 @@ export const CONFIG = {
     seenFrom: 210,
     chartedFrom: 45, // how close before one goes on the map
   },
+  tower: {
+    nearest: 420, furthest: 850, // metres from the start
+    fromShelters: 90,
+    height: 32,
+    beaconSeen: 1100, // how far the red light carries on a clear night
+    warmUp: 180, // seconds the set takes once it is started
+    stayWithin: 22, // metres; any further off and it stops warming up
+    waves: [2, 2, 2, 3, 3, 3], // how many of the dead come each time, spread over the warm up
+    comeFrom: 62, // metres
+    shells: 6, // left in the crate beside it
+  },
+  rescue: {
+    fromTower: 480, // metres, as near as the lakes allow
+    notBefore: 6, // hours after the call, at least
+    at: 8, // o'clock
+    waits: 3, // hours they will look for you
+    landing: 16, // seconds from first hearing the engine to the end
+  },
   scatter: {
     treeCell: 3.6, // at most one large prop per cell of this size
     coverCell: 1.7, // same for grass, twigs and small stones
@@ -307,7 +325,7 @@ export const CONFIG = {
   },
   /** What hunters can hear, see and follow. Distances are metres on a calm day. */
   senses: {
-    noise: { sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, pistol: 130, rifle: 320, cry: 26, beat: 24 },
+    noise: { sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, pistol: 130, rifle: 320, cry: 26, beat: 24, radio: 150 },
     stormCovers: 0.7, // share of a noise lost in the worst storm
     wallsMuffle: 0.45, // share that gets out of a shut building
     seeByDay: 48,

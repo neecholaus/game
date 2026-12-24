@@ -7,6 +7,7 @@ import { PropRenderer, type Mover } from './props/PropRenderer';
 import { createSeaMaterial } from './seaMaterial';
 import { createTerrainMaterial } from './terrainMaterial';
 import { Shelters } from './shelters/Shelters';
+import { Tower } from './Tower';
 import { closestOn, type PropInstance } from './scatter';
 import type { WorldGen } from './WorldGen';
 
@@ -23,6 +24,7 @@ const nameOf = (p: PropInstance) => `${p.kind}:${p.x.toFixed(3)}:${p.z.toFixed(3
 export class World {
   readonly group = new Group();
   readonly shelters: Shelters;
+  readonly tower: Tower;
   private chunks = new Map<string, Chunk>();
   private material: Material = createTerrainMaterial();
   private props: PropRenderer;
@@ -39,12 +41,13 @@ export class World {
   constructor(readonly gen: WorldGen) {
     this.props = new PropRenderer(gen.seed);
     this.shelters = new Shelters(gen);
+    this.tower = new Tower(gen);
     this.sea = new Mesh(
       new PlaneGeometry(1200, 1200).rotateX(-Math.PI / 2),
       createSeaMaterial(),
     );
     this.sea.position.y = -0.35;
-    this.group.add(this.props.group, this.sea, this.shelters.group);
+    this.group.add(this.props.group, this.sea, this.shelters.group, this.tower.group);
   }
 
   /** Call every frame. Builds missing chunks nearest first, spending about `budget` milliseconds. */
@@ -135,7 +138,7 @@ export class World {
         const c = closestOn(p, px, pz);
         return Math.hypot(c.x - px, c.z - pz) < p.radius + radius;
       });
-      if (!blocked && !this.shelters.near(px, pz)?.blocks(px, pz, radius)) return { x: px, z: pz };
+      if (!blocked && !this.shelters.near(px, pz)?.blocks(px, pz, radius) && !this.tower.blocks(px, pz, radius)) return { x: px, z: pz };
     }
     return { x, z };
   }
@@ -179,6 +182,7 @@ export class World {
       }
     }
     this.shelters.near(pos.x, pos.z)?.resolve(pos, radius);
+    this.tower.resolve(pos, radius);
   }
 
   /** Every prop whose centre lies within `reach`. */

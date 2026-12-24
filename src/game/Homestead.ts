@@ -12,6 +12,8 @@ export class Homestead {
   onPull: () => void = () => {};
   onChest: (shelter: Shelter) => void = () => {};
   onSleep: () => void = () => {};
+  /** Whether anyone still lives here. */
+  lived: (shelter: Shelter) => boolean = () => false;
 
   constructor(private player: Player, private bag: Inventory) {}
 
@@ -22,7 +24,7 @@ export class Homestead {
     const out: Action[] = [], way = shelter.barrierBy(x, z, player.heading);
     if (way && !(way.isDoor && (shelter.layout.doorless || shelter.swing > 0.1))) out.push(...this.carpentry(shelter, way));
     if (shelter.by('chest', x, z)) out.push({ key: 'G', code: 'KeyG', hint: shelter.chestOpen ? 'Close chest' : 'Open chest', run: () => this.onChest(shelter) });
-    if (shelter.by('bunk', x, z) && !shelter.stock.people) out.push({ key: 'Z', code: 'KeyZ', hint: 'Sleep', run: () => this.onSleep() });
+    if (shelter.by('bunk', x, z) && !this.lived(shelter)) out.push({ key: 'Z', code: 'KeyZ', hint: 'Sleep', run: () => this.onSleep() });
     return out;
   }
 

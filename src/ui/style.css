@@ -106,3 +106,10 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
 .sleep { position: absolute; inset: 0; display: flex; justify-content: center; align-items: center; background: #04060a; opacity: 0; transition: opacity 0.9s; font-size: 22px; font-weight: 300; color: #b9c4ce; }
 .sleep.on { opacity: 1; }
 .bag h2 + ul + h2 { margin-top: 20px; }
+.reading {
+  position: absolute; left: 50%; bottom: 24%; transform: translateX(-50%); width: max-content; max-width: min(34em, 84vw); padding: 14px 20px; box-sizing: border-box;
+  font: 400 18px/1.45 Georgia, serif; text-align: center; text-wrap: balance; background: rgb(12 16 22 / 0.78); border-radius: 4px; opacity: 0; transition: opacity 0.4s;
+}
+.reading.on { opacity: 1; }
+.map .notes { position: absolute; left: 50%; top: calc(100% + 10px); transform: translateX(-50%); width: 100%; box-sizing: border-box; margin: 0; padding: 0 14px; list-style: none; font: 13px/1.4 Georgia, serif; color: #eef2f5; text-shadow: 0 1px 6px rgb(10 18 28 / 0.9); columns: 2; column-gap: 24px; }
+.map .notes li { break-inside: avoid; margin-bottom: 6px; }
