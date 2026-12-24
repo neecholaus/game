@@ -170,6 +170,7 @@ export const CONFIG = {
     spread: 0.25, // chance that each tree touching a burning one catches from it
     burnSeconds: 38,
     mostAtOnce: 8,
+    hurts: 0.22, // share of his health a second, standing in a burning tree; others in proportion
   },
   health: {
     healSeconds: 420, // of good rest from nothing to full, though rest only finishes the quarter you are in

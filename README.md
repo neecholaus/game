@@ -38,8 +38,8 @@ things out.
 | N | Sound on or off |
 | ` | Tuning panel |
 
-You start in a stranger's cabin with an axe, a shotgun and a box of shells in it, and a sled outside. A faint arrowhead
-in the bottom right corner points back there once you have wandered off.
+You start in a stranger's cabin with an axe, guns and ammunition for them, a backpack, and a sled outside. The compass in the
+bottom right corner points north; the way back is on your map.
 
 Plans and reminders are in [TASKS.md](TASKS.md).
 
@@ -134,6 +134,8 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | How often storms come, lightning brightness | `weather` in `src/config.ts` |
 | Rain and lightning | `src/render/Rain.ts`, `src/render/Lightning.ts` |
 | Clouds, stars, aurora, sun and moon | `src/render/Sky.ts` |
+| What his hands do: take, drop, feed fires, flares, torch, number keys | `src/game/hands.ts` |
+| Blows landing: sounds, the catch, breaking glass and doors | `src/game/blows.ts` |
 | Camera angle and following | `src/render/CameraRig.ts` |
 | Sound of each area | `src/audio/soundscapes.ts` |
 | The sound of fire | `src/audio/FireBed.ts`, and `crackle`, `pop`, `flare` in `src/audio/Foley.ts` |

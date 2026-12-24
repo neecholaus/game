@@ -55,6 +55,15 @@ export class Wildfire {
   /** Whether a roaring fire here could light a tree. */
   risky(x: number, z: number, bulk = 1): boolean { return this.treesNear(x, z, 4 + 2.5 * bulk).some((t) => this.exposure(t, x, z, 1, bulk) > 0.05); }
 
+  /** How far out from the trunk a burning tree will burn whoever stands there. */
+  private reach(b: Burning): number { return b.tree.radius + 0.7 + (PROPS[b.tree.kind].canopy ?? 0) * b.tree.scale * 0.55; }
+  /** How hard a burning tree bites here, 0 to 1. */
+  burnsAt(x: number, z: number): number {
+    return this.list.reduce((most, b) => Math.max(most, b.heat * smoothstep(1, 0.7, Math.hypot(b.x - x, b.z - z) / this.reach(b))), 0);
+  }
+  /** Those wolves can see burning, with the flames standing well out from the trunk. */
+  get frightening(): readonly { x: number; z: number }[] { return this.list.filter((b) => b.heat > 0.15); }
+
   ignite(tree: PropInstance): void {
     if (this.list.length >= CONFIG.wildfire.mostAtOnce) return;
     const shape = TREES[tree.kind]!, height = shape.height * tree.scale;

@@ -7,7 +7,6 @@ Short list of things to remember. Tick or delete as they land.
 - [ ] Aim down sights: the shotgun has a close over-the-shoulder aim; a true view along the barrel is still to do
 - [ ] Decide how the axe is really carried; it just hangs on his back for now (`src/gear/gear.ts`)
 - [ ] Charcoal as an item, once it has a use
-- [ ] Burning trees should hurt if you stand in them, and scare wolves
 - [ ] Start time is set to evening for now (`time.startHour`)
 - [ ] The big pile of rounds at the start is for now (`startAmmo`, and `ammoWeighs` for their weight), and so is the machine gun in the cabin
 

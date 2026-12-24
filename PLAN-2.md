@@ -316,7 +316,7 @@ an earlier draft of this plan, waits too.
 
 ## Progress
 
-- [ ] 0. Clear the decks
+- [x] 0. Clear the decks
 - [x] 1. Weight, and a closer camera
 - [ ] 2. Waking with nothing
 - [ ] 3. More of the dead
@@ -355,3 +355,6 @@ Choices made along the way, newest last: what, why, and where to change it.
   Shots by others do not, so nobody shoots the cabin apart from outside.
 - **The machine gun's price** so far: louder (290 m), wanders more the longer it fires, and slows him by a sixth in hand. Rare ammunition
   comes with stage 2.
+- **main.ts** went from 1,350 lines to about 980: blows are in `src/game/blows.ts`, everything he does with his hands in
+  `src/game/hands.ts`, and what both are handed in `src/game/parts.ts`. What is left is wiring, starting and saving a run, and the frame.
+- **Burning trees** burn whoever stands under them (`wildfire.hurts`), and keep wolves off as a flare does.
