@@ -235,9 +235,9 @@ export class Survivors implements FoeGroup {
     s.health -= blow.power * (head ? c.headWorth : 1);
     const way = landing(s.position, s.heading, blow), low = blow.at.y - s.position.y < 0.7;
     mark(s.rig, blow, way.side, way.front, low, head);
-    s.animator.jolt.hit(way.side, way.front, blow.power * (blow.by === 'axe' ? 0.5 : 0.22));
+    s.animator.jolt.hit(way.side, way.front, Math.min(1, blow.power) * (blow.by === 'axe' ? 0.75 : 0.4));
     s.animator.flinch.hit(s.rig.object, s.rig.bones, struck(s.rig, blow, way.side, low, head, null), way, blow.centre ?? blow.at, blow.power, s.health > 0);
-    s.knock(way.x, way.z, 0.12 + 0.35 * Math.min(1.2, blow.power));
+    s.knock(way.x, way.z, 0.18 + 0.42 * Math.min(1.2, blow.power));
     s.settled = 0;
     s.rest = Math.max(s.rest, 0.7);
     for (const id of FIREARM_IDS) s.guns[id].stop();

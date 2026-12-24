@@ -134,7 +134,7 @@ export class Wolves {
     const dx = w.position.x - from.x, dz = w.position.z - from.z, d = Math.hypot(dx, dz) || 1;
     const hard = Math.min(1.4, power), sin = Math.sin(w.heading), cos = Math.cos(w.heading), x = way ? way.x : dx / d, z = way ? way.z : dz / d;
     w.thrown.set(x, 0, z).multiplyScalar(2.6 + 4 * hard);
-    w.animator.jolt(x * cos - z * sin, x * sin + z * cos, hard * 0.7);
+    w.animator.jolt(x * cos - z * sin, x * sin + z * cos, hard * 0.95);
     // An axe meets whichever end is nearest.
     const near = at ?? from, along = (near.x - w.position.x) * sin + (near.z - w.position.z) * cos;
     w.animator.flinch(x * cos - z * sin, x * sin + z * cos, along, hard);

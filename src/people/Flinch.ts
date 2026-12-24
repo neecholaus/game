@@ -14,14 +14,18 @@ const RUNS: Record<Spot, [JointName, JointName | null, number]> = {
 const SPOTS = Object.keys(RUNS) as Spot[];
 const TORSO: JointName[] = ['spine', 'chest', 'head'];
 const LIMBS: JointName[] = ['armL', 'foreL', 'armR', 'foreR', 'thighL', 'shinL', 'thighR', 'shinR'];
-const STIFF = 240, LOOSE = 15, FURTHEST = 1.25;
+/** Slack enough to swing past and back again before it settles. */
+const STIFF = 170, LOOSE = 9.5;
+/** As far as each joint will go, in radians. */
+const FURTHEST: Partial<Record<JointName, number>> = { head: 0.9, chest: 0.6, spine: 0.36 };
 
 class Spring {
+  constructor(private most = 1.3) {}
   readonly at = new Vector3();
   readonly speed = new Vector3();
   update(h: number): void {
     this.speed.addScaledVector(this.at, -STIFF * h).multiplyScalar(Math.max(0, 1 - LOOSE * h));
-    this.at.addScaledVector(this.speed, h).clampLength(0, FURTHEST);
+    this.at.addScaledVector(this.speed, h).clampLength(0, this.most);
   }
 }
 
@@ -29,7 +33,7 @@ class Spring {
 export class Flinch {
   private joints = new Map<JointName, Spring>();
   /** The hips, driven back or dropping as a leg goes from under them. */
-  private hips = new Spring();
+  private hips = new Spring(0.24);
   private a = new Vector3(); private b = new Vector3(); private turn = new Quaternion(); private over = new Quaternion();
 
   /** The spot on a body nearest to the line a shot took. All in the world. */
@@ -61,18 +65,21 @@ export class Flinch {
     /** Turn a joint so that whatever lies `out` from it goes with the blow. */
     const swing = (name: JointName, out: Vector3, much: number) => {
       let s = this.joints.get(name);
-      if (!s) this.joints.set(name, (s = new Spring()));
+      if (!s) this.joints.set(name, (s = new Spring(FURTHEST[name])));
       s.speed.addScaledVector(out.clone().normalize().cross(push), much * force);
     };
+    // Whatever hits him, his knees give a little.
+    this.hips.speed.y -= 0.05 * force;
     const run = (name: Spot) => { const [start, end] = RUNS[name]; return end ? place(end).sub(place(start)) : new Vector3(0, 1, 0); };
     const side = spot.slice(-1) as 'L' | 'R', struck = object.worldToLocal(at.clone());
-    if (spot === 'head') { swing('head', run('head'), 1.15); swing('chest', run('chest'), 0.3); }
+    if (spot === 'head') { swing('head', run('head'), 1.15); swing('chest', run('chest'), 0.34); this.flail(swing, run, holding, 0.45); }
     else if (spot === 'chest') {
       // Off to one side, it turns him as well as driving him back.
       const chest = place('chest'), out = run('chest').normalize().multiplyScalar(0.2), aside = struck.sub(chest);
       aside.addScaledVector(out, -aside.dot(out) / out.lengthSq());
       out.addScaledVector(aside, 1.7);
       swing('chest', out, 0.62); swing('spine', out, 0.3); swing('head', run('chest'), -0.5);
+      this.flail(swing, run, holding, 0.7);
     } else if (spot === 'belly') {
       // He folds over it.
       swing('spine', run('belly'), -0.5); swing('chest', run('chest'), -0.3); swing('head', run('chest'), -0.25);
@@ -89,6 +96,11 @@ export class Flinch {
       swing('spine', run('belly'), -0.35);
       this.hips.speed.addScaledVector(new Vector3(0, -1, 0), 0.12 * force);
     }
+  }
+
+  /** Loose arms are left behind as the body goes, then swing through after it. */
+  private flail(swing: (name: JointName, out: Vector3, much: number) => void, run: (name: Spot) => Vector3, holding: boolean, much: number): void {
+    if (!holding) for (const s of ['L', 'R'] as const) { swing(`arm${s}`, run(`arm${s}`), -much * (0.7 + Math.random() * 0.6)); swing(`fore${s}`, run(`fore${s}`), -much * 0.6 * Math.random()); }
   }
 
   update(dt: number): void {

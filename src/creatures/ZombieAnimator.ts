@@ -6,7 +6,7 @@ import type { Person } from '../people/person';
 import { LEG } from '../people/skeleton';
 
 export interface ZombieMotion {
-  x: number; y: number; z: number; heading: number; speed: number;
+  x: number; y: number; z: number; heading: number; speed: number; /** Being thrown by a blow, metres a second, ahead or back. */ stagger?: number;
   /** 0 to 1 each: reaching for someone, holding on to them, hammering on something, reeling from a blow. */
   reach: number; grab: number; beat: number; reel: number;
   /** Frozen stiff: 1 stops it dead in whatever pose it was in. Shaking loose shows as it thaws. */
@@ -77,7 +77,9 @@ export class ZombieAnimator {
   update(s: ZombieMotion, dt: number): void {
     const { bones, object } = this.rig, awake = dt * (1 - s.stiff);
     this.time += awake;
-    this.move = damp(this.move, smoothstep(0.03, 0.5, s.speed), 8, awake);
+    // Knocked back, its feet have to catch up.
+    const pace = s.speed + (s.stagger ?? 0);
+    this.move = damp(this.move, smoothstep(0.03, 0.5, Math.abs(pace)), Math.abs(s.stagger ?? 0) > 0.3 ? 25 : 8, awake);
     this.reach = damp(this.reach, s.reach, 4, awake);
     this.grab = damp(this.grab, s.grab, 9, awake);
     this.beat = damp(this.beat, s.beat, 6, awake);
@@ -110,7 +112,7 @@ export class ZombieAnimator {
     const cry = smoothstep(0, 0.16, this.cry) * (1 - smoothstep(0.95, 1.6, this.cry));
 
     const cycle = lerp(lerp(0.72, 1.3, haste), 2.15, run), before = this.phase;
-    this.phase = (before + (s.speed * dt) / cycle) % 1;
+    this.phase = (((before + (pace * dt) / cycle) % 1) + 1) % 1;
     const turn = this.phase * Math.PI * 2, sway = Math.sin(turn), up = 1 - down;
     const sin = Math.sin(s.heading), cos = Math.cos(s.heading);
     const feet = [0, 1].map((i) => {

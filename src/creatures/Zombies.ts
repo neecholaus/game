@@ -259,7 +259,7 @@ export class Zombies implements FoeGroup {
     const part = head && !low && z.health > 0.02 ? null : cuts(z.rig, blow, way.side, low, head && !low);
     if (part && part !== 'head') z.health -= CONFIG.gore.limbHarm;
     mark(z.rig, blow, way.side, way.front, low || (part !== null && isLeg(part)), head && !low);
-    z.animator.jolt.hit(way.side, way.front, blow.power * (blow.by === 'axe' ? 0.5 : 0.22));
+    z.animator.jolt.hit(way.side, way.front, Math.min(1, blow.power) * (blow.by === 'axe' ? 0.75 : 0.4));
     z.animator.given = -way.front;
     const spot = struck(z.rig, blow, way.side, low, head && !low, part);
     z.animator.flinch.hit(z.rig.object, z.rig.bones, spot, way, blow.centre ?? blow.at, blow.power);
@@ -269,7 +269,7 @@ export class Zombies implements FoeGroup {
     z.roused = 45;
     z.wise = 15;
     z.thaw = Math.max(z.thaw, 0.4);
-    if (blow.power > 0.15 && z.mood !== 'climb') z.knock(way.x, way.z, 0.15 + 0.45 * Math.min(1.4, blow.power));
+    if (blow.power > 0.15 && z.mood !== 'climb') z.knock(way.x, way.z, 0.24 + 0.5 * Math.min(1.4, blow.power));
     this.onSound('splat', z.position, Math.min(1, 0.4 + blow.power * 0.5));
     if (z.health <= 0.02) {
       const was = z.lying;
@@ -402,7 +402,7 @@ export class Zombies implements FoeGroup {
     z.rig.detail(far);
     z.rig.frost.value = damp(z.rig.frost.value, z.alive ? z.stiff * 0.62 + (z.lying ? 0.12 : 0) : Math.min(0.45, z.time * 0.004), z.stiff > 0.5 ? 0.6 : 1.4, dt);
     z.animator.update({
-      x: at.x, y: at.y, z: at.z, heading: z.heading, speed: z.alive ? z.speed : 0, reach, grab, beat, reel: z.mood === 'reel' ? 1 - z.time / 1.1 : 0,
+      x: at.x, y: at.y, z: at.z, heading: z.heading, speed: z.alive ? z.speed : 0, stagger: z.alive && !z.lying ? z.stagger : 0, reach, grab, beat, reel: z.mood === 'reel' ? 1 - z.time / 1.1 : 0,
       stiff: z.alive ? z.stiff : 0, lying: z.lying, crawl: z.alive && z.crawls ? 1 : 0, heightAt: (x, y) => z.mood === 'climb' ? at.y : world.heightAt(x, y),
     }, dt);
   }

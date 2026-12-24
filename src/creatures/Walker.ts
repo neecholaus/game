@@ -64,7 +64,9 @@ export class Walker {
     return left;
   }
 
-  private thrown = { x: 0, z: 0 };
+  protected thrown = { x: 0, z: 0 };
+  /** How fast a blow is driving it, ahead or back the way it faces. */
+  get stagger(): number { return this.thrown.x * Math.sin(this.heading) + this.thrown.z * Math.cos(this.heading); }
   /** Sent staggering that way, over a moment. Call `slide` each frame. */
   knock(x: number, z: number, metres: number): void { this.thrown.x += x * metres * 7; this.thrown.z += z * metres * 7; }
   slide(world: World, dt: number): void {

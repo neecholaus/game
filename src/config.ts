@@ -264,15 +264,15 @@ export const CONFIG = {
   },
   /** What the axe does to a body. Chances for each blow that lands. */
   gore: {
-    limbs: 0.55, // a full swing takes an arm, or a leg if he looks down
-    limbsGlancing: 0.08, // a quick one on the move
-    heads: 0.65, // a killing blow to the head takes it off
-    legs: 0.3, // share of blows to the body that find a leg; looking down always goes for one
+    limbs: 0.68, // a full swing takes an arm, or a leg if he looks down
+    limbsGlancing: 0.14, // a quick one on the move
+    heads: 0.75, // a killing blow to the head takes it off
+    legs: 0.36, // share of blows to the body that find a leg; looking down always goes for one
     wholeLegs: 0.5, // share of those off at the hip, not the knee
     // A shotgun does it too, by how much of the shot lands and how close he is.
-    shotLimbs: 0.65, shotHeads: 0.8,
-    shotClose: 4, shotFar: 15, // metres; as likely as it gets, and never
-    flinch: 1, // how far the part that was hit snaps back; 0 turns it off
+    shotLimbs: 0.8, shotHeads: 0.9,
+    shotClose: 5, shotFar: 17, // metres; as likely as it gets, and never
+    flinch: 1.35, // how far the part that was hit snaps back; 0 turns it off
     limbHarm: 0.2, // extra, against a full blow's 1
     crawl: 0.55, // metres a second, with a leg gone
     stop: 0.07, // seconds everything catches as a blow lands
