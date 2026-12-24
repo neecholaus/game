@@ -1,8 +1,11 @@
 import { BufferAttribute, BufferGeometry, Points, ShaderMaterial, Vector3 } from 'three';
 import { shared } from './uniforms';
 
-const MAX = 700;
+const MAX = 1200;
 const SNOW: [number, number, number] = [0.82, 0.87, 0.94];
+
+/** Give this as the opacity for something wet: hard-edged, and drawn out along the way it flies. */
+export const LIQUID = 2;
 
 /** Short-lived soft particles: breath, kicked-up snow, wood chips. */
 export class Puffs {
@@ -26,7 +29,7 @@ export class Puffs {
       transparent: true, depthWrite: false,
       uniforms: { uTime: shared.uTime, uScale: this.scale },
       vertexShader: /* glsl */ `
-        attribute vec3 velocity; attribute vec4 info; attribute vec4 look; uniform float uTime, uScale; varying float vA; varying vec3 vColor;
+        attribute vec3 velocity; attribute vec4 info; attribute vec4 look; uniform float uTime, uScale; varying float vA; varying vec3 vColor; varying vec3 vDraw;
         void main() {
           float age = uTime - info.x, t = age / max(info.y, 0.001);
           vec3 p = position + velocity * (1.0 - exp(-age * 2.5)) / 2.5;
@@ -35,13 +38,20 @@ export class Puffs {
           vec4 mv = viewMatrix * vec4(p, 1.0);
           gl_Position = projectionMatrix * mv;
           bool alive = t >= 0.0 && t < 1.0;
-          gl_PointSize = alive ? info.z * (0.4 + 1.6 * sqrt(t)) * uScale / -mv.z : 0.0;
-          vA = alive ? info.w * (1.0 - t) * smoothstep(0.0, 0.12, t) : 0.0;
+          bool wet = info.w > 1.5;
+          vec2 going = (viewMatrix * vec4(velocity * exp(-age * 2.5) - vec3(0.0, look.w * age, 0.0), 0.0)).xy;
+          float pace = length(going);
+          vDraw = wet ? vec3(pace > 0.01 ? going / pace : vec2(1.0, 0.0), 1.0 + min(pace * 0.6, 2.4)) : vec3(0.0);
+          gl_PointSize = alive ? info.z * (wet ? vDraw.z : 0.4 + 1.6 * sqrt(t)) * uScale / -mv.z : 0.0;
+          vA = alive ? (wet ? 1.0 - smoothstep(0.85, 1.0, t) : info.w * (1.0 - t) * smoothstep(0.0, 0.12, t)) : 0.0;
         }`,
       fragmentShader: /* glsl */ `
-        varying float vA; varying vec3 vColor;
+        varying float vA; varying vec3 vColor; varying vec3 vDraw;
         void main() {
-          float a = vA * (1.0 - smoothstep(0.0, 0.5, length(gl_PointCoord - 0.5)));
+          vec2 c = vec2(gl_PointCoord.x - 0.5, 0.5 - gl_PointCoord.y);
+          // Fat at the front, thinning to nothing behind.
+          float along = dot(c, vDraw.xy), over = abs(dot(c, vec2(-vDraw.y, vDraw.x))) * vDraw.z / mix(0.45, 1.0, smoothstep(-0.5, 0.3, along));
+          float a = vDraw.z > 0.5 ? vA * (1.0 - smoothstep(0.3, 0.5, length(vec2(along, over)))) : vA * (1.0 - smoothstep(0.0, 0.5, length(gl_PointCoord - 0.5)));
           if (a < 0.004) discard;
           gl_FragColor = vec4(vColor, a);
         }`,

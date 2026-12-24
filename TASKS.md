@@ -19,10 +19,11 @@ Short list of things to remember. Tick or delete as they land.
 ## Threats (all natural for now)
 - [ ] Bears: rare, best avoided
 - [ ] Moose: fine until you get too close
-- [ ] More weapons: bow, flares
+- [ ] More weapons: bow
 
 ## Sound
 - [ ] Tune wind and footsteps for each area (`src/audio/soundscapes.ts`)
+- [ ] Swap the made-up zombie voices for real recordings. All CC0 on opengameart.org: zombies-sound-pack, zomby-sfx-pack, zombie-noises-and-moans, zombie-moans, monster-sound-pack-volume-1, hungry-ghoul
 - [ ] Listen to every sound and adjust (`level` in `src/audio/Foley.ts`): loudness is balanced by measurement, but nobody has heard them
 
 ## Polish

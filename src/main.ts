@@ -438,8 +438,10 @@ gunfire.onHits = (hits, by, id, share, from) => {
   for (const [foe, { pellets, at: where }] of shot) {
     const power = pellets * share * by.guns[id].numbers.power;
     bleed(foe, where, from, Math.min(1.4, 0.5 + power * 0.6));
-    foe.hit({ power, from, at: where, by: 'shot' });
+    const load = by.guns[id].numbers.pellets;
+    foe.hit({ power, from, at: where, by: 'shot', tears: load > 1 ? pellets / load : undefined });
   }
+  severedNow = false;
   const wall = hits.find((h) => h.what === 'prop' || h.what === 'building');
   if (wall) playAt('chopWood', wall.at, 0.5, 10);
 };
@@ -1145,6 +1147,7 @@ function update(dt: number): void {
   sled.update(player, dt);
   if (condition.bleeding) blood.open(self, 0.4);
   limbs.update(dt, world, blood);
+  blood.light = Math.max(1 - 0.88 * senses.night, 0.7 * senses.lit);
   blood.update(dt, world, puffs);
   const { gun, gunId } = player;
   if (gun && gunId) shellCount.update(loadout.ready === gunId ? FIREARMS[gunId].ammo : null, !gun.idle || player.raise > 0.5, gun.chambered, gun.stored, gun.numbers.holds, bag.count(FIREARMS[gunId].ammo), dt);

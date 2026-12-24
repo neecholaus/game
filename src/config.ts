@@ -152,7 +152,7 @@ export const CONFIG = {
     fade: 1.35, // lower carries the light further out
     throws: 26, // metres, at most
     // One burning on the ground draws the dead from this far, if they can see it.
-    drawsByDay: 24, drawsByNight: 65,
+    drawsByDay: 36, drawsByNight: 65,
     minds: 5, // metres; any nearer to you than this and they take no notice of it
     dulls: 0.3, // share of their sight of you that is left while they stare at one
     wolfFear: 5.5, // metres wolves keep from one
@@ -261,16 +261,20 @@ export const CONFIG = {
     limbs: 0.55, // a full swing takes an arm, or a leg if he looks down
     limbsGlancing: 0.08, // a quick one on the move
     heads: 0.65, // a killing blow to the head takes it off
+    // A shotgun does it too, by how much of the shot lands and how close he is.
+    shotLimbs: 0.65, shotHeads: 0.8,
+    shotClose: 4, shotFar: 15, // metres; as likely as it gets, and never
     limbHarm: 0.2, // extra, against a full blow's 1
     crawl: 0.55, // metres a second, with a leg gone
     stop: 0.07, // seconds everything catches as a blow lands
   },
   blood: {
     drops: 1.8, // how much shows on a hit; 0 turns it off
-    stains: 1000, // spots kept on the ground before the oldest go
+    stains: 1800, // spots kept on the ground before the oldest go
     trail: 45, // seconds a solid hit goes on dripping
     drips: 1.3, // a second, standing still
     dripsPerMetre: 1.5,
+    dries: 150, // seconds to go from wet to dark and dull
     pool: 1.35, // size of what spreads under a body
     poolSeconds: 16, // it takes to spread
   },

@@ -5,6 +5,8 @@ import { wrapAngle } from '../core/math';
 export interface Blow { power: number; from: Vector3; at: Vector3; by: 'axe' | 'shot' | 'teeth' | 'hands';
   /** The way the weapon was moving, if not straight from `from`. */
   way?: { x: number; z: number };
+  /** Share of a load of shot that landed, 0 to 1, for guns that can take a limb off. */
+  tears?: number;
 }
 
 /** Anything alive or once alive that can be hit. */

@@ -20,6 +20,7 @@ things out.
 | R | Build a fire from two kindling, or feed the one beside you |
 | R with a gun | Load it: shells one at a time, or a whole pistol magazine. A fire or stove beside you comes first |
 | T | Light a kindling at a fire to carry as a torch, or put it out. One hand means weak swings only |
+| B | Strike a flare, then throw it where you look. The dead go to a thrown one, and wolves keep off |
 | L | Headlamp on or off. It shines where the camera points, and the dead can see it coming |
 | G | Take what the prompt names. Log rounds are carried in both arms, so no running or swinging |
 | G at the sled | Pull it, take a log off, or put on the round you are carrying |
@@ -85,6 +86,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | How flames and embers look | `src/render/flame.ts`, `src/render/embers.ts` |
 | Woodpiles at each stage of a fire | `buildCampfire` in `src/world/props/wood.ts` |
 | The torch | `src/items/Torch.ts` |
+| Flares | `src/items/Flares.ts`, `flare` in `src/config.ts` |
 | The dead: how many, how fast, how hard they bite | `zombies` in `src/config.ts`, `src/creatures/Zombies.ts` |
 | How the dead move | `src/creatures/ZombieAnimator.ts` |
 | How long doors, windows and boards hold | `home` in `src/config.ts` |
