@@ -158,6 +158,23 @@ export class Bot {
     return false;
   }
 
+  /** Fill the guns while nothing is about, as anyone would. */
+  topUp() {
+    const B = this.B, own = B.loadout.owned;
+    if (B.bag.arms || B.player.busy || this.threats().some((t) => t.d < 18 && t.f.mood !== 'idle')) return false;
+    for (const [g, ammo, full] of [['shotgun', 'shells', 5], ['pistol', 'bullets', 7]]) {
+      if (!own.includes(g) || !B.bag.count(ammo) || B.guns[g].loaded >= full || (this.filled?.[g] ?? 0) > this.t) continue;
+      this.still();
+      if (B.loadout.chosen !== g) { this.tap(`Digit${own.indexOf(g) + 1}`); return true; }
+      if (B.guns[g].idle) this.tap('KeyR');
+      // Never stand there for good if it will not take.
+      if ((this.filling = (this.filling ?? 0) + DT) > 14) { this.filling = 0; (this.filled ??= {})[g] = this.t + 60; }
+      return true;
+    }
+    this.filling = 0;
+    return false;
+  }
+
   retry() { for (const l of this.later ?? []) if (this.t > l[0]) this.skip.delete(l[1]); this.later = (this.later ?? []).filter((l) => this.t <= l[0]); }
 
   canTake(p) { return !['scarf', 'drawing', 'mitten'].includes(p.what) && (['note', 'backpack', 'axe', 'shotgun', 'pistol', 'rifle', 'machinegun'].includes(p.what) || this.B.bag.fits(p.what)); }
@@ -319,7 +336,11 @@ export class Bot {
     if (this.heal()) return;
     B.input.chopping = B.input.aiming = false;
     const useful = (p) => this.canTake(p) && p.what !== 'kindling' && !(B.loadout.owned.includes(p.what));
+    // Out from under a burning tree before anything else.
+    const blaze = B.wildfire.list.filter((b) => this.dist(b) < 7).sort((a, b) => this.dist(a) - this.dist(b))[0];
+    if (blaze) { this.goal('getting clear of a burning tree'); const a = Math.atan2(this.at.x - blaze.x, this.at.z - blaze.z); this.walk({ x: this.at.x + Math.sin(a) * 8, z: this.at.z + Math.cos(a) * 8 }, 0.5, true); return; }
     if (B.rest.asleep) { this.still(); return; }
+    if (this.topUp()) return;
     if (this.boardStep()) return;
     if (G.stage === 'asked') { this.goal('answering'); if (this.walk(T.toWorld(0, 3.15), 0.5)) { this.face(T.at.rotation + Math.PI); this.tap(this.lies ? 'KeyX' : 'KeyG'); } return; }
     if (G.stage === 'warming') { this.goal('holding the tower'); if (this.walk(T.toWorld(0, 3.4), 0.9)) this.face(T.at.rotation + this.t * 0.8); return; }
