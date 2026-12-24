@@ -26,7 +26,7 @@ export function trace(world: World, foes: Foes, from: Vector3, dir: Vector3, ran
     if (at.y < world.heightAt(at.x, at.z)) return { what: 'ground', at, distance };
     if (world.shelters.near(at.x, at.z)?.stops(at)) return { what: 'building', at, distance };
     for (const prop of props) {
-      const c = closestOn(prop, at.x, at.z), low = PROPS[prop.kind].vault;
+      const c = closestOn(prop, at.x, at.z), low = PROPS[prop.kind].vault ?? PROPS[prop.kind].height;
       const top = low === undefined ? 14 : low * prop.scale * (prop.stretch?.[1] ?? 1);
       if (Math.hypot(at.x - c.x, at.z - c.z) < prop.radius && at.y < world.heightAt(prop.x, prop.z) + top) return { what: 'prop', prop, at, distance };
     }
