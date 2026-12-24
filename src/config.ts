@@ -403,7 +403,8 @@ export const CONFIG = {
     secondsPerHour: 0.9, // real time
     visitor: 0.05, // chance each hour that one of the dead comes by
     wakesBelow: 0.3, // body heat
-    wakesNear: 30, // metres; nobody lies down, or sleeps on, with one of the dead closer
+    wakesNear: 30, // metres; nobody lies down, or sleeps on, with one of the dead closer and up to something
+    wakesIdle: 12, // and for one that only stands there
   },
   opening: {
     visitorAt: 150, // seconds before the first of the dead comes to the door
@@ -479,6 +480,7 @@ export const CONFIG = {
     walk: 0.65, // metres a second, wandering
     chase: 1.85,
     run: 3.9,
+    sprints: 14, recovers: 12, // seconds one that runs can keep it up, more or less, and then has to slow for
     toughness: 1.35, // full axe blows to the body; one to the head is enough
     headWorth: 3, // how much more a hit to the head does
     bite: 0.115, // share of your health

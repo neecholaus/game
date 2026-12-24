@@ -76,7 +76,10 @@ export class Bot {
     // Anyone can outrun the dead. Keep well ahead of more than one, turn to shoot with room to spare, and never trade blows with a crowd.
     const own0 = B.loadout.owned, loaded = ['shotgun', 'pistol', 'rifle'].reduce((n, g) => n + (own0.includes(g) ? B.guns[g].loaded : 0), 0), spare = ['shells', 'bullets', 'cartridges'].reduce((n, g) => n + B.bag.count(g), 0);
     const dead = all.filter((t) => t.f.stiff !== undefined && t.f.mood !== 'idle' && t.f.mood !== 'lured' && t.d < 26), under = B.world.shelters.at(this.at.x, this.at.z), roofed = under && !under.layout.doorless, others = all.some((t) => t.f.stiff === undefined && t.d < 26);
-    if (dead.length && !others && !roofed && !B.player.grabbed) {
+    // One or two that run will not be shaken off: turn round and use the axe while he still can.
+    const chased = dead.filter((t) => t.d < 7), stand = chased.length > 0 && chased.length <= 2 && chased.every((t) => t.f.fast && !t.f.spent) && own0.includes('axe');
+    if (stand) this.flee = 0;
+    if (dead.length && !others && !roofed && !B.player.grabbed && !stand) {
       const hard = dead.length >= 2 || B.condition.health < 0.5, close = dead[0].d;
       // A shot carries a long way and calls more. Most are left behind instead, unless they are fast, in the way or he is nearly there.
       const to = this.to, far = to ? this.dist(to) : 0, ahead = to ? Math.abs(wrap(Math.atan2(dead[0].f.position.x - this.at.x, dead[0].f.position.z - this.at.z) - Math.atan2(to.x - this.at.x, to.z - this.at.z))) : 0;
@@ -276,6 +279,7 @@ export class Bot {
   sleepOff() {
     const B = this.B, h = B.condition.health, home = B.home, G = B.signal;
     if (h < 0.5 && !B.bag.count('kit') && this.dist(home.plan) < 700 && G.stage === 'dead') this.ill = true;
+    if (this.ill && h > 0.49 && (this.naps2 ?? 0) > 8) { this.ill = false; this.naps2 = 0; }
     if (h > 0.85 || G.stage !== 'dead') this.ill = false;
     if (!this.ill) return false;
     const stove = B.fires.list.find((f) => f.stove?.shelter === home), b = home.layout.bunk, by = home.toWorld(b.x1 + 0.35, (b.z0 + b.z1) / 2);
@@ -283,7 +287,7 @@ export class Bot {
     if (home.contains(this.at.x, this.at.z) || this.dist(home.plan) < 40) {
       if (stove.fuel < 300) { if (B.bag.count('kindling')) { if (this.tend(300)) return true; } else if (this.chopWood(6)) return true; }
     }
-    if (this.walk(by, 0.5, this.dist(by) > 40)) this.tap('KeyZ');
+    if (this.walk(by, 0.5, this.dist(by) > 40)) { this.tap('KeyZ'); if (this.wait > 0.39) this.naps2 = (this.naps2 ?? 0) + 1; }
     return true;
   }
   /** On the ice with everyone, and aboard. */
