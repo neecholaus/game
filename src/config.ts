@@ -54,6 +54,8 @@ export const CONFIG = {
     crawlSpeed: 0.75, // flat on the ground
     crawlTurn: 3.2, // how fast he swings round there; `turnSpeed` is on his feet
     proneSeconds: 0.55, // to get down, or up
+    gunStaysUp: 2.4, // seconds a gun stays raised after a shot from the hip
+    gunStaysOut: 4.2, // and in his hands lying down, before he needs them to crawl
     proneHold: 0.28, // seconds of holding C that mean lie down
     acceleration: 7,
     turnSpeed: 9,

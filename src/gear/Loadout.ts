@@ -1,6 +1,9 @@
 import { GEAR } from './gear';
 import type { GearId } from './types';
 
+/** Always on key 1 once he has it. The rest follow in the order he finds them. */
+const FIRST: GearId = 'axe';
+
 /** What the player owns, what is wanted in hand, and how far along the change is. No looks in here. */
 export class Loadout {
   onChange: () => void = () => {};
@@ -19,7 +22,7 @@ export class Loadout {
   get ready(): GearId | null { return this.drawn >= 1 && this.inHand === this.chosen ? this.inHand : null; }
 
   gain(id: GearId, hold = true): void {
-    if (!this.has(id)) this.owned.push(id);
+    if (!this.has(id)) { if (id === FIRST) this.owned.unshift(id); else this.owned.push(id); }
     if (hold) this.chosen = id;
     this.onChange();
   }
@@ -37,7 +40,7 @@ export class Loadout {
   save() { return { owned: [...this.owned], chosen: this.chosen }; }
   load(s: ReturnType<Loadout['save']>): void {
     this.clear();
-    this.owned.push(...s.owned.filter((id) => id in GEAR));
+    for (const id of s.owned) if (id in GEAR && !this.has(id)) { if (id === FIRST) this.owned.unshift(id); else this.owned.push(id); }
     this.chosen = s.chosen && this.has(s.chosen) ? s.chosen : null;
     this.onChange();
   }

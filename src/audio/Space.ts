@@ -2,7 +2,7 @@
 export interface Spot { x: number; y?: number; z: number }
 
 /** Share of the brightness lost directly behind him, which is what tells it from ahead on plain speakers. */
-const BEHIND = 0.92;
+const BEHIND = 0.955;
 
 interface Placed { panner: PannerNode; dull: BiquadFilterNode; spot: Spot; until: number }
 
@@ -51,7 +51,7 @@ export class Space {
   put({ panner, dull, spot }: Placed, ease: number): void {
     const { ear, ctx } = this, now = ctx.currentTime, dx = spot.x - ear.x, dz = spot.z - ear.z, d = Math.hypot(dx, dz), y = spot.y === undefined ? ear.y : spot.y + 1.3;
     const behind = d > 0.5 ? Math.max(0, -(dx * ear.ahead.x + dz * ear.ahead.z) / d) : 0;
-    const bright = Math.max(700, 19000 * Math.exp(-d / 110) * (1 - BEHIND * behind) * (1 - 0.94 * this.muffled(spot)));
+    const bright = Math.max(700, 19000 * Math.exp(-d / 110) * (1 - BEHIND) ** behind * (1 - 0.94 * this.muffled(spot)));
     const set = (p: AudioParam, v: number) => { if (ease) p.setTargetAtTime(v, now, ease); else p.value = v; };
     set(panner.positionX, spot.x); set(panner.positionY, y); set(panner.positionZ, spot.z);
     set(dull.frequency, bright);

@@ -115,7 +115,7 @@ export class Player {
   /** Up to a crouch, or all the way. */
   getUp(stand = false): void { if (this.down) return; this.prone = false; this.sneaking = !stand; }
   /** Have the gun out, even lying down. */
-  wantGun(): void { this.gunOut = 1.4; }
+  wantGun(): void { this.gunOut = CONFIG.player.gunStaysOut; }
 
   /** A torch takes one hand, which leaves only quick, weak swings. */
   torch = false;
@@ -246,7 +246,7 @@ export class Player {
   /** Bring the gun up, fire once it is steady, and keep it there a moment after. */
   private shoulder(wanted: boolean, trigger: boolean, ready: boolean, dt: number): void {
     const able = ready && !this.leap && !this.task && !(this.torch && GEAR[this.gunId!].twoHanded);
-    this.steady = trigger && able ? 0.8 : Math.max(0, this.steady - dt);
+    this.steady = trigger && able ? CONFIG.player.gunStaysUp : Math.max(0, this.steady - dt);
     const up = able && !this.gun!.loading && (wanted || this.steady > 0);
     this.raise = up ? Math.min(1, this.raise + dt / this.gun!.numbers.raiseSeconds) : Math.max(0, this.raise - dt / 0.35);
     if (!ready) for (const id of FIREARM_IDS) this.guns[id].stop();

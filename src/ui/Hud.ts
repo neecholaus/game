@@ -9,7 +9,7 @@ export class Hud {
     this.place.className = 'place';
     this.help.className = 'help';
     this.help.innerHTML = [
-      ['WASD', 'move'], ['Shift', 'run'], ['Click', 'swing or shoot'], ['Right click', 'zoom or aim'], ['1 2 3', 'swap'], ['Space', 'vault'], ['C', 'sneak'], ['Hold C', 'lie down'], ['H', 'treat wounds'], ['G', 'pick up'], ['X', 'put down'], ['R', 'fire or reload'], ['T', 'torch'], ['L', 'headlamp'], ['I', 'pack'], ['Scroll', 'zoom'], ['F', 'mouse look'], ['M', 'map'], ['N', 'sound'], ['`', 'tuning'],
+      ['WASD', 'move'], ['Shift', 'run'], ['Click', 'swing or shoot'], ['Right click', 'zoom or aim'], ['1 2 3', 'swap'], ['Space', 'vault'], ['C', 'sneak'], ['Hold C', 'lie down'], ['H', 'treat wounds'], ['G', 'pick up'], ['X', 'put down'], ['R', 'fire, reload or see weapons'], ['T', 'torch'], ['L', 'headlamp'], ['I', 'pack'], ['Scroll', 'zoom'], ['F', 'mouse look'], ['M', 'map'], ['N', 'sound'], ['`', 'tuning'],
     ].map(([k, v]) => `<span><kbd>${k}</kbd>${v}</span>`).join('');
     const corner = document.createElement('div');
     corner.className = 'corner';

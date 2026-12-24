@@ -110,6 +110,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Where sounds are heard from: direction, distance, walls | `src/audio/Space.ts` |
 | How zombies walk, run and flail | `src/creatures/ZombieAnimator.ts`; see a stride with `tools/gait.js` |
 | What an axe does to a body: limbs, wounds, recoil | `gore` in `src/config.ts`; `src/combat/wounds.ts`, `src/people/limbs.ts`, `src/people/Jolt.ts`, `src/render/Limbs.ts` |
+| Weapons list and key order | `src/ui/WeaponBar.ts`, `src/gear/Loadout.ts`; how long a gun stays out: `player.gunStaysUp`, `gunStaysOut` |
 | Rounds in the gun | `src/ui/ShellCount.ts` |
 | Health and warmth marks, and the compass home | `src/ui/Vitals.ts`, `src/ui/Homeward.ts`; sizes and colours in `src/ui/style.css` |
 | Birds: how many, how often they call | `birds` in `src/config.ts`, `src/creatures/Birds.ts`, `src/creatures/birdModel.ts` |

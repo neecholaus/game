@@ -11,7 +11,7 @@ const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
 
 /**
  * Everything that can be carried ready to use. To add something: give it an entry here with a model and its places,
- * and a hold in Carrier.ts. Number keys follow the order things are found.
+ * and a hold in Carrier.ts. Number keys are set in Loadout.ts, and its picture in ui/WeaponBar.ts.
  */
 export const GEAR: Record<GearId, GearDef> = {
   axe: {

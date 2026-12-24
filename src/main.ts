@@ -68,6 +68,7 @@ import { Prompt } from './ui/Prompt';
 import { TuningPanel } from './ui/TuningPanel';
 import { Vignette } from './ui/Vignette';
 import { Vitals } from './ui/Vitals';
+import { WeaponBar } from './ui/WeaponBar';
 import type { PropInstance } from './world/scatter';
 import { Woodcutting } from './world/Woodcutting';
 import { Torch } from './items/Torch';
@@ -132,7 +133,7 @@ const sled = new Sled(world);
 const gunfire = new Gunfire();
 const blood = new Blood(), limbs = new Limbs();
 const homeward = new Homeward(hudRoot);
-const shellCount = new ShellCount(hudRoot);
+const shellCount = new ShellCount(hudRoot), weaponBar = new WeaponBar(hudRoot);
 const { loadout, guns } = player;
 const condition = new Condition();
 const cold = new Cold();
@@ -738,9 +739,11 @@ const FOUND: Partial<Record<ItemId, string>> = { shells: '. R loads the shotgun'
 
 /** Number keys take things off your back and put them away. */
 function handleGear(): void {
+  if (input.wasPressed('KeyR')) weaponBar.show();
   for (let i = 0; i < loadout.owned.length; i++) {
     if (!input.wasPressed(`Digit${i + 1}`)) continue;
     const id = loadout.owned[i];
+    weaponBar.show();
     if (bag.arms) hud.notify('Put it down first');
     else if (torch.lit && GEAR[id].twoHanded) hud.notify('Needs both hands. Put the torch out first');
     else loadout.choose(i);
@@ -1083,6 +1086,7 @@ function update(dt: number): void {
   const { gun, gunId } = player;
   if (gun && gunId) shellCount.update(loadout.ready === gunId ? FIREARMS[gunId].ammo : null, !gun.idle || player.raise > 0.5, gun.chambered, gun.stored, gun.numbers.holds, bag.count(FIREARMS[gunId].ammo), dt);
   else shellCount.update(null, false, false, 0, 0, 0, dt);
+  weaponBar.update(loadout.owned, loadout.chosen, dt);
   wood.update(dt);
   wildfire.update(fires.list, puffs, dt);
   fires.update(player.position, puffs, wildfire.list, dt);
