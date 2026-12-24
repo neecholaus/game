@@ -122,7 +122,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | What lies in the cabin at the start | `SUPPLIES` in `src/items/Pickups.ts` |
 | What can be vaulted | `vault` in `src/world/props/catalog.ts` |
 | Picking up and putting down | `src/items/Gather.ts` |
-| The backpack you find, where it lies | `src/items/Pickups.ts` |
+| The backpack in the cabin, where it lies | `pack` in `src/world/shelters/layout.ts` |
 | Which swing suits which prop | `chop` in `src/world/props/catalog.ts` |
 | Movement rules and collisions | `src/player/Player.ts` |
 | Light, fog and colour of each mood | `src/render/Atmosphere.ts` |

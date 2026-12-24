@@ -38,10 +38,10 @@ function geometry() {
   return (cached ??= { sack: build(SACK), straps: build(STRAPS) });
 }
 
-/** `worn` hangs from the pack bone with its straps on; otherwise it stands on the ground. */
-export function createBackpack(worn: boolean): Group {
+/** `worn` hangs from the pack bone with its straps on; otherwise it stands on the ground. `dry` has no snow on it. */
+export function createBackpack(worn: boolean, dry = false): Group {
   const { sack, straps } = geometry();
-  const material = createClothMaterial();
+  const material = createClothMaterial(undefined, undefined, dry ? 0 : 1);
   const group = new Group();
   for (const g of worn ? [sack, straps] : [sack]) {
     const mesh = new Mesh(g, material);

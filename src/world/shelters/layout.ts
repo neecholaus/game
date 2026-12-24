@@ -10,7 +10,7 @@ export interface Box { x0: number; x1: number; z0: number; z1: number }
 export interface Place { x: number; y: number; z: number; turn?: [number, number, number] }
 
 /** Named places a story can use: where a run starts, and spots for supplies. */
-export type PlaceId = 'start' | 'axe' | 'gun' | 'shells' | 'pistol' | 'bullets' | 'kit' | 'cloth' | 'kindling' | 'flares' | 'chest' | 'sled';
+export type PlaceId = 'start' | 'pack' | 'axe' | 'gun' | 'shells' | 'pistol' | 'bullets' | 'kit' | 'cloth' | 'kindling' | 'flares' | 'chest' | 'sled';
 
 export interface Layout {
   /** What the player is told as they step in. */
@@ -69,6 +69,7 @@ export const TRAPPER_CABIN: Layout = {
   shelves: true, snowshoes: true,
   places: {
     start: { x: -1.78, y: 0, z: -1.25 },
+    pack: { x: -2.62, y: 0, z: -0.22, turn: [0.13, Math.PI - 0.25, 0.03] }, // on the floor, against the end of the bunk
     axe: { x: 0.8, y: 0.01, z: 2.17, turn: [0.32, 0, 0.04] }, // leaning under the window
     gun: { x: 2.53, y: 0.808, z: -0.2, turn: [0, 0.05, Math.PI / 2] }, // on its side along the table
     shells: { x: 2.74, y: 0.785, z: -0.44, turn: [0, 0.3, 0] },

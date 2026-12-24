@@ -25,6 +25,7 @@ export interface Pickup {
 
 /** How things look lying about, when that is not simply their prop. */
 const LOOKS: Partial<Record<FindId, () => Object3D>> = {
+  backpack: () => createBackpack(false, true),
   axe: createAxe,
   shotgun: () => { const gun = createShotgun(); gun.getObjectByName('slack')!.visible = false; return gun; },
   shells: createShellBox,
@@ -83,16 +84,9 @@ export class Pickups {
   reset(world: World, spawn: { x: number; z: number }, home: Shelter | null): void {
     this.items.forEach((i) => this.group.remove(i.object));
     this.items = [];
-    const spot = findClearing(world, spawn, 45, 75);
-    const object = new Group();
-    const pack = createBackpack(false);
-    pack.rotation.set(-0.16, spot.angle, 0.1, 'YXZ');
-    const { pole, ribbon } = createMarker();
-    pole.position.set(0.55, 0, 0.1);
-    object.add(pack, pole);
-    object.position.set(spot.x, world.heightAt(spot.x, spot.z) - 0.05, spot.z);
-    this.group.add(object);
-    this.items.push({ key: 'backpack', what: 'backpack', count: 1, name: 'backpack', x: spot.x, z: spot.z, object, taken: [pack, ribbon], ribbon });
+    // The same key wherever it lies, so older saves still know it.
+    const corner = home?.layout.places.pack;
+    if (home && corner) this.lay(home, 'backpack', corner, 'backpack', 1); else this.leavePack(world, spawn);
     if (home) for (const { what, count, place } of SUPPLIES) { const at = home.layout.places[place]; if (at) this.lay(home, `home:${place}`, at, what, count); }
     // Then whatever the seed left everywhere else, the best of it in the best places.
     world.shelters.list.forEach((s, n) => {
@@ -103,6 +97,17 @@ export class Pickups {
         this.lay(s, `${n}:${i}`, this.settle({ ...at, x: at.x + shift }, what), what, count);
       });
     });
+  }
+
+  /** With no cabin to leave it in, the backpack waits in a clearing, flagged so it can be seen. */
+  private leavePack(world: World, spawn: { x: number; z: number }): void {
+    const spot = findClearing(world, spawn, 45, 75), object = new Group(), pack = createBackpack(false), { pole, ribbon } = createMarker();
+    pack.rotation.set(-0.16, spot.angle, 0.1, 'YXZ');
+    pole.position.set(0.55, 0, 0.1);
+    object.add(pack, pole);
+    object.position.set(spot.x, world.heightAt(spot.x, spot.z) - 0.05, spot.z);
+    this.group.add(object);
+    this.items.push({ key: 'backpack', what: 'backpack', count: 1, name: 'backpack', x: spot.x, z: spot.z, object, taken: [pack, ribbon], ribbon });
   }
 
   /** Long things lie on their side. */
