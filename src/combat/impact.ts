@@ -3,7 +3,7 @@ import { smoothstep } from '../core/math';
 import type { FirearmId } from '../gear/firearms';
 
 /** Anything that can strike a blow with weight behind it. */
-export type Weapon = 'axe' | FirearmId;
+export type Weapon = 'axe' | 'snowmobile' | FirearmId;
 
 /** What a blow may take off whoever it lands on. */
 export interface Takes {

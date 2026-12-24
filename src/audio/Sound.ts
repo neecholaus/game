@@ -1,4 +1,5 @@
 import { CONFIG } from '../config';
+import { EngineBed } from './EngineBed';
 import { FireBed } from './FireBed';
 import { Foley, type FoleySound } from './Foley';
 import { Footsteps, type Surface } from './Footsteps';
@@ -24,6 +25,8 @@ export class Sound {
   private flareLevel = 0;
   private flareAt: Spot = { x: 0, z: 0 };
   private rainBed!: RainBed;
+  private engine!: EngineBed;
+  private motor = { level: 0, revs: 0, pace: 0, at: { x: 0, z: 0 } as Spot };
   /** How hard it is raining, 0 to 1. */
   rain = 0;
   /** 0 in the open, 1 behind shut doors. */
@@ -67,6 +70,9 @@ export class Sound {
   /** The same for the nearest burning flare. */
   setFlare(level: number, from: Spot): void { this.flareLevel = level; this.flareAt = from; }
 
+  /** The engine he is riding on. */
+  setEngine(level: number, revs: number, pace: number, at: Spot): void { this.motor = { level, revs, pace, at }; }
+
   play(name: FoleySound, loudness = 1, from?: Spot, follow = false): void {
     if (this.ctx?.state === 'running') this.foley.play(name, loudness, from, follow);
   }
@@ -91,6 +97,7 @@ export class Sound {
     this.rainBed.level = this.rain * rain;
     this.fire.update(this.fireLevel * fire, this.fireAt, dt);
     this.flare.update(this.flareLevel * fire, this.flareAt, dt);
+    this.engine.update(this.motor.level * CONFIG.audio.engine, this.motor.revs, this.motor.pace, this.motor.at, dt);
   }
 
   private build(): void {
@@ -103,6 +110,7 @@ export class Sound {
     this.fire = new FireBed(ctx, this.space);
     this.flare = new FireBed(ctx, this.space, true);
     this.rainBed = new RainBed(ctx);
+    this.engine = new EngineBed(ctx, this.space);
     this.master = ctx.createGain();
     this.master.gain.value = 0;
     const limiter = ctx.createDynamicsCompressor();
@@ -116,6 +124,7 @@ export class Sound {
     this.wind.output.connect(this.outside);
     this.fire.output.connect(this.master);
     this.flare.output.connect(this.master);
+    this.engine.output.connect(this.master);
     this.rainBed.output.connect(this.outside);
     this.steps.output.connect(this.master);
     this.foley.output.connect(this.master);

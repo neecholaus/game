@@ -4,8 +4,9 @@ import { growl, roar, shriek } from './throat';
 
 export type FoleySound = 'whoosh' | 'chopWood' | 'chopStone' | 'chopSnow' | 'cloth' | 'creak' | 'crash' | 'thud' | 'thump' | 'clunk' | 'door'
   | 'thunder' | 'thunderClose' | 'crackle' | 'pop' | 'flare' | 'fizz' | 'hiss' | 'howl' | 'growl' | 'snarl' | 'yelp' | 'bite'
-  | 'groan' | 'rasp' | 'pained' | 'dying' | 'scream' | 'beat' | 'glass' | 'ice' | 'splat' | 'chirp' | 'croak' | 'flutter' | 'shot' | 'rifleShot' | 'bolt' | 'knock' | 'chug' | 'static' | 'voice' | 'engine' | 'mutter' | 'shout' | 'hurt' | 'pump' | 'pistolShot' | 'machineShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled';
+  | 'groan' | 'rasp' | 'pained' | 'dying' | 'scream' | 'beat' | 'glass' | 'ice' | 'splat' | 'chirp' | 'croak' | 'flutter' | 'shot' | 'rifleShot' | 'bolt' | 'knock' | 'chug' | 'static' | 'voice' | 'engine' | 'mutter' | 'shout' | 'hurt' | 'pump' | 'pistolShot' | 'machineShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled' | 'cord' | 'cough' | 'smash' | 'pour';
 
+const lerpTo = (a: number, b: number, t: number) => a + (b - a) * Math.min(1, Math.max(0, t));
 type Synth = (t: number, noise: () => number) => number;
 
 /** Each sound as a function of time in seconds. `noise` gives fresh white noise. */
@@ -168,6 +169,11 @@ export const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: 
     },
   },
   engine: { seconds: 1.1, level: 0.8, make: () => { const low = smoother(), f = 74 + Math.random() * 3; return (t, n) => { const p = (t * f) % 1, buzz = Math.exp(-p * 5) - 0.2; return (low(buzz, 0.22) * 1.3 + Math.sin(2 * Math.PI * f * 0.5 * t) * 0.4 + low(n(), 0.05) * 0.15) * Math.sin(Math.PI * Math.min(1, t / 1.1)) ** 0.8; }; } },
+  // Snowmobile: cord off its spool, an engine that will not catch, metal meeting a tree, fuel going in.
+  cord: { seconds: 0.75, level: 0.55, make: () => { const zip = band(1700, 1.6), low = smoother(); return (t, n) => { const w = n(), e = Math.sin(Math.PI * Math.min(1, t / 0.5)) ** 1.5, back = t > 0.5 ? Math.exp(-(t - 0.5) * 14) * 0.3 : 0, tick = ((t * lerpTo(30, 85, t / 0.4)) % 1) < 0.35 ? 1 : 0.25; return zip(w) * (e * tick + back) * 0.9 + low(w, 0.06) * e * tick * 1.5; }; } },
+  cough: { seconds: 0.95, level: 0.6, make: () => { const low = smoother(), gaps = 8 + Math.random() * 3; return (t, n) => { const p = (t * gaps * (1 - t * 0.35)) % 1, e = Math.exp(-p * 7) * Math.exp(-t * 2.8); return (Math.sin(2 * Math.PI * 62 * t) * 0.9 + low(n(), 0.16) * 2) * e; }; } },
+  smash: { seconds: 1.1, level: 0.95, make: () => { const low = smoother(), a = band(820, 14), b = band(2350, 18), rattle = band(1500, 3); return (t, n) => { const w = n(); return low(w, 0.07) * 3 * Math.exp(-t * 12) + (a(w) * 1.6 + b(w)) * Math.exp(-t * 6) + rattle(w) * 0.7 * Math.exp(-t * 4) * (Math.sin(t * 95) > 0.5 ? 1 : 0.1); }; } },
+  pour: { seconds: 1.7, level: 0.35, make: () => { const a = band(520, 5), b = band(980, 7); return (t, n) => { const w = n(), glug = 0.5 + 0.5 * Math.sin(t * 27 + Math.sin(t * 9)); return (a(w) * glug + b(w) * (1 - glug) * 0.8) * Math.min(1, t * 8) * Math.min(1, (1.7 - t) * 4); }; } },
   // People, muffled by a scarf: a low "hm?", a shout, a cry of pain. No words.
   mutter: { seconds: 0.6, level: 0.15, make: () => { const f = 98 + Math.random() * 34; return voiced(0.5, (t) => f * (1 + 0.28 * smooth(t / 0.4)), [320, 900, 2300], 0.1); } },
   shout: { seconds: 0.85, level: 0.33, make: () => { const f = 165 + Math.random() * 50; return voiced(0.7, (t) => f * (1 + 0.5 * Math.sin(Math.min(1, t / 0.45) * 2.4)), [620, 1250, 2600], 0.5); } },

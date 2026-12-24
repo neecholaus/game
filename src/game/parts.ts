@@ -25,6 +25,7 @@ import type { WeaponBar } from '../ui/WeaponBar';
 import type { Fires } from '../world/Fires';
 import type { Senses } from '../world/Senses';
 import type { Sled } from '../world/Sled';
+import type { Garage } from '../vehicles/Garage';
 import type { Wildfire } from '../world/Wildfire';
 import type { Woodcutting } from '../world/Woodcutting';
 import type { World } from '../world/World';
@@ -46,7 +47,7 @@ export interface Parts {
   self: Foe;
   foes: Foes; zombies: Zombies; survivors: Survivors; birds: Birds; senses: Senses;
   gunfire: Gunfire; puffs: Puffs; blood: Blood; limbs: Limbs;
-  wood: Woodcutting; fires: Fires; wildfire: Wildfire; torch: Torch; flares: Flares; sled: Sled;
+  wood: Woodcutting; fires: Fires; wildfire: Wildfire; torch: Torch; flares: Flares; sled: Sled; garage: Garage;
   bag: Inventory; bagView: InventoryView; gather: Gather; pickups: Pickups; chest: Chest; food: Food; cold: Cold;
   loadout: Loadout; guns: Guns; homestead: Homestead; signal: Signal; notes: Notes; reading: Reading;
   shellCount: ShellCount; weaponBar: WeaponBar;

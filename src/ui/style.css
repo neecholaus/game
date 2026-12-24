@@ -34,6 +34,8 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
 .places b::before { content: ''; position: absolute; left: 0; top: 50%; width: 8px; height: 8px; box-sizing: border-box; transform: translateY(-50%); border: 1.5px solid #2a241c; background: #e9e3d4; }
 .places .home::before { background: #2a241c; }
 .places .tower::before { border-radius: 50%; border-color: #a5381f; }
+.places .machine { font-size: 0.82em; opacity: 0.85; }
+.places .machine::before { border-radius: 50%; border-color: #2d4d6e; transform: scale(0.7); }
 .places .rescue::before { border-radius: 50%; background: #a5381f; border-color: #a5381f; }
 .map i {
   position: absolute; width: 14px; height: 18px; background: #a5381f; clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%);

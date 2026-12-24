@@ -320,7 +320,7 @@ an earlier draft of this plan, waits too.
 - [x] 1. Weight, and a closer camera
 - [x] 2. Waking with nothing
 - [ ] 3. More of the dead
-- [ ] 4. Snowmobiles
+- [x] 4. Snowmobiles
 - [ ] 5. The family
 - [ ] 6. The people who took them
 - [ ] 7. Getting out
@@ -369,3 +369,15 @@ Choices made along the way, newest last: what, why, and where to change it.
 - **Saved runs** from before stage 2 are dropped (`VERSION` 6 in `src/game/Save.ts`), since they belong to the other story.
 - **Wolves wait for the gun:** three wolves against an axe killed two of the first runs, so no pack comes until he has had a gun for 150
   seconds, or has gone 1,200 seconds without one (`afterGun`, `sparesUnarmed` under `wolves`).
+- **Speed first:** models share their corners, near things are drawn before far ones, and coats are shaded once instead of four times, more
+  simply with distance. 45 of the dead awake in view, at 1512 by 860: about 11 ms a frame at the lowest sharpness and 16 at 1.25.
+  Measured in a run of frames, not on a screen by hand.
+- **More dead:** twice as many (`farOut`, `most`), larger knots, more round lived-in shelters (`roundPeople`), still gentle within 110 m
+  of home (`gentleTo`).
+- **Slipping past** is measured with `tools/slip.js`: nine of them beside his way, ten tries each. At night, bent low or crawling, nobody
+  noticed in ten of ten. By day, crawling or bent low after a flare, ten of ten. Walking upright past them by day never works.
+  `sneakHides`, `proneHides`, and `dulls` and `drawsByDay` under `flare`.
+- **The first wolves** are two, not three (`firstPack`), now that he may have only a pistol.
+- **Snowmobiles:** W pulls the cord, so there is no extra key. E fills the tank or fits a plug, as E is the key for fires. The lamp comes on
+  by itself in the dark and borrows the headlamp's light. Only a pistol can be used from the seat. The nearest machine always runs, with a
+  quarter of a tank. A wrecked one runs again with a new spark plug. All numbers are under `snowmobile`.

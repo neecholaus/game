@@ -67,6 +67,12 @@ export function stockShelters(gen: WorldGen): Stock[] {
     for (const [what, count, chance] of shuffle(pool)) if (rng() < chance && s.goods.length < 5 && !s.goods.some((g) => g.what === what)) s.goods.push({ what, count: count() });
     if (!s.goods.length) s.goods.push({ what: 'tin', count: 1 });
   }
+  // Fuel and spark plugs, from a stream of their own so nothing else moves when these change.
+  const cans = createRng(gen.seed ^ 0x7f21);
+  others.forEach((s, i) => {
+    if (i === 1 || cans() < c.fuel + (s.people ? 0.15 : 0)) s.goods.push({ what: 'fuel', count: 1 });
+    if (i === 2 || cans() < c.plug) s.goods.push({ what: 'plug', count: 1 });
+  });
   gen.shelters.forEach((p, i) => {
     const s = all[i];
     if (i < homes || s.people) return;

@@ -19,7 +19,7 @@ export type ZombieSound = 'groan' | 'rasp' | 'pained' | 'dying' | 'scream' | 'bi
 type Mood = 'idle' | 'check' | 'lured' | 'chase' | 'search' | 'grab' | 'beat' | 'climb' | 'reel' | 'dead';
 
 /** What they need from whoever they are after. */
-export interface Victim extends Quarry { down: boolean; heading: number; grabbed: boolean; struggle: number }
+export interface Victim extends Quarry { /** Too fast to be taken hold of. */ hurtles?: boolean; down: boolean; heading: number; grabbed: boolean; struggle: number }
 
 class Zombie extends Walker implements Foe {
   mood: Mood = 'idle';
@@ -138,7 +138,8 @@ export class Zombies implements FoeGroup {
     const c = CONFIG.zombies, rng = createRng(cellSeed(this.world.gen.seed, cx, cz, 77)), size = c.cell, mx = (cx + 0.5) * size, mz = (cz + 0.5) * size;
     const far = Math.hypot(mx - this.home.x, mz - this.home.z), half = CONFIG.world.size / 2 - 20;
     const by = this.world.shelters.list.slice(1).find((s) => Math.hypot(s.plan.x - mx, s.plan.z - mz) < size * 0.9);
-    let wanted = lerp(c.nearHome, c.farOut, smoothstep(50, c.farFrom, far)) + (by && !by.stock.people ? c.byShelters : 0);
+    let wanted = lerp(c.nearHome, c.farOut, smoothstep(c.gentleTo, c.farFrom, far)) + (by && !by.stock.people ? c.byShelters : 0);
+    if (!by && this.world.shelters.list.some((s) => s.stock.people && Math.hypot(s.plan.x - mx, s.plan.z - mz) < size * 2.1)) wanted += c.roundPeople;
     // People keep the ground around them clear.
     if (by?.stock.people) wanted *= 0.25;
     wanted *= 0.4 + rng() * 1.2;
@@ -375,12 +376,13 @@ export class Zombies implements FoeGroup {
         } else {
           goal = z.goal; pace = hurry; agility = 3.4; reach = smoothstep(7, 2.5, d);
           if (z.goal && Math.hypot(z.goal.x - at.x, z.goal.z - at.z) < 0.9 && d > 1.4) { z.goal = null; z.turnTo('search'); }
-          if (this.slipping <= 0 && d < c.grabs && !victim.down && Math.abs(victim.position.y - at.y) < 1.2 && Math.abs(wrapAngle(toHim - z.heading)) < 0.9 && !this.walled(z, victim)) { z.turnTo('grab'); z.bites = 0; this.onSound('rasp', at, 1); }
+          if (this.slipping <= 0 && !victim.hurtles && d < c.grabs && !victim.down && Math.abs(victim.position.y - at.y) < 1.2 && Math.abs(wrapAngle(toHim - z.heading)) < 0.9 && !this.walled(z, victim)) { z.turnTo('grab'); z.bites = 0; this.onSound('rasp', at, 1); }
           else this.blocked(z, goal);
         }
       } else if (z.mood === 'grab') {
         grab = 1; face = toHim; agility = 9;
         if (victim.down) z.turnTo('search');
+        else if (victim.hurtles) z.turnTo('chase');
         else if (victim.struggle > c.breakFree * (z.arms === 2 ? 1 : z.arms ? 0.55 : 0.2)) {
           victim.struggle = 0;
           this.slipping = c.slips;
@@ -446,7 +448,7 @@ export class Zombies implements FoeGroup {
     const near = Math.hypot(victim.position.x - z.position.x, victim.position.z - z.position.z);
     this.lure(z, near < CONFIG.flare.minds && !victim.down, dt);
     const seen = victim.down ? 0 : (z.mood === 'lured' && near > CONFIG.flare.minds ? CONFIG.flare.dulls : 1) * this.senses.sees(z.position, 1.5, z.mood === 'chase' ? null : z.heading, victim);
-    z.notice = clamp(z.notice + (seen > 0.05 ? seen * dt * (victim.prone ? 0.35 : victim.sneaking ? 0.6 : 1.7) : -dt * 0.12), 0, 1);
+    z.notice = clamp(z.notice + (seen > 0.05 ? seen * dt * (victim.prone ? 0.35 : victim.sneaking ? 0.4 : 1.7) : -dt * 0.12), 0, 1);
     if (z.mood === 'chase' || z.mood === 'beat') { if (seen > 0.05) { z.goal = { x: victim.position.x, z: victim.position.z }; z.notice = 1; } return; }
     if (z.notice >= 0.55 && seen > 0.05) {
       z.goal = { x: victim.position.x, z: victim.position.z };

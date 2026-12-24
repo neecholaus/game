@@ -15,7 +15,7 @@ export const FLARE_KEY = 5;
 
 /** Everything he does with his hands besides fighting: picking up, putting down, feeding fires, lighting and throwing, drawing and putting away. */
 export function createHands(g: Parts) {
-  const { player, rig, input, sound, hud, prompt, senses, fires, wildfire, torch, flares, sled, bag, bagView, gather, pickups, chest, food, cold, loadout, guns, homestead, signal, notes, reading, shellCount, weaponBar } = g;
+  const { player, rig, input, sound, hud, prompt, senses, fires, wildfire, torch, flares, sled, garage, bag, bagView, gather, pickups, chest, food, cold, loadout, guns, homestead, signal, notes, reading, shellCount, weaponBar } = g;
   /** Whether his left hand is taken up with something burning. */
   const litHand = () => torch.lit || flares.held !== null;
 
@@ -148,7 +148,7 @@ export function createHands(g: Parts) {
     if (!bag.stow(id, count)) { hud.notify(gather.obstacle(id) ?? 'No room'); return null; }
     return `${count > 1 ? `${count} ` : ''}${nameOf(id, count)}${FOUND[id] ?? ''}`.replace(/^./, (c) => c.toUpperCase());
   }
-  const FOUND: Partial<Record<ItemId, string>> = { shells: '. R loads the shotgun', bullets: '. R loads the pistol', cartridges: '. R loads the rifle', belt: '. R loads the machine gun', tin: '. V to eat', battery: ' for a radio', fuse: ' for a radio', handset: ' for a radio', kit: '. H treats your wounds', bandage: '. H stops bleeding' };
+  const FOUND: Partial<Record<ItemId, string>> = { shells: '. R loads the shotgun', bullets: '. R loads the pistol', cartridges: '. R loads the rifle', belt: '. R loads the machine gun', tin: '. V to eat', fuel: ' for a snowmobile', plug: ' for a snowmobile', battery: ' for a radio', fuse: ' for a radio', handset: ' for a radio', kit: '. H treats your wounds', bandage: '. H stops bleeding' };
 
   /** Whether the display is up: he pressed R or a number, or is loading. */
   function checking(): boolean { return weaponBar.shown || (player.gun?.loading ?? false); }
@@ -236,9 +236,20 @@ export function createHands(g: Parts) {
     if (input.wasPressed('KeyX') && letGo) { sled.towed = false; sound.play('cloth'); }
     else if (input.wasPressed('KeyX') && gather.putDown(g.world)) sound.play('cloth');
     const take = input.wasPressed('KeyG');
+    if (player.mount) {
+      if (take) return garage.getOff();
+      const m = player.mount, loadable = gun !== null && gun.idle && !gun.full && spare > 0;
+      if (loadable && input.wasPressed('KeyR')) loadWhenOut = true;
+      const hints: [string, string][] = m.running ? [] : [['W', m.trouble ? 'It will not start' : 'Pull the cord']];
+      if (!m.running || Math.abs(m.speed) < 0.5) hints.push(['G', 'Get off']);
+      if (loadable && !gun!.loaded) hints.push(['R', 'Load']);
+      if (hints.length) prompt.show(...hints); else prompt.hide();
+      return;
+    }
     const roof = g.world.shelters.at(player.position.x, player.position.z), jobs = homestead.actions(roof);
     // Fires have a key to themselves, so nothing else about can get in its way.
-    const burn = fireAction(), fireHint: [string, string][] = burn?.hint ? [['E', burn.hint]] : [];
+    const rides = garage.actions(), tend = player.busy ? undefined : rides.find((r) => r.key === 'E');
+    const burn = tend ?? fireAction(), fireHint: [string, string][] = burn?.hint ? [['E', burn.hint]] : [];
     if (input.wasPressed('KeyE') && !player.busy && burn) return burn.run();
     const special = pickups.nearest(player.position.x, player.position.z, player.heading);
     if (special && !bag.arms) {
@@ -291,7 +302,7 @@ export function createHands(g: Parts) {
     hints.push(...fireHint);
     const light = handleTorch();
     if (light) hints.push(light);
-    const loose = gather.nearest(g.world), haul = sledAction();
+    const loose = gather.nearest(g.world), pull = sledAction(), ride = bag.arms ? undefined : rides.find((r) => r.key === 'G'), haul = ride && (!pull || ride.distance < pull.distance) ? ride : pull;
     if (haul && !(loose && !bag.arms && Math.hypot(loose.prop.x - player.position.x, loose.prop.z - player.position.z) < haul.distance)) {
       hints.push(['G', haul.hint]);
       if (take) haul.run();

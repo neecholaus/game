@@ -97,6 +97,29 @@ export function buildBattery(): BufferGeometry {
   return m.build();
 }
 
+/** A dented red can with a spout and a handle. */
+export function buildFuel(): BufferGeometry {
+  const m = new MeshBuilder(), red = 0x9c2b20, dark = new Color(0x22252a);
+  box(m, [0, 0.15, 0], [0.24, 0.29, 0.13], red);
+  box(m, [0, 0.15, 0], [0.2, 0.2, 0.142], 0x84241b);
+  box(m, [0, 0.305, 0], [0.2, 0.025, 0.1], red);
+  m.tube(new Vector3(-0.06, 0.31, 0), new Vector3(-0.055, 0.36, 0), 0.009, 0.009, 6, dark);
+  m.tube(new Vector3(0.05, 0.31, 0), new Vector3(0.045, 0.36, 0), 0.009, 0.009, 6, dark);
+  m.tube(new Vector3(-0.06, 0.36, 0), new Vector3(0.05, 0.36, 0), 0.011, 0.011, 6, dark);
+  m.tube(new Vector3(0.08, 0.3, 0), new Vector3(0.125, 0.37, 0), 0.019, 0.015, 8, dark);
+  return m.build();
+}
+
+/** A spark plug: white china, a steel nut and a thread. */
+export function buildPlug(): BufferGeometry {
+  const m = new MeshBuilder(), steel = new Color(0x8d9296), y = 0.014;
+  m.tube(new Vector3(-0.045, y, 0), new Vector3(-0.036, y, 0), 0.0045, 0.0045, 8, steel);
+  m.tube(new Vector3(-0.036, y, 0), new Vector3(0, y, 0), 0.0065, 0.009, 10, new Color(0xe6e2d8));
+  m.tube(new Vector3(0, y, 0), new Vector3(0.012, y, 0), 0.0135, 0.0135, 6, steel);
+  m.tube(new Vector3(0.012, y, 0), new Vector3(0.034, y, 0), 0.0085, 0.0085, 8, new Color(0x5e6265));
+  return m.build();
+}
+
 /** A fat glass fuse with brass ends. */
 export function buildFuse(): BufferGeometry {
   const m = new MeshBuilder(), brass = new Color(0xc09a4c), y = 0.022;

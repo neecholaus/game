@@ -18,9 +18,12 @@ export function createClothMaterial(frost: { value: number } = BARE, gashes: { v
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform float uTime, uFrost, uDusting; uniform vec4 uGash[${GASHES}]; varying vec2 vFinish; varying vec3 vGrain; varying vec3 vRest; varying vec3 vWPos; ${NOISE_GLSL} ${PAINT_GLSL}
-        float tCloth(vec3 p) {
-          vec2 q = vec2(p.x + p.z * 0.8, p.y);
-          return tFbm(q * 22.0) * 0.012 + (tNoise(vec2(q.x * 210.0, q.y * 60.0)) + tNoise(vec2(q.x * 60.0, q.y * 210.0))) * 0.0011 * (1.0 - 0.8 * uPaint);
+        // How steeply the cloth's wrinkles rise, and its weave where that can be made out.
+        vec3 tCloth(vec3 p, float weave) {
+          vec2 q = vec2(p.x + p.z * 0.8, p.y), w = q * 22.0;
+          vec2 g = (tNoiseD(w).yz * 0.55 + tNoiseD(w * 2.1 + 7.3).yz * 0.588 + tNoiseD(w * 4.3 - 3.1).yz * 0.731) * 0.264;
+          if (weave > 0.0) g += (tNoiseD(q * vec2(210.0, 60.0)).yz * vec2(210.0, 60.0) + tNoiseD(q * vec2(60.0, 210.0)).yz * vec2(60.0, 210.0)) * 0.0007 * weave;
+          return vec3(g, g.x * 0.8);
         }
         // A seam between two points: x is the sunk line, y the thread stitched either side of it.
         vec2 tSeam(vec2 p, vec2 a, vec2 b) {
@@ -68,9 +71,11 @@ export function createClothMaterial(frost: { value: number } = BARE, gashes: { v
         diffuseColor.rgb *= 0.82 + 0.34 * grime;
         {
           vec3 half_ = vec3(abs(vRest.x), vRest.yz);
-          float folds = tFolds(half_, vec3(0.385, 1.235, 0.03), vec3(0.707, -0.707, 0.0), 0.085) + tFolds(half_, vec3(0.1, 0.5, 0.0), vec3(0.0, 1.0, 0.0), 0.1)
+          // Creases are too small to see on anyone further off than this.
+          float creased = 1.0 - smoothstep(10.0, 15.0, vViewPosition.z), folds = 0.0;
+          if (creased > 0.0) folds = tFolds(half_, vec3(0.385, 1.235, 0.03), vec3(0.707, -0.707, 0.0), 0.085) + tFolds(half_, vec3(0.1, 0.5, 0.0), vec3(0.0, 1.0, 0.0), 0.1)
             + tFolds(half_, vec3(0.08, 1.08, 0.12), vec3(0.25, 0.97, 0.0), 0.1) + tFolds(half_, vec3(0.2, 1.36, 0.06), vec3(0.8, 0.6, 0.0), 0.08) + tFolds(half_, vec3(0.09, 1.09, -0.13), vec3(-0.2, 0.98, 0.0), 0.1);
-          folds = clamp(folds, 0.0, 1.0);
+          folds = clamp(folds, 0.0, 1.0) * creased;
           // Cloth darkens in a fold. Waxed canvas cracks pale along the top of it, and wears pale on its edges.
           float wax = smoothstep(0.4, 0.7, vFinish.x);
           diffuseColor.rgb *= 1.0 - mix(0.38, 0.3, wax) * folds;
@@ -112,9 +117,7 @@ export function createClothMaterial(frost: { value: number } = BARE, gashes: { v
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.5 + 0.22 * grime, smoothstep(0.4, 0.7, vFinish.x)); if (jacket.z > 0.5) roughnessFactor = 0.35; roughnessFactor = mix(roughnessFactor, 0.36, soaked * 0.8);')
       .replace('#include <normal_fragment_maps>', `
         {
-          const float e = 0.004;
-          float h = tCloth(vRest);
-          vec3 g = vec3(tCloth(vRest + vec3(e, 0, 0)) - h, tCloth(vRest + vec3(0, e, 0)) - h, tCloth(vRest + vec3(0, 0, e)) - h) / e;
+          vec3 g = tCloth(vRest, (1.0 - 0.8 * uPaint) * (1.0 - smoothstep(4.0, 7.0, vViewPosition.z)));
           normal = normalize(normal - (viewMatrix * vec4(g, 0.0)).xyz * 0.8);
           float up = dot(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
           float dust = smoothstep(0.7, 0.98, up + (grime - 0.5) * 0.7) * smoothstep(0.9, 1.3, vRest.y) * 0.55 * uDusting;

@@ -93,6 +93,35 @@ export const CONFIG = {
     snowDrag: 1.5, // and extra for each metre of snow
     topSpeed: 7,
   },
+  snowmobile: {
+    share: 0.34, // of the shelters beyond home that have one
+    least: 3, // in every world
+    firstWithin: 500, // metres from the start, for the nearest
+    topSpeed: 14, // metres a second
+    reverse: 2.2,
+    pull: 5.2, // how hard it gets going, metres a second gained each second
+    brakes: 9,
+    coasts: 1.1, // lost each second with the throttle shut
+    snowDrags: 0.32, // share of its speed deep snow takes
+    turns: 1.55, // radians a second, at best
+    grip: 3.4, // how fast a sideways slide is caught
+    maxSlope: 0.85,
+    range: 4200, // metres to a full tank
+    canHolds: 0.5, // share of a tank in one can
+    startsEmpty: 0.35, // share of them with a dry tank
+    startsDead: 0.25, // and with no spark plug
+    pullSeconds: 0.85, // for each try at the cord
+    noise: 1, // against `senses.noise.motor`
+    crashFrom: 7, // metres a second into something solid that throws him off
+    crashHurts: 0.3, // share of his health at full speed
+    wears: 0.5, // share of the machine's life one crash at full speed takes
+    bodyWears: 0.025, // and each body it hits
+    bodySlows: 0.13, // share of its speed each body takes
+    tearsFrom: 6.5, // metres a second that takes them apart instead of knocking them down
+    aimsWorse: 0.45, // added to how unsteady a pistol is, from the seat
+    marks: 700, // lengths of track remembered
+    buildBudget: 4, // milliseconds a frame for new land, while riding
+  },
   sled: {
     holds: 10, // log rounds
     rope: 1.15, // metres from the nose to his hand
@@ -140,6 +169,7 @@ export const CONFIG = {
     width: 46, // degrees across
     softness: 0.75, // how gradually the edge of the beam falls away
     fade: 1.35, // how fast it weakens with distance
+    onMachine: 1.6, // how much brighter a snowmobile's lamp is
     follow: 16, // how quickly it catches up with the camera
     showsYou: 0.8, // how plainly it gives you away in the dark from any side, against a torch's 1
     beamShows: 110, // metres at night from which anyone it shines on can see where it comes from
@@ -159,9 +189,9 @@ export const CONFIG = {
     fade: 1.35, // lower carries the light further out
     throws: 26, // metres, at most
     // One burning on the ground draws the dead from this far, if they can see it.
-    drawsByDay: 36, drawsByNight: 65,
+    drawsByDay: 46, drawsByNight: 65,
     minds: 5, // metres; any nearer to you than this and they take no notice of it
-    dulls: 0.3, // share of their sight of you that is left while they stare at one
+    dulls: 0.12, // share of their sight of you that is left while they stare at one
     wolfFear: 5.5, // metres wolves keep from one
   },
   wildfire: {
@@ -317,6 +347,7 @@ export const CONFIG = {
     shotgun: { drives: 0.94, jolts: 0, stops: 0, thump: 0.5, blood: 1, limb: 0.95, head: 0.95, body: 0.95, more: 0.55, most: 4, wrecks: false, breaks: 0.8 },
     pistol: { drives: 0.46, jolts: 0.5, stops: 0.022, thump: 0.45, blood: 0.75, limb: 0.24, head: 0.18, body: 0.03, more: 0, most: 1, wrecks: false, breaks: 0.8 },
     rifle: { drives: 1.25, jolts: 2.2, stops: 0.06, thump: 1, blood: 1.3, limb: 0.95, head: 1, body: 0.4, more: 0.2, most: 2, wrecks: false, breaks: 4 },
+    snowmobile: { drives: 2.4, jolts: 2.5, stops: 0.03, thump: 0.9, blood: 1.3, limb: 0.9, head: 0.6, body: 0.8, more: 0.5, most: 4, wrecks: false, breaks: 0 },
     machinegun: { drives: 0.17, jolts: 0.5, stops: 0.05, thump: 0.6, blood: 0.6, limb: 0.7, head: 0.7, body: 0.45, more: 0.25, most: 2, wrecks: true, breaks: 1.4 },
   },
   blood: {
@@ -331,6 +362,7 @@ export const CONFIG = {
   },
   stock: {
     lived: 0.45, // share of shelters with people in them
+    fuel: 0.4, plug: 0.2, // chance of a can, and of a spark plug, in each shelter
     shotgunWithin: 420, // metres from home; with no other shelter that near, it lies beside the pistol
   },
   food: {
@@ -388,11 +420,13 @@ export const CONFIG = {
     enabled: true,
     cell: 52, // metres; the land is dealt out in squares this big
     nearHome: 0.1, // how many to a square close to the cabin
-    farOut: 0.95, // and at `farFrom` metres and beyond
+    farOut: 1.9, // and at `farFrom` metres and beyond
+    gentleTo: 110, // metres from the cabin before there begin to be more
     farFrom: 420,
-    byShelters: 1.6, // extra in a square with another shelter in it
+    byShelters: 2.4, // extra in a square with an empty shelter in it
+    roundPeople: 1.6, // extra in the squares round a lived-in one, drawn by its smoke but kept off the doorstep
     appear: 88, // metres off they come into being, and further off they are forgotten
-    most: 26,
+    most: 45,
     fast: 0.08, // share that can run
     screams: 0.4, // chance one screams as it sees you; those that run always do
     screamGap: 2.6, // seconds between screams, so a crowd does not all go at once
@@ -408,7 +442,7 @@ export const CONFIG = {
     biteEvery: 1.25, // seconds, while it holds on
     biteGap: 0.8, // and between any two bites, however many have hold of him
     knotsFrom: 240, // metres from the cabin before whole knots of them turn up
-    knot: 3, // how many extra in one, up to twice this
+    knot: 5, // how many extra in one, up to twice this
     breakFree: 0.85, // seconds of pulling away, which shakes off all of them
     slips: 1.6, // seconds after that before any can take hold again
     forgets: 14, // seconds of searching before it gives up
@@ -417,6 +451,7 @@ export const CONFIG = {
   wolves: {
     enabled: true,
     pack: 3,
+    firstPack: 2, // in the first to find him
     firstVisit: 420, // seconds into a run before the first pack finds you
     sparesUnarmed: 1200, // but none comes before he has found a gun, for this many seconds at most
     afterGun: 150, // and never sooner than this once he has
@@ -430,14 +465,14 @@ export const CONFIG = {
   },
   /** What hunters can hear, see and follow. Distances are metres on a calm day. */
   senses: {
-    noise: { crawl: 1.1, sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, pistol: 130, rifle: 320, machinegun: 290, cry: 26, beat: 24, radio: 150, flare: 24 },
+    noise: { crawl: 1.1, sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, pistol: 130, rifle: 320, machinegun: 290, cry: 26, beat: 24, radio: 150, flare: 24, motor: 240 },
     stormCovers: 0.7, // share of a noise lost in the worst storm
     wallsMuffle: 0.45, // share that gets out of a shut building
     seeByDay: 48,
     seeByNight: 13,
     seeLit: 65, // carrying a torch or beside a fire in the dark
-    sneakHides: 0.55, // share of the distance left when bent low
-    proneHides: 0.26, // flat on the ground
+    sneakHides: 0.33, // share of the distance left when bent low
+    proneHides: 0.2, // flat on the ground
     coverHides: 0.6, // further share gone lying in thick brush or deep snow
     stillHides: 0.75,
     stormBlinds: 0.65,
@@ -499,6 +534,8 @@ export const CONFIG = {
     lookSway: 1, // camera movement from walking and running
     windowInner: 0.8, // see-through window around a hidden player, in metres
     windowOuter: 2.1,
+    ridingBack: 0.12, // share further back the camera stands on a snowmobile
+    ridesAlong: 0.9, // share of a snowmobile's turns that mouse look goes along with
     startShoulder: 'right' as 'left' | 'right', // the one the camera looks over until Q swaps it
     follow: 5,
     lookAhead: 0.55,
@@ -513,7 +550,7 @@ export const CONFIG = {
     raindrops: 5200,
     footprints: 1600,
   },
-  audio: { master: 0.8, wind: 0.55, footsteps: 0.5, actions: 0.6, fire: 0.6, rain: 0.5 }, // per-area levels are in audio/soundscapes.ts
+  audio: { master: 0.8, wind: 0.55, footsteps: 0.5, actions: 0.6, fire: 0.6, rain: 0.5, engine: 0.26 }, // per-area levels are in audio/soundscapes.ts
   atmosphere: 'cycle', // or the name of a mood in render/Atmosphere.ts to stay in it
   weather: {
     changes: true, // false keeps whatever weather it is

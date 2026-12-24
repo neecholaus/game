@@ -14,6 +14,8 @@ import { Animator } from './Animator';
 import type { SwingStyle } from './AxeSwing';
 import { PLAYER } from '../people/looks';
 import { createPerson, type Person } from '../people/person';
+import { RIDE } from '../vehicles/snowmobileModel';
+import type { Snowmobile } from '../vehicles/Snowmobile';
 
 export interface MoveIntent {
   x: number;
@@ -36,6 +38,8 @@ export interface SwingImpact {
   /** 1 for a full blow, less for one made on the move. */
   power: number;
 }
+
+const STILL = new Vector3();
 
 /** Movement rules: momentum, slopes, deep snow, open water and solid props. */
 export class Player {
@@ -66,6 +70,15 @@ export class Player {
   /** Tied to something that drags: 0 for nothing, 1 for all he can manage. Set by the Sled. */
   drag = 0;
   towing = false;
+  /** The snowmobile he is on. Set by the Garage, through `getOn`. */
+  mount: Snowmobile | null = null;
+  /** Leaning into a turn, and hauling at the starting cord, 0 to 1 through a pull. */
+  leaning = 0;
+  pulling = 0;
+  /** Going too fast to be taken hold of. */
+  get hurtles(): boolean { return this.mount !== null && Math.hypot(this.velocity.x, this.velocity.z) > 3.2; }
+  /** Thrown, and will land on his front. */
+  private tumbling = false;
   /** Tried to swing with full arms. */
   onHandsFull: () => void = () => {};
   private load: InstancedMesh | null = null;
@@ -106,11 +119,11 @@ export class Player {
   private running = false;
   /** How hard he is running, 0 to 1, whatever is in his hands. */
   get jostled(): number { return !this.running ? 0 : smoothstep(1.4, 2.4, Math.hypot(this.velocity.x, this.velocity.z)); }
-  get unsteady(): number { return clamp(0.12 + 0.75 * this.shiver + 0.55 * this.frail + 0.4 * clamp(Math.hypot(this.velocity.x, this.velocity.z) / 2) - (this.prone ? 0.22 : this.sneaking ? 0.08 : 0)); }
+  get unsteady(): number { return clamp(0.12 + 0.75 * this.shiver + 0.55 * this.frail + 0.4 * clamp(Math.hypot(this.velocity.x, this.velocity.z) / 2) - (this.prone ? 0.22 : this.sneaking ? 0.08 : 0) + (this.mount ? CONFIG.snowmobile.aimsWorse : 0)); }
 
   /** Drop flat. False if he cannot just now. */
   lieDown(): boolean {
-    if (this.prone || this.down || this.load || this.towing || this.grabbed || this.leap || this.animator.swing.active) return false;
+    if (this.mount || this.prone || this.down || this.load || this.towing || this.grabbed || this.leap || this.animator.swing.active) return false;
     this.prone = this.sneaking = true;
     this.task = null;
     return true;
@@ -145,9 +158,43 @@ export class Player {
 
   constructor(private world: World) {}
 
+  /** Sit on it. Only a pistol can stay in his hand. */
+  getOn(m: Snowmobile): void {
+    this.mount = m;
+    this.prone = this.sneaking = false;
+    this.low = 0;
+    this.task = null;
+    this.leap = null;
+    if (this.loadout.chosen && this.loadout.chosen !== 'pistol') this.loadout.put(null);
+    this.follow(m);
+  }
+  private follow(m: Snowmobile): void { this.position.copy(m.position); this.velocity.copy(m.velocity); this.heading = wrapAngle(m.heading); }
+  /** On his own feet, here. */
+  stand(x: number, z: number): void {
+    this.position.set(x, this.world.heightAt(x, z), z);
+    this.velocity.set(0, 0, 0);
+  }
+  /** Thrown through the air that way, to land flat. */
+  fling(way: number, metres: number): void {
+    const from = this.position.clone(), to = from.clone(), sin = Math.sin(way), cos = Math.cos(way);
+    for (let d = 0.6; d <= metres; d += 0.3) {
+      const p = this.probe.set(from.x + sin * d, 0, from.z + cos * d), x = p.x, z = p.z, s = this.world.gen.sample(x, z);
+      this.world.resolveCollisions(p, CONFIG.player.radius);
+      if (s.waterDepth > 0 && s.ice === 0) break;
+      // Over whatever it hit, but not into the next thing.
+      if (Math.hypot(p.x - x, p.z - z) > 0.01) { if (d > 2.4) break; continue; }
+      to.set(x, this.world.heightAt(x, z), z);
+    }
+    if (to.distanceTo(from) < 0.5) { this.world.resolveCollisions(to, CONFIG.player.radius); to.y = this.world.heightAt(to.x, to.z); }
+    this.heading = way;
+    this.tumbling = true;
+    this.leap = { t: 0, seconds: clamp(0.45 + metres * 0.06, 0.5, 0.9), lift: 0.55 + metres * 0.06, crest: 0.35, over: { from, to } };
+  }
+
   /** Swap in a new world without rebuilding the character. */
   enter(world: World, x: number, z: number): void {
     this.world = world;
+    this.mount = null;
     this.position.set(x, world.heightAt(x, z), z);
     this.animator.rootY = this.position.y;
     this.prone = this.sneaking = false;
@@ -160,6 +207,7 @@ export class Player {
     if (this.down) intent = { x: 0, z: 0, run: false, swing: false, aim: null, raise: false };
     const ready = this.loadout.ready, trigger = intent.swing && ready !== null && GEAR[ready].use === 'shoot';
     this.shoulder(intent.raise || trigger, trigger, isFirearm(ready), dt);
+    if (this.mount) return this.sit(this.mount, intent, dt);
     if (this.prone) {
       if (this.load || this.towing || this.grabbed) this.getUp(true);
       const armed = this.gunId !== null;
@@ -220,6 +268,7 @@ export class Player {
     if (leap && (leap.t += dt / leap.seconds) >= 1) {
       this.leap = null;
       this.onLand(leap.over ? 1 : 0.7);
+      if (this.tumbling) { this.tumbling = false; this.prone = this.sneaking = true; this.low = 0.7; }
     }
 
     let turnRate = 0;
@@ -262,6 +311,26 @@ export class Player {
     if (this.toss?.release && this.toss.t > 0.47) { this.toss.release(); this.toss.release = null; }
     if (event === 'whoosh') this.onWhoosh();
     if (event === 'land') this.land(intent.aim?.heading ?? this.heading);
+  }
+
+  /** Riding: the machine does the moving, and he leans, steers and shoots. */
+  private sit(m: Snowmobile, intent: MoveIntent, dt: number): void {
+    this.follow(m);
+    this.running = this.pivoting = false;
+    this.snowDepth = damp(this.snowDepth, 0, 8, dt);
+    if (this.grabbed && Math.hypot(intent.x, intent.z) > 0.01) this.struggle += dt;
+    const { swing } = this.animator;
+    swing.update(dt, CONFIG.player.lightSwingSeconds);
+    this.loadout.update(this.pulling > 0, dt);
+    for (const id of FIREARM_IDS) this.guns[id].update(dt);
+    this.aimDir.copy(this.mark3).sub(this.position).setY(this.mark3.y - this.position.y - 1.15).normalize();
+    this.animator.update({
+      toss: null, shiver: this.shiver * 0.4, frail: this.frail, sneaking: false, prone: 0, armed: this.raise > 0,
+      aim: this.aimDir, raise: this.raise, towing: false, position: this.position, velocity: STILL, heading: this.heading, turnRate: 0, snowDepth: 0,
+      look: intent.aim && { turn: wrapAngle(intent.aim.heading - this.heading), pitch: intent.aim.pitch },
+      carrying: false, kneeling: false, torch: false, pushing: false, leap: null, heightAt: (x, z) => this.world.heightAt(x, z),
+      ride: { position: m.position, turn: m.turn, lean: this.leaning, pull: this.pulling, off: wrapAngle(Math.atan2(this.aimDir.x, this.aimDir.z) - this.heading) },
+    }, dt);
   }
 
   /** Bring the gun up, fire once it is steady, and keep it there a moment after. */
@@ -315,7 +384,7 @@ export class Player {
 
   /** Vault whatever is just ahead, or hop if the way is clear. */
   jump(): void {
-    if (this.leap || this.down || this.grabbed || this.animator.swing.active) return;
+    if (this.mount || this.leap || this.down || this.grabbed || this.animator.swing.active) return;
     if (this.load) return this.onHandsFull();
     if (this.prone) return this.getUp(true);
     this.task = null;
@@ -380,6 +449,7 @@ export class Player {
 
   /** Where a rope is held: in the left hand, or at the belt when that hand is needed. Call after he has been posed. */
   leftHand(out: Vector3): Vector3 {
+    if (this.mount) return this.mount.place(RIDE.hitch, out);
     const { inHand } = this.loadout, { bones } = this.rig;
     if (inHand === 'shotgun' || this.torch) { this.rig.object.updateWorldMatrix(true, true); return bones.hips.localToWorld(out.set(0.02, 0.1, -0.2)); }
     return this.leftPalm(out);
@@ -387,10 +457,11 @@ export class Player {
 
   get carrying(): boolean { return this.load !== null; }
   get airborne(): boolean { return this.leap !== null; }
-  get canPush(): boolean { return !this.towing && !this.prone && this.raise < 0.3 && !this.leap && !this.down && !this.task && !this.animator.swing.active; }
+  get canPush(): boolean { return !this.mount && !this.towing && !this.prone && this.raise < 0.3 && !this.leap && !this.down && !this.task && !this.animator.swing.active; }
 
   /** Move him bodily, when something solid needs the room. */
   nudge(x: number, z: number): void {
+    if (this.mount) return;
     this.position.x += x;
     this.position.z += z;
     this.position.y = this.world.heightAt(this.position.x, this.position.z);
@@ -401,7 +472,7 @@ export class Player {
   interrupt(): void { this.task = null; }
 
   /** Kneel and work for a while, then do something. */
-  kneelFor(seconds: number, done: () => void): void { if (this.prone) this.getUp(); this.task = { left: seconds, done }; }
+  kneelFor(seconds: number, done: () => void): void { if (this.mount) return; if (this.prone) this.getUp(); this.task = { left: seconds, done }; }
 
   /** Fill the arms with a model, or empty them. */
   carry(mesh: InstancedMesh | null, scale = 1, weight = 0): void {

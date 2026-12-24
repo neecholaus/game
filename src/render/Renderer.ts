@@ -42,6 +42,8 @@ export class Renderer {
     this.gl.shadowMap.enabled = true;
     this.gl.shadowMap.type = PCFShadowMap;
     this.gl.info.autoReset = false;
+    // Nearest first, so what a body hides is never painted at all.
+    this.gl.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || a.z - b.z || a.id - b.id);
     container.appendChild(this.gl.domElement);
     GRADE.uniforms.tDiffuse.value = this.frame.texture;
   }

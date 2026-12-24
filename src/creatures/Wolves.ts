@@ -76,6 +76,7 @@ export class Wolves {
   /** He has nothing to shoot with yet. Set each frame. */
   unarmed = false;
   private spared = 0;
+  private visits = 0;
   private untilAttack = 0;
   /** Drifts down as the pack closes in. */
   private ring = 20;
@@ -95,12 +96,12 @@ export class Wolves {
     this.world = world;
     this.clear();
     this.untilVisit = CONFIG.wolves.firstVisit;
-    this.spared = 0;
+    this.spared = this.visits = 0;
   }
 
   /** Packs do not wait about, only when the next is due. */
-  save() { return { untilVisit: this.list.length ? 40 : this.untilVisit, spared: this.spared }; }
-  load(s: ReturnType<Wolves['save']>): void { this.clear(); this.untilVisit = num(s.untilVisit); this.spared = num(s.spared); }
+  save() { return { untilVisit: this.list.length ? 40 : this.untilVisit, spared: this.spared, visits: this.visits }; }
+  load(s: ReturnType<Wolves['save']>): void { this.clear(); this.untilVisit = num(s.untilVisit); this.spared = num(s.spared); this.visits = num(s.visits ?? 1); }
 
   clear(): void {
     for (const w of this.list) this.group.remove(w.rig.object);
@@ -171,7 +172,7 @@ export class Wolves {
     if (!hunting.length && CONFIG.wolves.enabled && !prey.down) {
       this.untilVisit -= dt;
       if (this.unarmed && (this.spared += dt) < CONFIG.wolves.sparesUnarmed) this.untilVisit = Math.max(this.untilVisit, CONFIG.wolves.afterGun);
-      if (this.untilVisit <= 0) { this.untilVisit = this.gap(); this.spawn(prey); }
+      if (this.untilVisit <= 0) { this.untilVisit = this.gap(); this.spawn(prey, this.visits++ ? CONFIG.wolves.pack : CONFIG.wolves.firstPack); }
     }
     for (const h of this.howls) if ((h.at -= dt) <= 0) this.onSound('howl', h.from.position, 1);
     this.howls = this.howls.filter((h) => h.at > 0);

@@ -12,6 +12,7 @@ import { Flinch } from '../people/Flinch';
 import { Jolt } from '../people/Jolt';
 import { poseLeg } from '../people/legs';
 import { LEG, type Rig } from '../people/skeleton';
+import { RIDE } from '../vehicles/snowmobileModel';
 
 export interface MotionState {
   position: Vector3;
@@ -40,6 +41,8 @@ export interface MotionState {
   prone?: number; armed?: boolean;
   /** How far through a throw with the left hand, 0 to 1. */
   toss?: number | null;
+  /** Sitting on a snowmobile: where it is, how far he leans with it, how far through a pull at the cord, and how far round a raised gun points. */
+  ride?: { position: Vector3; turn: Quaternion; lean: number; pull: number; off: number } | null;
   /** In the air: progress from 0 to 1, height right now, and whether it is over an obstacle. */
   leap: { t: number; lift: number; over: boolean } | null;
   heightAt(x: number, z: number): number;
@@ -112,6 +115,7 @@ export class Animator {
   private torch = 0;
   private push = 0;
   private crouch = 0;
+  private seated = 0;
   private vaulting = false;
   /** Knees giving on the way down from a leap. */
   private absorb = new Spring(150, 14);
@@ -214,6 +218,10 @@ export class Animator {
       if (flat > 0.8 && beat !== this.pull && speed > 0.1) this.onCrawl(s.position.x, s.position.z, s.heading, beat ? 1 : -1);
       this.pull = beat;
     } else object.rotation.set(0, s.heading, 0, 'YXZ');
+
+    const { ride = null } = s;
+    this.seated = ride ? damp(this.seated, 1, 9, dt) : damp(this.seated, 0, 14, dt);
+    if (ride) { object.position.copy(ride.position); object.quaternion.copy(ride.turn); this.rootY = ride.position.y; }
 
     // Feet step in the direction of travel, whichever way the body faces.
     const sin = Math.sin(s.heading), cos = Math.cos(s.heading);
@@ -353,6 +361,22 @@ export class Animator {
     bones.chest.rotation.x += throwing * lerp(-0.1, 0.16, came);
     bones.head.rotation.y -= throwing * lerp(0.5, -0.45, came);
 
+    // Seated he bends to the bars, leans into the turns, and hauls right back on the cord.
+    const haul = ride ? Math.sin(Math.PI * clamp((ride.pull - 0.25) / 0.75)) : 0;
+    if (ride) {
+      const sat = this.seated, { seat } = RIDE, round = clamp(ride.off, -1.9, 1.9) * raise;
+      bones.hips.position.lerp(this.axis.set(ride.lean * 0.1, seat.y + 0.1 + haul * 0.13, seat.z - 0.04 - haul * 0.05), sat);
+      bones.hips.rotation.set(0.1 * sat, 0, -ride.lean * 0.22);
+      bones.spine.rotation.x += 0.2 + haul * 0.25;
+      bones.spine.rotation.z -= ride.lean * 0.2;
+      bones.spine.rotation.y += round * 0.42 - haul * 0.3;
+      bones.chest.rotation.x += 0.14;
+      bones.chest.rotation.y += round * 0.5 - haul * 0.4;
+      bones.head.rotation.x -= 0.32 + haul * 0.2;
+      bones.head.rotation.y += haul * 0.5 - round * 0.5;
+      for (const [i, side] of (['L', 'R'] as const).entries()) { const b = RIDE.board[side], f = feet[i]; f.x = lerp(f.x, b.x, sat); f.y = lerp(f.y, b.y + LEG.ankle, sat); f.z = lerp(f.z, b.z, sat); f.pitch = lerp(f.pitch, 0.05, sat); }
+    }
+
     const lying: ProneState | null = flat > 0 ? { flat, speed, phase: this.phase, breath, look: s.look?.turn ?? 0, pitch: s.look?.pitch ?? 0, armed: s.armed ?? false, bladed: tuck, torch: this.torch, heightAt: s.heightAt } : null;
     if (lying) this.lying.body(lying, dt);
     this.jolt.update(dt);
@@ -392,6 +416,14 @@ export class Animator {
     const hold = s.frail * free * (1 - s.shiver);
     if (hold > 0.02) this.reach('L', new Vector3(0.12, -0.36, 0.17), hold * 0.95, new Vector3(0.9, -0.35, -0.2));
     this.holdLoad();
+    if (ride) {
+      object.updateWorldMatrix(true, true);
+      const grip = (side: 'L' | 'R') => { const g = RIDE.grip[side], t = ride.lean * 0.5, x = g.x * Math.cos(t), z = g.z - g.x * Math.sin(t); return bones.chest.worldToLocal(object.localToWorld(new Vector3(x, g.y, z))); };
+      this.reach('L', grip('L'), this.seated, new Vector3(0.9, -0.5, -0.2));
+      const free = (1 - (this.loadout.inHand ? this.loadout.drawn : 0) * Math.max(raise, 0)) * this.seated;
+      if (ride.pull > 0) { const c = RIDE.cord, k = haul; this.reach('R', bones.chest.worldToLocal(object.localToWorld(new Vector3(c.x - 0.1 - k * 0.12, c.y + k * 0.5, c.z - k * 0.75))), this.seated, new Vector3(-0.9, 0.2, -0.5)); }
+      else if (free > 0.02) this.reach('R', grip('R'), free, new Vector3(-0.9, -0.5, -0.2));
+    }
     if (lying) this.lying.arms(lying, (side, target, amount, elbow) => this.reach(side, target, amount, elbow));
     if (throwing > 0) {
       // Back beside his ear, up over the shoulder and out in front.

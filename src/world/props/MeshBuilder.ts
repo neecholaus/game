@@ -41,12 +41,22 @@ export class MeshBuilder {
     }
   }
 
+  /** Corners that are alike in every way are kept once, which saves the graphics card most of its work on a wood. */
   build(): BufferGeometry {
+    const parts = [this.positions, this.normals, this.colors, this.fronds], out: number[][] = [[], [], [], []], index: number[] = [], known = new Map<string, number>();
+    for (let i = 0; i < this.positions.length; i += 3) {
+      let key = '';
+      for (const p of parts) key += `${Math.round(p[i] * 1e4)},${Math.round(p[i + 1] * 1e4)},${Math.round(p[i + 2] * 1e4)},`;
+      let at = known.get(key);
+      if (at === undefined) {
+        known.set(key, (at = known.size));
+        parts.forEach((p, k) => out[k].push(p[i], p[i + 1], p[i + 2]));
+      }
+      index.push(at);
+    }
     const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(new Float32Array(this.positions), 3));
-    g.setAttribute('normal', new BufferAttribute(new Float32Array(this.normals), 3));
-    g.setAttribute('color', new BufferAttribute(new Float32Array(this.colors), 3));
-    g.setAttribute('frond', new BufferAttribute(new Float32Array(this.fronds), 3));
+    ['position', 'normal', 'color', 'frond'].forEach((name, k) => g.setAttribute(name, new BufferAttribute(new Float32Array(out[k]), 3)));
+    g.setIndex(index);
     return g;
   }
 }

@@ -95,6 +95,9 @@ export class CameraRig {
   /** Looking through a scope: set to 1 to put it to his eye. How far it has got is `through`. */
   scope = 0;
   through = 0;
+  /** Set to 1 on a snowmobile: it stands further back and looks further on. */
+  riding = 0;
+  private ridingNow = 0;
   /** How flat he is lying, 0 to 1: the camera goes down with him. */
   low = 0;
   /** Height of his eye now. */
@@ -168,6 +171,9 @@ export class CameraRig {
     return { x: x * c - y * s, z: -x * s - y * c };
   }
 
+  /** Come round with something he is riding, on top of whatever the mouse asks. */
+  turnWith(by: number): void { if (this.mode === 'look') this.aim += by * CONFIG.camera.ridesAlong; }
+
   /** Start out already close in. */
   beginIndoors(): void { this.room = this.space = 1; }
 
@@ -219,7 +225,8 @@ export class CameraRig {
       this.camera.near = lerp(0.3, 0.07, room);
       this.camera.updateProjectionMatrix();
     }
-    const reach = lerp(lerp(1, cfg.prone.distance, this.low) * lerp(this.distance, Math.max(cfg.aimNearest, this.distance * cfg.aimDistance), this.zoom), close.distance * lerp(1, 0.75, this.zoom * (1 - this.sights)), room);
+    const reach = lerp((1 + cfg.ridingBack * this.ridingNow) * lerp(1, cfg.prone.distance, this.low) * lerp(this.distance, Math.max(cfg.aimNearest, this.distance * cfg.aimDistance), this.zoom), close.distance * lerp(1, 0.75, this.zoom * (1 - this.sights)), room);
+    this.ridingNow = damp(this.ridingNow, this.riding, 2.5, dt);
     this.shoulderNow = damp(this.shoulderNow, this.shoulder, 7, dt);
     const tall = lerp(lerp(1, 1.45, this.zoom) * lerp(1, cfg.prone.height, this.low), close.height, room), follow = lerp(cfg.follow, 13, room);
     this.lead.x = damp(this.lead.x, velocity.x * cfg.lookAhead * (1 - room), lerp(1.8, 6, room), dt);
@@ -242,7 +249,7 @@ export class CameraRig {
     const sin = Math.sin(orbit), cos = Math.cos(orbit);
     // Aim at a spot ahead of the player, which sets them lower in the frame. Looking down
     // stretches that gap on screen, so shorten it to keep them at the same height.
-    const ahead = cfg.frameAhead * distance * Math.min(1, Math.sin(this.basePitch()) / Math.max(0.01, Math.sin(pitch)));
+    const ahead = cfg.frameAhead * (1 - 0.55 * this.ridingNow) * distance * Math.min(1, Math.sin(this.basePitch()) / Math.max(0.01, Math.sin(pitch)));
     const back = flat - ahead;
     p.set(this.focus.x + sin * back, this.focus.y + tall + Math.sin(pitch) * distance, this.focus.z + cos * back);
 

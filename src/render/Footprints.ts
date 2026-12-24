@@ -69,6 +69,13 @@ export const GROOVE: Hollow = (x, y) => {
   return { height: hollow + 0.4 * Math.exp(-(((Math.abs(x) - 0.72) / 0.13) ** 2)), alpha: Math.min(1, Math.max(0, 1.25 - Math.abs(x) * 1.3)) * Math.min(1, (1 - Math.abs(y)) * 2.2) * 0.75 };
 };
 
+/** What a snowmobile leaves: a wide belt with rungs across it, and a ski line at each side. */
+export const TREAD: Hollow = (x, y) => {
+  const edge = (from: number, to: number, at: number) => { const t = Math.min(1, Math.max(0, (at - from) / (to - from))); return t * t * (3 - 2 * t); };
+  const belt = 1 - edge(0.32, 0.42, Math.abs(x)), ski = Math.exp(-(((Math.abs(x) - 0.8) / 0.08) ** 2)), rungs = 0.4 * belt * Math.sin(y * Math.PI * 13);
+  return { height: -belt - ski + rungs * 0.5, alpha: Math.min(1, belt * 0.8 + ski * 0.9) * Math.min(1, (1 - Math.abs(y)) * 3) * 0.75 };
+};
+
 /** A boot sole with a pushed-up rim. */
 const BOOT: Hollow = (x, y, row) => {
     const oval = (cy: number, rx: number, ry: number) => Math.hypot(x / rx, (y - cy) / ry) - 1;
