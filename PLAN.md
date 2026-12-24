@@ -221,8 +221,8 @@ Friendly survivors, dialogue, vehicles, base building beyond boards and repairs,
 - [x] 8. Shelters and loot
 - [x] 9. Survivors
 - [x] 10. Sniper rifle
-- [ ] 11. Radio tower (built; still needs one scripted run from waking to rescue)
-- [ ] 12. Balance and polish
+- [x] 11. Radio tower
+- [x] 12. Balance and polish
 
 ## Decisions
 
@@ -239,7 +239,7 @@ Choices made along the way, newest last: what, why, and where to change it.
 - **C is a switch**, not held. Running stands him up again.
 - **Birds** were asked for by the user during this work: a small flock and two ravens. They hide at night and in storms, and
   fly up from people, falling trees and shots. Numbers under `birds` in `src/config.ts`.
-- **Paint** covers people, wolves and packs. Not on trees, rocks or the cabin yet: to be tried in stage 12. Strength is
+- **Paint** covers people, wolves and packs. On trees, rocks and buildings at a bit under half strength (`paintWorld`), which looked better there than none or full. Strength is
   `paint` in `src/config.ts` and a slider under Atmosphere.
 - **The player keeps his hood down**, with a low hat and a scarf over the nose, so his outline from behind stays as it was.
 - **Noise and sight** numbers are all under `senses` in `src/config.ts`. Wolves do not use them yet.
@@ -249,7 +249,7 @@ Choices made along the way, newest last: what, why, and where to change it.
   over dark (`aimDot`). The player wears a waxed canvas jacket and a knitted beanie (`src/people/looks.ts`). The headlamp (**L**) is
   worn from the start, needs no battery, and gives you away in the dark (`headlamp`).
 - **Zombies** kill with one clean axe blow to the head, but about one full swing in three glances off and only staggers them.
-  Each bite costs 14% of health. Moving breaks a grip in under a second. Three are survivable with care, ten are not. All under
+  Each bite costs 11.5% of health. Moving breaks a grip in under a second. Three are survivable with care, ten are not. All under
   `zombies` in `src/config.ts`. Wolves will turn on them if they come close.
 - **Doors** hold one of the dead for about 22 seconds, a group for less; a window for about four. Boards add about 11 each.
 - **The first evening:** the stove starts with two kindling in it and three more lie beside it. One slow zombie comes to the door
@@ -277,10 +277,41 @@ Choices made along the way, newest last: what, why, and where to change it.
 - **Tower:** 420 to 850 m from the start, on the highest climbable ground. Over 60 seeds the tower, the lake and all three parts
   can be reached on foot. Numbers under `tower` and `rescue` in `src/config.ts`; story in `src/game/Signal.ts`.
 - **Holding out:** 180 seconds, stopping if you go more than 22 m away. Fifteen of the dead come in six waves. A steady scripted
-  player with shotgun and pistol won three out of three unhurt, so this is probably too easy. Raise `tower.waves` in stage 12.
+  player who arrives fresh wins unhurt, but one who walked there with the parts is worn down and short of rounds, and died there or
+  soon after in two runs of three. Left as it is.
 - **Rescue:** a plane to a frozen lake about 480 m from the tower, at 8 in the morning, at least 6 hours after the call, waiting
   3 hours. It comes once: miss it and that run cannot be won.
 - **Hints:** a note at home says where the tower is, notes in empty shelters say roughly who has each part, and with the battery
   fitted you can listen at the set for a direction. Notes read are kept under the map.
-- **Stage 12 not started.** `new Bot(blackfrost).quest()` in `tools/bot.js` is written to play the whole story but has only been
-  run from the tower onwards.
+- **Seeing through trees** was a bug: past 32 m the game skipped the trees in between, so lookouts saw through forest and the axe
+  could not find near trees. Fixed in `World.chunksNear`.
+- **Bites** from different hands are at least 0.8 s apart, and pulling free now shakes off everyone holding on and gives 1.6 s to get
+  clear. Before, each had to be shaken off in turn. `biteGap`, `slips`.
+- **Wolves** bite for 16% instead of 20%, come less often, and give up after about 80 seconds of getting nowhere. `wolves`.
+- **Knots of the dead** start 240 m from home and are smaller. `knotsFrom`, `knot`.
+- **The generator is warm** to stand by. Holding the tower at night used to end with everyone frozen. `tower.warms`.
+- **The ground shader** works out its slope exactly instead of by comparing three samples: about 2 ms a frame, same look.
+- **Near branches** fade out sooner, so a tree close to the lens no longer fills the picture.
+- **Voices and birdsong** were as loud as gunshots; now they sit below the guns, howls and axe.
+
+## Report, end of stage 12
+
+**Whole runs.** A scripted player played 16 seeds with the final rules. It knows where things are, but only presses keys, and it is
+a clumsy fighter. The middle run lasted 34 minutes (from 8 to 88). One was rescued, at 88 minutes; two more got all three parts to
+the tower. Nine were ended by the dead, three by people, two by bleeding, one by cold. Rounds played while tuning gave two more
+rescues, at 58 and 61 minutes. The same seed can go very differently from one run to the next.
+
+**Speed.** Measured with drawing forced to finish, which reads a little high, at 2646 x 1505 on the user's Mac: about 16 ms a frame
+in a quiet scene and 20 ms with 26 of the dead in view. At 1965 x 1118 the crowd takes 15 ms. The game lowers its sharpness by itself
+to hold 60. Thinking takes under 1 ms.
+
+**What works:** the whole story from the cabin to the plane; saving; every threat; the tower and siege.
+
+**What is weak:** the first ten minutes can still end badly if he walks straight at armed people or into a knot of the dead; four of
+the 16 runs ended before 15 minutes. The ground is still the dearest thing to draw.
+
+**What needs the user's eyes and ears:**
+- Every sound. Loudness was measured, but nobody has listened.
+- Whether wolves, people and the siege feel fair by hand.
+- The painted look on trees, rocks and buildings, and near branches fading, while moving.
+- The view through the scope, and how the sway feels.

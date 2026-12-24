@@ -7,20 +7,32 @@ const HELPERS = /* glsl */ `
   vec2 gRockUv;
 
   // Wind-packed snow: ridges with one steep side, running across the wind. Calm under trees.
-  float tSnow(vec2 p) {
-    vec2 w = vec2(dot(p, vec2(0.83, 0.56)), dot(p, vec2(-0.56, 0.83)));
-    float wave = fract(w.y * 0.7 + gBend + tNoise(w * vec2(0.3, 0.9)) * 0.5);
-    float ridge = smoothstep(0.0, 0.72, wave) * (1.0 - smoothstep(0.76, 1.0, wave));
-    return tFbm(p * 0.45) * 0.3 + ridge * gPatchy * 0.028 + tNoise(p * 6.0) * 0.012;
+  // Gives only the slope, which is all the light needs: height would be fbm(p * 0.45) * 0.3 + ridge * 0.028 + noise(p * 6) * 0.012.
+  vec2 tSnowSlope(vec2 p) {
+    const vec2 ALONG = vec2(0.83, 0.56), ACROSS = vec2(-0.56, 0.83);
+    vec2 q = p * 0.45, slope = 0.3 * 0.45 * (tNoiseD(q).yz * 0.55 + tNoiseD(q * 2.1 + 7.3).yz * (0.28 * 2.1) + tNoiseD(q * 4.3 - 3.1).yz * (0.17 * 4.3));
+    slope += tNoiseD(p * 6.0).yz * 0.072;
+    if (gPatchy > 0.0) {
+      vec2 w = vec2(dot(p, ALONG), dot(p, ACROSS));
+      vec3 n = tNoiseD(w * vec2(0.3, 0.9));
+      float wave = fract(w.y * 0.7 + gBend + n.x * 0.5), a = min(wave / 0.72, 1.0), b = clamp((wave - 0.76) / 0.24, 0.0, 1.0);
+      float climb = 6.0 * a * (1.0 - a) / 0.72 * (1.0 - b * b * (3.0 - 2.0 * b)) - a * a * (3.0 - 2.0 * a) * 6.0 * b * (1.0 - b) / 0.24;
+      slope += climb * gPatchy * 0.028 * (ALONG * n.y * 0.15 + ACROSS * (0.7 + n.z * 0.45));
+    }
+    return slope;
   }
   float tRock(vec2 q) {
     float ledge = abs(fract(q.y * 0.55 + tFbm(q * 0.35) * 1.6) - 0.5);
     return ledge * 0.5 + tFbm(q * 1.4) * 0.45 + tFbm(q * 5.0) * 0.1;
   }
-  float tHeight(vec2 p, vec2 q) {
-    float h = gRock < 0.99 ? tSnow(p) : 0.0;
-    if (gRock > 0.01) h = mix(h, tRock(q), gRock);
-    return mix(h, h * 0.35 * gDrift, gIce);
+  vec2 tSlope(vec2 p, vec2 q) {
+    vec2 slope = gRock < 0.99 ? tSnowSlope(p) : vec2(0.0);
+    if (gRock > 0.01) {
+      const float e = 0.06;
+      float h = tRock(q);
+      slope = mix(slope, vec2(tRock(q + vec2(e, 0.0)) - h, tRock(q + vec2(0.0, e)) - h) / e, gRock);
+    }
+    return slope * mix(1.0, 0.35 * gDrift, gIce);
   }
   vec3 tIce(vec2 p) {
     float deep = tFbm(p * 0.09);
@@ -62,7 +74,7 @@ export function createTerrainMaterial(): MeshStandardMaterial {
         gRockUv = vec2(abs(vWNormal.x) > abs(vWNormal.z) ? wp.y : wp.x, vWPos.y);
         gRock = smoothstep(0.4, 0.56, vSurface.y + (rough - 0.5) * 0.9 + (fine - 0.5) * 0.12);
         gIce = smoothstep(0.46, 0.54, vSurface.x + (rough - 0.5) * 0.3);
-        gDrift = smoothstep(0.5, 0.62, tFbm(wp * vec2(0.09, 0.17) + 11.0) + (fine - 0.5) * 0.025);
+        gDrift = gIce < 0.001 ? 0.0 : smoothstep(0.5, 0.62, tFbm(wp * vec2(0.09, 0.17) + 11.0) + (fine - 0.5) * 0.025);
         gShelter = vSurface.w;
         // Broad enough to share between the height samples taken for the normal.
         gBend = tNoise(wp * 0.21) * 2.4;
@@ -115,12 +127,9 @@ export function createTerrainMaterial(): MeshStandardMaterial {
       .replace('#include <normal_fragment_maps>', `
         {
           vec3 nW = normalize(vWNormal);
-          const float e = 0.06;
           vec3 alongX = abs(vWNormal.x) > abs(vWNormal.z) ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
-          float h0 = tHeight(wp, gRockUv);
-          float hx = (tHeight(wp + vec2(e, 0.0), gRockUv + vec2(e, 0.0)) - h0) / e;
-          float hy = (tHeight(wp + vec2(0.0, e), gRockUv + vec2(0.0, e)) - h0) / e;
-          vec3 grad = mix(vec3(hx, 0.0, hy), alongX * hx + vec3(0.0, hy, 0.0), step(0.5, gRock));
+          vec2 slope = tSlope(wp, gRockUv);
+          vec3 grad = mix(vec3(slope.x, 0.0, slope.y), alongX * slope.x + vec3(0.0, slope.y, 0.0), step(0.5, gRock));
           grad -= dot(grad, nW) * nW;
           vec3 jitter = vec3(tHash(grain + 3.0) - 0.5, 0.0, tHash(grain + 9.0) - 0.5) * 0.2 * gGlint;
           normal = normalize((viewMatrix * vec4(normalize(nW - grad + jitter), 0.0)).xyz);

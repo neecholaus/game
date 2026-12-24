@@ -1,6 +1,7 @@
 import { BufferGeometry, Color, DoubleSide, Group, Mesh, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
 import { createRng } from '../../core/random';
 import { CLOUD_LIGHT_GLSL, NOISE_GLSL } from '../../render/glsl';
+import { PAINT_FINISH, PAINT_WORLD_GLSL } from '../../render/paint';
 import { shared } from '../../render/uniforms';
 import { MeshBuilder } from '../props/MeshBuilder';
 import { ceilingAt, type Layout, type Opening } from './layout';
@@ -348,7 +349,7 @@ function createMaterial(): MeshStandardMaterial {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrain = frond; vWPos = (modelMatrix * vec4(position, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform vec3 uPlayerView; uniform vec2 uWindow; uniform float uTime, uLensInside; varying vec3 vGrain; varying vec3 vWPos; ${NOISE_GLSL}`)
+        uniform vec3 uPlayerView; uniform vec2 uWindow; uniform float uTime, uLensInside; varying vec3 vGrain; varying vec3 vWPos; ${NOISE_GLSL} ${PAINT_WORLD_GLSL}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         if (uLensInside < 0.5) {
           vec3 f = -vViewPosition;
@@ -371,9 +372,12 @@ function createMaterial(): MeshStandardMaterial {
           } else if (vGrain.y < 1.5) diffuseColor.rgb *= 0.95 + 0.07 * tFbm(vWPos.xz * 3.0);
           else if (vGrain.y < 2.5) diffuseColor.rgb *= 0.6 + 0.7 * tFbm(vWPos.xy * 14.0 + vWPos.z * 11.0);
           else diffuseColor.rgb *= 0.55 + 0.45 * tNoise(vWPos.xz * 90.0) + 0.35 * tFbm(vWPos.xz * 9.0);
+          if (vGrain.y < 0.5) paintStrokes(vec3(g.x, g.y, 0.0), vec3(1.0, 0.0, 0.0), 0.07); else paintStrokes(vWPos, vec3(0.5, 0.2, 0.3), 0.12);
+          diffuseColor.rgb = paintColour(diffuseColor.rgb);
         }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (vGrain.y > 1.5 && vGrain.y < 2.5) roughnessFactor = 0.5;')
-      .replace('#include <lights_fragment_end>', CLOUD_LIGHT_GLSL);
+      .replace('#include <lights_fragment_end>', CLOUD_LIGHT_GLSL)
+      .replace('#include <opaque_fragment>', PAINT_FINISH);
   };
   return mat;
 }

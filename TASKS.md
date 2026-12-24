@@ -3,9 +3,7 @@
 Short list of things to remember. Tick or delete as they land.
 
 ## Next up
-- [ ] Play whole runs by script over several seeds and balance them (stage 12 in `PLAN.md`); the bot is `quest()` in `tools/bot.js`
-- [ ] The siege at the tower is probably too easy: raise `tower.waves` in `src/config.ts`
-- [ ] Measure frame time with a crowd on screen
+- [ ] Play a few whole runs by hand and say what feels unfair: the balance was only set with a scripted player
 - [ ] Aim down sights: the shotgun has a close over-the-shoulder aim; a true view along the barrel is still to do
 - [ ] More supplies in the starting cabin
 - [ ] Decide how the axe is really carried; it just hangs on his back for now (`src/gear/gear.ts`)
@@ -25,7 +23,7 @@ Short list of things to remember. Tick or delete as they land.
 
 ## Sound
 - [ ] Tune wind and footsteps for each area (`src/audio/soundscapes.ts`)
-- [ ] Listen to every sound and adjust; they were only checked by measurement, and the shotgun, sled and bird sounds not at all
+- [ ] Listen to every sound and adjust (`level` in `src/audio/Foley.ts`): loudness is balanced by measurement, but nobody has heard them
 
 ## Polish
-- [ ] Branches still cross the view in thick forest
+- [ ] The ground shader is still the dearest thing on screen (`src/world/terrainMaterial.ts`)

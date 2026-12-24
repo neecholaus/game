@@ -10,6 +10,8 @@ export const shared = {
   uTime: { value: 0 },
   /** Strength of the painted look, 0 to 1. See paint.ts. */
   uPaint: { value: CONFIG.paint },
+  /** The same for trees, rocks and buildings. */
+  uPaintWorld: { value: CONFIG.paintWorld },
   uWind: { value: 1 },
   /** How far the wind has carried things so far: wind added up over time, so a change in it never makes them jump. */
   uBlown: { value: 0 },

@@ -19,6 +19,13 @@ export const NOISE_GLSL = /* glsl */ `
     vec4 c = texelFetch(uNoise, ivec2(i) & 255, 0);
     return mix(mix(c.x, c.y, f.x), mix(c.z, c.w, f.x), f.y);
   }
+  // The same, with how steeply it climbs along x and y in the last two: one read where comparing neighbours takes three.
+  vec3 tNoiseD(vec2 p) {
+    vec2 i = floor(p), f = p - i, u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f);
+    vec4 c = texelFetch(uNoise, ivec2(i) & 255, 0);
+    float b = c.y - c.x, d = c.z - c.x, k = c.x - c.y - c.z + c.w;
+    return vec3(c.x + b * u.x + d * u.y + k * u.x * u.y, du * (vec2(b, d) + k * u.yx));
+  }
   float tRandom(vec2 cell) { return texelFetch(uNoise, ivec2(cell) & 255, 0).x; }
   float tFbm(vec2 p) {
     return tNoise(p) * 0.55 + tNoise(p * 2.1 + 7.3) * 0.28 + tNoise(p * 4.3 - 3.1) * 0.17;

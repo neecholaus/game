@@ -235,9 +235,12 @@ export class World {
 
   private chunksNear(x: number, z: number, reach: number): Set<Chunk> {
     const seen = new Set<Chunk>();
-    for (const [ox, oz] of [[-reach, -reach], [reach, -reach], [-reach, reach], [reach, reach]]) {
-      const chunk = this.chunkAt(x + ox, z + oz);
-      if (chunk) seen.add(chunk);
+    // Every square the reach touches, those in the middle included.
+    for (let j = Math.floor((z - reach) / SIZE); j <= Math.floor((z + reach) / SIZE); j++) {
+      for (let i = Math.floor((x - reach) / SIZE); i <= Math.floor((x + reach) / SIZE); i++) {
+        const chunk = this.chunks.get(`${i},${j}`);
+        if (chunk) seen.add(chunk);
+      }
     }
     return seen;
   }

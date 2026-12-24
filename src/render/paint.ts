@@ -40,6 +40,8 @@ export const PAINT_GLSL = /* glsl */ `
     return lit * mix(vec3(1.0), mix(vec3(0.97, 0.99, 1.03), vec3(1.05, 1.0, 0.93), sun), uPaint);
   }
 `;
+/** For trees, rocks and buildings, which have a strength of their own. */
+export const PAINT_WORLD_GLSL = PAINT_GLSL.replaceAll('uPaint', 'uPaintWorld');
 /** Replaces three's last lighting chunk. */
 export const PAINT_FINISH = /* glsl */ `outgoingLight = paintLight(outgoingLight, diffuseColor.rgb, reflectedLight.directDiffuse);
   #include <opaque_fragment>`;

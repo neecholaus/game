@@ -1,6 +1,7 @@
 import { DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Matrix4, MeshStandardMaterial, type BufferGeometry } from 'three';
 import { cellSeed, createRng } from '../../core/random';
 import { CLOUD_LIGHT_GLSL, NOISE_GLSL } from '../../render/glsl';
+import { PAINT_FINISH, PAINT_WORLD_GLSL } from '../../render/paint';
 import { shared } from '../../render/uniforms';
 import { matrixOf, type PropInstance } from '../scatter';
 import { PROPS, type PropDef, type PropKind } from './catalog';
@@ -149,7 +150,7 @@ function createPropMaterial(def: PropDef, wither?: { value: number }, char = { v
       .replace('#include <common>', `#include <common>
         uniform vec3 uPlayerView; uniform vec2 uWindow; uniform float uTime, uWither, uChar;
         varying float vTint, vMark; varying vec3 vFrond; varying vec3 vWPos; varying vec3 vLocal; varying float vUp;
-        ${NOISE_GLSL}
+        ${NOISE_GLSL} ${PAINT_WORLD_GLSL}
         float gOutline, gNeedle;`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         {
@@ -161,7 +162,7 @@ function createPropMaterial(def: PropDef, wither?: { value: number }, char = { v
             float d = length(off * vec2(1.0, 0.72));
             float hide = (1.0 - smoothstep(uWindow.x, uWindow.y, d)) * smoothstep(-0.2, 0.25, ahead);
             // Anything right in front of the lens goes too.
-            hide = max(hide, 1.0 - smoothstep(0.34, 0.46, f.z / uPlayerView.z));
+            hide = max(hide, 1.0 - smoothstep(0.48, 0.7, f.z / uPlayerView.z));
             float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
             if (hide > dither) discard;
           }
@@ -185,6 +186,8 @@ function createPropMaterial(def: PropDef, wither?: { value: number }, char = { v
           diffuseColor.rgb = mix(diffuseColor.rgb, SNOW * (0.86 + 0.16 * lump), smoothstep(-0.02, 0.2, pad) * (gl_FrontFacing ? 0.95 : 0.1));
         }
         ${SURFACE_GLSL[surface]}
+        // Needles are their own brush strokes.
+        if (vFrond.y < 0.0) { paintStrokes(vLocal + vTint * 9.0, ${surface === 2 ? 'vec3(0.6, 0.25, 0.4)' : 'vec3(0.0, 1.0, 0.0)'}, ${surface === 2 ? '0.16' : '0.07'}); diffuseColor.rgb = paintColour(diffuseColor.rgb); }
         ${wither ? `{
           // Blackens in patches.
           float patch_ = tNoise(vLocal.xz * 3.0 + vLocal.y * 2.3);
@@ -196,7 +199,8 @@ function createPropMaterial(def: PropDef, wither?: { value: number }, char = { v
           float rim = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition)));
           diffuseColor.rgb += (diffuseColor.rgb * 0.5 + vec3(0.30, 0.24, 0.16) * (0.35 + 0.9 * rim * rim)) * vMark;
         }`)
-      .replace('#include <lights_fragment_end>', CLOUD_LIGHT_GLSL);
+      .replace('#include <lights_fragment_end>', CLOUD_LIGHT_GLSL)
+      .replace('#include <opaque_fragment>', PAINT_FINISH);
     if (def.thin) shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
         normal *= faceDirection;`);
   };

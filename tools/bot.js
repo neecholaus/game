@@ -4,6 +4,11 @@
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const DT = 1 / 60;
 
+/** Let the page do its own work for a moment. Not a timer, because hidden tabs slow those down. */
+const channel = new MessageChannel(), waiting = [];
+channel.port1.onmessage = () => waiting.shift()?.();
+const breathe = () => new Promise((r) => { waiting.push(r); channel.port2.postMessage(0); });
+
 export class Bot {
   constructor(B) {
     this.B = B; this.t = 0; this.log = []; this.keys = new Set(); this.stuck = 0; this.last = { x: 0, z: 0 }; this.dodge = 0; this.kills = 0; this.did = new Set();
@@ -28,13 +33,14 @@ export class Bot {
     if ((this.stuck += DT) > 1) { const far = Math.hypot(this.at.x - this.last.x, this.at.z - this.last.z); this.last = { x: this.at.x, z: this.at.z }; this.stuck = 0; if (far < 0.35 && this.wait <= 0) this.dodge = 1.1 * (Math.random() < 0.5 ? -1 : 1); }
     if (this.dodge) { this.dodge -= Math.sign(this.dodge) * DT; if (Math.abs(this.dodge) < 0.03) this.dodge = 0; }
     this.face(h + Math.sign(this.dodge) * 1.3);
+    for (const k of ['KeyS', 'KeyA', 'KeyD']) this.hold(k, false);
     this.hold('KeyW', true); this.hold('ShiftLeft', run);
     return false;
   }
 
   threats() {
     const B = this.B, out = [];
-    for (const z of B.zombies.list) if (z.alive && z.stiff < 0.5) out.push(z);
+    for (const z of B.zombies.list) if (z.alive && z.stiff < 0.5 && z.mood !== 'idle') out.push(z);
     for (const w of B.wolves.list) if (w.alive) out.push(w);
     for (const s of B.survivors?.list ?? []) if (s.alive && (s.mood === 'fight' || this.angry)) out.push(s);
     return out.map((f) => ({ f, d: this.dist(f.position) })).sort((a, b) => a.d - b.d);
@@ -43,8 +49,32 @@ export class Bot {
 
   /** Shoot what comes, then use the axe. True while busy with it. */
   fight() {
-    const B = this.B, [near] = this.threats();
-    if (!near || near.d > 26) { B.input.aiming = B.input.chopping = false; return false; }
+    const B = this.B, all = this.threats(), [near] = all;
+    // Anyone can outrun the dead: back off from a crowd, then turn and shoot.
+    const crowd = all.filter((t) => t.f.stiff !== undefined && t.d < 5), indoors = B.world.shelters.at(this.at.x, this.at.z);
+    if (!indoors && (this.flee ?? 0) <= 0 && (crowd.length >= (B.condition.health < 0.5 ? 2 : 3) || B.player.grabbed) && crowd[0].d < 3) this.flee = 2.6;
+    if (this.flee > 0 && !indoors) {
+      this.flee -= DT;
+      let x = 0, z = 0;
+      for (const { f, d } of all) if (d < 14) { x += (this.at.x - f.position.x) / (d * d + 0.1); z += (this.at.z - f.position.z) / (d * d + 0.1); }
+      B.input.aiming = B.input.chopping = false;
+      // The clearest way that leads off from them.
+      if (!((this.look = (this.look ?? 0) - DT) > 0)) {
+        this.look = 0.35;
+        const V = this.at.constructor, away = Math.atan2(x, z);
+        let best = -9;
+        for (let i = 0; i < 16; i++) {
+          const a = (i / 16) * Math.PI * 2; let open = 0;
+          for (; open < 9; open += 0.6) { const v = new V(this.at.x + Math.sin(a) * (open + 0.6), 0, this.at.z + Math.cos(a) * (open + 0.6)), x0 = v.x, z0 = v.z; B.world.resolveCollisions(v, 0.4); if (Math.hypot(v.x - x0, v.z - z0) > 0.02) break; }
+          const score = Math.cos(a - away) * 1.2 + open / 9; if (score > best) { best = score; this.off = a; }
+        }
+      }
+      this.walk({ x: this.at.x + Math.sin(this.off) * 9, z: this.at.z + Math.cos(this.off) * 9 }, 0.1, true);
+      return true;
+    }
+    // Wolves that only circle are no reason to stand still.
+    const circling = near?.f.mood === 'circle' || near?.f.mood === 'retreat' || near?.f.mood === 'flee';
+    if (!near || near.d > (near.f.lookout !== undefined ? 45 : 26) || (circling && near.d > 3)) { B.input.aiming = B.input.chopping = false; return false; }
     const seen = this.sightTo(near.f) > 0.1;
     if (!seen && near.d > 3) { B.input.aiming = B.input.chopping = false; return false; }
     const own = B.loadout.owned, guns = ['shotgun', 'pistol', 'rifle'].filter((g) => own.includes(g) && (B.guns[g].loaded || B.bag.count({ shotgun: 'shells', pistol: 'bullets', rifle: 'cartridges' }[g])));
@@ -54,6 +84,11 @@ export class Bot {
     if (B.loadout.chosen !== want) { this.tap(`Digit${own.indexOf(want) + 1}`); }
     this.still();
     if (B.player.grabbed) this.hold('KeyS', true);
+    const person = near.f.lookout !== undefined;
+    if (want === 'axe' && near.d > 2.3 && (person || near.d > 8)) { B.input.chopping = B.input.aiming = false; if (!person) return false; this.walk(near.f.position, 1.4, true); return true; }
+    // Whatever will not come is left be.
+    this.stood = want === 'axe' && near.d > 2.3 && this.stoodAt === near.f ? this.stood + DT : 0; this.stoodAt = near.f;
+    if (this.stood > 6) { B.input.chopping = B.input.aiming = false; return false; }
     if (want === 'axe') {
       this.face(h); B.input.aiming = false; B.input.chopping = near.d < 2.3 && B.loadout.ready === 'axe';
       if (near.d < 1.2) this.hold('KeyS', true);
@@ -62,12 +97,12 @@ export class Bot {
     const g = B.guns[want];
     if (!g.loaded && g.idle) this.tap('KeyR');
     // Look straight at it: turn the camera by whatever the dot is off.
-    if (near.d < 22) {
+    if (near.d < (near.f.lookout !== undefined ? 40 : 22)) {
       B.input.aiming = true; B.rig.mode = 'look';
       const e = B.rig.camera.matrixWorld.elements, c = { x: e[12], y: e[13], z: e[14] }, to = near.f.position, yaw = Math.atan2(to.x - c.x, to.z - c.z), now = Math.atan2(-e[8], -e[10]);
       const pitch = Math.atan2(to.y + near.f.middle - c.y, Math.hypot(to.x - c.x, to.z - c.z)), tilt = Math.asin(-e[9]);
       B.rig.aim += wrap(yaw - now) * 0.14; B.rig.tiltAim -= (pitch - tilt) * 0.14;
-      B.input.chopping = Math.abs(wrap(yaw - now)) < 0.03 && Math.abs(pitch - tilt) < 0.04 && near.d < (want === 'shotgun' ? 14 : 20) && g.loaded > 0;
+      B.input.chopping = Math.abs(wrap(yaw - now)) < 0.03 && Math.abs(pitch - tilt) < 0.04 && near.d < (want === 'shotgun' ? 14 : near.f.lookout !== undefined ? 34 : 20) && g.loaded > 0;
     } else { this.face(h); B.input.aiming = B.input.chopping = false; }
     return true;
   }
@@ -106,8 +141,10 @@ export class Bot {
       return true;
     }
     // Finish what was begun, if it is still there.
-    if (this.target && (!near.includes(this.target) || this.skip.get(this.target) > 0)) this.target = null;
-    const t = this.target = this.target ?? by(/^(round)/) ?? by(/^(log|pole|trunk|timber|bole)/) ?? by(/^(spruceYoung|birch)/) ?? by(/^(spruce|snag)/);
+    if (this.target && ((this.dist(this.target) < 40 && !near.includes(this.target)) || this.skip.get(this.target) > 0)) this.target = null;
+    // Metres of walking that each is worth in chopping.
+    const WORK = { round: 0, twigs: 3, pole: 2, poleBirch: 2, driftwood: 2, spruceYoung: 8, birch: 10, log: 8, timber: 8, snag: 18, spruce: 22 };
+    const t = this.target = this.target ?? near.filter((p) => p.kind in WORK && this.dist(p) < 50 && !(this.skip.get(p) > 0)).sort((a, b) => this.dist(a) + WORK[a.kind] - this.dist(b) - WORK[b.kind])[0];
     if (!t) return false;
     this.trying = (this.tryKey === t ? this.trying : 0) + DT; this.tryKey = t; if (this.trying > 70) this.skip.set(t, 1);
     const c = t.half ? this.closest(t) : t, h = Math.atan2(c.x - this.at.x, c.z - this.at.z);
@@ -148,12 +185,14 @@ export class Bot {
 
   /** The whole story: gear up, sleep till light, take the parts, hold the tower, be on the ice. He knows where things are, but does it all with keys. */
   quest() { this.think = () => this.questStep(); return this; }
-  goal(name) { if (this.doing !== name) { this.say(`${name} (hour ${this.B.clock.hour.toFixed(1)}, heat ${this.B.cold.heat.toFixed(2)}, health ${this.B.condition.health.toFixed(2)})`); this.doing = name; } }
+  goal(name) { if (this.lastGoal === name) this.doing = name; if (this.doing !== name) { this.lastGoal = name; this.say(`${name} (hour ${this.B.clock.hour.toFixed(1)}, heat ${this.B.cold.heat.toFixed(2)}, health ${this.B.condition.health.toFixed(2)})`); this.doing = name; } }
   /** The nearest burning stove or fire, to thaw out beside. */
   thaw() {
     const B = this.B;
-    if (B.cold.heat < 0.3) this.freezing = true;
-    if (B.cold.heat > 0.8) this.freezing = false;
+    // Rest only finishes the quarter he is in.
+    const h = B.condition.health, mending = h < 0.72 && h < Math.ceil(h * 4 - 0.001) / 4 - 0.02;
+    if (B.cold.heat < 0.3 || (mending && h < 0.45 && !B.bag.count('kit'))) this.freezing = true;
+    if (B.cold.heat > 0.8 && !mending) this.freezing = false;
     if (!this.freezing) return false;
     const lit = B.fires.list.filter((f) => f.fuel > 20).map((f) => ({ f, at: f.stove?.stand ?? { x: f.x + 1.1, z: f.z } })).sort((a, b) => this.dist(a.at) - this.dist(b.at))[0];
     if (lit && this.dist(lit.at) < 220) { this.goal('warming up'); this.walk(lit.at, 0.8, true); return true; }
@@ -184,6 +223,17 @@ export class Bot {
       if (this.walk(by, 0.5)) { if ((this.bed = (this.bed ?? 0) + DT) > 40) { this.did.add('slept'); return; } this.tap('KeyZ'); }
       return;
     }
+    // Short of rounds: see what the empty places nearby have.
+    if (G.stage === 'dead' && B.bag.count('shells') + B.guns.shotgun.loaded < 4 && B.bag.count('bullets') + B.guns.pistol.loaded < 8) {
+      this.looted ??= new Set([home]);
+      const s = S.filter((s) => !s.stock.people && !this.looted.has(s) && this.dist(s.plan) < 420).sort((a, b) => this.dist(a.plan) - this.dist(b.plan))[0];
+      if (s) {
+        this.goal(`looking for rounds in ${s.layout.name}`);
+        if (this.lookAt !== s) { this.lookAt = s; this.lookFor = 0; }
+        if ((this.lookFor += DT) > 260 || this.walk(s.toWorld(s.layout.door.along, s.layout.halfZ - 0.9), 0.6, this.dist(s.plan) > 30)) this.looted.add(s);
+        return;
+      }
+    }
     if (G.stage === 'dead') {
       const need = G.missing.filter((p) => !B.bag.count(p));
       const holders = need.map((p) => S.find((s) => s.stock.part === p)).sort((a, b) => this.dist(a.plan) - this.dist(b.plan));
@@ -196,6 +246,22 @@ export class Bot {
       this.goal('to the tower');
       if (this.walk(T.toWorld(0, 3.15), 0.5, T.distance(this.at) > 60)) { this.face(T.at.rotation + Math.PI); this.tap('KeyG'); }
       return;
+    }
+    if (G.stage === 'answered') {
+      // Hours to spare are spent by a stove, not out on the ice.
+      const l = B.world.gen.rescue, now = (B.clock.day - 1) * 24 + B.clock.hour, spare = G.due - now - (this.dist(l) / 1.6) / 75;
+      this.den ??= S.filter((s) => s.layout.stove && B.survivors.living(s) === 0).sort((a, b) => this.dist(a.plan) + Math.hypot(a.plan.x - l.x, a.plan.z - l.z) - this.dist(b.plan) - Math.hypot(b.plan.x - l.x, b.plan.z - l.z))[0];
+      if (spare > 0.7 && this.den) {
+        const stove = B.fires.list.find((f) => f.stove?.shelter === this.den), inside = this.den.contains(this.at.x, this.at.z);
+        if (stove && inside && stove.fuel < 20 && B.cold.heat > 0.5 && spare > 1.5 && !B.bag.count('kindling')) this.gathering = true;
+        if (B.cold.heat < 0.35 || B.bag.count('kindling') >= 8 || B.wolves.list.some((w) => w.mood !== 'dead' && w.mood !== 'flee')) this.gathering = false;
+        if (this.gathering && this.chopWood(8)) { this.goal('cutting wood for the wait'); return; }
+        this.goal('waiting by a stove');
+        if (stove && inside && stove.fuel < 90 && B.bag.count('kindling')) { if (this.walk(stove.stove.stand, 0.7)) { this.face(Math.atan2(stove.x - this.at.x, stove.z - this.at.z)); this.tap('KeyR'); } return; }
+        const w = stove?.stove.stand ?? this.den.toWorld(0, 0);
+        this.walk(w, 0.8, this.dist(w) > 60);
+        return;
+      }
     }
     if (G.stage === 'answered') { const l = B.world.gen.rescue; this.goal('to the lake'); this.walk(l, l.radius * 0.5, this.dist(l) > 60); return; }
     this.goal(G.stage); this.still();
@@ -215,12 +281,35 @@ export class Bot {
       if (B.condition.health < this.health - 0.04) this.say(`hurt ${B.condition.health.toFixed(2)}`);
       this.health = B.condition.health;
       this.coldest = Math.min(this.coldest ?? 1, B.cold.heat);
-      if (++count % 240 === 0) await new Promise((r) => setTimeout(r));
+      if (++count % 240 === 0) await breathe();
     }
     this.still(); B.input.aiming = B.input.chopping = false;
     if (B.player.down) this.say('died');
     return { t: Math.round(this.t), dead: B.player.down, health: +B.condition.health.toFixed(2), heat: +B.cold.heat.toFixed(2), coldest: +this.coldest.toFixed(2), kindling: B.bag.count('kindling'), log: this.log };
   }
+}
+
+/** Whole runs on one seed after another. Look at window.trials while it works. */
+export async function trials(B, seeds, seconds = 7200) {
+  window.requestAnimationFrame = () => 0;
+  window.trials = [];
+  for (const seed of seeds) {
+    B.loadSeed(seed);
+    const b = (window.bot = new Bot(B).quest()), G = B.signal, killers = {};
+    const spent = {}, think = b.think;
+    b.think = () => { think(); spent[b.doing] = (spent[b.doing] ?? 0) + DT; };
+    let row;
+    try {
+      const hurt = B.condition.hurt.bind(B.condition);
+      B.condition.hurt = (amount, cause) => { killers[cause] = +((killers[cause] ?? 0) + amount).toFixed(2); hurt(amount, cause); };
+      const end = await b.play(seconds);
+      B.condition.hurt = hurt;
+      for (let i = 0; i < 200 && end.dead; i++) B.update(DT);
+      row = { seed, minutes: +(b.t / 60).toFixed(1), end: G.stage === 'rescued' ? 'RESCUED' : end.dead ? document.querySelector('.end').children[1]?.textContent : 'still going', stage: G.stage, parts: ['battery', 'fuse', 'handset'].filter((p) => G.fitted.has(p) || B.bag.count(p)).length, coldest: end.coldest, harm: killers, spent: Object.fromEntries(Object.entries(spent).filter(([, v]) => v > 20).map(([k, v]) => [k, Math.round(v)])), log: b.log };
+    } catch (e) { row = { seed, error: String(e.stack).slice(0, 300) }; }
+    window.trials.push(row);
+  }
+  window.trialsDone = true;
 }
 
 /** Start (or go on with) a run and report after at most `wall` real milliseconds. */

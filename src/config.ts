@@ -31,6 +31,8 @@ export const CONFIG = {
     waves: [2, 2, 2, 3, 3, 3], // how many of the dead come each time, spread over the warm up
     comeFrom: 62, // metres
     shells: 6, // left in the crate beside it
+    warms: 0.6, // heat off the running generator, as a share of a good fire's
+    warmsWithin: 7, // metres
   },
   rescue: {
     fromTower: 480, // metres, as near as the lakes allow
@@ -304,11 +306,15 @@ export const CONFIG = {
     run: 3.9,
     toughness: 1.35, // full axe blows to the body; one to the head is enough
     headWorth: 3, // how much more a hit to the head does
-    bite: 0.14, // share of your health
+    bite: 0.115, // share of your health
     grabs: 1.25, // metres off it can take hold
     glances: 0.35, // chance a full swing misses the head and only staggers it
     biteEvery: 1.25, // seconds, while it holds on
-    breakFree: 0.85, // seconds of pulling away
+    biteGap: 0.8, // and between any two bites, however many have hold of him
+    knotsFrom: 240, // metres from the cabin before whole knots of them turn up
+    knot: 3, // how many extra in one, up to twice this
+    breakFree: 0.85, // seconds of pulling away, which shakes off all of them
+    slips: 1.6, // seconds after that before any can take hold again
     forgets: 14, // seconds of searching before it gives up
     fireHurts: 0.14, // a second, standing in one
   },
@@ -316,11 +322,12 @@ export const CONFIG = {
     enabled: true,
     pack: 3,
     firstVisit: 420, // seconds into a run before the first pack finds you
-    between: 700, // and between packs, give or take a third
+    between: 950, // and between packs, give or take a third
     spawnDistance: 48,
     speed: 7.6, // at a full charge
-    bite: 0.2, // share of your health
-    patience: 7, // seconds between attacks, give or take
+    bite: 0.16, // share of your health
+    patience: 9, // seconds between attacks, give or take
+    tires: 80, // seconds before a pack gives up on someone still on his feet
     toughness: 1, // full axe blows each one takes
   },
   /** What hunters can hear, see and follow. Distances are metres on a calm day. */
@@ -340,6 +347,7 @@ export const CONFIG = {
     snowFills: 7, // times faster in heavy snow
   },
   /** Brush strokes and stepped light on people and animals: 0 plain, 1 full. */
+  paintWorld: 0.45, // the same on trees, rocks and buildings
   paint: 1,
   birds: {
     enabled: true,

@@ -155,9 +155,9 @@ export const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: 
   },
   engine: { seconds: 1.1, level: 0.8, make: () => { const low = smoother(), f = 74 + Math.random() * 3; return (t, n) => { const p = (t * f) % 1, buzz = Math.exp(-p * 5) - 0.2; return (low(buzz, 0.22) * 1.3 + Math.sin(2 * Math.PI * f * 0.5 * t) * 0.4 + low(n(), 0.05) * 0.15) * Math.sin(Math.PI * Math.min(1, t / 1.1)) ** 0.8; }; } },
   // People, muffled by a scarf: a low "hm?", a shout, a cry of pain. No words.
-  mutter: { seconds: 0.6, level: 0.42, make: () => { const f = 98 + Math.random() * 34; return voiced(0.5, (t) => f * (1 + 0.28 * smooth(t / 0.4)), [320, 900, 2300], 0.1); } },
-  shout: { seconds: 0.85, level: 0.85, make: () => { const f = 165 + Math.random() * 50; return voiced(0.7, (t) => f * (1 + 0.5 * Math.sin(Math.min(1, t / 0.45) * 2.4)), [620, 1250, 2600], 0.5); } },
-  hurt: { seconds: 0.5, level: 0.7, make: () => { const f = 190 + Math.random() * 50; return voiced(0.38, (t) => f * (1.25 - 1.1 * t), [560, 1080, 2500], 0.6); } },
+  mutter: { seconds: 0.6, level: 0.15, make: () => { const f = 98 + Math.random() * 34; return voiced(0.5, (t) => f * (1 + 0.28 * smooth(t / 0.4)), [320, 900, 2300], 0.1); } },
+  shout: { seconds: 0.85, level: 0.33, make: () => { const f = 165 + Math.random() * 50; return voiced(0.7, (t) => f * (1 + 0.5 * Math.sin(Math.min(1, t / 0.45) * 2.4)), [620, 1250, 2600], 0.5); } },
+  hurt: { seconds: 0.5, level: 0.28, make: () => { const f = 190 + Math.random() * 50; return voiced(0.38, (t) => f * (1.25 - 1.1 * t), [560, 1080, 2500], 0.6); } },
   // The dead: a slack, breathy moan, and a harsher one when they have someone.
   groan: { seconds: 2.4, level: 0.4, make: () => voiceless(72 + Math.random() * 38, 2.4, 0.5) },
   rasp: { seconds: 1.3, level: 0.6, make: () => voiceless(115 + Math.random() * 55, 1.3, 1.1) },
@@ -185,7 +185,7 @@ export const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: 
   splat: { seconds: 0.4, level: 0.5, make: () => { const low = smoother(), wet = band(780, 1.4); return (t, n) => { const w = n(); return low(w, 0.1) * Math.exp(-t * 24) * 3 + wet(w) * Math.exp(-t * 17) * (0.6 + 0.4 * Math.sin(t * 150)) * 0.8; }; } },
   // Three calls a chickadee makes: a clear two-note whistle, thin quick notes, or its own name.
   chirp: {
-    seconds: 1.25, level: 0.3,
+    seconds: 1.25, level: 0.16,
     make: () => {
       const kind = Math.random(), base = 0.94 + Math.random() * 0.12, notes: { at: number; long: number; from: number; to: number; buzz: number; size: number }[] = [];
       if (kind < 0.36) notes.push({ at: 0.02, long: 0.38, from: 4050, to: 3930, buzz: 0, size: 1 }, { at: 0.48, long: 0.42, from: 3420, to: 3380, buzz: 0, size: 0.85 });
@@ -303,10 +303,10 @@ export const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: 
   },
   // A plastic shell rubbing up past the lifter, and the catch snapping behind it.
   shell: {
-    seconds: 0.28, level: 0.36,
+    seconds: 0.28, level: 0.52,
     make: () => { const snap = clack(0.13, 0.1, [880, 1720, 2700], 1); return (t, n) => snap(t, n()); },
   },
-  dry: { seconds: 0.16, level: 0.32, make: () => { const snap = clack(0.012, 0.008, [1250, 2150, 3300], 1); return (t, n) => snap(t, n()); } },
+  dry: { seconds: 0.16, level: 0.48, make: () => { const snap = clack(0.012, 0.008, [1250, 2150, 3300], 1); return (t, n) => snap(t, n()); } },
   // Runners hissing over a stretch of snow.
   sled: {
     seconds: 0.9, level: 0.26,

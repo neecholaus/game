@@ -74,6 +74,8 @@ export class Wolves {
   private turn = 0;
   /** Runs out while the prey sits safely by a fire. */
   private interest = 0;
+  /** Seconds left before they give up on him altogether. */
+  private keen = 0;
   private growlIn = 3;
   private howls: { at: number; from: Wolf }[] = [];
   private want = new Vector3();
@@ -103,6 +105,7 @@ export class Wolves {
     const from = prey.heading + Math.PI + (Math.random() - 0.5) * 2.4;
     this.ring = 20;
     this.interest = 45;
+    this.keen = CONFIG.wolves.tires * (0.8 + Math.random() * 0.5);
     this.untilAttack = 9;
     for (let i = 0; i < count; i++) {
       const spot = this.landing(prey.position, from + (i - 1) * 0.12, distance + i * 2);
@@ -187,6 +190,8 @@ export class Wolves {
       this.interest -= dt;
       if (this.interest <= 0) return this.scatter();
     }
+    // Prey that will not go down is not worth the trouble.
+    if (hunting.some((w) => w.position.distanceTo(prey.position) < 25) && (this.keen -= dt) <= 0) return this.scatter();
     this.growlIn -= dt;
     if (this.growlIn <= 0) {
       this.growlIn = 3 + Math.random() * 4;

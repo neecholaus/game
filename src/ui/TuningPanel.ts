@@ -64,6 +64,7 @@ export class TuningPanel {
     for (const c of sliders) c.onChange(push).show(state.mood in MOODS);
 
     look.add(shared.uPaint, 'value', 0, 1).name('painted look');
+    look.add(shared.uPaintWorld, 'value', 0, 1).name('painted world');
 
     const cam = this.gui.addFolder('Camera');
     cam.add(CONFIG.camera, 'followTurn', 0.3, 6).name('follow speed');

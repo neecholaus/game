@@ -69,6 +69,10 @@ export class Zombies implements FoeGroup {
   readonly list: Zombie[] = [];
   onSound: (kind: ZombieSound, at: Vector3, loudness: number) => void = () => {};
   onBite: (from: Vector3) => void = () => {};
+  /** Seconds before any of them can bite again. */
+  private biteIn = 0;
+  /** Seconds before any can take hold again, once he has pulled free. */
+  private slipping = 0;
   onStep: (x: number, z: number, heading: number, dragged: boolean) => void = () => {};
   onBreak: (shelter: Shelter, barrier: Barrier) => void = () => {};
   /** Others the dead will go for: wolves, and people in other shelters. */
@@ -121,7 +125,7 @@ export class Zombies implements FoeGroup {
     if (by?.stock.people) wanted *= 0.25;
     wanted *= 0.4 + rng() * 1.2;
     // Now and then a whole knot of them.
-    if (far > 170 && !by?.stock.people && rng() < 0.06) wanted += 4 + rng() * 4;
+    if (far > c.knotsFrom && !by?.stock.people && rng() < 0.06) wanted += c.knot + rng() * c.knot;
     const n = Math.floor(wanted + rng()), out = [], hub = { x: rng(), z: rng() };
     for (let i = 0; i < n; i++) {
       const loose = n > 3 ? 0.3 : 1, x = (cx + clamp(hub.x + (rng() - 0.5) * loose, 0.02, 0.98)) * size, z = (cz + clamp(hub.z + (rng() - 0.5) * loose, 0.02, 0.98)) * size;
@@ -241,6 +245,8 @@ export class Zombies implements FoeGroup {
   update(victim: Victim, dt: number): void {
     if ((this.untilScan -= dt) <= 0) { this.untilScan = 0.7; if (CONFIG.zombies.enabled) this.scan(victim.position); else for (const z of [...this.list]) this.remove(z); }
     victim.grabbed = false;
+    this.biteIn -= dt;
+    this.slipping -= dt;
     const living = this.list.filter((z) => z.alive);
     for (const z of [...this.list]) this.act(z, victim, living, dt);
     if (!victim.grabbed) victim.struggle = 0;
@@ -292,19 +298,23 @@ export class Zombies implements FoeGroup {
         } else {
           goal = z.goal; pace = hurry; agility = 3.4; reach = smoothstep(7, 2.5, d);
           if (z.goal && Math.hypot(z.goal.x - at.x, z.goal.z - at.z) < 0.9 && d > 1.4) { z.goal = null; z.turnTo('search'); }
-          if (d < c.grabs && !victim.down && Math.abs(victim.position.y - at.y) < 1.2 && Math.abs(wrapAngle(toHim - z.heading)) < 0.9 && !this.walled(z, victim)) { z.turnTo('grab'); z.bites = 0; this.onSound('rasp', at, 1); }
+          if (this.slipping <= 0 && d < c.grabs && !victim.down && Math.abs(victim.position.y - at.y) < 1.2 && Math.abs(wrapAngle(toHim - z.heading)) < 0.9 && !this.walled(z, victim)) { z.turnTo('grab'); z.bites = 0; this.onSound('rasp', at, 1); }
           else this.blocked(z, goal);
         }
       } else if (z.mood === 'grab') {
         grab = 1; face = toHim; agility = 9;
         if (victim.down) z.turnTo('search');
-        else if (victim.struggle > c.breakFree) { victim.struggle = 0; this.shake(z, victim); }
+        else if (victim.struggle > c.breakFree) {
+          victim.struggle = 0;
+          this.slipping = c.slips;
+          for (const o of living) if (o.mood === 'grab') this.shake(o, victim);
+        }
         else if (d > c.grabs + 0.4) z.turnTo('chase');
         // Pulls itself in close.
         else if (d > 0.75) { goal = victim.position; pace = 2.2; }
         else {
           victim.grabbed = true;
-          if (z.time > 0.75 + z.bites * c.biteEvery) { z.bites++; this.onSound('bite', at, 1); this.onBite(at); }
+          if (this.biteIn <= 0 && z.time > 0.75 + z.bites * c.biteEvery) { z.bites = Math.floor((z.time - 0.75) / c.biteEvery) + 1; this.biteIn = c.biteGap; this.onSound('bite', at, 1); this.onBite(at); }
         }
       } else if (z.mood === 'beat') {
         const { way, shelter } = z;
