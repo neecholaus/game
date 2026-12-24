@@ -68,7 +68,7 @@ import { Prompt } from './ui/Prompt';
 import { TuningPanel } from './ui/TuningPanel';
 import { Vignette } from './ui/Vignette';
 import { Vitals } from './ui/Vitals';
-import { WeaponBar } from './ui/WeaponBar';
+import { WeaponBar, type Slot } from './ui/WeaponBar';
 import type { PropInstance } from './world/scatter';
 import { Woodcutting } from './world/Woodcutting';
 import { Flares, type Flare } from './items/Flares';
@@ -137,7 +137,7 @@ const sled = new Sled(world);
 const gunfire = new Gunfire();
 const blood = new Blood(), limbs = new Limbs();
 const northward = new Compass(hudRoot);
-const shellCount = new ShellCount(hudRoot), weaponBar = new WeaponBar(hudRoot);
+const shellCount = new ShellCount(hudRoot), weaponBar = new WeaponBar(hudRoot), slots: Slot[] = [];
 const { loadout, guns } = player;
 const condition = new Condition();
 const cold = new Cold();
@@ -227,6 +227,7 @@ function startRun(): void {
   torch.snuff();
   flares.clear();
   setAside = null;
+  flareOut = false;
   headlamp.on = false;
   wolves.enter(world);
   zombies.enter(world);
@@ -298,7 +299,7 @@ const save = new Save(slot)
     },
   })
   .add('sled', sled).add('torch', torch).add('headlamp', headlamp).add('wolves', wolves).add('zombies', zombies).add('survivors', survivors).add('condition', condition).add('cold', cold).add('chest', chest).add('food', food).add('opening', opening).add('charted', charted).add('signal', signal).add('notes', notes).add('camera', rig)
-  .addLater('flares', { save: () => flares.save(), load: (s: ReturnType<Flares['save']> | null) => { if (s) flares.load(s); else if (!bag.count('flare')) bag.stow('flare', CONFIG.flare.atStart); } });
+  .addLater('flares', { save: () => flares.save(), load: (s: ReturnType<Flares['save']> | null) => { if (s) { flares.load(s); flareOut = flares.held !== null && !loadout.chosen; } else if (!bag.count('flare')) bag.stow('flare', CONFIG.flare.atStart); } });
 
 /** Pick up a saved run. If any of it is damaged, start afresh. */
 function resume(file: SaveFile): void {
@@ -718,21 +719,35 @@ function fireAction(): { hint: string | null; run: () => void } | null {
   } };
 }
 
-/** The long gun he put away to strike a flare, to be brought out again after. */
+/** Flares keep one number whatever he finds, straight after every weapon there is. */
+const FLARE_KEY = Object.keys(GEAR).length + 1;
+/** The flare in his hand is what a click will throw. */
+let flareOut = false;
+/** A click has been used up on a throw, until the button comes up again. */
+let spent = false;
+/** What he put away to hold a flare, to be brought out again after. */
 let setAside: GearId | null = null;
 const thrownTo = new Vector3(), along = new Vector3();
-/** B strikes a flare, and throws the one in his hand to wherever he is looking. */
-function handleFlare(): void {
-  if (flares.held) { player.throwLeft(throwFlare); return; }
+/** Its number strikes a flare, or takes up again the one burning in his other hand. */
+function takeFlare(): void {
+  if (flareOut) return hud.notify('Click to throw it');
+  if (flares.held) { putAside(); return; }
   if (bag.arms || sled.towed) return hud.notify(bag.arms ? 'Put it down first' : 'Let go of the sled first');
   if (player.busy || player.tossing || player.grabbed) return;
   if (torch.lit) return hud.notify('Put the torch out first');
   if (!bag.take('flare')) return hud.notify('No flares left');
-  if (loadout.chosen && GEAR[loadout.chosen].twoHanded) { setAside = loadout.chosen; loadout.put(null); }
   flares.strike();
+  putAside();
   sound.play('fizz', 0.8);
   const left = bag.count('flare');
-  hud.notify(`B throws it. ${left || 'None'} left`);
+  hud.notify(`Click to throw it. ${left || 'None'} left`);
+}
+function putAside(): void { setAside = loadout.chosen; loadout.put(null); flareOut = true; }
+/** What the mouse button does to a weapon, once a flare has had first call on it. */
+function swinging(): boolean {
+  if (flareOut && input.click && player.throwLeft(throwFlare)) spent = true;
+  if (!input.swing) spent = false;
+  return input.swing && !spent && !flareOut && !player.tossing;
 }
 function throwFlare(): void {
   if (!flares.held) return;
@@ -750,6 +765,7 @@ function throwFlare(): void {
 function handFree(): void {
   if (setAside && !loadout.chosen && loadout.has(setAside)) loadout.put(setAside);
   setAside = null;
+  flareOut = false;
 }
 
 /** T lights one kindling at a fire to carry as a torch, or puts it out again. */
@@ -761,7 +777,7 @@ function handleTorch(): [string, string] | null {
   if (torch.lit) { torch.snuff(); sound.play('hiss', 0.6); }
   else if (ready) { if (loadout.chosen && GEAR[loadout.chosen].twoHanded) loadout.put(null); bag.take('kindling'); torch.ignite(); sound.play('flare', 0.5); }
   else if (bag.arms) hud.notify('Put it down first');
-  else if (flares.held) hud.notify('B throws the flare');
+  else if (flares.held) hud.notify('Throw the flare first');
   else hud.notify(kindling > 0 ? 'Light it at a burning fire' : 'A torch needs kindling');
   return null;
 }
@@ -800,16 +816,20 @@ function checking(): boolean { return weaponBar.shown || (player.gun?.loading ??
 /** Number keys take things off your back and put them away. */
 function handleGear(): void {
   if (input.wasPressed('KeyR')) weaponBar.show();
+  if (input.wasPressed(`Digit${FLARE_KEY}`) && !player.down) { weaponBar.show(); takeFlare(); }
   for (let i = 0; i < loadout.owned.length; i++) {
     if (!input.wasPressed(`Digit${i + 1}`)) continue;
     const id = loadout.owned[i];
     weaponBar.show();
     if (bag.arms) hud.notify('Put it down first');
-    else if (litHand() && GEAR[id].twoHanded) hud.notify(torch.lit ? 'Needs both hands. Put the torch out first' : 'Needs both hands. B throws the flare');
+    else if (litHand() && GEAR[id].twoHanded) hud.notify(torch.lit ? 'Needs both hands. Put the torch out first' : 'Needs both hands. Throw the flare first');
     // Lying down his hands are for crawling, so what he chose last may need bringing out again.
     else {
       if (loadout.chosen !== id || !player.prone || loadout.inHand === id) loadout.choose(i);
       if (loadout.chosen === id) player.wantGun();
+      // With a pistol or the axe the flare stays lit in his other hand.
+      flareOut = false;
+      setAside = null;
     }
   }
 }
@@ -1094,6 +1114,7 @@ function feel(dt: number): void {
   for (const [below, words] of [[0.5, 'You are getting cold'], [0.22, 'You are freezing. Find a fire']] as const) if (cold.heat < below && numb >= below && !player.down) hud.notify(words);
   numb = cold.heat;
   senses.night = clock.night;
+  senses.beam = headlamp.on ? rig.heading : null;
   senses.storm = stormy();
   senses.snow = Math.min(1, now.snow / 2.5);
   senses.lit = Math.max(torch.lit ? 1 : 0, flares.shownAt(x, z), signal.running && world.tower.distance(player.position) < 13 ? 0.9 : 0, headlamp.on ? CONFIG.headlamp.showsYou : 0, Math.min(1, fire * 1.6));
@@ -1130,7 +1151,6 @@ function update(dt: number): void {
   lookForCover(dt);
   rig.low = player.low * player.low * (3 - 2 * player.low);
   if (input.wasPressed('KeyH') && !player.down) { const why = medicine.use(); if (why) hud.notify(why); }
-  if (input.wasPressed('KeyB') && !player.down) handleFlare();
   if (input.wasPressed('KeyL') && !player.down) { headlamp.toggle(); sound.play('dry', 0.4); }
   if (input.wasPressed('Backquote')) panel.toggle();
   if (input.wasPressed('KeyN')) hud.notify(sound.toggleMute() ? 'Sound off' : 'Sound on');
@@ -1140,7 +1160,7 @@ function update(dt: number): void {
   if (x || y) hud.dimHelp();
   takeAim();
   const scoped = scopeReady();
-  player.update({ raise: input.aiming, ...rig.steer(x, y), run: input.running && !scoped, swing: input.swing && !rest.asleep, aim: rig.mode === 'look' ? { heading: rig.heading, pitch: rig.gazePitch } : null }, dt);
+  player.update({ raise: input.aiming, ...rig.steer(x, y), run: input.running && !scoped, swing: swinging() && !rest.asleep, aim: rig.mode === 'look' ? { heading: rig.heading, pitch: rig.gazePitch } : null }, dt);
   world.update(player.position.x, player.position.z);
   world.shelters.update(player.position.x, player.position.z, dt);
   rolling.update(player, puffs, dt);
@@ -1152,7 +1172,10 @@ function update(dt: number): void {
   const { gun, gunId } = player;
   if (gun && gunId) shellCount.update(loadout.ready === gunId ? FIREARMS[gunId].ammo : null, !gun.idle || player.raise > 0.5, gun.chambered, gun.stored, gun.numbers.holds, bag.count(FIREARMS[gunId].ammo), dt);
   else shellCount.update(null, false, false, 0, 0, 0, dt);
-  weaponBar.update(loadout.owned, loadout.chosen, dt);
+  slots.length = 0;
+  loadout.owned.forEach((id, i) => slots.push({ id, key: i + 1 }));
+  if (flares.held || bag.count('flare')) slots.push({ id: 'flare', key: FLARE_KEY });
+  weaponBar.update(slots, flareOut ? 'flare' : loadout.chosen, dt);
   wood.update(dt);
   wildfire.update(fires.list, puffs, dt);
   fires.update(player.position, puffs, wildfire.list, dt);

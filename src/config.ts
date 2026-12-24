@@ -137,7 +137,9 @@ export const CONFIG = {
     softness: 0.75, // how gradually the edge of the beam falls away
     fade: 1.35, // how fast it weakens with distance
     follow: 16, // how quickly it catches up with the camera
-    showsYou: 0.8, // how plainly it gives you away in the dark, against a torch's 1
+    showsYou: 0.8, // how plainly it gives you away in the dark from any side, against a torch's 1
+    beamShows: 110, // metres at night from which anyone it shines on can see where it comes from
+    undoesHiding: 0.75, // share of the good of crouching or lying down that is lost with it on
   },
   torch: {
     burnSeconds: 240, // how long one kindling lasts as a torch
@@ -146,6 +148,7 @@ export const CONFIG = {
   },
   flare: {
     atStart: 12,
+    inCabin: 8, // more on the table
     burnSeconds: 75,
     light: 60,
     range: 48, // metres

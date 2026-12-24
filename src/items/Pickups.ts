@@ -45,6 +45,14 @@ function lookOf(what: FindId): Object3D {
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
 }
+/** Several sticks lying together, in rows that sit in the gaps of the one below. */
+function stack(what: FindId, count: number): Object3D {
+  const pile = new Group();
+  for (let row = 0, left = count, wide = Math.ceil((Math.sqrt(8 * count + 1) - 1) / 2); left > 0 && wide > 0; row++, wide--) {
+    for (let i = 0; i < wide && left > 0; i++, left--) { const one = lookOf(what); one.position.set((((i + row) * 7) % 3) * 0.006 - 0.006, row * 0.0235, (i - (wide - 1) / 2) * 0.0278); pile.add(one); }
+  }
+  return pile;
+}
 export const nameOf = (what: FindId, count = 1): string => {
   if (what === 'backpack' || what === 'note') return what;
   const name = (what in GEAR ? GEAR[what as GearId].name : ITEMS[what as ItemId].name).toLowerCase();
@@ -58,6 +66,7 @@ const SUPPLIES: { what: FindId; count: number; place: Exclude<PlaceId, 'start' |
   { what: 'shells', count: CONFIG.shotgun.boxOf, place: 'shells' },
   { what: 'pistol', count: 1, place: 'pistol' },
   { what: 'bullets', count: CONFIG.pistol.boxOf, place: 'bullets' },
+  { what: 'flare', count: CONFIG.flare.inCabin, place: 'flares' },
   { what: 'kit', count: 1, place: 'kit' },
   { what: 'bandage', count: 2, place: 'cloth' },
   { what: 'kindling', count: 3, place: 'kindling' },
@@ -120,7 +129,7 @@ export class Pickups {
 
   /** Put something at a place in a shelter. */
   lay(shelter: Shelter, key: string, at: Place, what: FindId, count: number): void {
-    const { x, z } = shelter.toWorld(at.x, at.z), thing = lookOf(what), holder = new Group();
+    const { x, z } = shelter.toWorld(at.x, at.z), thing = what === 'flare' ? stack(what, count) : lookOf(what), holder = new Group();
     holder.position.set(x, shelter.floor + at.y, z);
     holder.rotation.y = shelter.plan.rotation;
     thing.rotation.set(...(at.turn ?? [0, 0, 0]), 'YXZ');

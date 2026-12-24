@@ -1,9 +1,10 @@
 import { Vector3 } from 'three';
 import { CONFIG } from '../config';
-import { clamp, lerp } from '../core/math';
+import { clamp, lerp, smoothstep, wrapAngle } from '../core/math';
 import { PROPS } from './props/catalog';
 import type { World } from './World';
 
+const DEG = Math.PI / 180;
 export type NoiseKind = keyof typeof CONFIG.senses.noise;
 /** Something that could be heard out to `reach` metres. */
 export interface Noise { kind: NoiseKind; x: number; z: number; reach: number }
@@ -18,6 +19,8 @@ export interface Track { x: number; z: number; order: number; age: number }
 export class Senses {
   /** Set each frame: 0 to 1 each. `lit` is how much firelight falls on the player. */
   night = 0; storm = 0; snow = 0; lit = 0;
+  /** Which way his headlamp points, while it is on. */
+  beam: number | null = null;
   readonly tracks: Track[] = [];
   /** Bright things on the ground that draw whoever sees them away from him. Set each frame. */
   lures: readonly { x: number; y: number; z: number }[] = [];
@@ -47,21 +50,31 @@ export class Senses {
     return noise;
   }
 
-  /** How far off he could be made out in the open, before anything in the way. */
-  sightRange(q: Quarry): number {
-    const c = CONFIG.senses, still = Math.hypot(q.velocity.x, q.velocity.z) < 0.3;
+  /** How squarely his headlamp shines on a spot, 0 to 1. */
+  private lampOn(x: number, z: number, q: Quarry): number {
+    if (this.beam === null) return 0;
+    const off = Math.abs(wrapAngle(Math.atan2(x - q.position.x, z - q.position.z) - this.beam)), half = (CONFIG.headlamp.width / 2) * DEG;
+    return (1 - smoothstep(half, half * 1.8, off)) * this.night;
+  }
+
+  /** How far off he could be made out in the open, before anything in the way. `shone` is how much his headlamp is on whoever looks. */
+  sightRange(q: Quarry, shone = 0): number {
+    const c = CONFIG.senses, lamp = CONFIG.headlamp, still = Math.hypot(q.velocity.x, q.velocity.z) < 0.3;
     const plain = lerp(c.seeByDay, c.seeByNight, this.night) * (still ? c.stillHides : 1);
     // Light gives him away in the dark, and does little by day.
-    return Math.max(plain, lerp(0, c.seeLit, this.lit * this.night)) * (q.prone ? c.proneHides * (1 - c.coverHides * (q.cover ?? 0)) : q.sneaking ? c.sneakHides : 1) * (1 - c.stormBlinds * this.storm);
+    const hides = q.prone ? c.proneHides * (1 - c.coverHides * (q.cover ?? 0)) : q.sneaking ? c.sneakHides : 1;
+    // Keeping low is little use with a lamp on his head.
+    return Math.max(plain, lerp(0, c.seeLit, this.lit * this.night), lamp.beamShows * shone) * (this.beam === null ? hides : lerp(hides, 1, lamp.undoesHiding * this.night)) * (1 - c.stormBlinds * this.storm);
   }
 
   /** How plainly `q` is seen from a pair of eyes: 0 not at all, 1 unmistakable. `heading` null looks all round, and `keen` eyes see further. */
   sees(from: Vector3, eyeHeight: number, heading: number | null, q: Quarry, keen = 1): number {
-    const range = this.sightRange(q) * keen, dx = q.position.x - from.x, dz = q.position.z - from.z, d = Math.hypot(dx, dz);
+    const shone = this.lampOn(from.x, from.z, q), range = this.sightRange(q, shone) * keen, dx = q.position.x - from.x, dz = q.position.z - from.z, d = Math.hypot(dx, dz);
     let seen = clamp((1 - d / range) * 1.6);
     if (seen > 0 && heading !== null && d > 1.5) {
       const facing = (Math.sin(heading) * dx + Math.cos(heading) * dz) / d;
-      seen *= clamp((facing + 0.25) / 0.6);
+      // Light falling all round them turns even a turned back.
+      seen *= Math.max(clamp((facing + 0.25) / 0.6), 0.4 * shone);
     }
     if (seen > 0) seen *= this.clear(this.eye.copy(from).setY(from.y + eyeHeight), this.p.copy(q.position).setY(q.position.y + (q.prone ? 0.32 : q.sneaking ? 0.85 : 1.35)).clone());
     this.watch?.look(from, q.position, seen);

@@ -106,6 +106,9 @@ export class Input {
     return this.clicked || this.chopping;
   }
 
+  /** The button went down just now, rather than being held. */
+  get click(): boolean { return this.clicked; }
+
   isHeld(code: string): boolean { return this.held.has(code); }
   wasPressed(code: string): boolean {
     return this.pressed.has(code);
