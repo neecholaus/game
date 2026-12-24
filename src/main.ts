@@ -201,6 +201,7 @@ function fireAction(): { hint: string | null; run: () => void } | null {
   const kindling = bag.list.find((i) => i.id === 'kindling')?.count ?? 0;
   const fire = fires.nearest(x, z, CONFIG.fire.reach);
   if (fire) {
+    if (bag.arms?.id === 'round' && fire.fuel <= 0) return { hint: null, run: () => hud.notify('Light it with kindling first') };
     if (bag.arms?.id === 'round') return { hint: 'Add log to fire', run: () => { player.carry(null); bag.hold(null); fires.feed(fire, 'round'); sound.play('thud'); } };
     if (kindling > 0) return { hint: fire.fuel > 0 ? 'Add kindling' : 'Light it again', run: () => { bag.take('kindling'); fires.feed(fire, 'kindling'); sound.play('clunk'); } };
     return { hint: null, run: () => hud.notify('Nothing to burn') };

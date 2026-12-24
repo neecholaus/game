@@ -57,8 +57,11 @@ export const CONFIG = {
   fire: {
     kindlingToBuild: 2,
     buildSeconds: 2.6,
-    kindlingSeconds: 45, // burning time each piece adds
-    roundSeconds: 240,
+    kindlingSeconds: 60, // burning time a piece adds to a fire that is nearly out
+    kindlingWhenBig: 0.15, // share of that it adds to a roaring one
+    roundSeconds: 240, // burning time a log adds to a roaring fire
+    roundWhenSmall: 0.5, // share of that it gives a small one
+    roaring: 240, // seconds of fuel at which a fire burns at full size
     mostSeconds: 900,
     light: 34,
     lightRange: 20, // metres

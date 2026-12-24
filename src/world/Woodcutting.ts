@@ -33,6 +33,7 @@ const SPLITS: Partial<Record<PropKind, { hits: number; bundles: number }>> = {
   poleBirch: { hits: 2, bundles: 3 },
   driftwood: { hits: 3, bundles: 4 },
   twigs: { hits: 1, bundles: 1 },
+  round: { hits: 1, bundles: 3 },
 };
 
 /** Rounds in a full log, and hits to cut each one off. */
@@ -207,8 +208,10 @@ export class Woodcutting {
     const ax = Math.cos(wood.rotation), az = -Math.sin(wood.rotation);
     for (let i = 0; i < bundles; i++) {
       const along = bundles === 1 ? 0 : wood.half * ((i / (bundles - 1)) * 1.4 - 0.7);
-      const side = i % 2 ? 1 : -1;
-      this.release('kindling', wood.x + ax * along, wood.y, wood.z + az * along, -az * side, ax * side, 0.9 + Math.random() * 0.25);
+      // Long pieces shed to either side; a round bursts apart all the way round.
+      const out = wood.half ? Math.PI / 2 + i * Math.PI : (i / bundles) * Math.PI * 2;
+      const dx = ax * Math.cos(out) - az * Math.sin(out), dz = az * Math.cos(out) + ax * Math.sin(out);
+      this.release('kindling', wood.x + ax * along, wood.y, wood.z + az * along, dx, dz, 0.9 + Math.random() * 0.25);
     }
   }
 

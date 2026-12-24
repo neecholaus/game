@@ -105,8 +105,11 @@ export class Fires {
   }
 
   feed(fire: Fire, kind: 'kindling' | 'round'): void {
-    const { kindlingSeconds, roundSeconds, mostSeconds } = CONFIG.fire;
-    fire.fuel = Math.min(mostSeconds, fire.fuel + (kind === 'round' ? roundSeconds : kindlingSeconds));
+    const { kindlingSeconds, kindlingWhenBig, roundSeconds, roundWhenSmall, roaring, mostSeconds } = CONFIG.fire;
+    // Kindling flares up a small fire and is lost in a big one. Logs need a good fire to give their best.
+    const size = clamp(fire.fuel / roaring);
+    const gain = kind === 'round' ? roundSeconds * lerp(roundWhenSmall, 1, size) : kindlingSeconds * lerp(1, kindlingWhenBig, size);
+    fire.fuel = Math.min(mostSeconds, fire.fuel + gain);
     if (kind === 'round') fire.logs++;
     const want: PropKind = fire.logs > 0 ? 'campfireLogs' : 'campfire';
     if (fire.prop.kind !== want) fire.prop = this.setProp(fire.prop, want, fire.x, fire.y, fire.z);
@@ -136,7 +139,7 @@ export class Fires {
       const burning = f.fuel > 0;
       f.fuel = Math.max(0, f.fuel - dt);
       // Burns high with plenty of wood, sinks as the last of it goes.
-      const target = burning ? lerp(0.3, 1, clamp(f.fuel / CONFIG.fire.roundSeconds) ** 0.6) : 0;
+      const target = burning ? lerp(0.3, 1, clamp(f.fuel / CONFIG.fire.roaring) ** 0.6) : 0;
       f.heat = damp(f.heat, target, target > f.heat ? 0.9 : 0.35, dt);
       if (burning && f.fuel === 0) {
         f.logs = 0;

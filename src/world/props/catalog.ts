@@ -71,7 +71,7 @@ export const PROPS: Record<PropKind, PropDef> = {
   poleBirch: { ...LYING, vault: 0.2, chop: THIN, variants: 1, radius: 0.11, half: 1.25, lift: 0.095, surface: 'birch', build: (r) => buildTimber(r, 1.25, 0.105, 0xcfcac0, 4) },
   stump: { ...MADE, vault: 1, layer: 'large', variants: 1, radius: 0.2, build: (r) => buildStump(r, 0x3d3029) },
   stumpBirch: { ...MADE, vault: 1, layer: 'large', variants: 1, radius: 0.2, surface: 'birch', build: (r) => buildStump(r, 0xcfcac0) },
-  round: { ...MADE, vault: 0.36, variants: 2, radius: 0.17, surface: 'cut', build: buildRound },
+  round: { ...MADE, vault: 0.36, chop: FALLEN, variants: 2, radius: 0.17, surface: 'cut', build: buildRound },
   kindling: { ...MADE, variants: 2, radius: 0, build: buildKindling },
   campfire: { ...MADE, variants: 1, radius: 0.42, build: (r) => buildCampfire(r, 'sticks') },
   campfireLogs: { ...MADE, variants: 1, radius: 0.42, build: (r) => buildCampfire(r, 'logs') },

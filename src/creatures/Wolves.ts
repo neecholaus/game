@@ -14,7 +14,7 @@ export type WolfSound = 'howl' | 'growl' | 'snarl' | 'yelp' | 'bite';
 /** What the wolves need to know about their quarry. */
 export interface Prey { position: Vector3; velocity: Vector3; heading: number; down: boolean }
 
-const REACH = 1.35; // how close jaws must be to land a bite
+const REACH = 1.6; // how close jaws must be to land a bite
 const LEAP_FROM = 3.1, LEAP_SECONDS = 0.55;
 
 class Wolf {
@@ -274,7 +274,7 @@ export class Wolves {
     if (wet) this.next.copy(w.position);
     // Never through one another, or through the player.
     for (const o of this.list) if (o !== w && o.mood !== 'dead') this.part(o.position, 0.85);
-    if (!prey.down) this.part(prey.position, w.mood === 'leap' ? 0.75 : 0.95);
+    if (!prey.down) this.part(prey.position, w.mood === 'leap' ? 1.05 : 1.25);
     const from = { x: w.position.x, z: w.position.z };
     this.settle(w);
     const got = Math.hypot(w.position.x - from.x, w.position.z - from.z);
