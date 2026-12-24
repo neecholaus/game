@@ -1,6 +1,6 @@
 import { Frustum, Group, Matrix4, Mesh, PlaneGeometry, type Material, type PerspectiveCamera, type Vector3 } from 'three';
 import { CONFIG } from '../config';
-import { Chunk } from './Chunk';
+import { buildChunk, type Chunk } from './Chunk';
 import { describeGround, type Ground, type Site } from './biomes';
 import type { PropKind } from './props/catalog';
 import { PropRenderer, type Mover } from './props/PropRenderer';
@@ -24,6 +24,7 @@ export class World {
   private props: PropRenderer;
   private sea: Mesh;
   private centre = '';
+  private building: { key: string; work: ReturnType<typeof buildChunk> } | null = null;
   private edits = new Map<string, Edits>();
   private drawn = '';
   private frustum = new Frustum();
@@ -39,8 +40,8 @@ export class World {
     this.group.add(this.props.group, this.sea);
   }
 
-  /** Call every frame. Builds at most `budget` chunks, nearest first. */
-  update(x: number, z: number, budget = 1): void {
+  /** Call every frame. Builds missing chunks nearest first, spending about `budget` milliseconds. */
+  update(x: number, z: number, budget = CONFIG.world.buildBudget): void {
     const cx = Math.floor(x / SIZE), cz = Math.floor(z / SIZE);
     const { viewRadius, detailRadius } = CONFIG.world;
     let changed = this.centre !== `${cx},${cz}`;
@@ -64,12 +65,21 @@ export class World {
       }
     }
     missing.sort((a, b) => a[2] - b[2]);
-    for (const [i, j] of missing.slice(0, budget)) {
-      const chunk = new Chunk(this.gen, i, j, this.material);
+    const deadline = performance.now() + budget;
+    for (const [i, j] of missing) {
+      const key = `${i},${j}`;
+      if (this.building?.key !== key) this.building = { key, work: buildChunk(this.gen, i, j, this.material) };
+      let step = this.building.work.next();
+      while (!step.done && performance.now() < deadline) step = this.building.work.next();
+      if (!step.done) break;
+      this.building = null;
+      const chunk = step.value;
+      chunk.mesh.renderOrder = 1; // the costliest surface goes after the props that hide it
       this.restore(chunk);
       this.chunks.set(`${i},${j}`, chunk);
       this.group.add(chunk.mesh);
       changed = true;
+      if (performance.now() >= deadline) break;
     }
 
     if (!changed) return;

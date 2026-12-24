@@ -1,19 +1,22 @@
-import { ACESFilmicToneMapping, HalfFloatType, PCFShadowMap, Vector2, WebGLRenderer, WebGLRenderTarget, type PerspectiveCamera, type Scene } from 'three';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { HalfFloatType, PCFShadowMap, RawShaderMaterial, Vector2, WebGLRenderer, WebGLRenderTarget, type PerspectiveCamera, type Scene } from 'three';
+import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { shared } from './uniforms';
 
 /** Film look: cool shadows, warm highlights, slightly drained colour, vignette and grain. */
 const GRADE = {
-  uniforms: { tDiffuse: { value: null }, uTime: shared.uTime },
-  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  uniforms: { tDiffuse: { value: null as unknown }, uTime: shared.uTime, toneMappingExposure: { value: 1 } },
+  vertexShader: /* glsl */ `
+    precision highp float;
+    attribute vec3 position; attribute vec2 uv; varying vec2 vUv;
+    void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
   fragmentShader: /* glsl */ `
+    precision highp float;
+    #include <tonemapping_pars_fragment>
+    #include <colorspace_pars_fragment>
     uniform sampler2D tDiffuse; uniform float uTime; varying vec2 vUv;
     float rand(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
     void main() {
-      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      vec3 c = sRGBTransferOETF(vec4(ACESFilmicToneMapping(texture2D(tDiffuse, vUv).rgb), 1.0)).rgb;
       float l = dot(c, vec3(0.299, 0.587, 0.114));
       c = mix(vec3(l), c, 0.9);
       c += mix(vec3(-0.018, 0.0, 0.026), vec3(0.022, 0.006, -0.02), smoothstep(0.15, 0.8, l));
@@ -25,35 +28,37 @@ const GRADE = {
     }`,
 };
 
+/** Draws the scene into one smooth-edged buffer, then develops it straight to the screen in a single pass. */
 export class Renderer {
   readonly gl = new WebGLRenderer({ powerPreference: 'high-performance' });
-  private composer: EffectComposer;
+  private frame = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
+  private develop = new RawShaderMaterial({ ...GRADE, depthTest: false, depthWrite: false });
+  private screen = new FullScreenQuad(this.develop);
 
-  constructor(container: HTMLElement, scene: Scene, camera: PerspectiveCamera) {
+  constructor(container: HTMLElement, private scene: Scene, private camera: PerspectiveCamera) {
     this.gl.shadowMap.enabled = true;
     this.gl.shadowMap.type = PCFShadowMap;
-    this.gl.toneMapping = ACESFilmicToneMapping;
     this.gl.info.autoReset = false;
     container.appendChild(this.gl.domElement);
-    this.composer = new EffectComposer(this.gl, new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 }));
-    this.composer.addPass(new RenderPass(scene, camera));
-    this.composer.addPass(new OutputPass());
-    this.composer.addPass(new ShaderPass(GRADE));
+    GRADE.uniforms.tDiffuse.value = this.frame.texture;
   }
 
-  set exposure(v: number) { this.gl.toneMappingExposure = v; }
+  set exposure(v: number) { GRADE.uniforms.toneMappingExposure.value = v; }
 
   /** Returns the drawing height in real pixels, which particles need for sizing. */
   resize(width: number, height: number, ratio: number): number {
     this.gl.setPixelRatio(ratio);
     this.gl.setSize(width, height);
-    this.composer.setPixelRatio(ratio);
-    this.composer.setSize(width, height);
-    return this.gl.getDrawingBufferSize(new Vector2()).y;
+    const size = this.gl.getDrawingBufferSize(new Vector2());
+    this.frame.setSize(size.x, size.y);
+    return size.y;
   }
 
   render(): void {
     this.gl.info.reset();
-    this.composer.render();
+    this.gl.setRenderTarget(this.frame);
+    this.gl.render(this.scene, this.camera);
+    this.gl.setRenderTarget(null);
+    this.screen.render(this.gl);
   }
 }

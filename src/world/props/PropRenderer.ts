@@ -193,7 +193,7 @@ function createPropMaterial(def: PropDef, wither?: { value: number }): MeshStand
         if (vMark > 0.0) {
           // What the axe would hit: a soft lift along its edges, a trace over the rest.
           float rim = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition)));
-          diffuseColor.rgb += (diffuseColor.rgb * 0.35 + vec3(0.30, 0.24, 0.16) * (0.12 + 0.88 * rim * rim)) * vMark;
+          diffuseColor.rgb += (diffuseColor.rgb * 0.5 + vec3(0.30, 0.24, 0.16) * (0.35 + 0.9 * rim * rim)) * vMark;
         }`)
       .replace('#include <lights_fragment_end>', CLOUD_LIGHT_GLSL);
     if (def.thin) shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>

@@ -19,8 +19,8 @@ interface Recipe {
 
 /** Tune or add a surface here. */
 const RECIPES: Record<Surface, Recipe> = {
-  snow: { seconds: 0.4, grains: 190, grainMs: [7, 24], crisp: 0.2, thump: 0.13, thumpHz: 75, scrape: 0.13, soften: 1500, level: 0.4 },
-  deepSnow: { seconds: 0.56, grains: 230, grainMs: [10, 32], crisp: 0.13, thump: 0.17, thumpHz: 60, scrape: 0.18, soften: 1000, level: 0.46 },
+  snow: { seconds: 0.4, grains: 190, grainMs: [5, 17], crisp: 0.32, thump: 0.13, thumpHz: 75, scrape: 0.13, soften: 2900, level: 0.38 },
+  deepSnow: { seconds: 0.56, grains: 230, grainMs: [8, 26], crisp: 0.2, thump: 0.17, thumpHz: 60, scrape: 0.18, soften: 2000, level: 0.44 },
   ice: { seconds: 0.24, grains: 14, grainMs: [1, 4], crisp: 0.9, thump: 0.55, thumpHz: 150, scrape: 0.05, soften: 6000, level: 0.5 },
   rock: { seconds: 0.22, grains: 34, grainMs: [1, 5], crisp: 0.75, thump: 0.5, thumpHz: 115, scrape: 0.08, soften: 5000, level: 0.55 },
 };

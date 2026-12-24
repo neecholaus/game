@@ -40,19 +40,21 @@ export function closestOn(p: PropInstance, x: number, z: number): { x: number; z
 export type SiteLookup = (x: number, z: number) => Site;
 
 /** Decide what stands where in one square of the world. Deterministic per cell. */
-export function scatterArea(gen: WorldGen, x0: number, z0: number, size: number, siteAt: SiteLookup): PropInstance[] {
+/** Pauses after every row, so it can be spread over several frames. */
+export function* scatterArea(gen: WorldGen, x0: number, z0: number, size: number, siteAt: SiteLookup): Generator<void, PropInstance[]> {
   const out: PropInstance[] = [];
   const { treeCell, coverCell, treeDensity, coverDensity } = CONFIG.scatter;
-  fillLayer(gen, x0, z0, size, treeCell, 'large', treeDensity, siteAt, out);
-  fillLayer(gen, x0, z0, size, coverCell, 'cover', coverDensity, siteAt, out);
+  yield* fillLayer(gen, x0, z0, size, treeCell, 'large', treeDensity, siteAt, out);
+  yield* fillLayer(gen, x0, z0, size, coverCell, 'cover', coverDensity, siteAt, out);
   return out;
 }
 
-function fillLayer(
+function* fillLayer(
   gen: WorldGen, x0: number, z0: number, size: number, cell: number,
   layer: 'large' | 'cover', density: number, siteAt: SiteLookup, out: PropInstance[],
-): void {
+): Generator<void, void> {
   for (let cz = Math.floor(z0 / cell); cz * cell < z0 + size; cz++) {
+    yield;
     for (let cx = Math.floor(x0 / cell); cx * cell < x0 + size; cx++) {
       const rng = createRng(cellSeed(gen.seed, cx, cz, layer === 'large' ? 1 : 2));
       const x = (cx + 0.12 + rng() * 0.76) * cell;

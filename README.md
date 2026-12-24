@@ -11,8 +11,10 @@ Open http://localhost:5173. Add `?seed=anything` for a different world.
 | --- | --- |
 | WASD / arrows | Move, relative to the camera |
 | Shift | Run |
-| Click, or hold Space | Swing the axe |
-| G | Take an item |
+| Click, or hold Space | Swing the axe. A full blow needs you standing still; on the move it is quick and weak |
+| G | Take what the prompt names. Log rounds are carried in both arms, so no running or swinging |
+| X | Put down what you are carrying |
+| I or Tab | Open or close your pack |
 | Mouse, or Q and E | Look around, in mouse look |
 | F | Switch between follow camera and mouse look, where you face the way the camera does (Esc frees the cursor) |
 | Scroll | Zoom |
@@ -34,7 +36,10 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Outfit, colours and body shape | `src/player/survivor.ts` |
 | Walk, run and idle motion | `src/player/Animator.ts` |
 | Axe swing poses and timing | `src/player/AxeSwing.ts` |
-| Items in the world, where they lie | `src/items/Pickups.ts` |
+| Items, their weight, what can be stowed | `src/items/items.ts` |
+| Hits to fell a tree and what it gives | `src/world/Woodcutting.ts` |
+| Picking up and putting down | `src/items/Gather.ts` |
+| The backpack you find, where it lies | `src/items/Pickups.ts` |
 | Which swing suits which prop | `chop` in `src/world/props/catalog.ts` |
 | Movement rules and collisions | `src/player/Player.ts` |
 | Light, fog and weather moods | `src/render/Atmosphere.ts` |
@@ -44,6 +49,9 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Wind layers, footstep surfaces | `src/audio/Wind.ts`, `src/audio/Footsteps.ts` |
 | Sharpness against frame rate | `src/render/AdaptiveResolution.ts` |
 | Film grading | `src/render/Renderer.ts` |
+
+Trees fall into logs. Big logs are cut into rounds, thin ones and brush split into kindling. `World` remembers every
+change, so felled trees stay felled when you come back, until the page reloads.
 
 `WorldGen` is a pure function of seed and position and knows nothing about rendering. `World` streams chunks around
 the player and answers gameplay questions through `heightAt` and `siteAt`. `main.ts` only wires modules together.

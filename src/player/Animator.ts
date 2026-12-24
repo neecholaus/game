@@ -173,8 +173,8 @@ export class Animator {
     // Standing, the weight settles on one leg, then drifts to the other.
     const rest = Math.tanh(2.2 * (Math.sin(this.time * 0.31) + 0.45 * Math.sin(this.time * 0.73 + 2))) * still * (1 - planted);
     const lowest = Math.min(feet[0].y, feet[1].y) - LEG.ankle;
-    const hipY = 0.925 + Math.min(0, Math.max(-0.35, lowest)) + bob * lerp(0.024, -0.052, run) * move
-      - (run * 0.055 + 0.012) * move + breath * 0.004 * still - Math.abs(rest) * 0.012 - this.load * 0.03
+    const hipY = 0.925 + Math.min(0, Math.max(-0.35, lowest)) + bob * lerp(0.024, -0.04, run) * move
+      - (run * 0.035 + 0.012) * move + breath * 0.004 * still - Math.abs(rest) * 0.012 - this.load * 0.03
       - (pose.drop * act + 0.035 * planted);
     bones.hips.position.set((sway * lerp(0.03, 0.014, run) * move) + rest * 0.042, hipY, pose.shift * act * planted + this.load * 0.02);
     const hipYaw = -step * lerp(0.13, 0.2, run) * move;

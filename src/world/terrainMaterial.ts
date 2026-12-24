@@ -3,17 +3,15 @@ import { CLOUD_LIGHT_GLSL, NOISE_GLSL } from '../render/glsl';
 import { shared } from '../render/uniforms';
 
 const HELPERS = /* glsl */ `
-  float gIce, gRock, gDrift, gGlint, gBare, gShelter;
+  float gIce, gRock, gDrift, gGlint, gBare, gShelter, gBend, gPatchy;
   vec2 gRockUv;
 
   // Wind-packed snow: ridges with one steep side, running across the wind. Calm under trees.
   float tSnow(vec2 p) {
     vec2 w = vec2(dot(p, vec2(0.83, 0.56)), dot(p, vec2(-0.56, 0.83)));
-    float bend = tNoise(p * 0.21) * 2.4;
-    float wave = fract(w.y * 0.7 + bend + tNoise(w * vec2(0.3, 0.9)) * 0.5);
+    float wave = fract(w.y * 0.7 + gBend + tNoise(w * vec2(0.3, 0.9)) * 0.5);
     float ridge = smoothstep(0.0, 0.72, wave) * (1.0 - smoothstep(0.76, 1.0, wave));
-    float patchy = smoothstep(0.35, 0.7, tNoise(p * 0.12 + 5.0)) * (1.0 - gShelter);
-    return tFbm(p * 0.45) * 0.3 + ridge * patchy * 0.028 + tNoise(p * 6.0) * 0.012;
+    return tFbm(p * 0.45) * 0.3 + ridge * gPatchy * 0.028 + tNoise(p * 6.0) * 0.012;
   }
   float tRock(vec2 q) {
     float ledge = abs(fract(q.y * 0.55 + tFbm(q * 0.35) * 1.6) - 0.5);
@@ -66,6 +64,9 @@ export function createTerrainMaterial(): MeshStandardMaterial {
         gIce = smoothstep(0.46, 0.54, vSurface.x + (rough - 0.5) * 0.3);
         gDrift = smoothstep(0.5, 0.62, tFbm(wp * vec2(0.09, 0.17) + 11.0) + (fine - 0.5) * 0.025);
         gShelter = vSurface.w;
+        // Broad enough to share between the height samples taken for the normal.
+        gBend = tNoise(wp * 0.21) * 2.4;
+        gPatchy = smoothstep(0.35, 0.7, tNoise(wp * 0.12 + 5.0)) * (1.0 - gShelter);
 
         float broad = tFbm(wp * 0.035);
         vec3 snow = mix(vec3(0.70, 0.78, 0.88), vec3(0.90, 0.915, 0.935), smoothstep(0.25, 0.75, broad));
@@ -73,22 +74,29 @@ export function createTerrainMaterial(): MeshStandardMaterial {
 
         // Thin snow lets frozen earth and flattened grass through, with a crisp melted edge.
         float thin = 1.0 - smoothstep(0.12, 0.36, vSurface.z);
-        gBare = smoothstep(0.75, 0.8, tFbm(wp * 0.7 + 60.0) + 0.14 * thin + (fine - 0.5) * 0.24 + (tNoise(wp * 17.0) - 0.5) * 0.12) * thin * (1.0 - gIce);
-        float straw = tNoise(vec2(wp.x * 7.0 + wp.y * 24.0, wp.y * 5.0 - wp.x * 11.0));
-        vec3 earth = mix(vec3(0.15, 0.115, 0.08), vec3(0.42, 0.34, 0.21), straw);
-        snow = mix(snow, earth, gBare * 0.85);
+        gBare = 0.0;
+        if (thin > 0.0) gBare = smoothstep(0.75, 0.8, tFbm(wp * 0.7 + 60.0) + 0.14 * thin + (fine - 0.5) * 0.24 + (tNoise(wp * 17.0) - 0.5) * 0.12) * thin * (1.0 - gIce);
+        if (gBare > 0.0) {
+          float straw = tNoise(vec2(wp.x * 7.0 + wp.y * 24.0, wp.y * 5.0 - wp.x * 11.0));
+          snow = mix(snow, mix(vec3(0.15, 0.115, 0.08), vec3(0.42, 0.34, 0.21), straw), gBare * 0.85);
+        }
 
         // Beneath trees: less light, fallen needles.
-        float litter = smoothstep(0.6, 0.75, tNoise(wp * 13.0) * 0.6 + tNoise(wp * 2.0) * 0.5) * gShelter;
-        snow = mix(snow, vec3(0.20, 0.17, 0.12), litter * 0.55);
-        snow *= mix(vec3(1.0), vec3(0.50, 0.57, 0.68), gShelter * 0.75);
+        if (gShelter > 0.01) {
+          float litter = smoothstep(0.6, 0.75, tNoise(wp * 13.0) * 0.6 + tNoise(wp * 2.0) * 0.5) * gShelter;
+          snow = mix(snow, vec3(0.20, 0.17, 0.12), litter * 0.55);
+          snow *= mix(vec3(1.0), vec3(0.50, 0.57, 0.68), gShelter * 0.75);
+        }
 
+        vec3 rock = vec3(0.0);
+        if (gRock > 0.0) {
         float strata = tFbm(vec2(gRockUv.x * 0.12, gRockUv.y * 0.9));
-        vec3 rock = mix(vec3(0.17, 0.18, 0.20), vec3(0.42, 0.39, 0.36), strata);
+        rock = mix(vec3(0.17, 0.18, 0.20), vec3(0.42, 0.39, 0.36), strata);
         rock *= 0.65 + 0.7 * tFbm(gRockUv * vec2(1.1, 2.2));
         // Snow settles on the ledges.
         float ledge = fract(gRockUv.y * 0.55 + tFbm(gRockUv * 0.35) * 1.6);
         rock = mix(rock, snow, smoothstep(0.62, 0.8, ledge) * (1.0 - smoothstep(0.9, 1.0, ledge)) * smoothstep(0.35, 0.6, rough) * 0.9);
+        }
 
         diffuseColor.rgb = mix(snow, rock, gRock);
         if (gIce > 0.01) diffuseColor.rgb = mix(diffuseColor.rgb, mix(tIce(wp), snow, gDrift * 0.94), gIce);

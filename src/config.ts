@@ -6,6 +6,7 @@ export const CONFIG = {
     chunkSize: 64,
     chunkSegments: 64, // terrain quads per chunk edge
     viewRadius: 3, // chunks loaded in each direction
+    buildBudget: 1.5, // milliseconds per frame spent preparing new land
     detailRadius: 1, // chunks that use full-detail props and cast shadows
     lakes: 15,
     rivers: [-0.38, 0.34], // centre line of each river, -1 (west) to 1 (east)
@@ -37,7 +38,7 @@ export const CONFIG = {
     swingMoveSpeed: 0.55, // share of normal speed if you set off during a full swing
   },
   /** How strongly the thing your axe would hit is lit. 0 turns it off. */
-  targetCue: 0.55,
+  targetCue: 0.8,
   inventory: {
     pockets: 2.5, // kilograms you can stow without a backpack
     pack: 20,

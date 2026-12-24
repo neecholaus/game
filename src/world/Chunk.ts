@@ -28,11 +28,28 @@ function terrainIndex(): BufferAttribute {
   return (sharedIndex = new BufferAttribute(idx, 1));
 }
 
+type Sample = ReturnType<WorldGen['sample']>;
+
+/** Make a chunk a little at a time, so the work can be spread over several frames. */
+export function* buildChunk(gen: WorldGen, cx: number, cz: number, material: Material): Generator<void, Chunk> {
+  // One extra ring of samples so normals match across chunk borders.
+  const pad = ROW + 2;
+  const samples = new Array<Sample>(pad * pad);
+  for (let j = 0; j < pad; j++) {
+    for (let i = 0; i < pad; i++) samples[j * pad + i] = gen.sample(cx * SIZE + (i - 1) * STEP, cz * SIZE + (j - 1) * STEP);
+    yield;
+  }
+  const chunk = new Chunk(cx, cz, material, samples);
+  yield;
+  yield* chunk.plant(gen);
+  return chunk;
+}
+
 /** One tile of the world: its ground mesh, its props, and the height data gameplay walks on. */
 export class Chunk {
   readonly mesh: Mesh;
-  readonly props: PropInstance[];
-  readonly solids: PropInstance[];
+  readonly props: PropInstance[] = [];
+  readonly solids: PropInstance[] = [];
   /** Encloses the ground and everything standing on it. */
   readonly bounds: Sphere;
   /** Raised whenever the props change, so the renderer knows to look again. */
@@ -42,14 +59,9 @@ export class Chunk {
   ring = 99;
   private heights = new Float32Array(ROW * ROW);
 
-  constructor(gen: WorldGen, readonly cx: number, readonly cz: number, material: Material) {
+  constructor(readonly cx: number, readonly cz: number, material: Material, samples: Sample[]) {
     const x0 = cx * SIZE, z0 = cz * SIZE;
-    // One extra ring of samples so normals match across chunk borders.
     const pad = ROW + 2;
-    const samples = new Array(pad * pad);
-    for (let j = 0; j < pad; j++) {
-      for (let i = 0; i < pad; i++) samples[j * pad + i] = gen.sample(x0 + (i - 1) * STEP, z0 + (j - 1) * STEP);
-    }
 
     const position = new Float32Array(ROW * ROW * 3);
     const normal = new Float32Array(ROW * ROW * 3);
@@ -81,15 +93,23 @@ export class Chunk {
     this.mesh.receiveShadow = true;
     this.mesh.castShadow = true;
 
-    const nearby = scatterArea(gen, x0 - MARGIN, z0 - MARGIN, SIZE + MARGIN * 2, (x, z): Site => {
+    this.bounds = g.boundingSphere!.clone();
+    this.bounds.radius += 16; // tall trees, and those leaning out over the edge
+  }
+
+  /** Scatter everything that grows here. Call once, before the chunk is shown. */
+  *plant(gen: WorldGen): Generator<void, void> {
+    const x0 = this.cx * SIZE, z0 = this.cz * SIZE;
+    const nearby = yield* scatterArea(gen, x0 - MARGIN, z0 - MARGIN, SIZE + MARGIN * 2, (x, z): Site => {
       const slope = Math.hypot(this.heightAt(x + 0.8, z) - this.heightAt(x - 0.8, z), this.heightAt(x, z + 0.8) - this.heightAt(x, z - 0.8)) / 1.6;
       return { ...gen.sample(x, z), height: this.heightAt(x, z), slope };
     });
-    this.props = nearby.filter((p) => p.x >= x0 && p.z >= z0 && p.x < x0 + SIZE && p.z < z0 + SIZE);
-    this.shadeGround(surface, nearby, x0, z0);
-    this.solids = this.props.filter((p) => p.radius > 0);
-    this.bounds = g.boundingSphere!.clone();
-    this.bounds.radius += 16; // tall trees, and those leaning out over the edge
+    for (const p of nearby) {
+      if (p.x < x0 || p.z < z0 || p.x >= x0 + SIZE || p.z >= z0 + SIZE) continue;
+      this.props.push(p);
+      if (p.radius > 0) this.solids.push(p);
+    }
+    this.shadeGround(this.mesh.geometry.getAttribute('surface').array as Float32Array, nearby, x0, z0);
   }
 
   add(p: PropInstance): void {
