@@ -489,7 +489,7 @@ export const CONFIG = {
     lookSway: 1, // camera movement from walking and running
     windowInner: 0.8, // see-through window around a hidden player, in metres
     windowOuter: 2.1,
-    yawStep: 45,
+    startShoulder: 'right' as 'left' | 'right', // the one the camera looks over until Q swaps it
     follow: 5,
     lookAhead: 0.55,
   },

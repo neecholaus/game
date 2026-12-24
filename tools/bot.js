@@ -157,7 +157,7 @@ export class Bot {
   tend(least = 60) {
     const B = this.B, home = B.home, stove = B.fires.list.find((f) => f.stove?.shelter === home);
     if (!stove || stove.fuel > least || !B.bag.count('kindling')) return false;
-    if (this.walk(stove.stove.stand, 0.7)) { this.face(Math.atan2(stove.x - this.at.x, stove.z - this.at.z)); this.tap('KeyR'); if (this.wait > 0.39) this.say(`fed the stove, ${stove.fuel | 0}s in it`); }
+    if (this.walk(stove.stove.stand, 0.7)) { this.face(Math.atan2(stove.x - this.at.x, stove.z - this.at.z)); this.tap('KeyE'); if (this.wait > 0.39) this.say(`fed the stove, ${stove.fuel | 0}s in it`); }
     return true;
   }
 
@@ -196,7 +196,7 @@ export class Bot {
     if (!this.freezing) return false;
     const lit = B.fires.list.filter((f) => f.fuel > 20).map((f) => ({ f, at: f.stove?.stand ?? { x: f.x + 1.1, z: f.z } })).sort((a, b) => this.dist(a.at) - this.dist(b.at))[0];
     if (lit && this.dist(lit.at) < 220) { this.goal('warming up'); this.walk(lit.at, 0.8, true); return true; }
-    if (B.bag.count('kindling') >= B.CONFIG.fire.kindlingToBuild && !B.world.shelters.at(this.at.x, this.at.z)) { this.goal('building a fire'); this.still(); if (!B.player.busy) this.tap('KeyR'); return true; }
+    if (B.bag.count('kindling') >= B.CONFIG.fire.kindlingToBuild && !B.world.shelters.at(this.at.x, this.at.z)) { this.goal('building a fire'); this.still(); if (!B.player.busy) this.tap('KeyE'); return true; }
     if (this.chopWood(4)) { this.goal('cutting wood to keep warm'); return true; }
     this.freezing = false;
     return false;
@@ -257,7 +257,7 @@ export class Bot {
         if (B.cold.heat < 0.35 || B.bag.count('kindling') >= 8 || B.wolves.list.some((w) => w.mood !== 'dead' && w.mood !== 'flee')) this.gathering = false;
         if (this.gathering && this.chopWood(8)) { this.goal('cutting wood for the wait'); return; }
         this.goal('waiting by a stove');
-        if (stove && inside && stove.fuel < 90 && B.bag.count('kindling')) { if (this.walk(stove.stove.stand, 0.7)) { this.face(Math.atan2(stove.x - this.at.x, stove.z - this.at.z)); this.tap('KeyR'); } return; }
+        if (stove && inside && stove.fuel < 90 && B.bag.count('kindling')) { if (this.walk(stove.stove.stand, 0.7)) { this.face(Math.atan2(stove.x - this.at.x, stove.z - this.at.z)); this.tap('KeyE'); } return; }
         const w = stove?.stove.stand ?? this.den.toWorld(0, 0);
         this.walk(w, 0.8, this.dist(w) > 60);
         return;

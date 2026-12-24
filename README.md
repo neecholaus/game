@@ -18,8 +18,8 @@ things out.
 | Click, or hold the left button | Swing the axe, or fire the gun in hand; the machine gun keeps going while it is held. A full axe blow needs you standing still; on the move it is quick and weak |
 | Right click, held | Zoom in close, or raise and aim the shotgun |
 | Space | Vault a log, rock or stump in front of you, or hop if there is nothing there |
-| R | Build a fire from two kindling, or feed the one beside you |
-| R with a gun | Load it: shells one at a time, or a whole pistol magazine or machine gun box. A fire or stove beside you comes first |
+| E | Build a fire from two kindling, or light or feed the one beside you |
+| R | Load the gun in hand: shells one at a time, or a whole pistol magazine or machine gun box. |
 | T | Light a kindling at a fire to carry as a torch, or put it out. One hand means weak swings only |
 | L | Headlamp on or off. In the dark, whoever it shines on sees you from far off, and keeping low hides you much less |
 | G | Take what the prompt names. Log rounds are carried in both arms, so no running or swinging |
@@ -28,10 +28,11 @@ things out.
 | H | Treat wounds with the best thing you have. Stand still: moving or being hit stops it, and nothing is used up |
 | X | Put down what you are carrying, or let go of the sled |
 | G at a door | Open or close it |
-| R at a stove | Light it or add wood. It needs kindling to start, then takes logs |
+| E at a stove | Light it or add wood. It needs kindling to start, then takes logs |
 | Walk into a round | Tip it over and roll it along. It runs away on its own down a slope |
 | I or Tab | Open or close your pack |
-| Mouse, or Q and E | Look around, in mouse look |
+| Mouse | Look around, in mouse look |
+| Q | Look over the other shoulder, in mouse look. It stays there, aiming too, until you press it again |
 | F | Switch between follow camera and mouse look, where you face the way the camera does (Esc frees the cursor) |
 | Scroll | Zoom |
 | M | Map |

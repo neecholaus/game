@@ -343,8 +343,8 @@ an earlier draft of this plan, waits too.
 Choices made along the way, newest last: what, why, and where to change it.
 
 - **Stage 1 before stage 0.** The camera and the weapons were the user's own requests, so they come before the tidying.
-- **Camera:** starts 8.5 m back, not 15, a little lower, and always about 0.85 m to one side of him. Which side follows the way he last
-  looked, and it stays there after the ten-second recentring. Zoomed in, along a gun and indoors it is as before.
+- **Camera:** starts 8.5 m back, not 15, a little lower, and always about 0.85 m to one side of him. Q swaps the side in
+  mouse look, asked for by the user, and nothing else does, aiming included (`startShoulder`). Zoomed in, along a gun and indoors it is as before.
   `startDistance`, `beside`, `shoulder` and `pitchNear` under `camera` in `src/config.ts`; "to one side" in the tuning panel.
 - **Weapons:** one table, `impact` in `src/config.ts`, a row for each. The shotgun's row matches how it was before, apart from limbs.
   Over 50 tries each: the machine gun kills in 3 rounds (5 at worst), and a one-second burst takes everything off every time; the
@@ -358,3 +358,5 @@ Choices made along the way, newest last: what, why, and where to change it.
 - **main.ts** went from 1,350 lines to about 980: blows are in `src/game/blows.ts`, everything he does with his hands in
   `src/game/hands.ts`, and what both are handed in `src/game/parts.ts`. What is left is wiring, starting and saving a run, and the frame.
 - **Burning trees** burn whoever stands under them (`wildfire.hurts`), and keep wolves off as a flare does.
+- **Fires have their own key, E** (asked for by the user), for building, lighting and feeding, stoves too. R only reloads or shows weapons.
+  B was taken by boarding up.

@@ -264,7 +264,7 @@ function startRun(): void {
   giveAmmo();
   if (!home) { loadout.gain('axe'); return; }
   // Straight in: on your feet by a low stove, with the camera already at his shoulder.
-  rig.beginIndoors(1);
+  rig.beginIndoors();
   const stove = fires.list.find((f) => f.stove?.shelter === home);
   // Nearly out, so wood is the first thing on his mind.
   if (stove) { fires.feed(stove, 'kindling'); fires.feed(stove, 'kindling'); fires.settle(stove); }
@@ -296,7 +296,7 @@ const save = new Save(slot)
   })
   .add('player', {
     save: () => ({ x: player.position.x, z: player.position.z, heading: player.heading }),
-    load: (s: { x: number; z: number; heading: number }) => { player.heading = num(s.heading); placePlayer(num(s.x), num(s.z)); if (world.shelters.at(s.x, s.z)) rig.beginIndoors(1); },
+    load: (s: { x: number; z: number; heading: number }) => { player.heading = num(s.heading); placePlayer(num(s.x), num(s.z)); if (world.shelters.at(s.x, s.z)) rig.beginIndoors(); },
   })
   .add('bag', {
     save: () => bag.save(),

@@ -19,7 +19,7 @@ export function createHands(g: Parts) {
   /** Whether his left hand is taken up with something burning. */
   const litHand = () => torch.lit || flares.held !== null;
 
-  /** What R would do here: feed the fire at your feet, or build one if you have the kindling. */
+  /** What E would do here: feed the fire at your feet, or build one if you have the kindling. */
   function fireAction(): { hint: string | null; run: () => void } | null {
     const { x, z } = player.position;
     const kindling = bag.list.find((i) => i.id === 'kindling')?.count ?? 0;
@@ -237,11 +237,14 @@ export function createHands(g: Parts) {
     else if (input.wasPressed('KeyX') && gather.putDown(g.world)) sound.play('cloth');
     const take = input.wasPressed('KeyG');
     const roof = g.world.shelters.at(player.position.x, player.position.z), jobs = homestead.actions(roof);
+    // Fires have a key to themselves, so nothing else about can get in its way.
+    const burn = fireAction(), fireHint: [string, string][] = burn?.hint ? [['E', burn.hint]] : [];
+    if (input.wasPressed('KeyE') && !player.busy && burn) return burn.run();
     const special = pickups.nearest(player.position.x, player.position.z, player.heading);
     if (special && !bag.arms) {
       // G goes to what can be picked up; anything on another key can still be done here.
       const besides = jobs.filter((j) => j.key !== 'G');
-      prompt.show(['G', `${special.what === 'note' ? 'Read' : 'Take'} ${special.name}`], ...besides.map((j): [string, string] => [j.key, j.hint]));
+      prompt.show(['G', `${special.what === 'note' ? 'Read' : 'Take'} ${special.name}`], ...besides.map((j): [string, string] => [j.key, j.hint]), ...fireHint);
       for (const j of besides) if (input.wasPressed(j.code)) return j.run();
       if (!take) return;
       if (special.what === 'note') { pickups.take(special); sound.play('cloth', 0.5); reading.say(notes.read(special.key)); if (!notes.known[1]) hud.notify('Kept with your map'); return; }
@@ -265,7 +268,7 @@ export function createHands(g: Parts) {
     for (const j of jobs) if (input.wasPressed(j.code)) return j.run();
     if (openedChest && (!roof || !roof.by('chest', player.position.x, player.position.z))) openChest(null);
     const door = g.world.shelters.near(player.position.x, player.position.z), indoorJobs = jobs.map((j): [string, string] => [j.key, j.hint]);
-    if (jobs.some((j) => j.key === 'G')) return prompt.show(...indoorJobs);
+    if (jobs.some((j) => j.key === 'G')) return prompt.show(...indoorJobs, ...fireHint);
     if (!door?.layout.doorless && door?.atDoor(player.position.x, player.position.z, player.heading)) {
       if (door.door.boards > 0) return prompt.show(['', 'Boarded up from inside']);
       prompt.show(['G', door.open ? 'Close door' : 'Open door'], ...indoorJobs);
@@ -279,13 +282,13 @@ export function createHands(g: Parts) {
     }
     const hints: [string, string][] = indoorJobs;
     if (letGo) hints.push(['X', 'Let go of sled']);
-    const burn = fireAction(), loads = gun !== null && !bag.arms && !litHand() && !burn?.hint;
+    const loads = gun !== null && !bag.arms && !litHand();
     if (loads && !gun!.loaded && gun!.idle && spare) hints.push(['R', 'Load']);
     if (loads && input.wasPressed('KeyR')) {
       shellCount.show();
       if (gun!.full) { /* The rounds say so. */ } else if (!spare) hud.notify(`No ${nameOf(FIREARMS[gunId!].ammo, 2)} left`); else { loadWhenOut = true; player.wantGun(); }
-    } else if (input.wasPressed('KeyR') && !player.busy) burn?.run();
-    else if (burn?.hint) hints.push(['R', burn.hint]);
+    }
+    hints.push(...fireHint);
     const light = handleTorch();
     if (light) hints.push(light);
     const loose = gather.nearest(g.world), haul = sledAction();
@@ -303,7 +306,7 @@ export function createHands(g: Parts) {
         sound.play('cloth');
         if (!toldAboutFire && !fires.list.length && (bag.list.find((i) => i.id === 'kindling')?.count ?? 0) >= CONFIG.fire.kindlingToBuild) {
           toldAboutFire = true;
-          hud.notify('Press R to build a fire');
+          hud.notify('Press E to build a fire');
         }
       }
     } else if (bag.arms) hints.push(['X', `Put down ${ITEMS[bag.arms.id].name.toLowerCase()}`]);

@@ -80,9 +80,9 @@ export class CameraRig {
   private jostled = 0;
   /** Degrees the gun in hand wanders at worst. */
   sway = 1;
-  /** Which shoulder: 1 looks past the left one, putting him right of centre. It follows the way he last slid. */
-  private shoulder = -1;
-  private shoulderNow = -1;
+  /** Which shoulder: 1 looks past the left one, putting him right of centre, and -1 past the right. Only Q changes it. */
+  private shoulder = CONFIG.camera.startShoulder === 'left' ? 1 : -1;
+  private shoulderNow = this.shoulder;
   /** How much of the wanted distance the walls leave. */
   private space = 1;
   private pivot = new Vector3();
@@ -148,8 +148,7 @@ export class CameraRig {
     const speed = cfg.sensitivity * lerp(1, cfg.aimSensitivity, Math.max(this.zoom, this.sights)) * lerp(1, 0.22, this.through);
     if (this.mode === 'look') {
       this.aim -= x * speed;
-      if (input.wasPressed('KeyQ')) this.aim -= cfg.yawStep * DEG;
-      if (input.wasPressed('KeyE')) this.aim += cfg.yawStep * DEG;
+      if (input.wasPressed('KeyQ')) this.shoulder = -this.shoulder;
       const base = this.basePitch();
       this.tiltAim = clamp(this.tiltAim + y * speed, -cfg.lookUp * DEG - base, cfg.lookDown * DEG - base);
     }
@@ -169,11 +168,11 @@ export class CameraRig {
     return { x: x * c - y * s, z: -x * s - y * c };
   }
 
-  /** Start out already close in, by one shoulder: 1 looks past his left. */
-  beginIndoors(side: number): void { this.room = this.space = 1; this.shoulder = this.shoulderNow = side; }
+  /** Start out already close in. */
+  beginIndoors(): void { this.room = this.space = 1; }
 
-  save() { return { mode: this.mode, aim: this.aim, tilt: this.tiltAim }; }
-  load(s: ReturnType<CameraRig['save']>): void { this.mode = s.mode === 'look' ? 'look' : 'follow'; this.aim = this.yaw = this.steerYaw = s.aim; this.tiltAim = this.tilt = s.tilt; }
+  save() { return { mode: this.mode, aim: this.aim, tilt: this.tiltAim, shoulder: this.shoulder }; }
+  load(s: Omit<ReturnType<CameraRig['save']>, 'shoulder'> & { shoulder?: number }): void { if (s.shoulder) this.shoulder = this.shoulderNow = Math.sign(s.shoulder); this.mode = s.mode === 'look' ? 'look' : 'follow'; this.aim = this.yaw = this.steerYaw = s.aim; this.tiltAim = this.tilt = s.tilt; }
 
   /** Jump straight to a position, behind someone facing `heading`. */
   snapTo(target: Vector3, heading: number): void {
@@ -221,10 +220,7 @@ export class CameraRig {
       this.camera.updateProjectionMatrix();
     }
     const reach = lerp(lerp(1, cfg.prone.distance, this.low) * lerp(this.distance, Math.max(cfg.aimNearest, this.distance * cfg.aimDistance), this.zoom), close.distance * lerp(1, 0.75, this.zoom * (1 - this.sights)), room);
-    // Look left and he slides to the right-hand side, as outdoors, and he stays by that shoulder.
-    if (Math.abs(lead) > 0.05) this.shoulder = Math.sign(lead);
-    // A long gun sits in his right shoulder, so looking along it is done from that side.
-    this.shoulderNow = damp(this.shoulderNow, this.sighting ? -1 : this.shoulder, this.sighting ? 7 : 3.2, dt);
+    this.shoulderNow = damp(this.shoulderNow, this.shoulder, 7, dt);
     const tall = lerp(lerp(1, 1.45, this.zoom) * lerp(1, cfg.prone.height, this.low), close.height, room), follow = lerp(cfg.follow, 13, room);
     this.lead.x = damp(this.lead.x, velocity.x * cfg.lookAhead * (1 - room), lerp(1.8, 6, room), dt);
     this.lead.z = damp(this.lead.z, velocity.z * cfg.lookAhead * (1 - room), lerp(1.8, 6, room), dt);
