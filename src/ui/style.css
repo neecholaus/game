@@ -105,12 +105,19 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
 .shells span { margin-left: 9px; min-width: 1.1em; text-align: right; font-size: 17px; line-height: 14px; font-weight: 500; color: #e4e0d6; font-variant-numeric: tabular-nums; }
 .shells.dry span { color: #cf2c1c; }
 .weapons { position: absolute; right: 34px; bottom: 100px; display: grid; gap: 7px; justify-items: end; opacity: 0; transition: opacity 0.35s; filter: drop-shadow(0 0 1px rgb(8 11 15 / 0.9)) drop-shadow(0 0 3px rgb(8 11 15 / 0.85)); }
-.weapons div { display: flex; align-items: center; color: #e4e0d6; opacity: 0.82; }
-.weapons span { font-size: 13px; margin-right: 12px; }
-.weapons svg { width: 64px; height: 18px; fill: currentColor; }
-.weapons kbd { font: inherit; font-size: 15px; font-weight: 600; line-height: 20px; width: 20px; margin-left: 12px; text-align: center; border: 1px solid currentColor; border-radius: 2px; }
-.weapons .held { opacity: 1; }
-.weapons .held kbd { background: #e4e0d6; border-color: #e4e0d6; color: #0b0e12; }
+.weapons { gap: 8px; }
+/* --size is the width of a full-length picture. Everything else in the row follows it. */
+.weapons div { --size: 54px; display: flex; align-items: center; color: #e4e0d6; opacity: 0.88; transition: opacity 0.22s; }
+.weapons span { font-size: 12px; margin-right: 11px; transition: font-size 0.22s ease-out; }
+.weapons svg { width: calc(var(--size) * var(--part)); height: calc(var(--size) * 0.28125); fill: currentColor; transition: width 0.22s ease-out, height 0.22s ease-out; }
+.weapons kbd { box-sizing: border-box; font: inherit; font-size: 12px; font-weight: 600; line-height: 16px; min-width: 18px; margin-left: 11px; text-align: center; border: 1px solid currentColor; border-radius: 2px; transition: font-size 0.22s ease-out, line-height 0.22s ease-out, min-width 0.22s ease-out; }
+.weapons [data-away='0'] { --size: 128px; opacity: 1; }
+.weapons [data-away='0'] span { font-size: 19px; }
+.weapons [data-away='0'] kbd { font-size: 19px; line-height: 26px; min-width: 28px; background: #e4e0d6; border-color: #e4e0d6; color: #0b0e12; }
+.weapons [data-away='2'] { --size: 44px; opacity: 0.75; }
+.weapons [data-away='3'] { --size: 36px; opacity: 0.64; }
+.weapons :is([data-away='2'], [data-away='3']) :is(span, kbd) { font-size: 11px; }
+@media (prefers-reduced-motion: reduce) { .weapons * { transition: none !important; } }
 
 .end {
   position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; padding: 24px; text-align: center;
