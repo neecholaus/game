@@ -104,6 +104,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Bandages and first aid kits | `src/items/Medicine.ts`, models in `src/world/props/goods.ts` |
 | Body heat, wet clothes, wind | `cold` in `src/config.ts`, `src/player/Cold.ts` |
 | Frost and red at the edges of the view | `src/ui/Vignette.ts` |
+| Health and warmth marks, and the compass home | `src/ui/Vitals.ts`, `src/ui/Homeward.ts`; sizes and colours in `src/ui/style.css` |
 | Birds: how many, how often they call | `birds` in `src/config.ts`, `src/creatures/Birds.ts`, `src/creatures/birdModel.ts` |
 | What lies in the cabin at the start | `SUPPLIES` in `src/items/Pickups.ts` |
 | What can be vaulted | `vault` in `src/world/props/catalog.ts` |

@@ -11,7 +11,10 @@ export class Hud {
     this.help.innerHTML = [
       ['WASD', 'move'], ['Shift', 'run'], ['Click', 'swing or shoot'], ['Right click', 'zoom or aim'], ['1 2 3', 'swap'], ['Space', 'vault'], ['C', 'sneak'], ['H', 'treat wounds'], ['G', 'pick up'], ['X', 'put down'], ['R', 'fire or reload'], ['T', 'torch'], ['L', 'headlamp'], ['I', 'pack'], ['Scroll', 'zoom'], ['F', 'mouse look'], ['M', 'map'], ['N', 'sound'], ['`', 'tuning'],
     ].map(([k, v]) => `<span><kbd>${k}</kbd>${v}</span>`).join('');
-    parent.append(this.place, this.help);
+    const corner = document.createElement('div');
+    corner.className = 'corner';
+    corner.append(this.place, this.help);
+    parent.append(corner);
   }
 
   setPlace(name: string): void {

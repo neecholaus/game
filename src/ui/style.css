@@ -3,15 +3,16 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
 #game canvas { display: block; touch-action: none; }
 #hud { position: fixed; inset: 0; pointer-events: none; }
 
+.corner { position: absolute; left: 40px; right: 190px; bottom: 28px; }
 .place {
-  position: absolute; left: 40px; bottom: 64px; font-size: 30px; font-weight: 300; letter-spacing: 0.02em;
+  min-height: 1.4em; font-size: 30px; font-weight: 300; letter-spacing: 0.02em;
   text-shadow: 0 1px 14px rgb(10 18 28 / 0.65); opacity: 0;
 }
 .place.show { animation: place 5s ease both; }
 @keyframes place { 0% { opacity: 0; } 14%, 65% { opacity: 1; } 100% { opacity: 0; } }
 
 .help {
-  position: absolute; left: 40px; bottom: 28px; display: flex; flex-wrap: wrap; gap: 6px 18px;
+  display: flex; flex-wrap: wrap; gap: 6px 18px;
   text-shadow: 0 1px 6px rgb(10 18 28 / 0.9); transition: opacity 2s;
 }
 .help.dim { opacity: 0; }
@@ -81,10 +82,26 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
 @keyframes hit { 0% { filter: brightness(2.2); transform: scale(0.94); } 100% { filter: none; transform: none; } }
 .prompt span + span { margin-left: 26px; }
 
-.homeward { position: absolute; right: 34px; bottom: 30px; width: 18px; height: 18px; opacity: 0; }
+.homeward {
+  position: absolute; right: 116px; bottom: 24px; width: 46px; height: 46px; box-sizing: border-box; padding: 9px; opacity: 0;
+  border-radius: 50%; background: rgb(14 21 30 / 0.55); box-shadow: inset 0 0 0 1.5px rgb(238 242 245 / 0.45);
+}
+/* The mark at the top is straight ahead. */
+.homeward::before { content: ''; position: absolute; left: 50%; top: 0; width: 2px; height: 6px; margin-left: -1px; background: #eef2f5; }
 .homeward svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.homeward path { fill: #eef2f5; stroke: rgb(10 18 28 / 0.55); stroke-width: 1; stroke-linejoin: round; }
-.shells { position: absolute; right: 34px; bottom: 64px; display: flex; align-items: center; gap: 4px; opacity: 0; transition: opacity 0.4s; text-shadow: 0 1px 6px rgb(10 18 28 / 0.9); }
+.homeward path { fill: #eef2f5; }
+.vitals { position: absolute; right: 34px; bottom: 32px; display: flex; gap: 8px; }
+.vital { width: 30px; height: 30px; }
+.vital svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.vital .back { fill: rgb(14 21 30 / 0.55); stroke: rgb(238 242 245 / 0.55); stroke-width: 1.6; stroke-linejoin: round; }
+.vital .level { transition: clip-path 0.4s, fill 0.6s; }
+.health .level { fill: #d9503c; }
+.warmth .level { fill: #eda04a; }
+.warmth.low .level { fill: #8fc4ea; }
+.vital.low { animation: low 1.6s ease-in-out infinite; }
+@keyframes low { 50% { transform: scale(1.16); } }
+@media (prefers-reduced-motion: reduce) { .vital.low { animation: none; } }
+.shells { position: absolute; right: 34px; bottom: 86px; display: flex; align-items: center; gap: 4px; opacity: 0; transition: opacity 0.4s; text-shadow: 0 1px 6px rgb(10 18 28 / 0.9); }
 .shells i { width: 5px; height: 14px; border-radius: 1.5px; box-shadow: 0 0 0 1px rgb(238 242 245 / 0.55); }
 .shells i.full { background: #c4452f; }
 .shells b { width: 3px; }
