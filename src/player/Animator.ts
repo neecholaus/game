@@ -1,7 +1,12 @@
-import { Matrix4, Quaternion, Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { CONFIG } from '../config';
 import { clamp, damp, lerp, smoothstep } from '../core/math';
+import { Carrier } from '../gear/Carrier';
+import { Loadout } from '../gear/Loadout';
+import { Shotgun } from '../gear/Shotgun';
+import type { Arms } from '../gear/types';
 import { AxeSwing } from './AxeSwing';
+import { Waking } from './Waking';
 import { LEG, type Rig } from './survivor';
 
 export interface MotionState {
@@ -19,6 +24,10 @@ export interface MotionState {
   kneeling: boolean;
   /** Holding a light up in the left hand. */
   torch: boolean;
+  /** Hauling something along behind on a rope, held in the left hand. */
+  towing: boolean;
+  /** Which way a raised gun points in the world, and how far it is raised, 0 to 1. */
+  aim: Vector3; raise: number;
   /** Stooped over something, rolling it along. */
   pushing: boolean;
   /** In the air: progress from 0 to 1, height right now, and whether it is over an obstacle. */
@@ -34,13 +43,11 @@ const X = new Vector3(1, 0, 0), FORWARD = new Vector3(0, 0, 1);
 const UPPER = 0.276, FORE_TO_PALM = 0.318;
 const PALM = { L: new Vector3(0.045, -0.045, 0.012), R: new Vector3(-0.045, -0.045, 0.012) };
 const REST = { L: new Vector3(1, -1, 0).normalize(), R: new Vector3(-1, -1, 0).normalize() };
-/** Where the right hand holds the axe while walking, from the butt. */
-const CARRY_GRIP = 0.47;
-/** Hands under a heavy load, and the axe hung head-up from the belt, in the chest's space. */
+/** Hands under a heavy load, in the chest's space. */
 const LOAD_HAND = { L: new Vector3(0.19, -0.27, 0.3), R: new Vector3(-0.19, -0.27, 0.3) };
 const LOAD_AT = new Vector3(0, -0.15, 0.34);
-const BELT_AT = new Vector3(-0.235, -0.93, 0.0);
-const BELT_TURN = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -1.9);
+/** How far the body turns side-on to shoulder a gun, in radians. */
+const BLADED = 0.72;
 
 /** A damped spring for loose cloth and gear: it lags, overshoots a little, and settles. */
 class Spring {
@@ -65,6 +72,14 @@ class Spring {
 export class Animator {
   onFootstep: FootstepListener = () => {};
   readonly swing = new AxeSwing();
+  readonly gun = new Shotgun();
+  readonly loadout = new Loadout();
+  readonly gear: Carrier;
+  readonly waking = new Waking();
+  private tow = 0;
+  private aimAt = new Vector3();
+  private aimUp = new Vector3();
+  private chestTurn = new Quaternion();
   private phase = 0;
   private move = 0;
   private run = 0;
@@ -73,7 +88,6 @@ export class Animator {
   private leanSpring = new Spring(75, 9.5);
   private bankSpring = new Spring(60, 9);
   private headBob = new Spring(120, 13);
-  private axeSag = new Spring(85, 7);
   private load = 0;
   private kneel = 0;
   private air = 0;
@@ -101,7 +115,17 @@ export class Animator {
   private q = new Quaternion();
   private axis = new Vector3();
 
-  constructor(private rig: Rig) {}
+  constructor(private rig: Rig) { this.gear = new Carrier(rig.bones.chest, this.swing, this.gun, this.loadout); }
+
+  /** What holds may do with the arms. */
+  private arms: Arms = {
+    reach: (side, target, amount, elbow = 0) => this.reach(side, target, amount, elbow),
+    palm: (side) => {
+      const { bones } = this.rig, fore = bones[`fore${side}`], arm = bones[`arm${side}`];
+      return PALM[side].clone().add(bones[`hand${side}`].position).applyQuaternion(fore.quaternion).add(fore.position).applyQuaternion(arm.quaternion).add(arm.position);
+    },
+    forearm: () => REST.R.clone().applyQuaternion(this.rig.bones.foreR.quaternion).applyQuaternion(this.rig.bones.armR.quaternion),
+  };
 
   update(s: MotionState, dt: number): void {
     const { bones, object } = this.rig;
@@ -121,6 +145,9 @@ export class Animator {
     this.load = damp(this.load, s.carrying ? 1 : 0, 9, dt);
     this.kneel = damp(this.kneel, s.kneeling ? 1 : 0, 6, dt);
     this.torch = damp(this.torch, s.torch ? 1 : 0, 8, dt);
+    this.tow = damp(this.tow, s.towing ? 1 : 0, 7, dt);
+    this.gear.shotgun.raise = s.raise;
+    const raise = smoothstep(0, 1, s.raise), kick = this.gear.shotgun.kick;
     this.push = damp(this.push, s.pushing && !s.carrying ? 1 : 0, s.pushing ? 7 : 4, dt);
     const { load, kneel, push } = this;
     const { leap } = s;
@@ -129,7 +156,7 @@ export class Animator {
     const { air } = this, over = this.vaulting ? air : 0;
     // Sink before take-off is skipped so it answers at once; the landing takes the weight instead.
     const give = this.absorb.step(leap && leap.t > 0.82 ? 1 : 0, dt);
-    const leanNow = this.leanSpring.step(lean * (ahead > 0 ? ahead : ahead * 0.45) - this.load * 0.09, dt);
+    const leanNow = this.leanSpring.step(lean * (ahead > 0 ? ahead : ahead * 0.45) - this.load * 0.09 + this.tow * this.move * 0.2, dt);
     const bank = this.bankSpring.step(clamp(s.turnRate * 0.04 * this.move, -0.2, 0.2) + aside * this.move * (0.05 + this.run * 0.09), dt);
     this.pivot = damp(this.pivot, clamp(Math.abs(s.turnRate) * 0.4) * (1 - this.move), 12, dt);
 
@@ -153,13 +180,13 @@ export class Animator {
     const sink = Math.min(0.09, s.snowDepth * 0.22);
     const lift = leap?.lift ?? 0;
     object.position.set(s.position.x, this.rootY + lift, s.position.z);
-    object.rotation.y = s.heading;
+    object.rotation.set(0, s.heading, 0);
 
     // Feet step in the direction of travel, whichever way the body faces.
     const sin = Math.sin(s.heading), cos = Math.cos(s.heading);
     // A full swing steps into a wide stance, left foot forward. On the move the legs just keep walking.
     const act = this.swing.weight, pose = this.swing.pose;
-    this.braced = this.swing.active && !this.swing.light ? 0.35 : Math.max(0, this.braced - dt);
+    this.braced = (this.swing.active && !this.swing.light) || raise > 0.5 ? 0.35 : Math.max(0, this.braced - dt);
     [11, 7].forEach((rate, i) => { this.stance[1 - i] = damp(this.stance[1 - i], this.braced > 0 ? 1 - this.move : 0, rate, dt); });
     const planted = Math.min(this.stance[0], this.stance[1]);
     const feet = [0, 1].map((i) => {
@@ -258,11 +285,23 @@ export class Animator {
     bones.chest.rotation.x += kneel * 0.32;
     bones.head.rotation.x += kneel * 0.05;
 
+    // Shouldering a gun turns him side-on, with his cheek down to the stock and his eyes still ahead.
+    const reachBack = this.gear.reachBack;
+    bones.hips.rotation.y -= raise * BLADED * 0.22 * (1 - move * 0.6);
+    bones.spine.rotation.y -= raise * BLADED * (0.3 + 0.13 * move);
+    bones.chest.rotation.y -= raise * BLADED * 0.48 + reachBack * 0.2;
+    bones.spine.rotation.x += raise * 0.07 - kick * 0.05;
+    bones.chest.rotation.x += raise * 0.05 + reachBack * 0.05 - kick * 0.09;
+    bones.head.rotation.y += raise * (BLADED - this.headTurn * 0.6) + reachBack * 0.12;
+    bones.head.rotation.x += raise * 0.13 + kick * 0.05;
+    bones.head.rotation.z += raise * 0.17;
+
     this.poseLeg('L', feet[0]);
     this.poseLeg('R', feet[1]);
     this.poseArm('L', 1, -late, -later, breath, rest);
     // The axe weighs its arm down, so that side swings less.
-    this.poseArm('R', -1, late * 0.5, later * 0.5, breath, rest);
+    const laden = this.loadout.inHand === 'axe' ? 0.5 * this.loadout.drawn : 0;
+    this.poseArm('R', -1, late * (1 - laden), later * (1 - laden), breath, rest);
     if (air > 0.01) {
       // One hand pushes off the obstacle; without one, both arms swing up for balance.
       const shove = this.vaulting ? smoothstep(0, 0.2, leap?.t ?? 1) * (1 - smoothstep(0.5, 0.85, leap?.t ?? 1)) : 0;
@@ -271,8 +310,17 @@ export class Animator {
       this.reach('R', new Vector3(-0.42, -0.06, 0.22), air * 0.6);
     }
     if (this.torch > 0.01) this.reach('L', new Vector3(0.4, -0.02 + bob * 0.012 * move, 0.36), this.torch);
+    // The rope hand hangs behind the hip, taking the strain.
+    const twoHands = this.loadout.inHand === 'shotgun' ? this.loadout.drawn : 0;
+    const towHand = this.tow * (1 - this.torch) * (1 - twoHands);
+    if (towHand > 0.01) this.reach('L', new Vector3(0.31, -0.3 + bob * 0.01 * move, -0.17), towHand, new Vector3(0.9, 0.1, -0.5));
     this.holdLoad();
-    this.holdAxe(act, bob, dt);
+    this.chestTurn.copy(object.quaternion).multiply(bones.hips.quaternion).multiply(bones.spine.quaternion).multiply(bones.chest.quaternion).invert();
+    this.gear.update({
+      arms: this.arms, move, run, bob, time: this.time, dt, leftBusy: Math.max(this.torch, towHand),
+      aim: this.aimAt.copy(s.aim).applyQuaternion(this.chestTurn), up: this.aimUp.set(0, 1, 0).applyQuaternion(this.chestTurn),
+    }, this.rig.backpack.visible);
+    this.waking.apply(this.rig, dt);
     this.swingGear(bob, step, speed, s.turnRate, dt);
   }
 
@@ -317,44 +365,16 @@ export class Animator {
     this.rig.load?.position.copy(LOAD_AT).setX(-0.18 * this.rig.load.scale.x);
   }
 
-  /** Blend both arms onto the handle for a swing, then set the axe in the right hand. */
-  private holdAxe(act: number, bob: number, dt: number): void {
-    const { bones, axe } = this.rig;
-    const { hand, dir, edge, grip } = this.swing.pose;
-    if (act > 0) {
-      this.reach('R', hand, act, this.swing.pose.elbow);
-      const butt = hand.clone().addScaledVector(dir, 0.06 - grip);
-      this.reach('L', butt, act * (1 - this.torch));
-    }
-    // Follow the arm down to the palm, in the chest's space.
-    const palm = PALM.R.clone().add(bones.handR.position).applyQuaternion(bones.foreR.quaternion)
-      .add(bones.foreR.position).applyQuaternion(bones.armR.quaternion).add(bones.armR.position);
-
-    // Carried head-forward, tipping with the arm, blade down.
-    const sway = bones.armR.rotation.x * 0.5;
-    const sag = this.axeSag.step(bob * 0.16 * this.move * (0.6 + this.run), dt);
-    const carryDir = new Vector3(-0.32, -0.34 - this.run * 0.1 + sag, 0.9).normalize().applyAxisAngle(X, sway);
-    const carry = aim(carryDir, new Vector3(0, -1, 0));
-    axe.quaternion.copy(carry).slerp(aim(dir, edge), act);
-    const along = new Vector3(0, lerp(CARRY_GRIP, grip, act), 0).applyQuaternion(axe.quaternion);
-    axe.position.copy(palm).sub(along);
-    const stowed = Math.max(this.load, this.kneel, this.push);
-    if (stowed > 0.01) {
-      const k = smoothstep(0, 0.7, stowed);
-      axe.position.lerp(BELT_AT, k);
-      axe.quaternion.slerp(BELT_TURN, k);
-    }
-  }
-
   /** Two-bone arm IK towards a point in the chest's space, mixed over the current pose. */
-  private reach(side: 'L' | 'R', target: Vector3, amount: number, flare = 0): void {
+  private reach(side: 'L' | 'R', target: Vector3, amount: number, elbow: number | Vector3 = 0): void {
     const { bones } = this.rig;
     const arm = bones[`arm${side}`], fore = bones[`fore${side}`];
     const to = target.clone().sub(arm.position);
     const dist = clamp(to.length(), 0.12, UPPER + FORE_TO_PALM - 0.004);
     to.normalize();
-    // Elbows hang down and out.
-    const pole = new Vector3(side === 'L' ? 0.7 : -0.7, lerp(-1, 0.25, flare), lerp(-0.25, -0.8, flare));
+    // Elbows hang down and out, or flare up behind, unless told where to point.
+    const flare = typeof elbow === 'number' ? elbow : 0;
+    const pole = typeof elbow !== 'number' ? elbow.clone() : new Vector3(side === 'L' ? 0.7 : -0.7, lerp(-1, 0.25, flare), lerp(-0.25, -0.8, flare));
     pole.addScaledVector(to, -pole.dot(to)).normalize();
     const bend = Math.acos(clamp((UPPER * UPPER + dist * dist - FORE_TO_PALM * FORE_TO_PALM) / (2 * UPPER * dist), -1, 1));
     const upper = to.clone().multiplyScalar(Math.cos(bend)).addScaledVector(pole, Math.sin(bend));
@@ -399,10 +419,4 @@ export class Animator {
     bones[`fore${side}`].quaternion.setFromAxisAngle(this.axis, -bend);
     bones[`hand${side}`].quaternion.setFromAxisAngle(this.axis, -0.12 - trail * 0.22 * move);
   }
-}
-
-/** The rotation that points an axe's handle along `dir` with its blade towards `edge`. */
-function aim(dir: Vector3, edge: Vector3): Quaternion {
-  const blade = edge.clone().addScaledVector(dir, -edge.dot(dir)).normalize();
-  return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(blade, dir, blade.clone().cross(dir)));
 }

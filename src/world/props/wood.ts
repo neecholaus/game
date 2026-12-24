@@ -78,6 +78,14 @@ export function buildKindling(rng: Rng): BufferGeometry {
   return m.build();
 }
 
+/** A dropped shotgun shell on its side. */
+export function buildShells(): BufferGeometry {
+  const m = new MeshBuilder(), y = 0.014;
+  m.tube(v(-0.024, y, 0), v(0.032, y, 0), 0.0105, 0.0105, 8, new Color(0x9c2419));
+  m.tube(v(-0.036, y, 0), v(-0.022, y, 0), 0.0118, 0.0118, 8, new Color(0xc09a4c));
+  return m.build();
+}
+
 const CHAR = new Color(0x17130f), BARK = new Color(0x4d3a2b), SPLIT = new Color(0x9a7448);
 
 /** How far gone a campfire is: the twigs it starts from, how many logs are on it, or what is left. */

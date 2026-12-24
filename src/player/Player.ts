@@ -4,7 +4,11 @@ import { clamp, damp, lerp, wrapAngle } from '../core/math';
 import { PROPS } from '../world/props/catalog';
 import { closestOn, type PropInstance } from '../world/scatter';
 import type { World } from '../world/World';
-import { AXE_LENGTH } from '../items/axe';
+import { AXE_LENGTH } from '../gear/axe';
+import { GEAR } from '../gear/gear';
+import type { Loadout } from '../gear/Loadout';
+import type { Shotgun } from '../gear/Shotgun';
+import { SHOTGUN } from '../gear/shotgunModel';
 import { Animator } from './Animator';
 import type { SwingStyle } from './AxeSwing';
 import { createSurvivor, type Rig } from './survivor';
@@ -16,6 +20,8 @@ export interface MoveIntent {
   swing: boolean;
   /** Where to face and look whichever way the feet go, when the camera is aimed by hand. */
   aim: { heading: number; pitch: number } | null;
+  /** Bring a gun up to the shoulder. */
+  raise: boolean;
 }
 
 export interface SwingImpact {
@@ -43,6 +49,18 @@ export class Player {
   private swingHeading = 0;
   /** Stepping round on the spot to catch up with where the head is looking. */
   private pivoting = false;
+  readonly loadout: Loadout = this.animator.loadout;
+  readonly gun: Shotgun = this.animator.gun;
+  /** How far a gun is up, 0 to 1, and the spot in the world it is pointed at. */
+  raise = 0;
+  readonly mark3 = new Vector3();
+  /** In the follow camera: he has picked out an animal and turns to it. */
+  locked = false;
+  private steady = 0;
+  private aimDir = new Vector3(0, 0, 1);
+  /** Tied to something that drags: 0 for nothing, 1 for all he can manage. Set by the Sled. */
+  drag = 0;
+  towing = false;
   /** Tried to swing with full arms. */
   onHandsFull: () => void = () => {};
   private load: InstancedMesh | null = null;
@@ -82,7 +100,12 @@ export class Player {
 
   update(intent: MoveIntent, dt: number): void {
     const cfg = CONFIG.player;
-    if (this.down) intent = { x: 0, z: 0, run: false, swing: false, aim: null };
+    if (this.down || this.animator.waking.active) intent = { x: 0, z: 0, run: false, swing: false, aim: this.down ? null : intent.aim, raise: false };
+    const ready = this.loadout.ready, trigger = intent.swing && ready !== null && GEAR[ready].use === 'shoot';
+    this.shoulder(intent.raise || trigger, trigger, ready === 'shotgun', dt);
+    if (this.raise > 0.4) intent = { ...intent, run: false };
+    // Only something with an edge can be swung.
+    if (intent.swing && (ready === null || GEAR[ready].use !== 'swing') && !this.load) intent = { ...intent, swing: false };
     const moving = Math.hypot(intent.x, intent.z) > 0.01;
     this.wish.x = intent.x;
     this.wish.z = intent.z;
@@ -107,6 +130,8 @@ export class Player {
     // Setting off mid-swing takes the weight out of it, but never holds you in place.
     if (moving && swing.windingUp && !this.weak) { this.weak = true; swing.loosen(); }
     if (this.load) speed = Math.min(speed, cfg.walkSpeed) * heavy(CONFIG.inventory.carrySpeed);
+    if (this.drag > 0) speed = Math.min(speed, cfg.walkSpeed * 1.35) * (1 - this.drag);
+    speed *= 1 - 0.35 * this.raise;
     if (this.pushing) speed = Math.min(speed, cfg.walkSpeed * CONFIG.rolling.pushSpeed);
     if (moving && intent.aim !== null) speed *= this.strafeSpeed(intent.x, intent.z);
     if (swing.active) speed *= swing.light ? cfg.lightSwingSpeed : cfg.swingMoveSpeed;
@@ -130,15 +155,21 @@ export class Player {
     const off = intent.aim === null ? 0 : Math.abs(wrapAngle(intent.aim.heading - this.heading));
     if (off > 1.15) this.pivoting = true;
     if (off < 0.06 || moving) this.pivoting = false;
-    if (moving || striking || this.pivoting) {
+    const levelled = this.raise > 0.05 && (intent.aim !== null || this.locked);
+    if (moving || striking || this.pivoting || levelled) {
       const before = this.heading;
-      const face = striking ? this.swingFacing() : intent.aim?.heading ?? Math.atan2(intent.x, intent.z);
+      const face = striking ? this.swingFacing() : levelled ? Math.atan2(this.mark3.x - this.position.x, this.mark3.z - this.position.z) : intent.aim?.heading ?? Math.atan2(intent.x, intent.z);
       const turn = wrapAngle(face - before);
       this.heading = wrapAngle(before + turn * (1 - Math.exp(-cfg.turnSpeed * heavy(CONFIG.inventory.carryTurn) * dt)));
       turnRate = wrapAngle(this.heading - before) / Math.max(dt, 1e-3);
     }
     const event = swing.update(dt, swing.light ? cfg.lightSwingSeconds : cfg.swingSeconds * (this.facingFoe ? cfg.foeHaste : 1));
+    // Belts, ropes, logs and fires all want his hands.
+    this.loadout.update(this.load !== null || this.task !== null || this.down || this.animator.waking.active || (this.pushing && !swing.active) || (this.leap?.over ?? null) !== null, dt);
+    this.gun.update(dt);
+    this.aimDir.copy(this.mark3).sub(this.position).setY(this.mark3.y - this.position.y - 1.42).normalize();
     this.animator.update({
+      aim: this.aimDir, raise: this.raise, towing: this.towing,
       position: this.position, velocity: this.velocity, heading: this.heading, turnRate, snowDepth: this.snowDepth,
       look: intent.aim && { turn: wrapAngle(intent.aim.heading - this.heading), pitch: intent.aim.pitch },
       carrying: this.load !== null, kneeling: this.task !== null || this.down, torch: this.torch, pushing: this.pushing && !this.animator.swing.active,
@@ -148,6 +179,21 @@ export class Player {
     if (event === 'whoosh') this.onWhoosh();
     if (event === 'land') this.land(intent.aim?.heading ?? this.heading);
   }
+
+  /** Bring the gun up, fire once it is steady, and keep it there a moment after. */
+  private shoulder(wanted: boolean, trigger: boolean, ready: boolean, dt: number): void {
+    const able = ready && !this.leap && !this.task && !this.torch;
+    this.steady = trigger && able ? 0.8 : Math.max(0, this.steady - dt);
+    const up = able && !this.gun.loading && (wanted || this.steady > 0);
+    this.raise = up ? Math.min(1, this.raise + dt / CONFIG.shotgun.raiseSeconds) : Math.max(0, this.raise - dt / 0.35);
+    if (!ready) this.gun.stop();
+    if (trigger && able && (this.raise > 0.96 || this.gun.loading)) this.gun.trigger();
+  }
+
+  /** Where a place on the shotgun is in the world. */
+  gunPoint(where: 'muzzle' | 'ejection', out: Vector3): Vector3 { return this.animator.gear.place('shotgun', SHOTGUN[where], out); }
+  /** Where shots are measured from: his shoulder, so a muzzle poking through a wall gains nothing. */
+  shoulderPoint(out: Vector3): Vector3 { return out.set(this.position.x, this.position.y + 1.42, this.position.z); }
 
   /** Backing up and sidestepping are slower than walking the way you face. */
   private strafeSpeed(x: number, z: number): number {
@@ -175,7 +221,7 @@ export class Player {
 
   /** Vault whatever is just ahead, or hop if the way is clear. */
   jump(): void {
-    if (this.leap || this.down || this.animator.swing.active) return;
+    if (this.leap || this.down || this.animator.swing.active || this.animator.waking.active) return;
     if (this.load) return this.onHandsFull();
     this.task = null;
     const speed = Math.hypot(this.velocity.x, this.velocity.z);
@@ -237,8 +283,15 @@ export class Player {
     return this.rig.bones.handL.localToWorld(out.set(0.045, -0.045, 0.012));
   }
 
+  /** Where a rope is held: in the left hand, or at the belt when that hand is needed. Call after he has been posed. */
+  leftHand(out: Vector3): Vector3 {
+    const { inHand } = this.loadout, { bones } = this.rig;
+    if (inHand === 'shotgun' || this.torch) { this.rig.object.updateWorldMatrix(true, true); return bones.hips.localToWorld(out.set(0.02, 0.1, -0.2)); }
+    return this.leftPalm(out);
+  }
+
   get airborne(): boolean { return this.leap !== null; }
-  get canPush(): boolean { return !this.leap && !this.down && !this.task && !this.animator.swing.active; }
+  get canPush(): boolean { return !this.towing && this.raise < 0.3 && !this.animator.waking.active && !this.leap && !this.down && !this.task && !this.animator.swing.active; }
 
   /** Move him bodily, when something solid needs the room. */
   nudge(x: number, z: number): void {
@@ -297,7 +350,7 @@ export class Player {
     // On the move, whatever is in the way by now is what gets hit.
     if (this.weak) this.target = this.foe(heading, 2.2) ? null : this.findTarget(heading);
     this.rig.object.updateWorldMatrix(true, true);
-    const point = this.rig.axe.localToWorld(new Vector3(0.1, AXE_LENGTH - 0.03, 0));
+    const point = this.animator.gear.place('axe', new Vector3(0.1, AXE_LENGTH - 0.03, 0));
     this.onImpact({
       style: swing.style, target: this.target, point, heading: this.heading,
       material: this.target ? PROPS[this.target.kind].chop!.material : 'wood',

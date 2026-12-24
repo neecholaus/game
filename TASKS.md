@@ -3,7 +3,10 @@
 Short list of things to remember. Tick or delete as they land.
 
 ## Next up
-- [ ] Aim down sights: hook into the right-click zoom (`CameraRig.zoom`)
+- [ ] Aim down sights: the shotgun has a close over-the-shoulder aim; a true view along the barrel is still to do
+- [ ] More supplies in the starting cabin
+- [ ] Decide how the axe is really carried; it just hangs on his back for now (`src/gear/gear.ts`)
+- [ ] Shotgun shells to find elsewhere, scarce
 - [ ] Charcoal as an item, once it has a use
 - [ ] Burning trees should hurt if you stand in them, and scare wolves
 - [ ] Warmth: body heat, wind chill, wetness
@@ -25,7 +28,7 @@ Short list of things to remember. Tick or delete as they land.
 
 ## Sound
 - [ ] Tune wind and footsteps for each area (`src/audio/soundscapes.ts`)
-- [ ] Listen to every sound and adjust; they were only checked by measurement
+- [ ] Listen to every sound and adjust; they were only checked by measurement, and the shotgun and sled sounds not at all
 
 ## Polish
 - [ ] Branches still cross the view in thick forest

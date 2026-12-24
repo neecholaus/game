@@ -10,9 +10,9 @@ export class Footprints {
   private side = new Vector3();
   private up = new Vector3();
 
-  constructor() {
-    const n = CONFIG.render.footprints;
-    const { normal, alpha } = bootTextures();
+  constructor(private count = CONFIG.render.footprints, shape: Hollow = BOOT) {
+    const n = count;
+    const { normal, alpha } = textures(shape);
     const material = new MeshStandardMaterial({
       color: 0x9fb0c8, roughness: 1, normalMap: normal, alphaMap: alpha, transparent: true, depthWrite: false,
       polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
@@ -34,26 +34,36 @@ export class Footprints {
     this.m.setPosition(x, heightAt(x, z) + 0.012, z);
     this.mesh.setMatrixAt(this.next, this.m);
     this.mesh.instanceMatrix.needsUpdate = true;
-    this.next = (this.next + 1) % CONFIG.render.footprints;
+    this.next = (this.next + 1) % this.count;
     this.mesh.count = Math.max(this.mesh.count, this.next);
   }
 
   clear(): void { this.next = 0; this.mesh.count = 0; }
 }
 
-/** Draw a boot-shaped hollow with a pushed-up rim, then derive its normal map. */
-function bootTextures() {
-  const w = 64, h = 96;
-  const depth = (px: number, py: number) => {
-    const x = (px / w - 0.5) * 2, y = (py / h - 0.5) * 2;
+/** Depth and opacity at a point of a print, both coordinates from -1 to 1. */
+type Hollow = (x: number, y: number, row: number) => { height: number; alpha: number };
+
+/** A smooth groove, for a sled's runners. It fades at both ends so one print runs into the next. */
+export const GROOVE: Hollow = (x, y) => {
+  const t = Math.min(1, Math.max(0, (Math.abs(x) - 0.3) / 0.3)), hollow = -(1 - t * t * (3 - 2 * t));
+  return { height: hollow + 0.4 * Math.exp(-(((Math.abs(x) - 0.72) / 0.13) ** 2)), alpha: Math.min(1, Math.max(0, 1.25 - Math.abs(x) * 1.3)) * Math.min(1, (1 - Math.abs(y)) * 2.2) * 0.75 };
+};
+
+/** A boot sole with a pushed-up rim. */
+const BOOT: Hollow = (x, y, row) => {
     const oval = (cy: number, rx: number, ry: number) => Math.hypot(x / rx, (y - cy) / ry) - 1;
     const d = Math.min(oval(-0.24, 0.5, 0.46), oval(0.44, 0.4, 0.3), Math.max(Math.abs(x) / 0.33 - 1, Math.abs(y - 0.1) / 0.4 - 1));
     const t = Math.min(1, Math.max(0, (d + 0.18) / 0.3));
     const hollow = -(1 - t * t * (3 - 2 * t));
     const rim = 0.35 * Math.exp(-(((d - 0.28) / 0.16) ** 2));
-    const tread = d < -0.2 ? 0.03 * Math.sin(py * 0.9) : 0;
+    const tread = d < -0.2 ? 0.03 * Math.sin(row * 0.9) : 0;
     return { height: hollow + rim + tread, alpha: Math.min(1, Math.max(0, 1 - (d - 0.12) / 0.4)) * (hollow < -0.3 ? 0.85 : 0.6) };
-  };
+};
+
+/** Draw a hollow and derive its normal map. */
+function textures(shape: Hollow) {
+  const w = 64, h = 96, depth = (px: number, py: number) => shape((px / w - 0.5) * 2, (py / h - 0.5) * 2, py);
   const draw = (pixel: (x: number, y: number) => [number, number, number]) => {
     const canvas = document.createElement('canvas');
     canvas.width = w; canvas.height = h;

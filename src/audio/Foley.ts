@@ -1,5 +1,6 @@
 export type FoleySound = 'whoosh' | 'chopWood' | 'chopStone' | 'chopSnow' | 'cloth' | 'creak' | 'crash' | 'thud' | 'clunk' | 'door'
-  | 'thunder' | 'thunderClose' | 'crackle' | 'pop' | 'flare' | 'hiss' | 'howl' | 'growl' | 'snarl' | 'yelp' | 'bite';
+  | 'thunder' | 'thunderClose' | 'crackle' | 'pop' | 'flare' | 'hiss' | 'howl' | 'growl' | 'snarl' | 'yelp' | 'bite'
+  | 'shot' | 'pump' | 'shell' | 'dry' | 'sled';
 
 type Synth = (t: number, noise: () => number) => number;
 
@@ -141,6 +142,39 @@ const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: () => S
   bite: {
     seconds: 0.3, level: 0.75,
     make: () => { const low = smoother(), rip = smoother(); return (t, n) => { const w = n(); return low(w, 0.6) * Math.exp(-t * 130) + Math.sin(2 * Math.PI * 95 * t) * Math.exp(-t * 26) + rip(w, 0.25) * Math.exp(-(((t - 0.09) / 0.05) ** 2)) * 0.6; }; },
+  },
+  // A hard crack, a deep push of air, then the valley giving it back.
+  shot: {
+    seconds: 2.4, level: 1,
+    make: () => {
+      const body = smoother(), tail = smoother(), far = smoother();
+      return (t, n) => {
+        const w = n(), echo = (at: number, size: number) => (t > at ? size * Math.min(1, (t - at) * 40) * Math.exp(-(t - at) * 4.5) : 0);
+        return w * Math.exp(-t * 70) * 1.2 + body(w, 0.22) * Math.exp(-t * 16) * 2.6 + Math.sin(2 * Math.PI * (52 + 60 * Math.exp(-t * 35)) * t) * Math.exp(-t * 11) * 1.5
+          + tail(w, 0.09) * Math.exp(-t * 4) * 1.1 + far(w, 0.05) * (echo(0.32, 1.1) + echo(0.62, 0.7) + echo(1.05, 0.45));
+      };
+    },
+  },
+  // Back, then forward and home.
+  pump: {
+    seconds: 0.55, level: 0.5,
+    make: () => {
+      const rub = smoother(), hits = [[0.05, 1500, 0.5], [0.16, 1050, 1], [0.3, 1700, 0.45], [0.42, 1250, 1.1]];
+      return (t, n) => hits.reduce((sum, [at, hz, size]) => {
+        const k = t - at;
+        return k < 0 ? sum : sum + size * (Math.sin(6.283 * hz * k) * 0.35 + Math.sin(6.283 * hz * 2.37 * k) * 0.25 + n() * 0.7) * Math.exp(-k * 110);
+      }, 0) + rub(n(), 0.35) * 0.16 * (Math.exp(-(((t - 0.11) / 0.04) ** 2)) + Math.exp(-(((t - 0.36) / 0.045) ** 2)));
+    },
+  },
+  shell: {
+    seconds: 0.2, level: 0.32,
+    make: () => { const low = smoother(); return (t, n) => low(n(), 0.4) * Math.exp(-(((t - 0.04) / 0.02) ** 2)) * 0.7 + (t > 0.09 ? (Math.sin(6.283 * 1900 * (t - 0.09)) * 0.6 + n() * 0.5) * Math.exp(-(t - 0.09) * 120) : 0); },
+  },
+  dry: { seconds: 0.12, level: 0.3, make: () => (t, n) => (Math.sin(6.283 * 2300 * t) * 0.5 + n() * 0.6) * Math.exp(-t * 110) },
+  // Runners hissing over a stretch of snow.
+  sled: {
+    seconds: 0.9, level: 0.26,
+    make: () => { const low = smoother(), sub = smoother(); return (t, n) => { const w = n(); return (low(w, 0.3) - sub(w, 0.05)) * Math.sin(Math.PI * Math.min(1, t / 0.9)) * (0.75 + 0.25 * Math.sin(t * 60 + 5 * Math.sin(t * 17))); }; },
   },
   cloth: {
     seconds: 0.75, level: 0.3,

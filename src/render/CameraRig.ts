@@ -70,6 +70,9 @@ export class CameraRig {
   private gaze = new Vector3();
   /** 0 outdoors, 1 over the shoulder inside a shelter. */
   room = 0;
+  /** Set to 1 while a gun is up, and how far the camera has come in to look along it. */
+  sighting = 0;
+  private sights = 0;
   /** Which shoulder: 1 looks past the left one, putting him right of centre. It follows the way he last slid. */
   private shoulder = -1;
   private shoulderNow = -1;
@@ -82,6 +85,8 @@ export class CameraRig {
   /** Asks whether a building outdoors fills a spot, so the camera can stay in front of it. */
   building: ((at: Vector3) => boolean) | null = null;
   private inFront = 1;
+  /** A fixed view to hold instead, given up as its weight falls from 1 to 0. */
+  shot: { from: Vector3; at: Vector3; weight: number } | null = null;
 
   toggleMode(): CameraMode {
     this.mode = this.mode === 'follow' ? 'look' : 'follow';
@@ -112,7 +117,7 @@ export class CameraRig {
     const { x, y } = input.takeLook(dt);
     this.zooming = input.aiming;
     // Finer control while zoomed in.
-    const speed = cfg.sensitivity * lerp(1, cfg.aimSensitivity, this.zoom);
+    const speed = cfg.sensitivity * lerp(1, cfg.aimSensitivity, Math.max(this.zoom, this.sights));
     if (this.mode === 'look') {
       this.aim -= x * speed;
       if (input.wasPressed('KeyQ')) this.aim -= cfg.yawStep * DEG;
@@ -135,6 +140,9 @@ export class CameraRig {
     const s = Math.sin(this.steerYaw), c = Math.cos(this.steerYaw);
     return { x: x * c - y * s, z: -x * s - y * c };
   }
+
+  /** Start out already close in, by one shoulder: 1 looks past his left. */
+  beginIndoors(side: number): void { this.room = this.space = 1; this.shoulder = this.shoulderNow = side; }
 
   /** Jump straight to a position, behind someone facing `heading`. */
   snapTo(target: Vector3, heading: number): void {
@@ -171,19 +179,22 @@ export class CameraRig {
 
     this.distance = damp(this.distance, this.distanceTarget, 7, dt);
     this.zoom = damp(this.zoom, this.zooming ? 1 : 0, 9, dt);
-    this.room = damp(this.room, this.walls ? 1 : this.squeezed(), cfg.indoors.ease, dt);
+    this.sights = damp(this.sights, this.sighting, cfg.sights.ease, dt);
+    this.room = damp(this.room, this.walls || this.sighting ? 1 : this.squeezed(), this.sighting ? cfg.sights.ease : cfg.indoors.ease, dt);
     if (this.room < 0.002) this.room = 0;
     const { room } = this;
-    if (this.camera.fov !== lerp(cfg.fov, cfg.indoors.fov, room)) {
-      this.camera.fov = lerp(cfg.fov, cfg.indoors.fov, room);
+    const close = this.close, fov = lerp(lerp(cfg.fov, cfg.aimFov, this.zoom), lerp(close.fov, close.fov * 0.62, this.zoom * (1 - this.sights)), room);
+    if (this.camera.fov !== fov) {
+      this.camera.fov = fov;
       this.camera.near = lerp(0.3, 0.07, room);
       this.camera.updateProjectionMatrix();
     }
-    const reach = lerp(Math.max(3.2, this.distance * lerp(1, cfg.aimDistance, this.zoom)), cfg.indoors.distance * lerp(1, 0.75, this.zoom), room);
+    const reach = lerp(lerp(this.distance, Math.max(cfg.aimNearest, this.distance * cfg.aimDistance), this.zoom), close.distance * lerp(1, 0.75, this.zoom * (1 - this.sights)), room);
     // Look left and he slides to the right-hand side, as outdoors, and he stays by that shoulder.
     if (Math.abs(lead) > 0.05) this.shoulder = Math.sign(lead);
-    this.shoulderNow = damp(this.shoulderNow, this.shoulder, 3.2, dt);
-    const tall = lerp(1, cfg.indoors.height, room), follow = lerp(cfg.follow, 13, room);
+    // A long gun sits in his right shoulder, so looking along it is done from that side.
+    this.shoulderNow = damp(this.shoulderNow, this.sighting ? -1 : this.shoulder, this.sighting ? 7 : 3.2, dt);
+    const tall = lerp(lerp(1, 1.45, this.zoom), close.height, room), follow = lerp(cfg.follow, 13, room);
     this.lead.x = damp(this.lead.x, velocity.x * cfg.lookAhead * (1 - room), lerp(1.8, 6, room), dt);
     this.lead.z = damp(this.lead.z, velocity.z * cfg.lookAhead * (1 - room), lerp(1.8, 6, room), dt);
     this.focus.x = damp(this.focus.x, target.x + this.lead.x, follow, dt);
@@ -230,6 +241,7 @@ export class CameraRig {
     this.gaze.add(p);
     if (room > 0) this.overShoulder(p, orbit, dt);
     this.stayInFront(p, tall, dt);
+    if (this.shot && this.shot.weight > 0) { p.lerp(this.shot.from, this.shot.weight); this.gaze.lerp(this.shot.at, this.shot.weight); }
     this.camera.lookAt(this.gaze);
 
     this.joltAge += dt;
@@ -273,8 +285,8 @@ export class CameraRig {
 
   /** Step to one side of him, then come forward until nothing solid is in the way. */
   private overShoulder(p: Vector3, orbit: number, dt: number): void {
-    const { indoors } = CONFIG.camera, { room, pivot, probe } = this;
-    pivot.set(this.focus.x, this.focus.y + indoors.height, this.focus.z);
+    const { room, pivot, probe } = this, close = this.close;
+    pivot.set(this.focus.x, this.focus.y + close.height, this.focus.z);
     // How far something can go from `from` towards `to`, as a share of the way.
     const free = (from: Vector3, to: Vector3, margin: number) => {
       if (!this.walls) return 1;
@@ -282,7 +294,7 @@ export class CameraRig {
       return 1;
     };
     // Positive `shoulderNow` has him right of centre, so the camera goes left.
-    const aside = -this.shoulderNow * indoors.aside * room;
+    const aside = -this.shoulderNow * close.aside * room;
     const side = this.sideways.set(Math.cos(orbit) * aside, 0, -Math.sin(orbit) * aside);
     side.multiplyScalar(free(pivot, this.reachTo.copy(pivot).add(side), 0.1));
     p.add(side);
@@ -298,6 +310,14 @@ export class CameraRig {
     this.gaze.y += p.y - y;
     this.gaze.z += p.z - z;
   }
+  /** The close framing now: indoors, along a gun, or part way between. */
+  private get close(): { fov: number; distance: number; height: number; aside: number; pitch: number } {
+    const { indoors: a, sights: b } = CONFIG.camera, k = this.sights, at = this.framing;
+    at.fov = lerp(a.fov, b.fov, k); at.distance = lerp(a.distance, b.distance, k); at.height = lerp(a.height, b.height, k);
+    at.aside = lerp(a.aside, b.aside, k); at.pitch = lerp(a.pitch, b.pitch, k);
+    return at;
+  }
+  private framing = { fov: 0, distance: 0, height: 0, aside: 0, pitch: 0 };
   private sideways = new Vector3();
   private reachTo = new Vector3();
 
@@ -314,6 +334,6 @@ export class CameraRig {
   private basePitch(): number {
     const cfg = CONFIG.camera;
     const zoom = (this.distance - cfg.minDistance) / (cfg.maxDistance - cfg.minDistance);
-    return lerp(lerp(cfg.pitchNear, cfg.pitchFar, clamp(zoom)), cfg.indoors.pitch, this.room) * DEG;
+    return lerp(lerp(cfg.pitchNear, cfg.pitchFar, clamp(zoom)), this.close.pitch, this.room) * DEG;
   }
 }

@@ -75,3 +75,12 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
 }
 .dark.on { opacity: 1; }
 .prompt span + span { margin-left: 26px; }
+
+.homeward { position: absolute; right: 34px; bottom: 30px; width: 18px; height: 18px; opacity: 0; }
+.homeward svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.homeward path { fill: #eef2f5; stroke: rgb(10 18 28 / 0.55); stroke-width: 1; stroke-linejoin: round; }
+.shells { position: absolute; right: 34px; bottom: 64px; display: flex; align-items: center; gap: 4px; opacity: 0; transition: opacity 0.4s; text-shadow: 0 1px 6px rgb(10 18 28 / 0.9); }
+.shells i { width: 5px; height: 14px; border-radius: 1.5px; box-shadow: 0 0 0 1px rgb(238 242 245 / 0.55); }
+.shells i.full { background: #c4452f; }
+.shells b { width: 3px; }
+.shells span { margin-left: 8px; font-variant-numeric: tabular-nums; }

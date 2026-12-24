@@ -1,0 +1,27 @@
+import { Vector3 } from 'three';
+import { createAxe } from './axe';
+import { pointing, standing } from './frames';
+import { AXE_CARRY } from './holds';
+import { createShotgun, SHOTGUN } from './shotgunModel';
+import type { GearDef, GearId } from './types';
+
+const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
+
+/**
+ * Everything that can be carried ready to use. To add something: give it an entry here with a model and its places,
+ * and a hold in Carrier.ts. Number keys follow the order things are found.
+ */
+export const GEAR: Record<GearId, GearDef> = {
+  axe: {
+    name: 'Axe', use: 'swing', twoHanded: false, create: createAxe,
+    // Head up behind the left shoulder, handle down to the right hip where the hand can find it.
+    slung: { at: v(-0.23, -0.44, -0.235), turn: standing(v(0.5, 0.86, 0), v(0.86, -0.5, 0)), via: v(-0.5, -0.36, 0.02) },
+    drawBy: v(0, 0.12, 0), grip: v(0, AXE_CARRY, 0), drawElbow: v(-0.8, 0, -0.9), drawSeconds: 0.75,
+  },
+  shotgun: {
+    name: 'Shotgun', use: 'shoot', twoHanded: true, create: createShotgun,
+    // Stock up behind the right shoulder, muzzle down to the left hip.
+    slung: { at: v(-0.165, 0.16, -0.205), turn: pointing(v(0.46, -0.89, 0), v(0.89, 0.46, 0)), via: v(-0.42, 0.42, 0.1) },
+    drawBy: SHOTGUN.grip, grip: SHOTGUN.grip, drawElbow: v(-0.75, 0.7, 0.35), drawSeconds: 0.95,
+  },
+};

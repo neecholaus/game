@@ -4,6 +4,8 @@ import { ITEMS, type ItemId } from '../items/items';
 /** The open pack: what is worn, held and stowed, with a button to drop each thing. */
 export class InventoryView {
   onDrop: (what: ItemId | 'arms') => void = () => {};
+  /** What is worn or in hand, as name and note. */
+  gear: () => [string, string][] = () => [];
   private root = document.createElement('div');
 
   constructor(parent: HTMLElement, private bag: Inventory) {
@@ -33,7 +35,7 @@ export class InventoryView {
       row(`${ITEMS[id].name}${count > 1 ? ` × ${count}` : ''}`, `${(ITEMS[id].weight * count).toFixed(1)} kg`, id)).join('');
     this.root.innerHTML = `
       <ul>
-        ${row('Axe', arms ? 'on your belt' : 'in hand')}
+        ${this.gear().map(([name, note]) => row(name, note)).join('')}
         ${bag.hasPack ? row('Backpack', 'worn') : ''}
         ${arms ? row(ITEMS[arms.id].name, 'in your arms', 'arms') : ''}
       </ul>

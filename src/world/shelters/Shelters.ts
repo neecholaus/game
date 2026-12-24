@@ -83,6 +83,23 @@ export class Shelter {
     return this.solids().some((b) => Math.hypot(p.x - clamp(p.x, b.x0, b.x1), p.z - clamp(p.z, b.z0, b.z1)) < radius);
   }
 
+  /** Whether a pellet stops here: in a log, a shut door, a table or the roof. Windows let it by. */
+  stops(at: Vector3): boolean {
+    const l = this.layout, p = this.toLocal(at.x, at.z), y = at.y - this.floor;
+    const top = ceilingAt(l, Math.min(l.halfZ, Math.abs(p.z)));
+    if (Math.abs(p.x) < l.halfX + l.eaves && Math.abs(p.z) < l.halfZ + l.eaves && y > ceilingAt(l, p.z) && y < ceilingAt(l, p.z) + 0.3) return true;
+    if (y > top) return false;
+    const inside = (b: Box) => p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1;
+    if (this.layout.furniture.some((b) => y < 0.8 && inside(b))) return true;
+    if (!this.open && y < l.door.height && inside(this.leaf)) return true;
+    if (!this.walls.some(inside)) return false;
+    return !l.windows.some((o) => {
+      const along = o.wall === 'front' || o.wall === 'back' ? p.x : p.z, far = o.wall === 'front' ? p.z > 0 : o.wall === 'back' ? p.z < 0 : o.wall === 'left' ? p.x < 0 : p.x > 0;
+      const thisWall = o.wall === 'front' || o.wall === 'back' ? Math.abs(p.z) > l.halfZ - 0.2 : Math.abs(p.x) > l.halfX - 0.2;
+      return thisWall && far && Math.abs(along - o.along) < o.width / 2 && y > o.bottom && y < o.bottom + o.height;
+    });
+  }
+
   /** Whether the camera may be here: clear of walls, roof and a shut door. */
   clearFor(at: Vector3, margin: number): boolean {
     const l = this.layout, p = this.toLocal(at.x, at.z), y = at.y - this.floor;

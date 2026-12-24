@@ -61,6 +61,15 @@ export const CONFIG = {
     snowDrag: 1.5, // and extra for each metre of snow
     topSpeed: 7,
   },
+  sled: {
+    holds: 10, // log rounds
+    rope: 1.15, // metres from the nose to his hand
+    drag: 0.12, // share of his speed an empty one costs
+    dragPerLog: 0.022, // and each log on it
+    grip: 1.1, // how quickly it slows by itself
+    topSpeed: 7,
+    tracks: 1400, // marks left before the oldest fade
+  },
   inventory: {
     pockets: 2.5, // kilograms you can stow without a backpack
     pack: 20,
@@ -109,6 +118,22 @@ export const CONFIG = {
     fireHealing: 6, // times faster beside a good fire
     restSeconds: 7, // without a wound before healing starts
   },
+  shotgun: {
+    tube: 5, // shells in the magazine, besides the one in the chamber
+    foundWith: 2, // already in it when you find it
+    boxOf: 12, // shells in the carton beside it
+    pumpSeconds: 0.55,
+    loadSeconds: 0.62, // for each shell
+    raiseSeconds: 0.24,
+    pellets: 9,
+    spread: 2, // degrees either side of the aim
+    range: 46, // metres
+    pelletPower: 0.2, // against an axe blow's 1
+    kick: 3.4, // how hard it jolts the view
+    assist: 24, // degrees it helps with in the follow camera, where there is no mouse to aim with
+    frightens: 0.55, // chance that each wolf in earshot runs
+  },
+  blood: { drops: 1, stains: 260 }, // how much shows on a hit; 0 turns it off
   wolves: {
     enabled: true,
     pack: 3,
@@ -133,6 +158,8 @@ export const CONFIG = {
       pitch: 6, // degrees below level at rest
       ease: 4.5, // how briskly it moves in and out
     },
+    /** Looking along a raised gun. */
+    sights: { fov: 40, distance: 1.3, height: 1.58, aside: 0.42, pitch: 3, ease: 8 },
     minDistance: 5.5,
     maxDistance: 34,
     startDistance: 15,
@@ -142,8 +169,10 @@ export const CONFIG = {
     mode: 'follow' as 'follow' | 'look', // F switches in game
     followTurn: 1.7, // how briskly it swings
     sensitivity: 0.0024, // mouse look, radians per pixel
-    aimDistance: 0.42, // holding right click brings the camera in to this share of its distance
-    aimSensitivity: 0.6, // and slows the mouse by this much
+    aimDistance: 0.2, // holding right click brings the camera in to this share of its distance
+    aimNearest: 2.1, // but no closer than this, in metres
+    aimFov: 26, // and narrows the view to this, for a longer look
+    aimSensitivity: 0.5, // and slows the mouse by this much
     lookUp: 50, // degrees above the horizon the view can tilt
     lookDown: 65,
     lookSmoothing: 9, // lower is heavier

@@ -6,6 +6,9 @@
 export interface Opening { wall: 'front' | 'back' | 'left' | 'right'; along: number; bottom: number; width: number; height: number }
 export interface Box { x0: number; x1: number; z0: number; z1: number }
 
+/** Where something sits, and its turn about X, then Y, then Z. */
+export interface Place { x: number; y: number; z: number; turn?: [number, number, number] }
+
 export interface Layout {
   /** Middle of the floor to the middle of each wall. */
   halfX: number; halfZ: number;
@@ -20,6 +23,10 @@ export interface Layout {
   stove: { x: number; z: number };
   /** Furniture you cannot walk through. */
   furniture: Box[];
+  /** Things a story can use: a bed (its middle, pillow towards -z), somewhere to stand beside it, and spots for supplies. */
+  places: { bed: Place; besideBed: Place; axe: Place; gun: Place; shells: Place; sled: Place };
+  /** Where the camera watches someone wake from, and what it looks at. */
+  wakeShot: { from: Place; at: Place };
 }
 
 export const TRAPPER_CABIN: Layout = {
@@ -38,6 +45,15 @@ export const TRAPPER_CABIN: Layout = {
     { x0: -3.17, x1: -2.2, z0: -2.45, z1: -0.45 }, // bunk
     { x0: 2.4, x1: 3.17, z0: -0.65, z1: 0.65 }, // table
   ],
+  places: {
+    bed: { x: -2.685, y: 0.57, z: -1.45 },
+    besideBed: { x: -1.78, y: 0, z: -1.25 },
+    axe: { x: 0.8, y: 0.01, z: 2.17, turn: [0.32, 0, 0.04] }, // leaning under the window
+    gun: { x: 2.53, y: 0.808, z: -0.2, turn: [0, 0.05, Math.PI / 2] }, // on its side along the table
+    shells: { x: 2.74, y: 0.785, z: -0.44, turn: [0, 0.3, 0] },
+    sled: { x: 2.5, y: 0, z: 4.1, turn: [0, 0.45, 0] }, // outside, a few steps from the door
+  },
+  wakeShot: { from: { x: -0.55, y: 1.35, z: -0.25 }, at: { x: -2.6, y: 0.72, z: -1.5 } },
 };
 
 export const LAYOUTS = { trapperCabin: TRAPPER_CABIN };

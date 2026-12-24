@@ -132,6 +132,26 @@ export class Wolves {
     } else w.turnTo(w.health < 0.4 ? 'flee' : 'retreat');
   }
 
+  /** A loud bang: some run for it, and nobody presses an attack for a while. */
+  startle(from: Vector3): void {
+    for (const w of this.list) {
+      if (w.mood === 'dead' || w.mood === 'flee' || w.position.distanceTo(from) > 70) continue;
+      if (Math.random() < CONFIG.shotgun.frightens) w.turnTo('flee');
+      else if (w.mood === 'circle') w.turnTo('retreat');
+    }
+    this.untilAttack = Math.max(this.untilAttack, 3.5);
+  }
+
+  /** The living wolf whose body holds this point, if any. */
+  bodyAt(p: Vector3, near: readonly Wolf[]): Wolf | null {
+    return near.find((w) => {
+      const size = w.rig.object.scale.x, sin = Math.sin(w.heading), cos = Math.cos(w.heading), dx = p.x - w.position.x, dz = p.z - w.position.z;
+      const along = clamp(dx * sin + dz * cos, -0.42 * size, 0.62 * size);
+      const y = w.position.y + (0.66 + Math.max(0, along - 0.35) * 0.9) * size;
+      return Math.hypot(dx - sin * along, p.y - y, dz - cos * along) < 0.23 * size;
+    }) ?? null;
+  }
+
   /** The whole pack gives up. */
   scatter(): void { for (const w of this.list) if (w.mood !== 'dead') w.turnTo('flee'); }
 

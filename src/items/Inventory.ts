@@ -16,9 +16,11 @@ export class Inventory {
 
   fits(id: ItemId): boolean { return ITEMS[id].stows && this.weight + ITEMS[id].weight <= this.capacity + 1e-6; }
 
-  stow(id: ItemId): boolean {
+  count(id: ItemId): number { return this.stowed.get(id) ?? 0; }
+
+  stow(id: ItemId, count = 1): boolean {
     if (!this.fits(id)) return false;
-    this.stowed.set(id, (this.stowed.get(id) ?? 0) + 1);
+    this.stowed.set(id, this.count(id) + count);
     this.onChange();
     return true;
   }

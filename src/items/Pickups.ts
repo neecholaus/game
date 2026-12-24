@@ -1,12 +1,24 @@
+import { createAxe } from '../gear/axe';
+import { createShellBox, createShotgun } from '../gear/shotgunModel';
+import type { Shelter } from '../world/shelters/Shelters';
+import type { Place } from '../world/shelters/layout';
 import { CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, PlaneGeometry, type Object3D } from 'three';
 import { createRng } from '../core/random';
 import { shared } from '../render/uniforms';
 import type { World } from '../world/World';
 import { createBackpack } from './backpack';
 
-interface Pickup { id: 'backpack'; name: string; x: number; z: number; object: Object3D; ribbon: Object3D }
+export type FindId = 'backpack' | 'axe' | 'shotgun' | 'shells';
+export interface Pickup { id: FindId; name: string; x: number; z: number; object: Object3D; /** What goes when it is taken. */ taken: Object3D[]; ribbon?: Object3D }
 
-const REACH = 1.9;
+/** Left in the cabin. Add a line, and a place for it in the shelter's layout. */
+const SUPPLIES: { id: FindId; name: string; place: 'axe' | 'gun' | 'shells'; create: () => Object3D }[] = [
+  { id: 'axe', name: 'axe', place: 'axe', create: createAxe },
+  { id: 'shotgun', name: 'shotgun', place: 'gun', create: () => { const gun = createShotgun(); gun.getObjectByName('slack')!.visible = false; return gun; } },
+  { id: 'shells', name: 'shotgun shells', place: 'shells', create: createShellBox },
+];
+
+const REACH = 1.7;
 
 /** Things lying in the world that can be taken. A new world puts them all back. */
 export class Pickups {
@@ -14,7 +26,7 @@ export class Pickups {
   private items: Pickup[] = [];
 
   /** Lay out the items for a fresh start. The surrounding chunks must already be loaded. */
-  reset(world: World, spawn: { x: number; z: number }): void {
+  reset(world: World, spawn: { x: number; z: number }, home: Shelter | null): void {
     this.items.forEach((i) => this.group.remove(i.object));
     this.items = [];
     const spot = findClearing(world, spawn, 45, 75);
@@ -26,26 +38,46 @@ export class Pickups {
     object.add(pack, pole);
     object.position.set(spot.x, world.heightAt(spot.x, spot.z) - 0.05, spot.z);
     this.group.add(object);
-    this.items.push({ id: 'backpack', name: 'backpack', x: spot.x, z: spot.z, object, ribbon });
+    this.items.push({ id: 'backpack', name: 'backpack', x: spot.x, z: spot.z, object, taken: [pack, ribbon], ribbon });
+    if (!home) return;
+    for (const { id, name, place, create } of SUPPLIES) {
+      const thing = create(), at = home.layout.places[place];
+      const { x, z } = home.toWorld(at.x, at.z);
+      const holder = new Group();
+      holder.position.set(x, home.floor + at.y, z);
+      holder.rotation.y = home.plan.rotation;
+      thing.rotation.set(...((at as Place).turn ?? [0, 0, 0]), 'YXZ');
+      holder.add(thing);
+      this.group.add(holder);
+      this.items.push({ id, name, x, z, object: holder, taken: [thing] });
+    }
   }
 
   update(): void {
     const t = shared.uTime.value, wind = shared.uWind.value;
     for (const { ribbon } of this.items) {
+      if (!ribbon) continue;
       ribbon.rotation.y = -0.5 + Math.sin(t * 1.3) * 0.3 + Math.sin(t * 6.1) * 0.1 * wind;
       ribbon.rotation.z = -0.35 / (0.5 + wind) + Math.sin(t * 5.3) * 0.12;
     }
   }
 
-  nearest(x: number, z: number): Pickup | null {
-    return this.items.find((i) => Math.hypot(i.x - x, i.z - z) < REACH) ?? null;
+  /** The one nearest to hand and most in front. */
+  nearest(x: number, z: number, heading: number): Pickup | null {
+    let best: Pickup | null = null, bestScore = 2.3;
+    for (const i of this.items) {
+      const dx = i.x - x, dz = i.z - z, d = Math.hypot(dx, dz);
+      if (d > REACH) continue;
+      const score = d + (1 - Math.cos(Math.atan2(dx, dz) - heading)) * 0.7;
+      if (score < bestScore) { bestScore = score; best = i; }
+    }
+    return best;
   }
 
   /** The item leaves the world; its marker pole stays behind. */
   take(item: Pickup): void {
     this.items = this.items.filter((i) => i !== item);
-    item.object.children[0].visible = false;
-    item.ribbon.visible = false;
+    for (const o of item.taken) o.visible = false;
   }
 
   /** For tests and debugging. */

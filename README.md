@@ -11,13 +11,16 @@ Open http://localhost:5173. Add `?seed=anything` for a different world.
 | --- | --- |
 | WASD / arrows | Move, relative to the camera |
 | Shift | Run |
-| Click, or hold the left button | Swing the axe. A full blow needs you standing still; on the move it is quick and weak |
-| Right click, held | Zoom in, with a slower, finer look |
+| 1, 2 | Take out or put away the axe or shotgun, in the order you found them. What you are not holding hangs on your back |
+| Click, or hold the left button | Swing the axe, or fire the shotgun. A full axe blow needs you standing still; on the move it is quick and weak |
+| Right click, held | Zoom in close, or raise and aim the shotgun |
 | Space | Vault a log, rock or stump in front of you, or hop if there is nothing there |
 | R | Build a fire from two kindling, or feed the one beside you |
+| R with the shotgun | Load it, one shell at a time. It holds five and one in the chamber. A fire or stove beside you comes first |
 | T | Light a kindling at a fire to carry as a torch, or put it out. One hand means weak swings only |
 | G | Take what the prompt names. Log rounds are carried in both arms, so no running or swinging |
-| X | Put down what you are carrying |
+| G at the sled | Pull it, take a log off, or put on the round you are carrying |
+| X | Put down what you are carrying, or let go of the sled |
 | G at a door | Open or close it |
 | R at a stove | Light it or add wood. It needs kindling to start, then takes logs |
 | Walk into a round | Tip it over and roll it along. It runs away on its own down a slope |
@@ -28,6 +31,9 @@ Open http://localhost:5173. Add `?seed=anything` for a different world.
 | M | Map |
 | N | Sound on or off |
 | ` | Tuning panel |
+
+You wake in a stranger's cabin with an axe, a shotgun and a box of shells in it, and a sled outside. A faint arrowhead
+in the bottom right corner points back there once you have wandered off.
 
 Plans and reminders are in [TASKS.md](TASKS.md).
 
@@ -43,6 +49,17 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Outfit, colours and body shape | `src/player/survivor.ts` |
 | Walk, run and idle motion | `src/player/Animator.ts` |
 | Axe swing poses and timing | `src/player/AxeSwing.ts` |
+| Add a weapon or tool, swap a model, where it hangs on his back | `src/gear/gear.ts` |
+| How the axe and shotgun look | `src/gear/axe.ts`, `src/gear/shotgunModel.ts` |
+| How each is held, aimed and loaded | `src/gear/holds.ts` |
+| Shotgun numbers: shells, spread, damage, timing | `shotgun` in `src/config.ts`, `src/gear/Shotgun.ts` |
+| What a shot hits, muzzle flash, smoke | `src/combat/Ballistics.ts`, `src/combat/Gunfire.ts` |
+| Blood | `blood` in `src/config.ts`, `src/render/Blood.ts` |
+| The zoom, and the view along the gun | `camera` in `src/config.ts` (`aim...`, `sights`) |
+| Waking up | `src/player/Waking.ts` |
+| Where the cabin's supplies, bed and sled are | `places` in `src/world/shelters/layout.ts` |
+| The sled: weight, glide, how many logs | `sled` in `src/config.ts`, `src/world/Sled.ts` |
+| The pointer back to the cabin | `src/ui/Homeward.ts` |
 | Items, their weight, what can be stowed | `src/items/items.ts` |
 | Hits to fell a tree and what it gives | `src/world/Woodcutting.ts` |
 | Fires: fuel, light, what frightens wolves | `fire` in `src/config.ts`, `src/world/Fires.ts` |

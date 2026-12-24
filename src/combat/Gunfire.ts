@@ -1,0 +1,131 @@
+import { AdditiveBlending, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, PointLight, Quaternion, ShaderMaterial, Vector3, CylinderGeometry } from 'three';
+import { CONFIG } from '../config';
+import { DEG } from '../core/math';
+import type { Wolves } from '../creatures/Wolves';
+import type { Player } from '../player/Player';
+import type { Puffs } from '../render/Puffs';
+import type { World } from '../world/World';
+import { trace, type Struck } from './Ballistics';
+
+const CASES = 24;
+interface Case { at: Vector3; speed: Vector3; spin: Vector3; turn: Quaternion; rest: boolean }
+
+/** What happens when a shell goes off: where the pellets go, and the flash, smoke and spent case. */
+export class Gunfire {
+  readonly group = new Group();
+  /** Everything one shot hit, for sound and blood. */
+  onHits: (hits: Struck[]) => void = () => {};
+  private light = new PointLight(0xffb060, 0, 26, 1.6);
+  private flash: Mesh<PlaneGeometry, ShaderMaterial>;
+  private age = 9;
+  private cases: Case[] = [];
+  private oldest = 0;
+  private hulls = new InstancedMesh(new CylinderGeometry(0.0105, 0.0105, 0.062, 8), new MeshStandardMaterial({ color: 0x8e2119, roughness: 0.6 }), CASES);
+  private bases = new InstancedMesh(new CylinderGeometry(0.0115, 0.0115, 0.016, 8).translate(0, -0.032, 0), new MeshStandardMaterial({ color: 0xb48a3c, roughness: 0.35, metalness: 0.5 }), CASES);
+  private muzzle = new Vector3();
+  private dir = new Vector3();
+  private drift = new Vector3();
+  private matrix = new Matrix4();
+  private one = new Vector3(1, 1, 1);
+  private quat = new Quaternion();
+
+  constructor() {
+    this.flash = new Mesh(new PlaneGeometry(1, 1), new ShaderMaterial({
+      transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { uHeat: { value: 0 }, uTurn: { value: 0 } },
+      vertexShader: 'varying vec2 vP; void main() { vP = position.xy * 2.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: /* glsl */ `
+        uniform float uHeat, uTurn; varying vec2 vP;
+        void main() {
+          float r = length(vP), a = atan(vP.y, vP.x) + uTurn;
+          float star = 0.42 + 0.3 * pow(abs(cos(a * 2.5)), 5.0) + 0.16 * pow(abs(cos(a * 4.0 + 1.0)), 7.0);
+          float k = pow(clamp(1.0 - r / star, 0.0, 1.0), 1.4) * uHeat;
+          gl_FragColor = vec4(vec3(5.0, 2.6, 0.9) * k + vec3(6.0, 5.0, 3.5) * k * k, 1.0);
+        }`,
+    }));
+    this.flash.visible = false;
+    for (const m of [this.hulls, this.bases]) { m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(DynamicDrawUsage); }
+    this.group.add(this.light, this.flash, this.hulls, this.bases);
+  }
+
+  fire(player: Player, world: World, wolves: Wolves, puffs: Puffs): void {
+    const { pellets, spread, range } = CONFIG.shotgun;
+    const from = player.shoulderPoint(new Vector3());
+    const aim = player.mark3.clone().sub(from).normalize();
+    const across = new Vector3(aim.z, 0, -aim.x).normalize(), up = across.clone().cross(aim).negate();
+    const hits: Struck[] = [];
+    for (let i = 0; i < pellets; i++) {
+      const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * Math.tan(spread * DEG);
+      const hit = trace(world, wolves, from, this.dir.copy(aim).addScaledVector(across, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r).normalize(), range);
+      if (hit) hits.push(hit);
+    }
+    for (const h of hits) this.scatter(h, aim, puffs);
+
+    player.gunPoint('muzzle', this.muzzle);
+    this.age = 0;
+    this.flash.material.uniforms.uTurn.value = Math.random() * 6;
+    this.flash.position.copy(this.muzzle).addScaledVector(aim, 0.14);
+    this.light.position.copy(this.muzzle).addScaledVector(aim, 0.35);
+    for (let i = 0; i < 14; i++) {
+      this.drift.copy(aim).multiplyScalar(1 + Math.random() * 6).add(this.dir.set(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5));
+      puffs.emit(this.muzzle, this.drift, 0.8 + Math.random() * 1.1, 0.12 + Math.random() * 0.22, 0.16, [0.6, 0.6, 0.62], -0.15);
+    }
+    for (let i = 0; i < 7; i++) {
+      this.drift.copy(aim).multiplyScalar(5 + Math.random() * 9).add(this.dir.set(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).multiplyScalar(3));
+      puffs.emit(this.muzzle, this.drift, 0.18 + Math.random() * 0.15, 0.02, 1, [6, 2.6, 0.7], 4);
+    }
+    this.onHits(hits);
+  }
+
+  /** Snow, bark or splinters where a pellet lands. */
+  private scatter(h: Struck, aim: Vector3, puffs: Puffs): void {
+    if (h.what === 'animal') return;
+    const snow = h.what === 'ground';
+    for (let i = 0; i < (snow ? 3 : 4); i++) {
+      this.drift.copy(aim).multiplyScalar(-(0.6 + Math.random() * 1.6)).add(this.dir.set(Math.random() - 0.5, Math.random() * (snow ? 2.4 : 1), Math.random() - 0.5));
+      if (snow) puffs.emit(h.at, this.drift, 0.7, 0.13, 0.4); else puffs.emit(h.at, this.drift, 0.5, 0.03, 1, [0.55, 0.4, 0.26], 8);
+    }
+  }
+
+  /** Throw a spent case out to the right. */
+  eject(player: Player): void {
+    const at = player.gunPoint('ejection', new Vector3()), h = player.heading;
+    const side = 1.6 + Math.random() * 0.6;
+    const c: Case = {
+      at, rest: false, turn: new Quaternion().random(), spin: new Vector3(Math.random() * 14, Math.random() * 14, 6),
+      speed: new Vector3(-Math.cos(h) * side - Math.sin(h) * 0.4, 1.9 + Math.random() * 0.5, Math.sin(h) * side - Math.cos(h) * 0.4),
+    };
+    if (this.cases.length < CASES) this.cases.push(c); else { this.cases[this.oldest] = c; this.oldest = (this.oldest + 1) % CASES; }
+  }
+
+  clear(): void { this.cases = []; this.oldest = 0; this.age = 9; }
+
+  update(world: World, camera: { quaternion: Quaternion }, dt: number): void {
+    this.age += dt;
+    const heat = this.age < 0.07 ? 1 - this.age / 0.07 : 0;
+    this.light.intensity = 34 * heat;
+    this.flash.visible = heat > 0;
+    this.flash.quaternion.copy(camera.quaternion);
+    this.flash.scale.setScalar(0.75 + 0.3 * (1 - heat));
+    this.flash.material.uniforms.uHeat.value = heat;
+    this.cases.forEach((c, i) => {
+      if (!c.rest) {
+        c.speed.y -= 9.81 * dt;
+        c.at.addScaledVector(c.speed, dt);
+        const spin = c.spin.length();
+        if (spin > 0.1) c.turn.premultiply(this.quat.setFromAxisAngle(this.drift.copy(c.spin).divideScalar(spin), spin * dt));
+        const ground = world.heightAt(c.at.x, c.at.z) + 0.012;
+        if (c.at.y < ground) {
+          c.at.y = ground;
+          // Snow swallows it; boards let it bounce once or twice.
+          const hard = world.shelters.at(c.at.x, c.at.z) !== null && c.speed.y < -0.7;
+          if (hard) { c.speed.multiplyScalar(0.4); c.speed.y = Math.abs(c.speed.y) * 0.8; c.spin.multiplyScalar(0.6); }
+          else { c.rest = true; c.turn.setFromAxisAngle(this.drift.set(Math.cos(i * 2.1), 0, Math.sin(i * 2.1)), Math.PI / 2); }
+        }
+      }
+      this.matrix.compose(c.at, c.turn, this.one);
+      this.hulls.setMatrixAt(i, this.matrix);
+      this.bases.setMatrixAt(i, this.matrix);
+    });
+    for (const m of [this.hulls, this.bases]) { m.count = this.cases.length; m.instanceMatrix.needsUpdate = true; }
+  }
+}
