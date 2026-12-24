@@ -9,6 +9,7 @@ Short list of things to remember. Tick or delete as they land.
 - [ ] Charcoal as an item, once it has a use
 - [ ] Burning trees should hurt if you stand in them, and scare wolves
 - [ ] Start time is set to evening for now (`time.startHour`)
+- [ ] The big pile of rounds at the start is for now (`startAmmo`, and `ammoWeighs` for their weight), and so is the machine gun in the cabin
 
 ## World
 - [ ] More kinds of shelter: fishing village, crashed plane, mine
