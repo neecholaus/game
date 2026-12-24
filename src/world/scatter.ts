@@ -1,0 +1,75 @@
+import { CONFIG } from '../config';
+import { cellSeed, createRng } from '../core/random';
+import { describeGround, type Site } from './biomes';
+import { PROPS, type PropKind } from './props/catalog';
+import type { WorldGen } from './WorldGen';
+
+export interface PropInstance {
+  kind: PropKind;
+  variant: number;
+  x: number; y: number; z: number;
+  scale: number;
+  rotation: number;
+  /** 0 when the player can walk through it. */
+  radius: number;
+  /** Half length along the model's own X axis; 0 for anything round. */
+  half: number;
+}
+
+/** The point on a prop's centre line closest to (x, z). Round props have only their centre. */
+export function closestOn(p: PropInstance, x: number, z: number): { x: number; z: number } {
+  if (p.half === 0) return p;
+  const ax = Math.cos(p.rotation), az = -Math.sin(p.rotation);
+  const along = Math.max(-p.half, Math.min(p.half, (x - p.x) * ax + (z - p.z) * az));
+  return { x: p.x + ax * along, z: p.z + az * along };
+}
+
+export type SiteLookup = (x: number, z: number) => Site;
+
+/** Decide what stands where in one square of the world. Deterministic per cell. */
+export function scatterArea(gen: WorldGen, x0: number, z0: number, size: number, siteAt: SiteLookup): PropInstance[] {
+  const out: PropInstance[] = [];
+  const { treeCell, coverCell, treeDensity, coverDensity } = CONFIG.scatter;
+  fillLayer(gen, x0, z0, size, treeCell, 'large', treeDensity, siteAt, out);
+  fillLayer(gen, x0, z0, size, coverCell, 'cover', coverDensity, siteAt, out);
+  return out;
+}
+
+function fillLayer(
+  gen: WorldGen, x0: number, z0: number, size: number, cell: number,
+  layer: 'large' | 'cover', density: number, siteAt: SiteLookup, out: PropInstance[],
+): void {
+  for (let cz = Math.floor(z0 / cell); cz * cell < z0 + size; cz++) {
+    for (let cx = Math.floor(x0 / cell); cx * cell < x0 + size; cx++) {
+      const rng = createRng(cellSeed(gen.seed, cx, cz, layer === 'large' ? 1 : 2));
+      const x = (cx + 0.12 + rng() * 0.76) * cell;
+      const z = (cz + 0.12 + rng() * 0.76) * cell;
+      // Cells straddle chunk borders; the chunk holding the point owns it.
+      if (x < x0 || z < z0 || x >= x0 + size || z >= z0 + size) continue;
+
+      const site = siteAt(x, z);
+      if (site.ice > 0 || site.waterDepth > 0) continue;
+      const clump = layer === 'large' ? 0.12 + 1.5 * gen.clump(x, z) ** 1.6 : 2.6 * gen.clump(x * 5, z * 5) ** 2.2;
+      const { props } = describeGround(site);
+
+      let roll = rng() / (clump * density);
+      for (const key in props) {
+        const kind = key as PropKind;
+        const def = PROPS[kind];
+        if (def.layer !== layer || site.slope > def.maxSlope) continue;
+        roll -= props[kind]!;
+        if (roll > 0) continue;
+        const scale = def.scale[0] + (def.scale[1] - def.scale[0]) * rng();
+        out.push({
+          kind, x, z, scale,
+          variant: Math.floor(rng() * def.variants),
+          y: site.height - def.sink * scale,
+          rotation: rng() * Math.PI * 2,
+          radius: def.radius * scale,
+          half: (def.half ?? 0) * scale,
+        });
+        break;
+      }
+    }
+  }
+}

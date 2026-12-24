@@ -1,0 +1,46 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #20262d; }
+body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #eef2f5; }
+#game canvas { display: block; touch-action: none; }
+#hud { position: fixed; inset: 0; pointer-events: none; }
+
+.place {
+  position: absolute; left: 40px; bottom: 64px; font-size: 30px; font-weight: 300; letter-spacing: 0.02em;
+  text-shadow: 0 1px 14px rgb(10 18 28 / 0.65); opacity: 0;
+}
+.place.show { animation: place 5s ease both; }
+@keyframes place { 0% { opacity: 0; } 14%, 65% { opacity: 1; } 100% { opacity: 0; } }
+
+.help {
+  position: absolute; left: 40px; bottom: 28px; display: flex; flex-wrap: wrap; gap: 6px 18px;
+  text-shadow: 0 1px 6px rgb(10 18 28 / 0.9); transition: opacity 2s;
+}
+.help.dim { opacity: 0; }
+.help kbd { font: inherit; font-weight: 600; margin-right: 6px; }
+
+.map {
+  position: absolute; left: 50%; top: 50%; width: min(78vh, 86vw); aspect-ratio: 1; padding: 14px; box-sizing: border-box;
+  background: #d9d4c7; box-shadow: 0 20px 70px rgb(5 10 16 / 0.6);
+  transform: translate(-50%, -48%) rotate(-0.6deg); opacity: 0; transition: opacity 0.2s, transform 0.25s;
+}
+.map.open { opacity: 1; transform: translate(-50%, -50%) rotate(-0.6deg); }
+.map canvas { width: 100%; height: 100%; display: block; filter: sepia(0.22); }
+.map { container-type: size; }
+.map i {
+  position: absolute; width: 14px; height: 18px; background: #a5381f; clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%);
+}
+@media (prefers-reduced-motion: reduce) { .map, .help { transition: none; } }
+
+.prompt {
+  position: absolute; left: 50%; bottom: 14%; transform: translateX(-50%); font-size: 18px;
+  text-shadow: 0 1px 10px rgb(10 18 28 / 0.9); opacity: 0; transition: opacity 0.2s;
+}
+.prompt.open { opacity: 1; }
+.prompt kbd {
+  font: inherit; font-weight: 600; margin-right: 10px; padding: 3px 10px;
+  background: rgb(20 28 38 / 0.7); border-radius: 4px;
+}
+
+.aim-dot {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  border-radius: 50%; pointer-events: none; transition: opacity 0.2s;
+}

@@ -1,0 +1,16 @@
+import { Vector2, Vector3, Vector4 } from 'three';
+import { CONFIG } from '../config';
+import { createNoiseTexture } from './noiseTexture';
+
+/** Values shared by every custom shader. Update once per frame, read everywhere. */
+export const shared = {
+  uNoise: { value: createNoiseTexture() },
+  uTime: { value: 0 },
+  uWind: { value: 1 },
+  /** The last tree struck: x, z, time, strength. */
+  uHit: { value: new Vector4(0, 0, -100, 0) },
+  /** Player's chest in view space, used to fade trees that block the view. */
+  uPlayerView: { value: new Vector3(0, 0, -20) },
+  /** Radius of the see-through window: fully clear, and where it ends. */
+  uWindow: { value: new Vector2(CONFIG.camera.windowInner, CONFIG.camera.windowOuter) },
+};

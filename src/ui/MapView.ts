@@ -1,0 +1,64 @@
+import { CONFIG } from '../config';
+import { clamp, lerp } from '../core/math';
+import { describeGround } from '../world/biomes';
+import type { WorldGen } from '../world/WorldGen';
+
+const RES = 480;
+
+/** A shaded chart of the whole region. Drawn a few rows per frame so it never stalls play. */
+export class MapView {
+  private root = document.createElement('div');
+  private canvas = document.createElement('canvas');
+  private marker = document.createElement('i');
+  private row = 0;
+  private image: ImageData;
+  private ctx: CanvasRenderingContext2D;
+
+  constructor(parent: HTMLElement, private gen: WorldGen) {
+    this.root.className = 'map';
+    this.canvas.width = this.canvas.height = RES;
+    this.ctx = this.canvas.getContext('2d')!;
+    this.image = this.ctx.createImageData(RES, RES);
+    this.root.append(this.canvas, this.marker);
+    parent.appendChild(this.root);
+  }
+
+  toggle(): void { this.root.classList.toggle('open'); }
+
+  setWorld(gen: WorldGen): void {
+    this.gen = gen;
+    this.row = 0;
+    this.image.data.fill(0);
+    this.ctx.putImageData(this.image, 0, 0);
+  }
+
+  update(x: number, z: number, heading: number): void {
+    const size = CONFIG.world.size;
+    this.marker.style.left = `${(x / size + 0.5) * 100}%`;
+    this.marker.style.top = `${(z / size + 0.5) * 100}%`;
+    this.marker.style.transform = `translate(-50%, -50%) rotate(${Math.PI - heading}rad)`;
+    if (this.row >= RES) return;
+    const until = Math.min(RES, this.row + 6);
+    for (; this.row < until; this.row++) this.drawRow(this.row);
+    this.ctx.putImageData(this.image, 0, 0);
+  }
+
+  private drawRow(j: number): void {
+    const step = CONFIG.world.size / RES;
+    const at = (i: number) => this.gen.sample((i + 0.5) * step - this.gen.half, (j + 0.5) * step - this.gen.half);
+    let west = at(-1);
+    for (let i = 0; i < RES; i++) {
+      const s = at(i);
+      const south = this.gen.sample((i + 0.5) * step - this.gen.half, (j + 1.5) * step - this.gen.half);
+      const gx = (s.height - west.height) / step, gz = (south.height - s.height) / step;
+      west = s;
+      const ground = describeGround({ ...s, slope: Math.hypot(gx, gz) });
+      let c: number[] = ground.biome.mapColor;
+      if (s.ice > 0) c = s.north < 0.17 ? [186, 208, 216] : [116, 158, 178];
+      else if (s.waterDepth > 0) c = [38, 60, 72];
+      else c = c.map((v, k) => lerp(v, [84, 86, 92][k], ground.rock));
+      const light = clamp(0.92 + (gx * 0.8 + gz * 0.5) * 0.8, 0.45, 1.2);
+      this.image.data.set([c[0] * light, c[1] * light, c[2] * light, 255], (j * RES + i) * 4);
+    }
+  }
+}

@@ -1,0 +1,53 @@
+import type { BufferGeometry } from 'three';
+import type { Rng } from '../../core/random';
+import { buildBirch, buildLog, buildSnag, buildSpruce } from './trees';
+import { buildGrass, buildRock, buildTwigs } from './ground';
+
+export type PropKind =
+  | 'spruceTall' | 'spruce' | 'spruceYoung' | 'birch' | 'snag' | 'log' | 'driftwood'
+  | 'boulder' | 'stone' | 'twigs' | 'grass';
+
+export interface PropDef {
+  layer: 'large' | 'cover';
+  variants: number;
+  scale: [number, number];
+  /** Collision radius at scale 1. */
+  radius: number;
+  /** Half the length at scale 1, for things lying along their own X axis. */
+  half?: number;
+  /** How far the model is pushed into the ground at scale 1. */
+  sink: number;
+  maxSlope: number;
+  /** How much wind moves it. */
+  sway: number;
+  castShadow: boolean;
+  /** Light both faces of each blade alike, for things too thin to have a dark side. */
+  thin?: boolean;
+  /** Surface pattern drawn by the shader. Plain bark if left out. */
+  surface?: 'birch' | 'rock';
+  /** Radius at scale 1 of the shade and bare ground beneath it. */
+  canopy?: number;
+  /** How an axe meets it: swing style, what it is made of, and how far back to stand,
+   *  and how much further down to reach (radians). */
+  chop?: { style: 'side' | 'down'; material: 'wood' | 'stone'; stand: number; dip?: number };
+  /** `far` asks for a cheaper model, used outside the detail radius. */
+  build(rng: Rng, far: boolean): BufferGeometry;
+}
+
+const STANDING = { style: 'side', material: 'wood', stand: 0.95 } as const;
+const FALLEN = { style: 'down', material: 'wood', stand: 0.36, dip: -0.2 } as const;
+
+/** Add a prop by adding an entry, then list it under a biome in biomes.ts. */
+export const PROPS: Record<PropKind, PropDef> = {
+  spruceTall: { layer: 'large', chop: STANDING, variants: 4, scale: [0.85, 1.25], radius: 0.34, sink: 0.2, maxSlope: 0.8, sway: 1, castShadow: true, canopy: 2.6, build: (r, far) => buildSpruce(r, far, 12, 2.1, 0.24) },
+  spruce: { layer: 'large', chop: STANDING, variants: 4, scale: [0.8, 1.25], radius: 0.26, sink: 0.15, maxSlope: 0.85, sway: 1, castShadow: true, canopy: 2.2, build: (r, far) => buildSpruce(r, far, 7.5, 1.75, 0.17) },
+  spruceYoung: { layer: 'large', chop: STANDING, variants: 3, scale: [0.6, 1.3], radius: 0.16, sink: 0.12, maxSlope: 0.9, sway: 1.4, castShadow: true, canopy: 1.2, build: (r, far) => buildSpruce(r, far, 2.9, 0.95, 0.07) },
+  birch: { layer: 'large', chop: STANDING, variants: 4, scale: [0.8, 1.2], radius: 0.17, sink: 0.1, maxSlope: 0.6, sway: 1.1, castShadow: true, canopy: 0.7, surface: 'birch', build: buildBirch },
+  snag: { layer: 'large', chop: STANDING, variants: 3, scale: [0.8, 1.3], radius: 0.24, sink: 0.1, maxSlope: 0.7, sway: 0.2, castShadow: true, canopy: 0.8, build: buildSnag },
+  log: { layer: 'large', chop: FALLEN, variants: 2, scale: [0.8, 1.2], radius: 0.22, half: 1.45, sink: 0.05, maxSlope: 0.4, sway: 0, castShadow: true, canopy: 1.5, build: (r) => buildLog(r, 0x4a3b30) },
+  driftwood: { layer: 'large', chop: FALLEN, variants: 2, scale: [0.6, 1], radius: 0.22, half: 1.45, sink: 0.05, maxSlope: 0.4, sway: 0, castShadow: true, build: (r) => buildLog(r, 0x857a6e) },
+  boulder: { layer: 'large', chop: { style: 'down', material: 'stone', stand: 0.5 }, variants: 4, scale: [0.6, 2], radius: 0.85, sink: 0.35, maxSlope: 1.4, sway: 0, castShadow: true, canopy: 1.5, surface: 'rock', build: (r, far) => buildRock(r, far ? 2 : 6) },
+  stone: { layer: 'cover', variants: 3, scale: [0.14, 0.36], radius: 0, sink: 0.3, maxSlope: 1.6, sway: 0, castShadow: false, surface: 'rock', build: (r, far) => buildRock(r, far ? 1 : 2) },
+  twigs: { layer: 'cover', chop: { style: 'down', material: 'wood', stand: 0.6, dip: 0.4 }, variants: 3, scale: [0.7, 1.5], radius: 0, sink: 0.05, maxSlope: 0.8, sway: 1.5, castShadow: true, build: buildTwigs },
+  grass: { layer: 'cover', variants: 3, scale: [0.7, 1.4], radius: 0, sink: 0.05, maxSlope: 0.8, sway: 2.5, castShadow: false, thin: true, build: buildGrass },
+};

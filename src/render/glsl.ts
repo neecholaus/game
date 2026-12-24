@@ -1,0 +1,45 @@
+/** Shader helpers shared by the terrain, props, sea and character. Needs the `shared` uniforms. */
+export const NOISE_GLSL = /* glsl */ `
+  uniform sampler2D uNoise;
+  float tHash(vec2 p) {
+    vec3 q = fract(vec3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+  }
+  float tNoise(vec2 p) {
+    vec2 i = floor(p), f = p - i;
+    f = f * f * (3.0 - 2.0 * f);
+    vec4 c = texelFetch(uNoise, ivec2(i) & 255, 0);
+    return mix(mix(c.x, c.y, f.x), mix(c.z, c.w, f.x), f.y);
+  }
+  float tRandom(vec2 cell) { return texelFetch(uNoise, ivec2(cell) & 255, 0).x; }
+  float tFbm(vec2 p) {
+    return tNoise(p) * 0.55 + tNoise(p * 2.1 + 7.3) * 0.28 + tNoise(p * 4.3 - 3.1) * 0.17;
+  }
+  // Irregular plates. x: distance to the nearest border, y: a random value for the plate.
+  vec2 tPlates(vec2 p) {
+    vec2 cell = floor(p), f = fract(p), nearest = vec2(0.0), id = vec2(0.0);
+    float best = 8.0;
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+      vec2 g = vec2(i, j), o = vec2(tRandom(cell + g), tRandom(cell + g + 57.0));
+      vec2 r = g + o - f;
+      float d = dot(r, r);
+      if (d < best) { best = d; nearest = r; id = cell + g; }
+    }
+    float border = 8.0;
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+      vec2 g = vec2(i, j), o = vec2(tRandom(cell + g), tRandom(cell + g + 57.0));
+      vec2 r = g + o - f, away = r - nearest;
+      if (dot(away, away) > 0.0001) border = min(border, dot(0.5 * (r + nearest), normalize(away)));
+    }
+    return vec2(border, tRandom(id + 11.0));
+  }
+  // Slow cloud shadows drifting over everything outdoors.
+  float tClouds(vec2 p, float time) {
+    return mix(0.5, 1.0, smoothstep(0.3, 0.56, tFbm(p * 0.009 + time * vec2(0.012, 0.007))));
+  }
+`;
+
+/** Paste after the lights so clouds dim the sun but not the sky. */
+export const CLOUD_LIGHT_GLSL = /* glsl */ `#include <lights_fragment_end>
+  { float cloud = tClouds(vWPos.xz, uTime); reflectedLight.directDiffuse *= cloud; reflectedLight.directSpecular *= cloud; }`;

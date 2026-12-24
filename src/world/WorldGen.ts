@@ -1,0 +1,220 @@
+import { CONFIG } from '../config';
+import { clamp, lerp, smoothstep } from '../core/math';
+import { Noise } from '../core/noise';
+import { createRng, hashString } from '../core/random';
+
+export interface Sample {
+  height: number;
+  /** 0 at the southern sea, 1 at the northern edge. */
+  north: number;
+  moisture: number;
+  /** 1 on frozen water. */
+  ice: number;
+  /** The same edge as a soft ramp, 0.5 at the waterline, for drawing smooth shores. */
+  iceBlend: number;
+  /** Water under the ice, or open water when `ice` is 0. */
+  waterDepth: number;
+  /** 1 beside a river or lake, fading to 0 away from it. */
+  shore: number;
+}
+
+export interface Lake { x: number; z: number; radius: number; level: number; id: number }
+interface RiverPoint { x: number; stretch: number; level: number; width: number; strength: number }
+
+const RIVER_STEP = 4;
+
+/**
+ * The shape of the land, as a pure function of seed and position.
+ * No rendering here: chunks, the map and gameplay all read the same answers.
+ */
+export class WorldGen {
+  readonly seed: number;
+  readonly half = CONFIG.world.size / 2;
+  readonly lakes: Lake[] = [];
+  private noise: Noise;
+  private detail: Noise;
+  private rivers: RiverPoint[][] = [];
+
+  constructor(readonly seedText: string) {
+    this.seed = hashString(seedText);
+    this.noise = new Noise(this.seed);
+    this.detail = new Noise(this.seed ^ 0x5bd1e995);
+    this.rivers = CONFIG.world.rivers.map((centre, i) => this.traceRiver(centre, i));
+    this.placeLakes();
+  }
+
+  sample(x: number, z: number): Sample {
+    const north = this.northness(x, z);
+    const moisture = clamp(0.5 + 0.6 * this.noise.fbm(x / 310 + 40, z / 310 - 70, 2));
+    const s: Sample = { height: this.land(x, z, north), north, moisture, ice: 0, iceBlend: 0, waterDepth: 0, shore: 0 };
+    this.carveRivers(s, x, z);
+    this.carveLakes(s, x, z);
+    this.freezeSea(s, x, z);
+    return s;
+  }
+
+  /** Clumping used by scatter to make groves and clearings, 0..1. */
+  clump(x: number, z: number): number {
+    return clamp(0.5 + 0.75 * this.detail.fbm(x / 48, z / 48, 2));
+  }
+
+  /** Open, flat ground beside a lake in the forest belt. */
+  findSpawn(): { x: number; z: number } {
+    let best = { x: 0, z: 0 };
+    let bestScore = -Infinity;
+    for (const lake of this.lakes) {
+      for (let a = 0; a < 24; a++) {
+        const angle = (a / 24) * Math.PI * 2;
+        const d = lake.radius * 1.35;
+        const x = lake.x + Math.cos(angle) * d;
+        const z = lake.z + Math.sin(angle) * d;
+        const s = this.sample(x, z);
+        if (s.ice > 0 || s.waterDepth > 0) continue;
+        const slope = Math.hypot(this.sample(x + 3, z).height - s.height, this.sample(x, z + 3).height - s.height);
+        const score = -slope - this.clump(x, z) * 2 - Math.abs(s.north - 0.36) * 14 - Math.abs(x) / this.half;
+        if (score > bestScore) { bestScore = score; best = { x, z }; }
+      }
+    }
+    return best;
+  }
+
+  private northness(x: number, z: number): number {
+    return 0.5 - z / CONFIG.world.size + 0.045 * this.noise.fbm(x / 420, z / 420, 2);
+  }
+
+  /** Dry land before any water is cut into it. */
+  private land(x: number, z: number, n: number): number {
+    const { hillHeight, mountainHeight } = CONFIG.world;
+    const inland = n - 0.13;
+    if (inland < 0) return inland * 170;
+
+    const rise = 24 * smoothstep(0.13, 0.5, n) + 34 * smoothstep(0.5, 0.78, n);
+    const hillAmp = hillHeight * (0.25 + 0.75 * smoothstep(0.14, 0.4, n)) * (1 - 0.35 * smoothstep(0.55, 0.7, n));
+    const hills = this.noise.fbm(x / 250, z / 250, 4) * hillAmp;
+    const bumps = this.detail.fbm(x / 38, z / 38, 3) * 0.9;
+
+    // Low wind-blown drifts, enough to break up flat ground.
+    const drifts = 0.3 * (1 - Math.abs(this.detail.get(x / 11 + z / 26, z / 17 - x / 40)));
+
+    const edge = smoothstep(0.8, 1.02, Math.abs(x) / this.half) * smoothstep(0.16, 0.34, n) * 0.6;
+    const range = Math.max(smoothstep(0.7, 1, n), edge);
+    const peaks = range > 0 ? this.noise.ridged(x / 520 + 9, z / 520 - 4, 4) * mountainHeight * range : 0;
+
+    return 0.9 * smoothstep(0, 0.012, inland) + rise + (hills + bumps + drifts) * smoothstep(0, 0.06, inland) + peaks;
+  }
+
+  /** A river is a wandering line whose level only ever drops towards the sea. */
+  private traceRiver(centre: number, index: number): RiverPoint[] {
+    const points: RiverPoint[] = [];
+    const wander = (z: number) =>
+      centre * this.half + 150 * this.noise.get(z / 430, index * 50 + 3) + 34 * this.noise.get(z / 120, index * 50 + 20);
+    for (let z = -this.half - 200; z <= this.half + 200; z += RIVER_STEP) {
+      const x = wander(z);
+      const n = this.northness(x, z);
+      const bend = (wander(z + 2) - wander(z - 2)) / 4;
+      points.push({
+        x,
+        stretch: Math.sqrt(1 + bend * bend),
+        level: 13 * smoothstep(0.13, 0.52, n) + 26 * smoothstep(0.48, 0.8, n) + 45 * smoothstep(0.76, 0.98, n),
+        width: lerp(11, 4, smoothstep(0.15, 0.9, n)),
+        strength: 1 - smoothstep(0.86, 0.93, n),
+      });
+    }
+    // Northness wobbles, so force the level downhill from source to mouth.
+    for (let i = points.length - 2; i >= 0; i--) points[i].level = Math.max(points[i].level, points[i + 1].level);
+    return points;
+  }
+
+  private riverAt(river: RiverPoint[], x: number, z: number) {
+    const f = clamp((z + this.half + 200) / RIVER_STEP, 0, river.length - 1.001);
+    const i = Math.floor(f);
+    const a = river[i], b = river[i + 1], t = f - i;
+    return {
+      distance: Math.abs(x - lerp(a.x, b.x, t)) / lerp(a.stretch, b.stretch, t),
+      level: lerp(a.level, b.level, t),
+      width: lerp(a.width, b.width, t),
+      strength: lerp(a.strength, b.strength, t),
+    };
+  }
+
+  private carveRivers(s: Sample, x: number, z: number): void {
+    if (s.north < 0.1) return;
+    for (const river of this.rivers) {
+      const r = this.riverAt(river, x, z);
+      const valley = 95;
+      if (r.strength <= 0 || r.distance > r.width + valley) continue;
+      const width = r.width + 1.6 * this.detail.get(x / 14, z / 14);
+      const past = r.distance - width;
+      if (r.strength > 0.5) s.iceBlend = Math.max(s.iceBlend, clamp(0.5 - past / 5));
+      if (past < 0 && r.strength > 0.5) {
+        s.height = r.level;
+        s.ice = 1;
+        s.waterDepth = Math.min(2.4, 0.3 - past * 0.4);
+        s.shore = 1;
+        continue;
+      }
+      const bank = r.level + 0.9 * smoothstep(0, 3.5, past) + 0.012 * Math.max(0, past);
+      const t = smoothstep(4, valley, past);
+      s.height = lerp(s.height, lerp(bank, s.height, t), r.strength);
+      s.shore = Math.max(s.shore, (1 - smoothstep(0, 34, past)) * r.strength);
+    }
+  }
+
+  private placeLakes(): void {
+    const rng = createRng(this.seed ^ 0x1a4e);
+    for (let tries = 0; tries < 900 && this.lakes.length < CONFIG.world.lakes; tries++) {
+      const radius = 26 + 62 * rng() ** 1.6;
+      const x = (rng() * 2 - 1) * this.half * 0.76;
+      const z = (rng() * 2 - 1) * this.half * 0.72;
+      const n = this.northness(x, z);
+      if (n < 0.22 || n > 0.74) continue;
+      if (this.lakes.some((l) => Math.hypot(l.x - x, l.z - z) < (l.radius + radius) * 2.1)) continue;
+      if (this.rivers.some((r) => this.riverAt(r, x, z).distance < radius * 1.5 + 45)) continue;
+
+      // Sit the lake at the lowest point of its rim so it never stands proud of the land.
+      let level = this.land(x, z, n);
+      for (let a = 0; a < 16; a++) {
+        const px = x + Math.cos((a / 8) * Math.PI) * radius * 1.3;
+        const pz = z + Math.sin((a / 8) * Math.PI) * radius * 1.3;
+        level = Math.min(level, this.sample(px, pz).height);
+      }
+      this.lakes.push({ x, z, radius, level: level - 0.4, id: this.lakes.length });
+    }
+  }
+
+  private carveLakes(s: Sample, x: number, z: number): void {
+    for (const lake of this.lakes) {
+      const dx = x - lake.x, dz = z - lake.z;
+      const d = Math.hypot(dx, dz);
+      if (d > lake.radius * 2.7) continue;
+      const ux = d > 0 ? dx / d : 0, uz = d > 0 ? dz / d : 0;
+      const outline = 1 + 0.28 * this.noise.fbm(ux * 0.9 + lake.id * 13, uz * 0.9 - lake.id * 7, 2);
+      const q = d / (lake.radius * outline);
+      s.iceBlend = Math.max(s.iceBlend, clamp(0.5 - ((q - 1) * lake.radius) / 5));
+      if (q < 1) {
+        s.height = lake.level;
+        s.ice = 1;
+        s.waterDepth = 0.2 + (1 - q) * lake.radius * 0.13;
+        s.shore = 1;
+        continue;
+      }
+      const past = (q - 1) * lake.radius;
+      const bank = lake.level + 0.7 * smoothstep(0, 3.5, past);
+      s.height = lerp(bank, s.height, smoothstep(1.02, 2.05, q));
+      s.shore = Math.max(s.shore, 1 - smoothstep(0, 26, past));
+    }
+  }
+
+  /** Shallow sea is frozen over; past a ragged edge it is open water. */
+  private freezeSea(s: Sample, x: number, z: number): void {
+    if (s.north > 0.2) return;
+    s.iceBlend = Math.max(s.iceBlend, clamp(0.5 - s.height * 1.4));
+    if (s.height >= 0) return;
+    s.waterDepth = -s.height;
+    s.shore = 1;
+    const shelf = 8 + 4 * this.detail.fbm(x / 60, z / 60, 3) - s.waterDepth;
+    s.ice = shelf > 0 ? 1 : 0;
+    // Dip gradually under the water at the edge, which keeps the ice line smooth.
+    s.height = clamp(shelf * 5, -2.5, 0);
+  }
+}

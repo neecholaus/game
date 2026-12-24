@@ -1,0 +1,102 @@
+import { CONFIG } from '../config';
+import { Foley, type FoleySound } from './Foley';
+import { Footsteps, type Surface } from './Footsteps';
+import { soundscapeFor, type Soundscape } from './soundscapes';
+import { Wind } from './Wind';
+
+/**
+ * Everything audible. Browsers block sound until the first key or click, so the
+ * audio graph is only built then. Changing area eases between soundscapes.
+ */
+export class Sound {
+  private ctx: AudioContext | null = null;
+  private master!: GainNode;
+  private echo!: GainNode;
+  private wind!: Wind;
+  private steps!: Footsteps;
+  private foley!: Foley;
+  private scape: Soundscape = soundscapeFor('');
+  private target: Soundscape = this.scape;
+  private muted = false;
+
+  constructor() {
+    const unlock = () => {
+      if (!this.ctx) this.build();
+      if (!document.hidden) void this.ctx!.resume();
+    };
+    addEventListener('keydown', unlock);
+    addEventListener('pointerdown', unlock);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) void this.ctx?.suspend(); else void this.ctx?.resume();
+    });
+  }
+
+  setArea(name: string): void { this.target = soundscapeFor(name); }
+
+  /** Returns true when sound is now off. */
+  toggleMute(): boolean { return (this.muted = !this.muted); }
+
+  footstep(surface: Surface, strength: number, side: number): void {
+    if (this.ctx?.state === 'running') this.steps.play(surface, strength, side);
+  }
+
+  play(name: FoleySound): void {
+    if (this.ctx?.state === 'running') this.foley.play(name);
+  }
+
+  update(windStrength: number, dt: number): void {
+    if (!this.ctx) return;
+    const ease = 1 - Math.exp(-0.6 * dt);
+    const next = { ...this.scape };
+    for (const k of Object.keys(next) as (keyof Soundscape)[]) next[k] += (this.target[k] - next[k]) * ease;
+    this.scape = next;
+
+    const now = this.ctx.currentTime;
+    const { master, wind, footsteps, actions } = CONFIG.audio;
+    this.master.gain.setTargetAtTime(this.muted ? 0 : master, now, 0.15);
+    this.wind.output.gain.setTargetAtTime(wind, now, 0.1);
+    this.steps.output.gain.setTargetAtTime(footsteps * next.footsteps, now, 0.1);
+    this.foley.output.gain.setTargetAtTime(actions, now, 0.1);
+    this.echo.gain.setTargetAtTime(next.echo, now, 0.3);
+    this.wind.update(windStrength, next, dt);
+  }
+
+  private build(): void {
+    const ctx = (this.ctx = new AudioContext());
+    this.wind = new Wind(ctx);
+    this.steps = new Footsteps(ctx);
+    this.foley = new Foley(ctx);
+    this.master = ctx.createGain();
+    this.master.gain.value = 0;
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -10;
+    limiter.ratio.value = 8;
+    this.master.connect(limiter).connect(ctx.destination);
+    this.wind.output.connect(this.master);
+    this.steps.output.connect(this.master);
+    this.foley.output.connect(this.master);
+
+    const space = ctx.createConvolver();
+    space.buffer = openAir(ctx);
+    this.echo = ctx.createGain();
+    this.echo.gain.value = 0;
+    this.foley.output.connect(this.echo);
+    this.steps.output.connect(this.echo).connect(space).connect(this.master);
+  }
+}
+
+/** A sparse, late, darkening echo: hillsides rather than a room. */
+function openAir(ctx: BaseAudioContext): AudioBuffer {
+  const n = Math.floor(ctx.sampleRate * 1.8);
+  const buffer = ctx.createBuffer(2, n, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const out = buffer.getChannelData(c);
+    let low = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / ctx.sampleRate;
+      low += (Math.random() * 2 - 1 - low) * (0.05 + 0.3 * Math.exp(-t * 4));
+      out[i] = low * Math.exp(-t * 3.2) * Math.min(1, Math.max(0, (t - 0.09) * 8));
+    }
+  }
+  return buffer;
+}

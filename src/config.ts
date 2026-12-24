@@ -1,0 +1,72 @@
+/** Every number worth tweaking lives here. Units are metres, seconds and degrees. */
+export const CONFIG = {
+  world: {
+    defaultSeed: 'blackfrost',
+    size: 2400, // edge length of the playable square
+    chunkSize: 64,
+    chunkSegments: 64, // terrain quads per chunk edge
+    viewRadius: 3, // chunks loaded in each direction
+    detailRadius: 1, // chunks that use full-detail props and cast shadows
+    lakes: 15,
+    rivers: [-0.38, 0.34], // centre line of each river, -1 (west) to 1 (east)
+    hillHeight: 15,
+    mountainHeight: 190,
+  },
+  scatter: {
+    treeCell: 3.6, // at most one large prop per cell of this size
+    coverCell: 1.7, // same for grass, twigs and small stones
+    treeDensity: 0.72,
+    coverDensity: 1,
+  },
+  player: {
+    walkSpeed: 1.9,
+    runSpeed: 4.7,
+    acceleration: 7,
+    turnSpeed: 9,
+    radius: 0.32,
+    maxSlope: 1.05, // rise over run that can still be climbed
+    snowDrag: 0.45, // speed lost in the deepest snow
+    slopeDrag: 0.6,
+    backSpeed: 0.62, // share of normal speed when walking backwards
+    sideSpeed: 0.8, // and when stepping sideways
+    swingSeconds: 1.05,
+    swingReach: 1.5, // how far away something can be and still be the target
+    swingMoveSpeed: 0.25, // share of normal speed while swinging
+  },
+  /** Shown in mouse look, where the camera is aimed. */
+  aimDot: { size: 3, color: '#000000' },
+  camera: {
+    fov: 32,
+    minDistance: 5.5,
+    maxDistance: 34,
+    startDistance: 15,
+    pitchNear: 13, // degrees below horizontal when zoomed right in
+    pitchFar: 30, // and when zoomed right out
+    frameAhead: 0.2, // aims past the player, as a share of zoom distance; 0 centres them
+    mode: 'follow' as 'follow' | 'look', // F switches in game
+    followTurn: 1.7, // how briskly it swings
+    sensitivity: 0.0024, // mouse look, radians per pixel
+    lookUp: 50, // degrees above the horizon the view can tilt
+    lookDown: 65,
+    lookSmoothing: 9, // lower is heavier
+    lookDrift: 0.3, // furthest the player slides in a turn, as a share of the way to the screen edge
+    lookSettle: 2.6, // how briskly they ease back to the middle
+    lookSway: 1, // camera movement from walking and running
+    windowInner: 0.8, // see-through window around a hidden player, in metres
+    windowOuter: 2.1,
+    yawStep: 45,
+    follow: 5,
+    lookAhead: 0.55,
+  },
+  render: {
+    maxPixelRatio: 1.75,
+    minPixelRatio: 0.9, // sharpness it may drop to when frames run slow
+    targetFps: 60,
+    shadowSize: 3072,
+    shadowRange: 58,
+    snowflakes: 3500,
+    footprints: 1600,
+  },
+  audio: { master: 0.8, wind: 0.55, footsteps: 0.5, actions: 0.6 }, // per-area levels are in audio/soundscapes.ts
+  atmosphere: 'lowSun' as 'lowSun' | 'overcast' | 'blueHour' | 'night',
+};

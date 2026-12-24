@@ -1,0 +1,36 @@
+/** Quiet on-screen text: where you are, and the controls until you start moving. */
+export class Hud {
+  private place = document.createElement('div');
+  private help = document.createElement('div');
+  private current = '';
+  private holdUntil = 0;
+
+  constructor(parent: HTMLElement) {
+    this.place.className = 'place';
+    this.help.className = 'help';
+    this.help.innerHTML = [
+      ['WASD', 'move'], ['Shift', 'run'], ['Click', 'swing axe'], ['Scroll', 'zoom'], ['F', 'mouse look'], ['M', 'map'], ['N', 'sound'], ['`', 'tuning'],
+    ].map(([k, v]) => `<span><kbd>${k}</kbd>${v}</span>`).join('');
+    parent.append(this.place, this.help);
+  }
+
+  setPlace(name: string): void {
+    if (name === this.current || performance.now() < this.holdUntil) return;
+    this.current = name;
+    this.place.textContent = name;
+    // Restart the fade by swapping the animation off and on.
+    this.place.classList.remove('show');
+    void this.place.offsetWidth;
+    this.place.classList.add('show');
+  }
+
+  /** A short message in the same spot, such as a setting that just changed. */
+  notify(text: string): void {
+    this.current = '';
+    this.holdUntil = 0;
+    this.setPlace(text);
+    this.holdUntil = performance.now() + 2500;
+  }
+
+  dimHelp(): void { this.help.classList.add('dim'); }
+}
