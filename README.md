@@ -11,9 +11,9 @@ Open http://localhost:5173. Add `?seed=anything` for a different world.
 | --- | --- |
 | WASD / arrows | Move, relative to the camera |
 | Shift | Run |
-| Click, or hold Space | Swing the axe. A full blow needs you standing still; on the move it is quick and weak |
+| Click, or hold the left button | Swing the axe. A full blow needs you standing still; on the move it is quick and weak |
 | Right click, held | Zoom in, with a slower, finer look |
-| V | Vault a log, rock or stump in front of you, or hop if there is nothing there |
+| Space | Vault a log, rock or stump in front of you, or hop if there is nothing there |
 | R | Build a fire from two kindling, or feed the one beside you |
 | T | Light a kindling at a fire to carry as a torch, or put it out. One hand means weak swings only |
 | G | Take what the prompt names. Log rounds are carried in both arms, so no running or swinging |

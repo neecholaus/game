@@ -9,7 +9,7 @@ export class Hud {
     this.place.className = 'place';
     this.help.className = 'help';
     this.help.innerHTML = [
-      ['WASD', 'move'], ['Shift', 'run'], ['Click', 'swing axe'], ['Right click', 'zoom in'], ['V', 'vault'], ['G', 'pick up'], ['X', 'put down'], ['R', 'fire'], ['T', 'torch'], ['I', 'pack'], ['Scroll', 'zoom'], ['F', 'mouse look'], ['M', 'map'], ['N', 'sound'], ['`', 'tuning'],
+      ['WASD', 'move'], ['Shift', 'run'], ['Click or hold', 'swing axe'], ['Right click', 'zoom in'], ['Space', 'vault'], ['G', 'pick up'], ['X', 'put down'], ['R', 'fire'], ['T', 'torch'], ['I', 'pack'], ['Scroll', 'zoom'], ['F', 'mouse look'], ['M', 'map'], ['N', 'sound'], ['`', 'tuning'],
     ].map(([k, v]) => `<span><kbd>${k}</kbd>${v}</span>`).join('');
     parent.append(this.place, this.help);
   }

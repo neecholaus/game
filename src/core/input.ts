@@ -8,8 +8,9 @@ export class Input {
   private pressed = new Set<string>();
   private wheel = 0;
   private look = { x: 0, y: 0 };
-  private travelled = 0;
   private clicked = false;
+  /** Left button held: keep swinging. */
+  private chopping = false;
   /** Right button held: look closer. */
   aiming = false;
   private mouseLook = false;
@@ -34,29 +35,25 @@ export class Input {
       this.held.add(e.code);
     });
     addEventListener('keyup', (e) => this.held.delete(e.code));
-    addEventListener('blur', () => { this.held.clear(); this.cursor = null; this.aiming = false; });
+    addEventListener('blur', () => { this.held.clear(); this.cursor = null; this.aiming = this.chopping = false; });
     // Mouse rather than pointer events, which stay silent when a second button joins the first.
-    surface.addEventListener('mousedown', (e) => { if (e.button === 2) this.aiming = true; });
-    addEventListener('mouseup', (e) => { if (e.button === 2) this.aiming = false; });
+    surface.addEventListener('mousedown', (e) => {
+      if (e.button === 2) this.aiming = true;
+      // The click that takes the mouse back does not also swing.
+      if (e.button === 0 && !this.paused) this.clicked = this.chopping = true;
+      this.paused = false;
+    });
+    addEventListener('mouseup', (e) => {
+      if (e.button === 2) this.aiming = false;
+      if (e.button === 0) this.chopping = false;
+    });
     surface.addEventListener('wheel', (e) => {
       e.preventDefault();
       this.wheel += e.deltaY;
     }, { passive: false });
-    surface.addEventListener('pointerdown', (e) => {
-      this.travelled = 0;
-      if (!this.mouseLook) return surface.setPointerCapture(e.pointerId);
-      // The click that takes the mouse back does not also swing.
-      if (e.button === 0 && !this.paused) this.clicked = true;
-      this.paused = false;
-    });
     // Safari only grants capture from inside a finished click or a key press.
     surface.addEventListener('click', () => { if (this.mouseLook && !this.locked) this.lock(); });
-    surface.addEventListener('pointerup', (e) => {
-      // A press that hardly moved is a click; anything more was a drag.
-      if (!this.mouseLook && e.button === 0 && this.travelled < 6) this.clicked = true;
-    });
     surface.addEventListener('pointermove', (e) => {
-      this.travelled += Math.abs(e.movementX) + Math.abs(e.movementY);
       this.cursor = e.clientX / innerWidth;
       if (!this.mouseLook || this.paused) return;
       this.look.x += e.movementX;
@@ -75,6 +72,7 @@ export class Input {
   freeCursor(on: boolean): void {
     if (!this.mouseLook) return;
     this.paused = on;
+    this.chopping = false;
     if (on && this.locked) document.exitPointerLock();
     if (!on) this.lock();
   }
@@ -103,9 +101,9 @@ export class Input {
     return this.held.has('ShiftLeft') || this.held.has('ShiftRight');
   }
 
-  /** Click, or hold Space to keep swinging. */
+  /** Click, or hold the button to keep swinging. */
   get swing(): boolean {
-    return this.clicked || this.held.has('Space') || this.pressed.has('Space');
+    return this.clicked || this.chopping;
   }
 
   wasPressed(code: string): boolean {
