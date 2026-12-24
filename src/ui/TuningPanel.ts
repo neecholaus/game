@@ -84,6 +84,7 @@ export class TuningPanel {
     cam.add(CONFIG.camera, 'pitchNear', 4, 60).name('angle, zoomed in');
     cam.add(CONFIG.camera, 'pitchFar', 10, 80).name('angle, zoomed out');
     cam.add(CONFIG.camera, 'frameAhead', 0, 0.5).name('look ahead');
+    cam.add(CONFIG.camera, 'beside', 0, 2).name('to one side');
     cam.add(shared.uWindow.value, 'x', 0, 4).name('window, clear');
     cam.add(shared.uWindow.value, 'y', 0.2, 6).name('window, edge');
 

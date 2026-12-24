@@ -69,6 +69,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | What a shot hits, muzzle flash, smoke | `src/combat/Ballistics.ts`, `src/combat/Gunfire.ts` |
 | Blood | `blood` in `src/config.ts`, `src/render/Blood.ts` |
 | The zoom, and the view along the gun | `camera` in `src/config.ts` (`aim...`, `sights`) |
+| How close the camera stands outdoors, and how far to one side | `startDistance` and `beside` under `camera` in `src/config.ts` |
 | Where the cabin's supplies and sled are, and where you start | `places` in `src/world/shelters/layout.ts` |
 | The sled: weight, glide, how many logs | `sled` in `src/config.ts`, `src/world/Sled.ts` |
 | The compass, which points north | `src/ui/Compass.ts` |

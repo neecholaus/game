@@ -108,7 +108,7 @@ export class CameraRig {
   /** The way the player should face to look at whatever is under the aim point. */
   get heading(): number {
     // They stand to one side of the line of sight, so meet it some way ahead.
-    const reach = 14, off = Math.tan(this.aside) * this.distance;
+    const reach = 14, off = Math.tan(this.aside) * this.distance + this.shoulderNow * this.beside;
     return wrapAngle(this.aim + Math.PI + Math.atan2(off, reach));
   }
 
@@ -120,6 +120,12 @@ export class CameraRig {
     let t = Math.max(0, (player.x - from.x) * dir.x + (player.y + 1.6 - from.y) * dir.y + (player.z - from.z) * dir.z) + 1.5;
     for (let i = 0; i < 16; i++, t *= 1.22) { out.copy(from).addScaledVector(dir, t); if (t > 55 || out.y < heightAt(out.x, out.z)) break; }
     return out;
+  }
+
+  /** Metres the camera stands to one side of him outdoors: more from further back, none along a gun or indoors. */
+  private get beside(): number {
+    const { beside, startDistance } = CONFIG.camera;
+    return beside * Math.min(1.6, this.distance / startDistance) * (1 - this.zoom) * (1 - this.room);
   }
 
   /** A knock from something heavy landing. 1 is a solid axe blow. */
@@ -264,6 +270,10 @@ export class CameraRig {
     const raise = Math.max(0, overHead - angle) * this.lookBlend * (1 - room) + upward;
     if (raise > 0) this.gaze.y = level * Math.tan(Math.min(1.45, angle + raise));
     this.gaze.add(p);
+    // Outdoors too it looks past one shoulder. Positive `shoulderNow` has him right of centre, so the camera goes left.
+    const beside = -this.shoulderNow * this.beside;
+    p.x += cos * beside; p.z -= sin * beside;
+    this.gaze.x += cos * beside; this.gaze.z -= sin * beside;
     if (room > 0) this.overShoulder(p, orbit, dt);
     this.stayInFront(p, tall, dt);
     this.camera.lookAt(this.gaze);
@@ -319,7 +329,7 @@ export class CameraRig {
     let free = 1;
     const from = this.pivot.set(this.focus.x, this.focus.y + tall, this.focus.z), length = from.distanceTo(p);
     if (this.building && !this.walls) {
-      for (let d = 0.2; d < length; d += 0.2) if (this.building(this.probe.lerpVectors(from, p, d / length))) { free = Math.max(d - 0.2, CONFIG.camera.indoors.distance) / length; break; }
+      for (let d = 0.2; d < length; d += 0.2) if (this.building(this.probe.lerpVectors(from, p, d / length))) { free = Math.max(d - 0.35, lerp(CONFIG.camera.indoors.distance, 0.5, this.room)) / length; break; }
     }
     this.inFront = free < this.inFront ? damp(this.inFront, free, 14, dt) : damp(this.inFront, free, 2.2, dt);
     if (this.inFront > 0.999) return;

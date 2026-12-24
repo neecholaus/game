@@ -450,16 +450,17 @@ export const CONFIG = {
     sights: { fov: 40, distance: 1.3, height: 1.58, aside: 0.42, pitch: 3, ease: 8 },
     /** Lying down: shares of the usual height, distance and downward angle. */
     prone: { height: 0.5, close: 0.36, distance: 0.7, pitch: 0.7 },
-    minDistance: 5.5,
+    minDistance: 4.5,
     maxDistance: 34,
-    startDistance: 15,
-    pitchNear: 13, // degrees below horizontal when zoomed right in
+    startDistance: 8.5, // how far back it stands; scrolling changes it from there
+    beside: 0.85, // metres it stands to one side of him at that distance, and it stays there
+    pitchNear: 11, // degrees below horizontal when zoomed right in
     pitchFar: 30, // and when zoomed right out
     frameAhead: 0.11, // aims past the player, as a share of zoom distance; 0 centres them
     mode: 'follow' as 'follow' | 'look', // F switches in game
     followTurn: 1.7, // how briskly it swings
     sensitivity: 0.0024, // mouse look, radians per pixel
-    aimDistance: 0.2, // holding right click brings the camera in to this share of its distance
+    aimDistance: 0.35, // holding right click brings the camera in to this share of its distance
     aimNearest: 2.1, // but no closer than this, in metres
     aimFov: 26, // and narrows the view to this, for a longer look
     aimSensitivity: 0.5, // and slows the mouse by this much
@@ -467,7 +468,7 @@ export const CONFIG = {
     lookDown: 65,
     lookSmoothing: 9, // lower is heavier
     lookDrift: 0.3, // furthest the player slides in a turn, as a share of the way to the screen edge
-    shoulder: 0.18, // how far to one side they may stay afterwards, as the same kind of share
+    shoulder: 0.1, // how far to one side they may stay afterwards, as the same kind of share
     recentreAfter: 10, // seconds without much sideways looking before they ease back to the middle
     recentreIgnores: 6, // degrees per second that count as not looking round
     lookSettle: 2.6, // how briskly they ease back from a big turn

@@ -1,0 +1,348 @@
+# Blackfrost: second plan, "Bring Them Home"
+
+You wake in a cabin and your family is gone. Somebody took them. They are out there in other people's shelters, with the dead
+in between and winter closing in. Find them, get them back, and get everyone out.
+
+The first plan ([PLAN.md](PLAN.md)) is done and the fighting is strong. This one gives it a purpose. Where the two plans differ,
+this one wins. The old rule still decides open choices: **what keeps you alive also gives you away.**
+
+## Settled by the user
+
+- The player is a man looking for his family. He wakes up in the cabin. The goal is to rescue them.
+- Equipment is found around the other shelters.
+- There are more zombies.
+- Snowmobiles stand at some shelters, at random.
+- Weapons feel weighty when they hit. The shotgun's feel is good already. More limbs come off. The machine gun obliterates.
+- The camera focuses in over his shoulder a little more.
+- Still true from before: other survivors are always hostile, death ends the run, the radio tower and its missing parts stay,
+  models are made in code, nobody has a face, the painted look stays, the compass points north.
+
+## Assumed (the user has not confirmed these; keep each one switchable in `src/config.ts`)
+
+- The family is three: his partner and two children. Each is held in a different survivor shelter.
+- **The children are never hurt, and never shown hurt.** Under threat they hide. His partner can be knocked down and helped up.
+  None of the three can die, but they can be left behind.
+- Someone freed is brought back to the cabin and waits there while he looks for the next.
+- Rescue is not the end: the radio tower brings the plane, and the family leaves on it. Its three parts lie in the same shelters
+  as the family, so there are three great raids in a run, not six.
+- The cabin starts with only the axe, the pack, a headlamp, a bandage and a little kindling. Every gun is out in the world.
+- "Wakes up" means the run starts by the bunk, as now. The user had an earlier wake-up scene taken out, so do not bring it back.
+- Limbs come off the dead. Living people bleed and fall, as now.
+- Winter gets worse with no fixed last day, there is no hunger bar, and nothing carries over between runs but a record of them.
+
+## How to work
+
+All of "How to work" in PLAN.md applies: stages in order, playable after each, local commits on `main`, never push, commit only
+your own files, check in the browser, report only what was checked. Also:
+
+1. **What the user asks for directly comes first.** Finish that, then come back to this plan.
+2. New saved things use `addLater` in `src/game/Save.ts` where that is enough. Where the story changes too much for an old save,
+   raise its version, so the old one is dropped cleanly.
+3. New places, people and machines are chosen from the seed. Check with at least 20 seeds that they can be reached on foot.
+4. After each stage, run `tools/speed.js` and a few whole runs with `tools/bot.js`. Note anything that got slower or deadlier.
+5. Tick "Progress", add to "Decisions", and update README.md and TASKS.md in the same commit.
+
+# Part one: the rescue
+
+Do all of this before anything in part two.
+
+### 0. Clear the decks
+
+- Commit any work in progress.
+- `src/main.ts` is about 1,300 lines and every stage here would add to it. Move its larger pieces into modules, without
+  changing how anything plays.
+- README still says an arrowhead points back to the cabin. Correct it.
+- From TASKS.md: burning trees hurt anyone standing in them, and scare wolves.
+
+**Done when** the game plays as before, an existing save still loads, and `main.ts` is mostly wiring.
+
+### 1. Weight, and a closer camera
+
+Both are the user's own requests, so they come first.
+
+**Camera:** in ordinary play outdoors, bring the view in closer and a little lower over his shoulder, with him slightly to one side
+and what he looks at in clear view. "A little more", so a modest step, not the tight aiming view. Scrolling out still works, and
+the views indoors, aiming and lying down stay as they are unless they now look out of step. Numbers under `camera` in
+`src/config.ts`; the sideways place must hold after the ten-second recentring. Commit it by itself, so it is easy to adjust.
+
+**Weapons:** the shotgun is the yardstick: leave its feel alone, and bring the others up to it.
+
+- **Every hit** answers at once in five ways: the target is driven back, the view jolts, everything catches for an instant, a low
+  thump sits under the wet sound, and blood goes the way of the blow. Give each weapon its own amounts in one table.
+- **Axe:** bites and drags for a moment before it comes free. A killing blow carries through.
+- **Pistol:** sharp and small, but it must still visibly stop a step. **Rifle:** one shot folds a body or takes the limb it finds.
+- **Limbs:** more often from every weapon, more than one from a close load of shot, and from bodies already down. Start from
+  `gore` in `src/config.ts` and `cuts` in `src/combat/wounds.ts`; today a rifle or pistol takes nothing off.
+- **Machine gun:** it should obliterate. Now each round does about a third of an axe blow and has a 6% chance to tear. Aim for:
+  three or four rounds end one of the dead, a one-second burst leaves it in pieces, and a sweep cuts down a group. Bark, boards,
+  glass and snow fly where it misses, and it chews through doors.
+  It pays for that in weight, noise, wander and very rare ammunition, not in damage.
+- The catch in time must not stutter under a burst: let it build once, not on every round.
+- Keep pieces and blood within limits, so a long burst into a crowd holds 60 fps.
+
+**Done when** each weapon has been filmed frame by frame hitting the dead at close and middle range, the numbers above hold over
+50 tries, and the shotgun feels as it did except for more limbs. Whether it feels right is for the user to say.
+
+### 2. Waking with nothing
+
+- A run starts by the bunk in a cabin that has been turned over: a chair down, the door ajar, small signs of three other people,
+  and tracks leading off that the snow soon fills. A short note or two lines of thought say who is missing. No cutscene.
+- Move guns, ammunition, flares and kits out to the shelters (`src/world/shelters/stock.ts`). Better finds lie further out or are
+  better guarded. A pistol is always in the nearest empty shelter, and the shotgun within about 400 m.
+- One machine gun per world with one or two boxes, and one rifle, never in the same place.
+- `startAmmo` and the full cabin become a switch for testing, off in a normal run. It must stay easy to turn on.
+- Replace the note about the tower on the cabin table. The tower is learned of later.
+
+**Done when** in 20 seeds the pistol can be reached alive by a careful player, and every kind of gun turns up in each world.
+
+### 3. More of the dead
+
+- Roughly double them, with most in the country between shelters and round lived-in ones. Keep the first few minutes near home
+  gentle. Start from `farOut`, `most` and `knot` under `zombies`.
+- 26 of them already cost 20 ms a frame at full size, so **do the speed work first**: simpler bodies further off, less thinking
+  for those far away, cheaper shadows.
+- With more of them, sneaking past and leading them away with noise or a flare must work reliably.
+
+**Done when** 45 awake in view hold 60 fps with the game's own sharpness control, and a run can still be won without a machine gun.
+
+### 4. Snowmobiles
+
+- At about a third of shelters beyond home, chosen by the seed, at least three per world and one within 500 m of the start.
+  Parked outside, snowed over, recognisable from a distance. Made in code, painted like the rest.
+- **G** gets on and off. WASD drives. It slides, leans, digs into deep snow, jumps off banks, and stops hard against trees.
+  About 14 m/s flat out: quick, but not so quick that new land fails to load in time. Measure that.
+- It starts with a pull cord, one to three tries, more in the cold. A tense moment with the dead close, never a long wait.
+- **Fuel** drains, and cans are found in shelters. Some machines are empty or need a spark plug.
+- It is the loudest thing in the world that is not a gun, and its headlight shows. It draws the dead from far off and wakes lived-in
+  shelters, so parking short and walking in is the clever way.
+- It knocks the dead aside or takes them apart at speed, at a cost to the machine. A crash throws him off and hurts.
+- He can fire the pistol from it, badly. It can tow the sled and carry one passenger, two if they are children.
+- It stays where it was left, is marked on the map, and is saved.
+
+**Done when** it can be found, started, driven a kilometre, crashed, refuelled and saved, with no gaps in the land, in 10 seeds.
+
+### 5. The family
+
+The heart of this plan. Take the time it needs.
+
+- **Finding them:** clues say roughly where, never exactly. Something of theirs lies on the way: a mitten, a drawing, a scarf like
+  the one he wears. Notes in empty shelters lead to people, as they lead to tower parts now.
+- **Where they are held:** three lived-in shelters, never the nearest one. A shut door inside or a guarded corner. They can be heard
+  through the wall, so a careful player knows before going in.
+- **Freeing them:** kneel for a few seconds. Then they follow, using the same way-finding as others on foot.
+- **The way home:** they keep close, bend low when he does, and stop when told (one key: stay or come). They leave tracks and make
+  some noise, and they get cold, so a fire or a coat on the way matters. A child can be carried in both arms, like a log round:
+  slow, and no weapons but a pistol.
+- **When it goes wrong:** children run and hide in the nearest good place and must be called out. His partner fights back weakly, and
+  can be knocked down until helped up. Nobody shoots at the children or bites them.
+- **At home** they sit by the stove, sleep, and change the room a little. They burn wood, and they can bar the door behind him.
+  If the dead get in, they hide, and he has a fair time to come back.
+- **Look:** two smaller builds and one adult from the same skeleton and wardrobe, each told apart by coat colour. No faces.
+- They speak in few, short written lines. Moments of rest by a fire are where the story is told.
+
+**Done when** all three can be found, freed and brought home, on foot and by snowmobile, in 10 seeds, with nobody stuck, lost or
+left inside a wall.
+
+### 6. The people who took them
+
+One loose band, always hostile. This makes them worth watching before the fight.
+
+- By day some leave to chop wood, fetch water or patrol, and return at dusk. So a shelter can be robbed while they are out.
+- They sleep in their bunks at night, with one awake if there are two or more.
+- Coming home to a robbed shelter, they follow your tracks. Falling snow hides them.
+- If they track you all the way home, they may **raid** it, some hours later and never without a sign first.
+- They fight the dead when they meet, and you can bring the two together.
+- Gunfire near someone held there makes them push that person into the back room, not harm them.
+- Raids never harm the family. If the band gets in, they take someone back, and the trail begins again from the tracks.
+
+**Done when** each of the three can be freed by stealth, by force or by luring the dead in, each shown working once.
+
+### 7. Getting out
+
+The notes already hint that whoever answers the radio always asks how many of you there are. That is how the family was found:
+they called, somebody answered, and they told the truth.
+
+- The tower works as now: three parts, one with each member of the family, a loud wait, then a voice.
+- The voice asks how many of you there are. He may **tell the truth or lie**. Someone kind is listening, and so is the band.
+  The truth brings the plane with room for all, and the band to the lake. A lie brings a quieter lake and a plane that must be
+  persuaded to wait. Clues found on the way hint at this. Nothing on screen explains it.
+- The last journey: everyone, to the lake, by morning. Two trips, a sled behind the snowmobile, or a long walk together.
+- **Endings** say who got on. All of them, some, or him alone. If he leaves someone, the last words should be hard to read.
+- Missing the plane is not the end while anyone lives: it can be called once more, some days later.
+
+**Done when** each ending can be reached, a run can be finished with all four aboard, and that takes about 60 to 120 minutes.
+
+### 8. First report
+
+- Play at least 16 seeds with the scripted player, taught to free people, drive and take them home.
+- Fix what is unfair, not what is hard. Bring speed back to 60 fps where it slipped.
+- Write a report like the one in PLAN.md: what works, what is weak, what needs the user's eyes and ears.
+- Then carry on with part two without waiting.
+
+# Part two: a deeper winter
+
+Each of these stands mostly alone. If time or usage runs short, stop between any two of them, then do the last one.
+
+### 9. The long winter
+
+Gives the run a shape, and a reason not to sit by the stove.
+
+- Each day is a little colder, with longer storms and shorter light. Most of the change comes over the first eight days.
+- More of the dead wander near home as days pass, so the cabin gets slowly less safe.
+- Once every few days, a **great storm**. It is foretold a few hours ahead by the sky, wind and birds going quiet, with no
+  message on screen. Being caught outside should be survivable only with shelter or a big fire.
+- The pack screen shows the day. One curve in the settings drives all of it.
+
+**Done when** day 1 plays as it does now, day 8 is clearly harder, and a prepared player can still last.
+
+### 10. Places worth the walk
+
+Three landmarks per world, each found once, each marked on the map when seen. Each has its own shape, danger and reward.
+
+- **Crashed plane**, inland: a torn fuselage, luggage strewn along its path. Exposed, with wolves near. Medicine and flares.
+- **Fishing village**, on the southern shore: five or six huts, a jetty and a boat frozen in. Many of the dead, some indoors.
+  The best place for food and ammunition, and the worst place to fire a gun.
+- **Mine**, in the hills: a short, dark tunnel with a side passage. Out of the wind, sound carries, and the headlamp matters.
+  Tools and boards deep inside.
+
+Seen from a distance, each should be recognisable by its outline. The notes in empty shelters may point to them.
+
+**Done when** all three can be reached in 20 seeds, look right by day and night, and the village holds 60 fps with its dead awake.
+
+### 11. A herd
+
+- A **herd** of 30 or so crosses the map slowly along a route set by the seed. You hear it well before you see it. The aim is
+  to hide, or to turn it with noise, not to fight it.
+- Some of the dead lie under snow or stand frozen in ice, and wake to warmth or noise near them.
+- Two new kinds at most, each told apart by outline and sound: one that calls others, and one frozen hard that shrugs off
+  small shots but is slow.
+
+**Done when** a herd passing the cabin at night is tense, can be survived without firing a shot, and holds 60 fps.
+
+### 12. Ice
+
+- Ice has a thickness: solid near shore and in deep cold, thin at river mouths, over currents, and near a fire.
+- Thin ice looks darker, then creaks, then cracks under you. Running and heavy loads break it sooner; lying down spreads
+  your weight.
+- Falling in soaks you, and you must haul yourself out. It should cost a lot but seldom kill someone who has a way to get warm.
+- The dead and wolves can fall through as well, so ice can be used as a trap.
+- The rescue lake must always have a safe way out to the plane, on foot and with the family. A snowmobile needs thicker ice.
+- The family never falls through.
+
+**Done when** a player can learn to read the ice by eye and ear alone, and luring the dead onto it works.
+
+### 13. Hunting
+
+- **Deer** in small herds, and **hares**. They hear, smell and flee, and leave tracks that can be followed.
+- **Bow**, found at a landmark or in a shelter. Nearly silent, slow, and arrows can sometimes be recovered.
+- Butchering takes time and gives raw meat and a hide. Blood and raw meat draw wolves.
+- Meat is cooked on a fire or stove, and the smell carries downwind. A cooked meal does more than a tin.
+- Wolves start using the shared senses, so wind, noise and hiding work on them too.
+
+**Done when** a hunt can go wrong in an interesting way, and one deer makes a real difference to the next two days.
+
+### 14. Making a place yours
+
+- A **workbench** at home with a short list, no more than eight things. Start with: a hide coat (warmer), a quieter pair of
+  boots, a string of tins that rattles when something crosses it, arrows, and a stronger door.
+- **Outposts:** an empty cabin can be mended (door, windows, stove) and slept in, and gets a chest. Family can wait there too.
+- Charcoal gets a use here.
+- The dead and people come to smoke and light at an outpost just as they do at home.
+
+**Done when** someone going a long way would rather set up an outpost than walk home.
+
+### 15. No two runs alike
+
+- A few **openings**, chosen by the seed: the usual evening, a storm already raging, a door found open, somebody's tracks
+  outside. The story's beginning stays the same.
+- Small **events** on the road: distant gunfire that can be followed, a burning cabin, a supply crate, a fresh body with
+  tracks leading away. At most one or two a day.
+- The end screen tells the run briefly: days lasted, how it ended, the places reached. A list of past runs is kept.
+
+**Done when** five runs on different seeds have noticeably different first days.
+
+### 16. Bigger than you
+
+Two animals to respect, not to farm. Both use the shared senses.
+
+- **Bear:** one or two per world, each with a den and a range it keeps to. It warns first: it stands, huffs, makes a short false
+  charge. Backing away slowly works; running does not. Raw meat, blood and carcasses draw it. Killing one takes
+  the rifle or a great deal of luck, and gives a hide and plenty of meat.
+- **Moose:** calm at a distance, charges if crowded. Leaves big tracks and a clear path through deep snow.
+- The dead, survivors and wolves get out of a bear's way or suffer for it, so a bear can be led to trouble.
+
+**Done when** each can be met and walked away from unhurt by someone who heeds the warning.
+
+### 17. Down the sights
+
+The user wanted holding right click to aim down the sights in time. The rifle has its scope; the other guns stop at the shoulder.
+
+- A true view along the barrel for each of the other guns, in mouse look, eased in from the shoulder view.
+- Sights that line up with where the shot goes, and hands that hold up seen from close by.
+- Breath, cold, wounds and running move the sights themselves, so no reticle is needed there.
+- A setting switches back to the shoulder view.
+
+**Done when** each gun hits what its sights cover at 10 and 25 m, standing, bent low and lying down.
+
+### 18. What you hear
+
+The user asked early on for each area to have its own sound. Wind and footsteps do already; the rest does not.
+
+- Things that belong to each area: ice booming on lakes, trees cracking in deep cold, surf at the coast, timbers creaking in the mine.
+- Quiet as a warning: birds stop when something large or dead is near.
+- Very sparse low tones, made in code, for a few moments only: a great storm, a herd, the call, the end. Silence is the usual state.
+- Everything obeys direction, distance and walls as other sounds do.
+
+**Done when** each area can be told apart by its recorded levels and events. Nobody can judge the sound but the user: say so.
+
+### 19. Front door
+
+- A **title screen** over the living world: carry on, begin again, settings, past runs.
+- A **pause** that truly stops the game, with Esc.
+- **Settings:** volume by kind, mouse speed, sharpness, less camera shake, less lightning flash, and changing keys.
+- **Difficulty** at the start of a run, three steps, moving a handful of numbers: how many dead, how cold, how much is found.
+- Prompts teach the first few keys during the first evening, once each, and then stay away.
+
+**Done when** someone new can start, learn and stop without reading the README, and settings survive a reload.
+
+### 20. Balance and last report
+
+As stage 8, once more, with everything in.
+
+## Leave out for now
+
+Friendly strangers, a hunger bar, long crafting lists, skill levels, other vehicles, multiplayer. The boat as a second way out, from
+an earlier draft of this plan, waits too.
+
+## Progress
+
+- [ ] 0. Clear the decks
+- [ ] 1. Weight, and a closer camera
+- [ ] 2. Waking with nothing
+- [ ] 3. More of the dead
+- [ ] 4. Snowmobiles
+- [ ] 5. The family
+- [ ] 6. The people who took them
+- [ ] 7. Getting out
+- [ ] 8. First report
+- [ ] 9. The long winter
+- [ ] 10. Places worth the walk
+- [ ] 11. A herd
+- [ ] 12. Ice
+- [ ] 13. Hunting
+- [ ] 14. Making a place yours
+- [ ] 15. No two runs alike
+- [ ] 16. Bigger than you
+- [ ] 17. Down the sights
+- [ ] 18. What you hear
+- [ ] 19. Front door
+- [ ] 20. Balance and last report
+
+## Decisions
+
+Choices made along the way, newest last: what, why, and where to change it.
+
+- **Stage 1 before stage 0.** The camera and the weapons were the user's own requests, so they come before the tidying.
+- **Camera:** starts 8.5 m back, not 15, a little lower, and always about 0.85 m to one side of him. Which side follows the way he last
+  looked, and it stays there after the ten-second recentring. Zoomed in, along a gun and indoors it is as before.
+  `startDistance`, `beside`, `shoulder` and `pitchNear` under `camera` in `src/config.ts`; "to one side" in the tuning panel.
