@@ -1,14 +1,14 @@
 import { AdditiveBlending, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, PointLight, Quaternion, ShaderMaterial, Vector3, CylinderGeometry } from 'three';
-import { CONFIG } from '../config';
 import { DEG } from '../core/math';
 import type { Wolves } from '../creatures/Wolves';
 import type { Player } from '../player/Player';
+import { FIREARMS, type FirearmId } from '../gear/firearms';
 import type { Puffs } from '../render/Puffs';
 import type { World } from '../world/World';
 import { trace, type Struck } from './Ballistics';
 
 const CASES = 24;
-interface Case { at: Vector3; speed: Vector3; spin: Vector3; turn: Quaternion; rest: boolean }
+interface Case { at: Vector3; brass: boolean; speed: Vector3; spin: Vector3; turn: Quaternion; rest: boolean }
 
 /** What happens when a shell goes off: where the pellets go, and the flash, smoke and spent case. */
 export class Gunfire {
@@ -18,6 +18,7 @@ export class Gunfire {
   private light = new PointLight(0xffb060, 0, 26, 1.6);
   private flash: Mesh<PlaneGeometry, ShaderMaterial>;
   private age = 9;
+  private size = 1;
   private cases: Case[] = [];
   private oldest = 0;
   private hulls = new InstancedMesh(new CylinderGeometry(0.0105, 0.0105, 0.062, 8), new MeshStandardMaterial({ color: 0x8e2119, roughness: 0.6 }), CASES);
@@ -27,6 +28,8 @@ export class Gunfire {
   private drift = new Vector3();
   private matrix = new Matrix4();
   private one = new Vector3(1, 1, 1);
+  private none = new Vector3(1e-4, 1e-4, 1e-4);
+  private small = new Vector3(0.52, 1.4, 0.52);
   private quat = new Quaternion();
 
   constructor() {
@@ -47,8 +50,10 @@ export class Gunfire {
     this.group.add(this.light, this.flash, this.hulls, this.bases);
   }
 
-  fire(player: Player, world: World, wolves: Wolves, puffs: Puffs): void {
-    const { pellets, spread, range } = CONFIG.shotgun;
+  /** One pull of the trigger from whichever gun he holds. */
+  fire(id: FirearmId, player: Player, world: World, wolves: Wolves, puffs: Puffs): void {
+    const { pellets, spread, range } = player.guns[id].numbers;
+    const size = (this.size = FIREARMS[id].flash);
     const from = player.shoulderPoint(new Vector3());
     const aim = player.mark3.clone().sub(from).normalize();
     const across = new Vector3(aim.z, 0, -aim.x).normalize(), up = across.clone().cross(aim).negate();
@@ -65,11 +70,11 @@ export class Gunfire {
     this.flash.material.uniforms.uTurn.value = Math.random() * 6;
     this.flash.position.copy(this.muzzle).addScaledVector(aim, 0.14);
     this.light.position.copy(this.muzzle).addScaledVector(aim, 0.35);
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 14 * size; i++) {
       this.drift.copy(aim).multiplyScalar(1 + Math.random() * 6).add(this.dir.set(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5));
       puffs.emit(this.muzzle, this.drift, 0.8 + Math.random() * 1.1, 0.12 + Math.random() * 0.22, 0.16, [0.6, 0.6, 0.62], -0.15);
     }
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 7 * size; i++) {
       this.drift.copy(aim).multiplyScalar(5 + Math.random() * 9).add(this.dir.set(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).multiplyScalar(3));
       puffs.emit(this.muzzle, this.drift, 0.18 + Math.random() * 0.15, 0.02, 1, [6, 2.6, 0.7], 4);
     }
@@ -87,11 +92,11 @@ export class Gunfire {
   }
 
   /** Throw a spent case out to the right. */
-  eject(player: Player): void {
+  eject(id: FirearmId, player: Player): void {
     const at = player.gunPoint('ejection', new Vector3()), h = player.heading;
     const side = 1.6 + Math.random() * 0.6;
     const c: Case = {
-      at, rest: false, turn: new Quaternion().random(), spin: new Vector3(Math.random() * 14, Math.random() * 14, 6),
+      at, brass: FIREARMS[id].brass, rest: false, turn: new Quaternion().random(), spin: new Vector3(Math.random() * 14, Math.random() * 14, 6),
       speed: new Vector3(-Math.cos(h) * side - Math.sin(h) * 0.4, 1.9 + Math.random() * 0.5, Math.sin(h) * side - Math.cos(h) * 0.4),
     };
     if (this.cases.length < CASES) this.cases.push(c); else { this.cases[this.oldest] = c; this.oldest = (this.oldest + 1) % CASES; }
@@ -102,10 +107,10 @@ export class Gunfire {
   update(world: World, camera: { quaternion: Quaternion }, dt: number): void {
     this.age += dt;
     const heat = this.age < 0.07 ? 1 - this.age / 0.07 : 0;
-    this.light.intensity = 34 * heat;
+    this.light.intensity = 34 * heat * this.size;
     this.flash.visible = heat > 0;
     this.flash.quaternion.copy(camera.quaternion);
-    this.flash.scale.setScalar(0.75 + 0.3 * (1 - heat));
+    this.flash.scale.setScalar(this.size).multiplyScalar(0.75 + 0.3 * (1 - heat));
     this.flash.material.uniforms.uHeat.value = heat;
     this.cases.forEach((c, i) => {
       if (!c.rest) {
@@ -122,8 +127,8 @@ export class Gunfire {
           else { c.rest = true; c.turn.setFromAxisAngle(this.drift.set(Math.cos(i * 2.1), 0, Math.sin(i * 2.1)), Math.PI / 2); }
         }
       }
-      this.matrix.compose(c.at, c.turn, this.one);
-      this.hulls.setMatrixAt(i, this.matrix);
+      this.hulls.setMatrixAt(i, this.matrix.compose(c.at, c.turn, c.brass ? this.none : this.one));
+      if (c.brass) this.matrix.compose(c.at, c.turn, this.small);
       this.bases.setMatrixAt(i, this.matrix);
     });
     for (const m of [this.hulls, this.bases]) { m.count = this.cases.length; m.instanceMatrix.needsUpdate = true; }

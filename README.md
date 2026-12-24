@@ -13,12 +13,12 @@ things out.
 | --- | --- |
 | WASD / arrows | Move, relative to the camera |
 | Shift | Run |
-| 1, 2 | Take out or put away the axe or shotgun, in the order you found them. What you are not holding hangs on your back |
+| 1, 2, 3 | Take out or put away the axe, shotgun or pistol, in the order you found them. What you are not holding hangs on your back or belt |
 | Click, or hold the left button | Swing the axe, or fire the shotgun. A full axe blow needs you standing still; on the move it is quick and weak |
 | Right click, held | Zoom in close, or raise and aim the shotgun |
 | Space | Vault a log, rock or stump in front of you, or hop if there is nothing there |
 | R | Build a fire from two kindling, or feed the one beside you |
-| R with the shotgun | Load it, one shell at a time. It holds five and one in the chamber. A fire or stove beside you comes first |
+| R with a gun | Load it: shells one at a time, or a whole pistol magazine. A fire or stove beside you comes first |
 | T | Light a kindling at a fire to carry as a torch, or put it out. One hand means weak swings only |
 | G | Take what the prompt names. Log rounds are carried in both arms, so no running or swinging |
 | G at the sled | Pull it, take a log off, or put on the round you are carrying |
@@ -59,9 +59,10 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Walk, run and idle motion | `src/player/Animator.ts` |
 | Axe swing poses and timing | `src/player/AxeSwing.ts` |
 | Add a weapon or tool, swap a model, where it hangs on his back | `src/gear/gear.ts` |
-| How the axe and shotgun look | `src/gear/axe.ts`, `src/gear/shotgunModel.ts` |
+| How the axe and guns look | `src/gear/axe.ts`, `src/gear/shotgunModel.ts`, `src/gear/pistolModel.ts` |
 | How each is held, aimed and loaded | `src/gear/holds.ts` |
-| Shotgun numbers: shells, spread, damage, timing | `shotgun` in `src/config.ts`, `src/gear/Shotgun.ts` |
+| Gun numbers: rounds, spread, damage, timing | `shotgun` and `pistol` in `src/config.ts` |
+| Add a gun: its ammunition, sounds and workings | `src/gear/firearms.ts`, `src/gear/Repeater.ts`, `src/gear/SelfLoader.ts` |
 | What a shot hits, muzzle flash, smoke | `src/combat/Ballistics.ts`, `src/combat/Gunfire.ts` |
 | Blood | `blood` in `src/config.ts`, `src/render/Blood.ts` |
 | The zoom, and the view along the gun | `camera` in `src/config.ts` (`aim...`, `sights`) |

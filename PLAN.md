@@ -243,3 +243,5 @@ Choices made along the way, newest last: what, why, and where to change it.
   `paint` in `src/config.ts` and a slider under Atmosphere.
 - **The player keeps his hood down**, with a low hat and a scarf over the nose, so his outline from behind stays as it was.
 - **Noise and sight** numbers are all under `senses` in `src/config.ts`. Wolves do not use them yet.
+- **Pistol**, asked for by the user during this work: on the cabin table with 21 rounds. Weaker than the shotgun but quieter,
+  quick to draw, and it leaves a hand free for a torch. Numbers under `pistol` in `src/config.ts`.

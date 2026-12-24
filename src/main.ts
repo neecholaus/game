@@ -1,6 +1,8 @@
 import { Color, Scene, Vector3 } from 'three';
 import { trace } from './combat/Ballistics';
 import { Gunfire } from './combat/Gunfire';
+import type { Firearm } from './gear/Firearm';
+import { FIREARMS, FIREARM_IDS, isFirearm } from './gear/firearms';
 import { GEAR } from './gear/gear';
 import type { GearId } from './gear/types';
 import { Blood } from './render/Blood';
@@ -100,7 +102,7 @@ const gunfire = new Gunfire();
 const blood = new Blood();
 const homeward = new Homeward(hudRoot);
 const shellCount = new ShellCount(hudRoot);
-const { loadout, gun } = player;
+const { loadout, guns } = player;
 const condition = new Condition();
 const cold = new Cold();
 const medicine = new Medicine(player, bag, condition);
@@ -137,7 +139,7 @@ function startRun(): void {
   if (home) player.heading = home.plan.rotation;
   placePlayer(start.x, start.z);
   loadout.clear();
-  gun.reset(CONFIG.shotgun.foundWith);
+  for (const id of FIREARM_IDS) guns[id].reset();
   gunfire.clear();
   blood.clear();
   const at = home?.layout.places.sled;
@@ -188,7 +190,10 @@ const save = new Save(slot)
   .add('world', { save: () => world.save([...wood.loose, ...rolling.loose], fires.piles), load: () => {} }) // put back before any land is built
   .add('clock', clock).add('weather', weather)
   .add('doors', { save: () => world.shelters.save(), load: (d: boolean[]) => world.shelters.load(d) })
-  .add('fires', fires).add('pickups', pickups).add('gear', loadout).add('gun', gun)
+  .add('fires', fires).add('pickups', pickups).add('gear', loadout).add('guns', {
+    save: () => Object.fromEntries(FIREARM_IDS.map((id) => [id, guns[id].save()])),
+    load: (s: Record<string, ReturnType<Firearm['save']>>) => { for (const id of FIREARM_IDS) guns[id].load(s[id]); },
+  })
   .add('player', {
     save: () => ({ x: player.position.x, z: player.position.z, heading: player.heading }),
     load: (s: { x: number; z: number; heading: number }) => { player.heading = num(s.heading); placePlayer(num(s.x), num(s.z)); if (world.shelters.at(s.x, s.z)) rig.beginIndoors(1); },
@@ -278,19 +283,31 @@ player.onLand = (hard) => {
 player.onWhoosh = () => { sound.play('whoosh'); senses.make('swing', player.position.x, player.position.z); };
 loadout.onSwap = (_, out) => sound.play('cloth', out ? 0.8 : 0.6);
 loadout.onChange = () => bagView.render();
-gun.takeShell = () => bag.take('shells');
-gun.hasMore = () => bag.count('shells') > 0;
-gun.onFire = () => { sound.play('shot'); senses.make('shot', player.position.x, player.position.z); rig.kick(CONFIG.shotgun.kick); gunfire.fire(player, world, wolves, puffs); wolves.startle(player.position); birds.startle(player.position.x, player.position.z, 90); };
-gun.onPump = () => sound.play('pump');
-gun.onEject = () => gunfire.eject(player);
-gun.onInsert = () => sound.play('shell');
-gun.onDry = () => { sound.play('dry'); hud.notify(bag.count('shells') ? 'Empty. Press R to load' : 'Out of shells'); };
+for (const id of FIREARM_IDS) {
+  const gun = guns[id], { ammo, sounds, noise } = FIREARMS[id], { kick, frightens } = gun.numbers;
+  gun.takeRound = () => bag.take(ammo);
+  gun.hasMore = () => bag.count(ammo) > 0;
+  gun.onFire = () => {
+    const { x, z } = player.position;
+    sound.play(sounds.shot);
+    const { reach } = senses.make(noise, x, z);
+    rig.kick(kick);
+    gunfire.fire(id, player, world, wolves, puffs);
+    wolves.startle(player.position, frightens);
+    birds.startle(x, z, reach / 2);
+  };
+  gun.onCycle = () => sound.play(sounds.cycle);
+  gun.onEject = () => gunfire.eject(id, player);
+  gun.onUnload = () => { if (sounds.unload) sound.play(sounds.unload); };
+  gun.onInsert = () => sound.play(sounds.insert);
+  gun.onDry = () => { sound.play('dry'); hud.notify(bag.count(ammo) ? 'Empty. Press R to load' : `Out of ${nameOf(ammo, 2)}`); };
+}
 gunfire.onHits = (hits) => {
   const shot = new Map<(typeof wolves.list)[number], { pellets: number; at: Vector3 }>();
   for (const h of hits) if (h.what === 'animal') { const s = shot.get(h.wolf); if (s) s.pellets++; else shot.set(h.wolf, { pellets: 1, at: h.at }); }
   for (const [wolf, { pellets, at: where }] of shot) {
     bleed(where, player.position, 0.5 + pellets * 0.12);
-    wolves.strike(wolf, pellets * CONFIG.shotgun.pelletPower, player.position);
+    wolves.strike(wolf, pellets * player.gun!.numbers.power, player.position);
   }
   const wall = hits.find((h) => h.what === 'prop' || h.what === 'building');
   if (wall) playAt('chopWood', wall.at, 0.5, 10);
@@ -314,19 +331,20 @@ function dripBlood(dt: number): void {
 function takeAim(): void {
   const { position, mark3, heading } = player;
   player.locked = false;
-  if (loadout.inHand !== 'shotgun') return;
+  if (!isFirearm(loadout.inHand)) return;
+  const { range, assist } = guns[loadout.inHand].numbers;
   if (rig.mode === 'look') {
     const e = rig.camera.matrixWorld.elements, from = at.setFromMatrixPosition(rig.camera.matrixWorld), dir = drift.set(-e[8], -e[9], -e[10]);
     // Start level with him, so nothing behind his back can be aimed at.
     const skip = Math.max(0, wound.copy(position).setY(position.y + 1.4).sub(from).dot(dir)) + 0.5;
     from.addScaledVector(dir, skip);
-    const hit = trace(world, wolves, from, dir, CONFIG.shotgun.range);
-    mark3.copy(hit ? hit.at : from.addScaledVector(dir, CONFIG.shotgun.range));
+    const hit = trace(world, wolves, from, dir, range);
+    mark3.copy(hit ? hit.at : from.addScaledVector(dir, range));
     // Never back at himself.
     if (mark3.distanceTo(position) < 1.6) mark3.copy(position).addScaledVector(dir, 8).setY(position.y + 1.4 + dir.y * 8);
     return;
   }
-  const foe = wolves.inReach(position, heading, 36, CONFIG.shotgun.assist * DEG);
+  const foe = wolves.inReach(position, heading, 36, assist * DEG);
   player.locked = foe !== null;
   if (foe) mark3.copy(foe.position).setY(foe.position.y + 0.62);
   else mark3.set(position.x + Math.sin(heading) * 18, position.y + 1.3, position.z + Math.cos(heading) * 18);
@@ -427,7 +445,7 @@ function finish(dt: number): void {
 bagView.state = () => [
   condition.bleeding ? 'Bleeding' : condition.health > 0.9 ? 'Unhurt' : condition.health > 0.6 ? 'Hurt' : condition.health > 0.3 ? 'Badly hurt' : 'Close to death',
   cold.heat > 0.6 ? 'warm' : cold.heat > 0.3 ? 'cold' : 'freezing', ...(cold.wet > 0.35 ? ['wet through'] : [])].join(', ');
-bagView.gear = () => loadout.owned.map((id) => [GEAR[id].name, `${id === 'shotgun' ? `${gun.loaded} loaded, ` : ''}${loadout.inHand === id ? 'in hand' : 'on your back'}`]);
+bagView.gear = () => loadout.owned.map((id) => [GEAR[id].name, `${isFirearm(id) ? `${guns[id].loaded} loaded, ` : ''}${loadout.inHand === id ? 'in hand' : GEAR[id].slung.belt ? 'on your belt' : 'on your back'}`]);
 bag.onChange = () => bagView.render();
 bagView.onDrop = (what) => { if (what === 'arms') gather.putDown(world); else gather.dropStowed(world, what); };
 
@@ -497,7 +515,7 @@ function collect(what: FindId, count: number): string | null {
   if (!bag.stow(id, count)) { hud.notify(gather.obstacle(id) ?? 'No room'); return null; }
   return `${count > 1 ? `${count} ` : ''}${nameOf(id, count)}${FOUND[id] ?? ''}`.replace(/^./, (c) => c.toUpperCase());
 }
-const FOUND: Partial<Record<ItemId, string>> = { shells: '. R loads the shotgun', kit: '. H treats your wounds', bandage: '. H stops bleeding' };
+const FOUND: Partial<Record<ItemId, string>> = { shells: '. R loads the shotgun', bullets: '. R loads the pistol', kit: '. H treats your wounds', bandage: '. H stops bleeding' };
 
 /** Number keys take things off your back and put them away. */
 function handleGear(): void {
@@ -536,8 +554,9 @@ function handleItems(): void {
   if (player.down) return prompt.hide();
   handleGear();
   // Asked for while the gun was still coming off his back.
-  if (loadWhenOut && loadout.ready === 'shotgun' && gun.idle) { gun.reload(); loadWhenOut = false; }
-  if (loadout.chosen !== 'shotgun') loadWhenOut = false;
+  const { gun, gunId } = player, spare = gunId ? bag.count(FIREARMS[gunId].ammo) : 0;
+  if (loadWhenOut && gun && loadout.ready === gunId && gun.idle) { gun.reload(); loadWhenOut = false; }
+  if (!gun) loadWhenOut = false;
   const letGo = sled.towed && !bag.arms;
   if (input.wasPressed('KeyX') && letGo) { sled.towed = false; sound.play('cloth'); }
   else if (input.wasPressed('KeyX') && gather.putDown(world)) sound.play('cloth');
@@ -565,10 +584,10 @@ function handleItems(): void {
   }
   const hints: [string, string][] = [];
   if (letGo) hints.push(['X', 'Let go of sled']);
-  const burn = fireAction(), loads = loadout.chosen === 'shotgun' && !bag.arms && !torch.lit && !burn?.hint;
-  if (loads && !gun.loaded && gun.idle && bag.count('shells')) hints.push(['R', 'Load']);
+  const burn = fireAction(), loads = gun !== null && !bag.arms && !torch.lit && !burn?.hint;
+  if (loads && !gun!.loaded && gun!.idle && spare) hints.push(['R', 'Load']);
   if (loads && input.wasPressed('KeyR')) {
-    if (gun.full) hud.notify('Fully loaded'); else if (!bag.count('shells')) hud.notify('No shells left'); else loadWhenOut = true;
+    if (gun!.full) hud.notify('Fully loaded'); else if (!spare) hud.notify(`No ${nameOf(FIREARMS[gunId!].ammo, 2)} left`); else loadWhenOut = true;
   } else if (input.wasPressed('KeyR') && !player.busy) burn?.run();
   else if (burn?.hint) hints.push(['R', burn.hint]);
   const light = handleTorch();
@@ -748,7 +767,9 @@ function update(dt: number): void {
   rolling.update(player, puffs, dt);
   sled.update(player, dt);
   dripBlood(dt);
-  shellCount.update(loadout.ready === 'shotgun', !gun.idle || player.raise > 0.5, gun.chambered, gun.tube, CONFIG.shotgun.tube, bag.count('shells'), dt);
+  const { gun, gunId } = player;
+  if (gun && gunId) shellCount.update(loadout.ready === gunId, !gun.idle || player.raise > 0.5, gun.chambered, gun.stored, gun.numbers.holds, bag.count(FIREARMS[gunId].ammo), dt);
+  else shellCount.update(false, false, false, 0, 0, 0, dt);
   wood.update(dt);
   wildfire.update(fires.list, puffs, dt);
   fires.update(player.position, puffs, wildfire.list, dt);
@@ -773,7 +794,8 @@ function update(dt: number): void {
   within = damp(within, home ? 1 : 0, 4.5, dt);
   renderer.exposure = atmosphere.mood.exposure * (1 + 0.6 * within);
   sound.indoors = within * (1 - 0.45 * (home?.swing ?? 0));
-  rig.sighting = loadout.ready === 'shotgun' && input.aiming && player.raise > 0 ? 1 : 0;
+  if (gun) rig.sway = gun.numbers.sway;
+  rig.sighting = isFirearm(loadout.ready) && input.aiming && player.raise > 0 ? 1 : 0;
   rig.update(player.position, player.velocity, player.heading, (px, pz) => world.heightAt(px, pz), dt);
   world.cull(rig.camera);
   world.shelters.light(rig.camera, air);
@@ -822,4 +844,4 @@ requestAnimationFrame(frame);
 setTimeout(prepareWolves, 1500);
 
 // Handy in the browser console: blackfrost.goTo(x, z)
-if (import.meta.env.DEV) Object.assign(window, { blackfrost: { goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, gun, torch, wolves, birds, senses, sensesView, condition, cold, medicine, bag, gather, clock, weather, lightning, rain, applyMood, loadSeed, MOODS, update, save, keepRun, beginAgain, ending, vignette, hud, render: () => renderer.render(), gl: renderer.gl, get world() { return world; } } });
+if (import.meta.env.DEV) Object.assign(window, { blackfrost: { goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, guns, get gun() { return player.gun; }, torch, wolves, birds, senses, sensesView, condition, cold, medicine, bag, gather, clock, weather, lightning, rain, applyMood, loadSeed, MOODS, update, save, keepRun, beginAgain, ending, vignette, hud, render: () => renderer.render(), gl: renderer.gl, get world() { return world; } } });

@@ -1,4 +1,5 @@
 import { CONFIG } from '../config';
+import { createPistol, createRoundsBox } from '../gear/pistolModel';
 import { createAxe } from '../gear/axe';
 import { GEAR } from '../gear/gear';
 import type { GearId } from '../gear/types';
@@ -26,6 +27,8 @@ const LOOKS: Partial<Record<FindId, () => Object3D>> = {
   axe: createAxe,
   shotgun: () => { const gun = createShotgun(); gun.getObjectByName('slack')!.visible = false; return gun; },
   shells: createShellBox,
+  pistol: createPistol,
+  bullets: createRoundsBox,
 };
 const goods = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
 const shapes = new Map<ItemId, BufferGeometry>();
@@ -49,6 +52,8 @@ const SUPPLIES: { what: FindId; count: number; place: Exclude<keyof Shelter['lay
   { what: 'axe', count: 1, place: 'axe' },
   { what: 'shotgun', count: 1, place: 'gun' },
   { what: 'shells', count: CONFIG.shotgun.boxOf, place: 'shells' },
+  { what: 'pistol', count: 1, place: 'pistol' },
+  { what: 'bullets', count: CONFIG.pistol.boxOf, place: 'bullets' },
   { what: 'kit', count: 1, place: 'kit' },
   { what: 'bandage', count: 2, place: 'cloth' },
 ];

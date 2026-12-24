@@ -7,8 +7,8 @@ import type { World } from '../world/World';
 import { AXE_LENGTH } from '../gear/axe';
 import { GEAR } from '../gear/gear';
 import type { Loadout } from '../gear/Loadout';
-import type { Shotgun } from '../gear/Shotgun';
-import { SHOTGUN } from '../gear/shotgunModel';
+import type { Firearm } from '../gear/Firearm';
+import { FIREARMS, FIREARM_IDS, isFirearm, type FirearmId } from '../gear/firearms';
 import { Animator } from './Animator';
 import type { SwingStyle } from './AxeSwing';
 import { PLAYER } from '../people/looks';
@@ -51,7 +51,10 @@ export class Player {
   /** Stepping round on the spot to catch up with where the head is looking. */
   private pivoting = false;
   readonly loadout: Loadout = this.animator.loadout;
-  readonly gun: Shotgun = this.animator.gun;
+  readonly guns = this.animator.guns;
+  /** Which gun he has chosen, if it is one. */
+  get gunId(): FirearmId | null { const id = this.loadout.chosen; return isFirearm(id) ? id : null; }
+  get gun(): Firearm | null { return this.gunId && this.guns[this.gunId]; }
   /** How far a gun is up, 0 to 1, and the spot in the world it is pointed at. */
   raise = 0;
   readonly mark3 = new Vector3();
@@ -111,7 +114,7 @@ export class Player {
     const cfg = CONFIG.player;
     if (this.down) intent = { x: 0, z: 0, run: false, swing: false, aim: null, raise: false };
     const ready = this.loadout.ready, trigger = intent.swing && ready !== null && GEAR[ready].use === 'shoot';
-    this.shoulder(intent.raise || trigger, trigger, ready === 'shotgun', dt);
+    this.shoulder(intent.raise || trigger, trigger, isFirearm(ready), dt);
     if (this.raise > 0.4) intent = { ...intent, run: false };
     // Only something with an edge can be swung.
     if (intent.swing && (ready === null || GEAR[ready].use !== 'swing') && !this.load) intent = { ...intent, swing: false };
@@ -176,7 +179,7 @@ export class Player {
     const event = swing.update(dt, swing.light ? cfg.lightSwingSeconds : cfg.swingSeconds * (this.facingFoe ? cfg.foeHaste : 1) * (1 + 0.3 * Math.max(this.shiver, this.frail)));
     // Belts, ropes, logs and fires all want his hands.
     this.loadout.update(this.load !== null || this.task !== null || this.down || (this.pushing && !swing.active) || (this.leap?.over ?? null) !== null, dt);
-    this.gun.update(dt);
+    for (const id of FIREARM_IDS) this.guns[id].update(dt);
     this.aimDir.copy(this.mark3).sub(this.position).setY(this.mark3.y - this.position.y - 1.42).normalize();
     this.animator.update({
       shiver: this.shiver, frail: this.frail, sneaking: this.sneaking,
@@ -193,16 +196,16 @@ export class Player {
 
   /** Bring the gun up, fire once it is steady, and keep it there a moment after. */
   private shoulder(wanted: boolean, trigger: boolean, ready: boolean, dt: number): void {
-    const able = ready && !this.leap && !this.task && !this.torch;
+    const able = ready && !this.leap && !this.task && !(this.torch && GEAR[this.gunId!].twoHanded);
     this.steady = trigger && able ? 0.8 : Math.max(0, this.steady - dt);
-    const up = able && !this.gun.loading && (wanted || this.steady > 0);
-    this.raise = up ? Math.min(1, this.raise + dt / CONFIG.shotgun.raiseSeconds) : Math.max(0, this.raise - dt / 0.35);
-    if (!ready) this.gun.stop();
-    if (trigger && able && (this.raise > 0.96 || this.gun.loading)) this.gun.trigger();
+    const up = able && !this.gun!.loading && (wanted || this.steady > 0);
+    this.raise = up ? Math.min(1, this.raise + dt / this.gun!.numbers.raiseSeconds) : Math.max(0, this.raise - dt / 0.35);
+    if (!ready) for (const id of FIREARM_IDS) this.guns[id].stop();
+    if (trigger && able && (this.raise > 0.96 || this.gun!.loading)) this.gun!.trigger();
   }
 
-  /** Where a place on the shotgun is in the world. */
-  gunPoint(where: 'muzzle' | 'ejection', out: Vector3): Vector3 { return this.animator.gear.place('shotgun', SHOTGUN[where], out); }
+  /** Where a place on the gun in his hands is in the world. */
+  gunPoint(where: 'muzzle' | 'ejection', out: Vector3): Vector3 { const id = isFirearm(this.loadout.inHand) ? this.loadout.inHand : 'shotgun'; return this.animator.gear.place(id, FIREARMS[id].points[where], out); }
   /** Where shots are measured from: his shoulder, so a muzzle poking through a wall gains nothing. */
   shoulderPoint(out: Vector3): Vector3 { return out.set(this.position.x, this.position.y + 1.42, this.position.z); }
 

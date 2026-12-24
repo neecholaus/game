@@ -1,10 +1,13 @@
-import { Vector3, type Bone, type Object3D } from 'three';
+import { Matrix4, Quaternion, Vector3, type Object3D } from 'three';
 import { damp, lerp, smoothstep } from '../core/math';
 import type { AxeSwing } from '../player/AxeSwing';
 import { GEAR } from './gear';
-import { AxeHold, between, mix, ShotgunHold } from './holds';
+import type { Bones } from '../people/skeleton';
+import type { Guns } from './firearms';
+import { AxeHold, between, mix, PistolHold, ShotgunHold } from './holds';
 import type { Loadout } from './Loadout';
-import type { Shotgun } from './Shotgun';
+import { createHolster, PISTOL, seatMagazine } from './pistolModel';
+import type { SelfLoader } from './SelfLoader';
 import { createShell, createWornSling, SHOTGUN } from './shotgunModel';
 import type { Body, GearId, Hold } from './types';
 
@@ -14,26 +17,40 @@ const OVER_PACK = 0.215;
 
 /** Puts every piece of gear where it belongs on the body: on the back, in the hands, or on its way between. */
 export class Carrier {
-  readonly shotgun: ShotgunHold;
+  private shotgun: ShotgunHold;
+  private pistol: PistolHold;
+  private holster = createHolster();
+  private toChest = new Matrix4();
+  private beltTurn = new Quaternion();
   private models = {} as Record<GearId, Object3D>;
   private holds: Record<GearId, Hold>;
   private sling = createWornSling();
   private shell = createShell();
   private pack = 0;
 
-  constructor(chest: Bone, swing: AxeSwing, private gun: Shotgun, private loadout: Loadout) {
-    this.shotgun = new ShotgunHold(gun);
-    this.holds = { axe: new AxeHold(swing), shotgun: this.shotgun };
+  constructor(private bones: Bones, swing: AxeSwing, private guns: Guns, private loadout: Loadout) {
+    const { chest } = bones;
+    this.shotgun = new ShotgunHold(guns.shotgun);
+    this.pistol = new PistolHold(guns.pistol as SelfLoader);
+    this.holds = { axe: new AxeHold(swing), shotgun: this.shotgun, pistol: this.pistol };
     for (const id of IDS) {
       this.models[id] = GEAR[id].create();
       this.models[id].visible = false;
       chest.add(this.models[id]);
     }
     chest.add(this.sling, this.shell);
+    const { at, turn } = GEAR.pistol.slung;
+    this.holster.position.copy(at);
+    this.holster.quaternion.copy(turn);
+    bones.hips.add(this.holster);
   }
 
+  /** How far whatever gun is out is raised. */
+  set raise(raise: number) { for (const id of IDS) if (this.holds[id].raise !== undefined) this.holds[id].raise = id === this.loadout.inHand ? raise : 0; }
+  get kick(): number { return (this.loadout.inHand && this.holds[this.loadout.inHand].kick) || 0; }
+
   /** Reaching back for something turns the shoulders: how much, from 0 to 1. */
-  get reachBack(): number { return this.loadout.inHand && this.loadout.drawn < 1 ? Math.sin(Math.PI * Math.min(1, this.loadout.drawn / 0.85)) : 0; }
+  get reachBack(): number { return this.loadout.inHand && !GEAR[this.loadout.inHand].slung.belt && this.loadout.drawn < 1 ? Math.sin(Math.PI * Math.min(1, this.loadout.drawn / 0.85)) : 0; }
 
   /** A place on a model, in the world. */
   place(id: GearId, on: Vector3, out = new Vector3()): Vector3 {
@@ -44,8 +61,14 @@ export class Carrier {
   update(body: Body, packWorn: boolean): void {
     const { loadout, models } = this, { inHand, drawn } = loadout;
     this.pack = damp(this.pack, packWorn ? 1 : 0, 10, body.dt);
+    // The belt turns with the hips, while everything here is measured from the chest.
+    const { spine, chest } = this.bones;
+    spine.updateMatrix(); chest.updateMatrix();
+    this.toChest.multiplyMatrices(spine.matrix, chest.matrix).invert();
+    this.beltTurn.setFromRotationMatrix(this.toChest);
     const onBack = (id: GearId) => {
-      const { at, via, turn } = GEAR[id].slung;
+      const { at, via, turn, belt } = GEAR[id].slung;
+      if (belt) return { at: at.clone().applyMatrix4(this.toChest), via, turn: this.beltTurn.clone().multiply(turn) };
       return { at: at.clone().setZ(at.z - this.pack * OVER_PACK), via, turn };
     };
     for (const id of IDS) {
@@ -72,11 +95,17 @@ export class Carrier {
     }
     // Details of the shotgun: sliding forend, slack or tight sling, and the shell in his fingers.
     const gun = models.shotgun, held = inHand === 'shotgun' && drawn > 0.45;
-    gun.getObjectByName('forend')!.position.z = held ? -this.gun.slide * SHOTGUN.stroke : 0;
+    gun.getObjectByName('forend')!.position.z = held ? -this.guns.shotgun.slide * SHOTGUN.stroke : 0;
     gun.getObjectByName('slack')!.visible = held;
     this.sling.visible = gun.visible && !held;
     this.sling.scale.z = lerp(1, 1.04, this.pack);
     this.shell.visible = held && this.shotgun.shellShown;
     if (this.shell.visible) { this.shell.position.copy(this.shotgun.shell); this.shell.quaternion.copy(gun.quaternion); }
+      this.holster.visible = models.pistol.visible;
+    const slide = models.pistol.getObjectByName('slide')!, magazine = models.pistol.getObjectByName('magazine')!;
+    slide.position.z = -this.guns.pistol.slide * PISTOL.stroke;
+    seatMagazine(models.pistol);
+    if (this.pistol.magazine && inHand === 'pistol') magazine.position.copy(this.pistol.magazine);
+    magazine.visible = magazine.position.y > -5;
   }
 }

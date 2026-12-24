@@ -40,3 +40,11 @@ export function buildBandage(rng: Rng): BufferGeometry {
   box(m, [0.004, 0.005, 0.062], [0.098, 0.005, 0.1], cloth, (rng() - 0.5) * 0.3);
   return m.build();
 }
+
+/** A single cartridge lying on its side. */
+export function buildBullets(): BufferGeometry {
+  const m = new MeshBuilder(), y = 0.008;
+  m.tube(new Vector3(-0.014, y, 0), new Vector3(0.01, y, 0), 0.006, 0.006, 8, new Color(0xc09a4c));
+  m.tube(new Vector3(0.01, y, 0), new Vector3(0.021, y, 0), 0.0055, 0.002, 8, new Color(0x9b5b3a));
+  return m.build();
+}

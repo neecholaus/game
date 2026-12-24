@@ -137,10 +137,10 @@ export class Wolves {
   }
 
   /** A loud bang: some run for it, and nobody presses an attack for a while. */
-  startle(from: Vector3): void {
+  startle(from: Vector3, chance: number): void {
     for (const w of this.list) {
       if (w.mood === 'dead' || w.mood === 'flee' || w.position.distanceTo(from) > 70) continue;
-      if (Math.random() < CONFIG.shotgun.frightens) w.turnTo('flee');
+      if (Math.random() < chance) w.turnTo('flee');
       else if (w.mood === 'circle') w.turnTo('retreat');
     }
     this.untilAttack = Math.max(this.untilAttack, 3.5);

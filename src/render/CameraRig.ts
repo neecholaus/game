@@ -75,6 +75,8 @@ export class CameraRig {
   private sights = 0;
   /** How badly a raised gun wanders, 0 to 1. The view goes with it, so the dot never lies. */
   unsteady = 0;
+  /** Degrees the gun in hand wanders at worst. */
+  sway = 1;
   /** Which shoulder: 1 looks past the left one, putting him right of centre. It follows the way he last slid. */
   private shoulder = -1;
   private shoulderNow = -1;
@@ -246,7 +248,7 @@ export class CameraRig {
     this.stayInFront(p, tall, dt);
     this.camera.lookAt(this.gaze);
 
-    const wander = this.unsteady * this.sights * CONFIG.shotgun.sway * DEG;
+    const wander = this.unsteady * this.sights * this.sway * DEG;
     if (wander > 0) {
       const t = this.time;
       this.camera.rotateY((Math.sin(t * 1.3) + 0.6 * Math.sin(t * 2.9 + 1) + 0.25 * Math.sin(t * 17)) * wander);

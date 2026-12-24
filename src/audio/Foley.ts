@@ -1,6 +1,6 @@
 export type FoleySound = 'whoosh' | 'chopWood' | 'chopStone' | 'chopSnow' | 'cloth' | 'creak' | 'crash' | 'thud' | 'clunk' | 'door'
   | 'thunder' | 'thunderClose' | 'crackle' | 'pop' | 'flare' | 'hiss' | 'howl' | 'growl' | 'snarl' | 'yelp' | 'bite'
-  | 'chirp' | 'croak' | 'flutter' | 'shot' | 'pump' | 'shell' | 'dry' | 'sled';
+  | 'chirp' | 'croak' | 'flutter' | 'shot' | 'pump' | 'pistolShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled';
 
 type Synth = (t: number, noise: () => number) => number;
 
@@ -205,6 +205,25 @@ export const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: 
       };
     },
   },
+  // Shorter and sharper than the shotgun, with less weight under it.
+  pistolShot: {
+    seconds: 1.9, level: 0.85,
+    make: () => {
+      const body = smoother(), chest = smoother(), tail = smoother(), roll = smoother(), far = smoother();
+      let phase = 0;
+      return (t, n) => {
+        const w = n();
+        phase += (85 + 190 * Math.exp(-t * 45)) / 48000;
+        const punch = Math.sin(6.283 * phase) * Math.exp(-t * 17) * 1.2;
+        const blast = body(w, 0.5) * Math.exp(-t * 42) * 3 + chest(w, 0.16) * Math.exp(-t * 17) * 3.4, crack = w * Math.exp(-t * 330) * 2;
+        const echo = (at: number, size: number) => (t > at ? size * Math.min(1, (t - at) * 30) * Math.exp(-(t - at) * 5) : 0);
+        return Math.tanh((crack + blast + punch) * 1.5) + (tail(w, 0.09) * Math.exp(-t * 5) * 0.9 + far(roll(w, 0.07), 0.09) * (echo(0.2, 1.7) + echo(0.48, 1.1) + echo(0.85, 0.6))) * 0.5;
+      };
+    },
+  },
+  slide: { seconds: 0.22, level: 0.5, make: () => { const home = clack(0.02, 0.012, [980, 1850, 3100], 1.2); return (t, n) => home(t, n()); } },
+  magazineOut: { seconds: 0.3, level: 0.34, make: () => { const catch_ = clack(0.015, 0.01, [1900, 3200], 0.6), rub = clack(0.12, 0.09, [900, 1700], 0.5); return (t, n) => { const w = n(); return catch_(t, w) + rub(t, w); }; } },
+  magazineIn: { seconds: 0.3, level: 0.5, make: () => { const home = clack(0.1, 0.08, [560, 1200, 2300], 1.2); return (t, n) => home(t, n()); } },
   // Chk-chk: the forend scrapes back to a hard stop, then runs forward and locks. Timed to his hand.
   pump: {
     seconds: 0.72, level: 0.75,

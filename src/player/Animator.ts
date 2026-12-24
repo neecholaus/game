@@ -3,7 +3,8 @@ import { CONFIG } from '../config';
 import { clamp, damp, lerp, smoothstep } from '../core/math';
 import { Carrier } from '../gear/Carrier';
 import { Loadout } from '../gear/Loadout';
-import { Shotgun } from '../gear/Shotgun';
+import { createGuns } from '../gear/firearms';
+import { GEAR } from '../gear/gear';
 import type { Arms } from '../gear/types';
 import { AxeSwing } from './AxeSwing';
 import { LEG, type Rig } from '../people/skeleton';
@@ -47,8 +48,6 @@ const REST = { L: new Vector3(1, -1, 0).normalize(), R: new Vector3(-1, -1, 0).n
 /** Hands under a heavy load, in the chest's space. */
 const LOAD_HAND = { L: new Vector3(0.19, -0.27, 0.3), R: new Vector3(-0.19, -0.27, 0.3) };
 const LOAD_AT = new Vector3(0, -0.15, 0.34);
-/** How far the body turns side-on to shoulder a gun, in radians. */
-const BLADED = 0.72;
 
 /** A damped spring for loose cloth and gear: it lags, overshoots a little, and settles. */
 class Spring {
@@ -73,7 +72,7 @@ class Spring {
 export class Animator {
   onFootstep: FootstepListener = () => {};
   readonly swing = new AxeSwing();
-  readonly gun = new Shotgun();
+  readonly guns = createGuns();
   readonly loadout = new Loadout();
   readonly gear: Carrier;
   private tow = 0;
@@ -116,7 +115,7 @@ export class Animator {
   private q = new Quaternion();
   private axis = new Vector3();
 
-  constructor(private rig: Rig) { this.gear = new Carrier(rig.bones.chest, this.swing, this.gun, this.loadout); }
+  constructor(private rig: Rig) { this.gear = new Carrier(rig.bones, this.swing, this.guns, this.loadout); }
 
   /** What holds may do with the arms. */
   private arms: Arms = {
@@ -147,8 +146,8 @@ export class Animator {
     this.kneel = damp(this.kneel, s.kneeling ? 1 : 0, 6, dt);
     this.torch = damp(this.torch, s.torch ? 1 : 0, 8, dt);
     this.tow = damp(this.tow, s.towing ? 1 : 0, 7, dt);
-    this.gear.shotgun.raise = s.raise;
-    const raise = smoothstep(0, 1, s.raise), kick = this.gear.shotgun.kick;
+    this.gear.raise = s.raise;
+    const raise = smoothstep(0, 1, s.raise), kick = this.gear.kick;
     this.push = damp(this.push, s.pushing && !s.carrying ? 1 : 0, s.pushing ? 7 : 4, dt);
     this.crouch = damp(this.crouch, s.sneaking ? 1 : 0, 7, dt);
     const { load, kneel, push } = this, crouch = this.crouch * (1 - kneel) * (1 - push);
@@ -301,15 +300,15 @@ export class Animator {
     bones.head.rotation.x += kneel * 0.05;
 
     // Shouldering a gun turns him side-on, with his cheek down to the stock and his eyes still ahead.
-    const reachBack = this.gear.reachBack;
-    bones.hips.rotation.y -= raise * BLADED * 0.22 * (1 - move * 0.6);
-    bones.spine.rotation.y -= raise * BLADED * (0.3 + 0.13 * move);
-    bones.chest.rotation.y -= raise * BLADED * 0.48 + reachBack * 0.2;
+    const reachBack = this.gear.reachBack, bladed = this.loadout.inHand ? GEAR[this.loadout.inHand].bladed : 0, tuck = Math.min(1, bladed / 0.72);
+    bones.hips.rotation.y -= raise * bladed * 0.22 * (1 - move * 0.6);
+    bones.spine.rotation.y -= raise * bladed * (0.3 + 0.13 * move);
+    bones.chest.rotation.y -= raise * bladed * 0.48 + reachBack * 0.2;
     bones.spine.rotation.x += raise * 0.07 - kick * 0.05;
     bones.chest.rotation.x += raise * 0.05 + reachBack * 0.05 - kick * 0.09;
-    bones.head.rotation.y += raise * (BLADED - this.headTurn * 0.6) + reachBack * 0.12;
-    bones.head.rotation.x += raise * 0.13 + kick * 0.05;
-    bones.head.rotation.z += raise * 0.17;
+    bones.head.rotation.y += raise * (bladed - this.headTurn * 0.6) + reachBack * 0.12;
+    bones.head.rotation.x += raise * 0.13 * tuck + kick * 0.05;
+    bones.head.rotation.z += raise * 0.17 * tuck;
 
     this.poseLeg('L', feet[0]);
     this.poseLeg('R', feet[1]);
@@ -326,7 +325,7 @@ export class Animator {
     }
     if (this.torch > 0.01) this.reach('L', new Vector3(0.4, -0.02 + bob * 0.012 * move, 0.36), this.torch);
     // The rope hand hangs behind the hip, taking the strain.
-    const twoHands = this.loadout.inHand === 'shotgun' ? this.loadout.drawn : 0;
+    const twoHands = this.loadout.inHand && GEAR[this.loadout.inHand].twoHanded ? this.loadout.drawn : 0;
     const towHand = this.tow * (1 - this.torch) * (1 - twoHands);
     if (towHand > 0.01) this.reach('L', new Vector3(0.31, -0.3 + bob * 0.01 * move, -0.17), towHand, new Vector3(0.9, 0.1, -0.5));
     // With nothing better to do, his hands hold his side or hug some warmth in.

@@ -147,8 +147,23 @@ export const CONFIG = {
     rainEats: 1.7, // extra wood an open fire burns in heavy rain
     windEats: 0.8, // and in a gale
   },
+  pistol: {
+    holds: 7, // rounds in the magazine
+    foundWith: 6,
+    boxOf: 21,
+    loadSeconds: 1.7, // for a whole magazine
+    raiseSeconds: 0.18,
+    pellets: 1,
+    spread: 0.7,
+    range: 60,
+    sway: 1.5,
+    power: 0.52,
+    kick: 1.5,
+    assist: 20,
+    frightens: 0.35,
+  },
   shotgun: {
-    tube: 5, // shells in the magazine, besides the one in the chamber
+    holds: 5, // shells in the magazine, besides the one in the chamber
     foundWith: 2, // already in it when you find it
     boxOf: 12, // shells in the carton beside it
     pumpSeconds: 0.55,
@@ -158,7 +173,7 @@ export const CONFIG = {
     spread: 2, // degrees either side of the aim
     range: 46, // metres
     sway: 1.1, // degrees the aim wanders when he is at his worst
-    pelletPower: 0.2, // against an axe blow's 1
+    power: 0.2, // against an axe blow's 1
     kick: 3.4, // how hard it jolts the view
     assist: 24, // degrees it helps with in the follow camera, where there is no mouse to aim with
     frightens: 0.55, // chance that each wolf in earshot runs
@@ -177,7 +192,7 @@ export const CONFIG = {
   },
   /** What hunters can hear, see and follow. Distances are metres on a calm day. */
   senses: {
-    noise: { sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, cry: 26, beat: 24 },
+    noise: { sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, pistol: 130, cry: 26, beat: 24 },
     stormCovers: 0.7, // share of a noise lost in the worst storm
     wallsMuffle: 0.45, // share that gets out of a shut building
     seeByDay: 48,

@@ -3,7 +3,9 @@ import { clamp, damp, lerp, smoothstep } from '../core/math';
 import type { AxeSwing } from '../player/AxeSwing';
 import { pointing, standing } from './frames';
 import { SHOTGUN } from './shotgunModel';
-import type { Shotgun } from './Shotgun';
+import type { Firearm } from './Firearm';
+import { PISTOL } from './pistolModel';
+import type { SelfLoader } from './SelfLoader';
 import type { Body, Hold, Pose } from './types';
 
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
@@ -63,7 +65,7 @@ export class ShotgunHold implements Hold {
   shellShown = false;
   slide = 0;
   private loading = 0;
-  constructor(private gun: Shotgun) {}
+  constructor(private gun: Firearm) {}
 
   pose(body: Body, share: number): Pose {
     const { arms, run, move } = body, { gun } = this;
@@ -108,6 +110,48 @@ export class ShotgunHold implements Hold {
       this.shell.copy(hand).add(v(-0.01, 0.03, 0.02).applyQuaternion(turn)).addScaledVector(v(0, 0, 1).applyQuaternion(turn), push * 0.05);
     }
     arms.reach('L', hand, share * (1 - body.leftBusy), 0.12);
+    return { at, turn };
+  }
+}
+
+/** One hand by the thigh, or both out in front. The left keeps a torch if it has one. */
+export class PistolHold implements Hold {
+  raise = 0;
+  kick = 0;
+  /** Where the magazine is, in the pistol's own space, or null when it is home. */
+  magazine: Vector3 | null = null;
+  private loading = 0;
+  constructor(private gun: SelfLoader) {}
+
+  pose(body: Body, share: number): Pose {
+    const { arms } = body, { gun } = this, t = gun.sinceShot;
+    this.kick = t < 0.5 ? Math.min(1, t * 60) * Math.exp(-t * 14) : 0;
+    this.loading = damp(this.loading, gun.loading ? 1 : 0, 10, body.dt);
+    // Hanging, it follows the forearm with the wrist a little cocked.
+    const fore = arms.forearm(), low = pointing(fore.clone().add(v(0, 0.12, 0.45)), v(0.1, 0.35, 1));
+    const hanging = arms.palm('R').sub(PISTOL.grip.clone().applyQuaternion(low));
+    const up = smoothstep(0, 1, this.raise);
+    const aimed = body.aim.clone().addScaledVector(body.up, this.kick * 0.24).normalize(), level = pointing(aimed, body.up);
+    // At arm's length under the right eye.
+    const out = v(-0.045, 0.2, 0.03).addScaledVector(aimed, 0.47 - this.kick * 0.05).addScaledVector(body.up, 0.015 + this.kick * 0.03);
+    const at = hanging.lerp(out, up), turn = low.slerp(level, up), l = smoothstep(0, 1, this.loading);
+    if (l > 0.01) { at.lerp(v(-0.07, 0.0, 0.33), l); turn.slerp(pointing(v(0.32, 0.35, 0.86), v(0.3, 0.92, -0.2)), l); }
+    const on = (p: Vector3) => p.clone().applyQuaternion(turn).add(at);
+    const mine = Math.max(up, l);
+    if (mine > 0.01) arms.reach('R', on(PISTOL.grip), share * mine, lerp(0, 0.15, up));
+
+    const p = gun.feeding, left = share * mine * (1 - body.leftBusy);
+    this.magazine = null;
+    const hand = on(PISTOL.support);
+    if (p !== null) {
+      // Down to the belt for a fresh magazine and up under the grip.
+      const well = on(PISTOL.well), pouch = v(0.16, -0.32, 0.12);
+      if (p < 0.42) hand.lerp(pouch, smoothstep(0.1, 0.38, p));
+      else if (p < 0.8) hand.lerpVectors(pouch, well, smoothstep(0.46, 0.72, p));
+      else hand.lerpVectors(well, on(v(0.02, 0.04, -0.01)), smoothstep(0.8, 0.88, p));
+      if (!gun.magazineIn) this.magazine = p > 0.42 ? hand.clone().sub(at).applyQuaternion(turn.clone().invert()).add(v(0, 0.045, 0.01)) : v(0, -9, 0);
+    }
+    arms.reach('L', hand, left, 0.05);
     return { at, turn };
   }
 }

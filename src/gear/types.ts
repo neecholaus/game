@@ -1,6 +1,8 @@
 import type { Object3D, Quaternion, Vector3 } from 'three';
 
-export type GearId = 'axe' | 'shotgun';
+import type { FirearmId } from './firearms';
+
+export type GearId = 'axe' | FirearmId;
 
 /** Where a model's own origin goes, in the chest's space (+X left, +Y up, +Z forward). */
 export interface Pose { at: Vector3; turn: Quaternion }
@@ -31,6 +33,9 @@ export interface Body {
 
 /** Works out where something in the hand goes. Kept apart from the model, so either can be swapped alone. */
 export interface Hold {
+  /** For guns: 0 carried, 1 on target, set from outside; and recoil now, for the body to rock with. */
+  raise?: number;
+  kick?: number;
   /** `share` is how much the arms belong to it, rising from 0 to 1 as it is drawn. */
   pose(body: Body, share: number): Pose;
 }
@@ -42,7 +47,9 @@ export interface GearDef {
   twoHanded: boolean;
   create(): Object3D;
   /** On the back. `via` is a place it swings through on the way to the hands. */
-  slung: Pose & { via: Vector3 };
+  slung: Pose & { via: Vector3; /** Hung from the hips rather than the back, and so never moved by a backpack. */ belt?: boolean };
+  /** How far the body turns side-on to use it, in radians. */
+  bladed: number;
   /** In the model's own space: where the right hand takes hold on the back, and where it ends up. */
   drawBy: Vector3;
   grip: Vector3;
