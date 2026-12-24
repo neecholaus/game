@@ -45,6 +45,7 @@ export class TuningPanel {
     const cam = this.gui.addFolder('Camera');
     cam.add(CONFIG.camera, 'followTurn', 0.3, 6).name('follow speed');
     cam.add(CONFIG.camera, 'sensitivity', 0.0005, 0.008).name('mouse speed');
+    cam.add(CONFIG.player, 'headTurn', 0.5, 2.5).name('head turn');
     cam.add(CONFIG.camera, 'aimDistance', 0.3, 1).name('right-click zoom');
     cam.add(CONFIG.camera, 'lookUp', 0, 80).name('look up limit');
     cam.add(CONFIG.camera, 'lookSmoothing', 2, 25).name('look smoothing');

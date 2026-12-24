@@ -1,4 +1,5 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
+import { CONFIG } from '../config';
 import { clamp, damp, lerp, smoothstep } from '../core/math';
 import { AxeSwing } from './AxeSwing';
 import { LEG, type Rig } from './survivor';
@@ -215,15 +216,18 @@ export class Animator {
       -hipYaw * 0.4 + twistBack * 0.6 * (1 - load * 0.7) - hipTurn * 0.5 + this.headTurn * lerp(0.2, 0.05, load),
       -hipRoll * 0.55 - rest * 0.012,
     );
-    this.headTurn = damp(this.headTurn, clamp(s.look?.turn ?? 0, -1.25, 1.25), 14, dt);
+    const { headTurn, headLead, headLimit } = CONFIG.player;
+    const wanted = (s.look?.turn ?? 0) * lerp(headTurn, headLead, move);
+    this.headTurn = damp(this.headTurn, clamp(wanted, -headLimit, headLimit), 14, dt);
     this.headPitch = damp(this.headPitch, clamp(s.look?.pitch ?? 0, -0.6, 0.95), 14, dt);
     bones.chest.rotation.x -= this.headPitch * 0.2;
     const glance = s.look !== null ? this.headTurn * lerp(0.8, 0.95, load) : Math.sin(this.time * 0.37) * Math.sin(this.time * 0.23 + 1) * 0.55 * still;
     // The head holds the horizon while everything below it moves, with a small nod as each foot lands.
     bones.head.rotation.set(
       -leanNow * 0.85 - slump - this.headPitch * 0.8 + this.headBob.step(-bob * lerp(0.02, 0.05, run) * move, dt),
-      -twistBack * 0.8 + glance + clamp(s.turnRate * 0.05, -0.35, 0.35) * (s.look ? 0 : 1),
-      bank * 0.6 + hipRoll * 0.25, 'YXZ',
+      -twistBack * 0.8 + glance + clamp(s.turnRate * 0.12, -0.75, 0.75) * (s.look ? 0 : 1),
+      // The head tips a little into a long look, as a real neck does.
+      bank * 0.6 + hipRoll * 0.25 - (s.look ? this.headTurn * 0.09 : 0), 'YXZ',
     );
 
     const twist = pose.twist * act, hipTwist = pose.hipTwist * act, bow = pose.lean * act, tilt = pose.tilt * act;

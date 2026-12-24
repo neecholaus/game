@@ -33,6 +33,9 @@ export const CONFIG = {
     swingSeconds: 1.7, // longer feels heavier
     lightSwingSeconds: 0.85, // the quick swing you make while moving
     lightSwingSpeed: 0.85, // share of normal speed during it
+    headTurn: 1.45, // how far the head turns for how far you look; 1 is true to life
+    headLead: 2.4, // the same on the move, where the body soon catches up
+    headLimit: 1.5, // the furthest it goes, in radians, shared between neck and chest
     vaultReach: 1.1, // how close an obstacle must be to vault it
     vaultHeight: 1.25, // the tallest thing that can be vaulted
     vaultSpan: 3.8, // and the widest
