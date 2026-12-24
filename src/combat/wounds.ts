@@ -12,6 +12,9 @@ export function landing(at: { x: number; z: number }, heading: number, blow: Blo
   return { x, z, side: x * cos - z * sin, front: x * sin + z * cos };
 }
 
+/** A leg, off at the hip or at the knee. */
+const legs = (one: 'L' | 'R', other: 'L' | 'R'): Part[] => (Math.random() < CONFIG.gore.wholeLegs ? [`thigh${one}`, `shin${other}`, `thigh${other}`] : [`shin${one}`, `thigh${one}`, `shin${other}`]);
+
 /** What an axe or a load of shot takes off, if anything. `head` when it was the head it found, and it is finished. */
 export function cuts(body: Person, blow: Blow, side: number, low: boolean, head: boolean): Part | null {
   const c = CONFIG.gore, full = blow.power > 0.8;
@@ -20,7 +23,7 @@ export function cuts(body: Person, blow: Blow, side: number, low: boolean, head:
     if (Math.random() > near * Math.min(1, blow.tears * 1.4) * (head ? c.shotHeads : c.shotLimbs)) return null;
     // It has no edge to lead with, so whichever side.
     const s = Math.random() < 0.5 ? 'L' : 'R', o = s === 'L' ? 'R' : 'L';
-    const tries: Part[] = head ? ['head'] : low ? [`shin${s}`, `shin${o}`] : [`${Math.random() < 0.6 ? 'arm' : 'fore'}${s}`, `arm${s}`, `arm${o}`];
+    const tries: Part[] = head ? ['head'] : low || Math.random() < c.legs ? legs(s, o) : [`${Math.random() < 0.6 ? 'arm' : 'fore'}${s}`, `arm${s}`, `arm${o}`];
     return tries.find((p) => !body.lost.has(p)) ?? null;
   }
   if (blow.by !== 'axe') return null;
@@ -28,7 +31,7 @@ export function cuts(body: Person, blow: Blow, side: number, low: boolean, head:
   if (head) return body.lost.has('head') ? null : 'head';
   // It meets the side it came from.
   const near = side < 0 ? 'L' : 'R', far = near === 'L' ? 'R' : 'L';
-  const tries: Part[] = low ? [`shin${near}`, `shin${far}`] : Math.random() < 0.55 ? [`fore${near}`, `arm${near}`] : [`arm${near}`, `fore${far}`];
+  const tries: Part[] = low || (full && Math.random() < c.legs) ? legs(near, far) : Math.random() < 0.55 ? [`fore${near}`, `arm${near}`] : [`arm${near}`, `fore${far}`];
   return tries.find((p) => !body.lost.has(p)) ?? null;
 }
 

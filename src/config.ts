@@ -264,6 +264,8 @@ export const CONFIG = {
     limbs: 0.55, // a full swing takes an arm, or a leg if he looks down
     limbsGlancing: 0.08, // a quick one on the move
     heads: 0.65, // a killing blow to the head takes it off
+    legs: 0.3, // share of blows to the body that find a leg; looking down always goes for one
+    wholeLegs: 0.5, // share of those off at the hip, not the knee
     // A shotgun does it too, by how much of the shot lands and how close he is.
     shotLimbs: 0.65, shotHeads: 0.8,
     shotClose: 4, shotFar: 15, // metres; as likely as it gets, and never

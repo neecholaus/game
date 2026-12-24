@@ -2,7 +2,7 @@ import { BufferGeometry, CylinderGeometry, Group, IcosahedronGeometry, Mesh, Mes
 import { JOINT_NAMES, restOf, type JointName } from './skeleton';
 
 /** What can come off: everything from this joint outwards. */
-export type Part = 'head' | 'armL' | 'armR' | 'foreL' | 'foreR' | 'shinL' | 'shinR';
+export type Part = 'head' | 'armL' | 'armR' | 'foreL' | 'foreR' | 'shinL' | 'shinR' | 'thighL' | 'thighR';
 const PARTS: Record<Part, { with: JointName[]; way: Vector3; middle: number; stump: number }> = {
   head: { with: ['head'], way: new Vector3(0, 1, 0), middle: 0.12, stump: 0.062 },
   armL: { with: ['armL', 'foreL', 'handL'], way: new Vector3(1, -1, 0).normalize(), middle: 0.3, stump: 0.062 },
@@ -11,24 +11,28 @@ const PARTS: Record<Part, { with: JointName[]; way: Vector3; middle: number; stu
   foreR: { with: ['foreR', 'handR'], way: new Vector3(-1, -1, 0).normalize(), middle: 0.18, stump: 0.048 },
   shinL: { with: ['shinL', 'footL'], way: new Vector3(0, -1, 0), middle: 0.22, stump: 0.062 },
   shinR: { with: ['shinR', 'footR'], way: new Vector3(0, -1, 0), middle: 0.22, stump: 0.062 },
+  thighL: { with: ['thighL', 'shinL', 'footL'], way: new Vector3(0, -1, 0), middle: 0.42, stump: 0.085 },
+  thighR: { with: ['thighR', 'shinR', 'footR'], way: new Vector3(0, -1, 0), middle: 0.42, stump: 0.085 },
 };
-export const partsBelow = (part: Part): Part[] => (part === 'armL' ? ['armL', 'foreL'] : part === 'armR' ? ['armR', 'foreR'] : [part]);
+export const partsBelow = (part: Part): Part[] => (part === 'armL' ? ['armL', 'foreL'] : part === 'armR' ? ['armR', 'foreR'] : part === 'thighL' ? ['thighL', 'shinL'] : part === 'thighR' ? ['thighR', 'shinR'] : [part]);
+export const isLeg = (part: Part): boolean => part.startsWith('shin') || part.startsWith('thigh');
 
-const pieces = new WeakMap<BufferGeometry, Map<Part, BufferGeometry>>();
-/** The faces of a body that belong to a part, sharing its points. */
-export function pieceOf(body: BufferGeometry, part: Part): BufferGeometry {
+const pieces = new WeakMap<BufferGeometry, Map<string, BufferGeometry>>();
+/** The faces of a body that belong to a part, sharing its points. `gone` came off it earlier. */
+export function pieceOf(body: BufferGeometry, part: Part, gone: Part | null = null): BufferGeometry {
+  const key = `${part} ${gone ?? ''}`;
   let made = pieces.get(body);
   if (!made) pieces.set(body, (made = new Map()));
-  const had = made.get(part);
+  const had = made.get(key);
   if (had) return had;
-  const bones = PARTS[part].with.map((n) => JOINT_NAMES.indexOf(n)), index = body.getAttribute('skinIndex'), weight = body.getAttribute('skinWeight'), faces = body.getIndex()!;
+  const bones = PARTS[part].with.filter((n) => !gone || !PARTS[gone].with.includes(n)).map((n) => JOINT_NAMES.indexOf(n)), index = body.getAttribute('skinIndex'), weight = body.getAttribute('skinWeight'), faces = body.getIndex()!;
   const inside = (v: number) => { let sum = 0; for (let k = 0; k < 4; k++) if (bones.includes(index.getComponent(v, k))) sum += weight.getComponent(v, k); return sum > 0.5; };
   const kept: number[] = [];
   for (let i = 0; i < faces.count; i += 3) { const t = [faces.getX(i), faces.getX(i + 1), faces.getX(i + 2)]; if (t.filter(inside).length > 1) kept.push(...t); }
   const g = new BufferGeometry();
   for (const name of ['position', 'normal', 'color', 'finish', 'grain']) g.setAttribute(name, body.getAttribute(name));
   g.setIndex(kept);
-  made.set(part, g);
+  made.set(key, g);
   return g;
 }
 
@@ -58,8 +62,8 @@ export const stumpFor = (part: Part): Group => rawEnd(PARTS[part].stump, PARTS[p
 
 /** A piece on its own, centred on its middle. `along` is its long way at rest. */
 export interface Severed { object: Group; along: Vector3; thick: number }
-export function severed(body: BufferGeometry, material: MeshStandardMaterial, part: Part, joint: Vector3, turn: Quaternion): Severed {
-  const { way, middle, stump } = PARTS[part], object = new Group(), mesh = new Mesh(pieceOf(body, part), material), centre = restOf(part).addScaledVector(way, middle);
+export function severed(body: BufferGeometry, material: MeshStandardMaterial, part: Part, joint: Vector3, turn: Quaternion, gone: Part | null = null): Severed {
+  const { way, middle, stump } = PARTS[part], object = new Group(), mesh = new Mesh(pieceOf(body, part, gone), material), centre = restOf(part).addScaledVector(way, middle);
   mesh.position.copy(centre).negate();
   mesh.castShadow = mesh.receiveShadow = true;
   const end = rawEnd(stump * 0.95, way.clone().negate());
@@ -67,5 +71,5 @@ export function severed(body: BufferGeometry, material: MeshStandardMaterial, pa
   object.add(mesh, end);
   object.quaternion.copy(turn);
   object.position.copy(way).multiplyScalar(middle).applyQuaternion(turn).add(joint);
-  return { object, along: way, thick: part === 'head' ? 0.11 : 0.055 };
+  return { object, along: way, thick: part === 'head' ? 0.11 : part.startsWith('thigh') ? 0.075 : 0.055 };
 }

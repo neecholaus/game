@@ -333,12 +333,14 @@ export class Animator {
 
     // Shouldering a gun turns him side-on, with his cheek down to the stock and his eyes still ahead.
     const reachBack = this.gear.reachBack, bladed = this.loadout.inHand ? GEAR[this.loadout.inHand].bladed : 0, tuck = Math.min(1, bladed / 0.72);
-    bones.hips.rotation.y -= raise * bladed * 0.22 * (1 - move * 0.6);
-    bones.spine.rotation.y -= raise * bladed * (0.3 + 0.13 * move);
-    bones.chest.rotation.y -= raise * bladed * 0.48 + reachBack * 0.2;
+    // One-handed, with a light in the other, he stands squarer to it.
+    const turned = bladed * (1 - 0.5 * this.torch);
+    bones.hips.rotation.y -= raise * turned * 0.22 * (1 - move * 0.6);
+    bones.spine.rotation.y -= raise * turned * (0.3 + 0.13 * move);
+    bones.chest.rotation.y -= raise * turned * 0.48 + reachBack * 0.2;
     bones.spine.rotation.x += raise * 0.07 - kick * 0.05;
     bones.chest.rotation.x += raise * 0.05 + reachBack * 0.05 - kick * 0.09;
-    bones.head.rotation.y += raise * (bladed - this.headTurn * 0.6) + reachBack * 0.12;
+    bones.head.rotation.y += raise * (turned - this.headTurn * 0.6) + reachBack * 0.12;
     bones.head.rotation.x += raise * 0.13 * tuck + kick * 0.05;
     bones.head.rotation.z += raise * 0.17 * tuck;
 
@@ -367,7 +369,11 @@ export class Animator {
       this.reach('L', new Vector3(0.3, -0.44, 0.16), shove * (1 - this.torch));
       this.reach('R', new Vector3(-0.42, -0.06, 0.22), air * 0.6);
     }
-    if (this.torch > 0.01) this.reach('L', new Vector3(0.4, -0.02 + bob * 0.012 * move, 0.36), this.torch);
+    if (this.torch > 0.01) {
+      // Taking aim turns his chest away, so the light is held out to the side to stay where it was and out of his eyes.
+      const at = new Vector3(lerp(0.4, 0.5, raise), lerp(-0.02, 0.1, raise) + bob * 0.012 * move, lerp(0.36, 0.26, raise));
+      this.reach('L', at.applyAxisAngle(new Vector3(0, 1, 0), raise * turned * 0.9), this.torch);
+    }
     // The rope hand hangs behind the hip, taking the strain.
     const twoHands = this.loadout.inHand && GEAR[this.loadout.inHand].twoHanded ? this.loadout.drawn : 0;
     const towHand = this.tow * (1 - this.torch) * (1 - twoHands);

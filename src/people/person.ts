@@ -62,7 +62,7 @@ export function createPerson(look: Look, fine = false): Person {
     sever: (part) => {
       if (lost.has(part)) return null;
       object.updateWorldMatrix(true, true);
-      const bone = bones[part], piece = severed(body(look, near), material, part, bone.getWorldPosition(new Vector3()), bone.getWorldQuaternion(new Quaternion()));
+      const bone = bones[part], piece = severed(body(look, near), material, part, bone.getWorldPosition(new Vector3()), bone.getWorldQuaternion(new Quaternion()), partsBelow(part).find((p) => p !== part && lost.has(p)) ?? null);
       for (const p of partsBelow(part)) lost.add(p);
       // Shrunk to nothing, it closes the hole after it.
       bone.scale.setScalar(0.001);
