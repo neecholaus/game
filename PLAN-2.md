@@ -329,7 +329,7 @@ an earlier draft of this plan, waits too.
 - [x] 6. The people who took them
 - [ ] 7. Getting out
 - [ ] 8. First report
-- [ ] 9. The long winter
+- [x] 9. The long winter
 - [ ] 10. Places worth the walk
 - [ ] 11. A herd
 - [ ] 12. Ice
@@ -427,4 +427,9 @@ Choices made along the way, newest last: what, why, and where to change it.
   on day 1 about 12 lie within 200 m, on day 8 about 40.
 - **Great storms** break in the afternoon, the first on day 3 or 4, then about every three days. For four hours before, the wind drops, the sky closes
   over and the birds stop, and nothing is said. Caught in the open he freezes in 2 to 3 minutes and dies in 5 to 6; beside a fire with six logs, or under any roof, he is not harmed. None comes while a plane is due.
+  The scripted player, with a stove, an axe, 16 shells and 21 bullets, lived through the whole of day 8 with a great storm in it in all
+  three worlds tried, with 0.56 to 0.75 of his health left.
+- **Runners tire.** One keeps up its run for about 14 seconds and then shambles for 12 (`sprints`, `recovers`). Before, every one that saw him
+  on a long walk stayed at his heels, and five or six together ended most runs.
+- **Sleep:** the dead that have noticed nothing only spoil it within 12 metres (`wakesIdle`), those that are up to something within 30.
 - **Shots pass over fires.** They used to be as tall as trees to a bullet (`height` in `src/world/props/catalog.ts`).
