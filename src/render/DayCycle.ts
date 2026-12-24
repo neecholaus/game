@@ -26,6 +26,8 @@ export class DayCycle {
   reset(): void { this.hour = CONFIG.time.startHour; this.day = 1; }
   save() { return { hour: this.hour, day: this.day }; }
   load(s: ReturnType<DayCycle['save']>): void { this.hour = num(s.hour); this.day = num(s.day); }
+  /** 0 in daylight, 1 at night, with an hour or so between. */
+  get night(): number { const { sunrise, sunset } = CONFIG.time; return 1 - smoothstep(sunrise - 0.7, sunrise + 1.3, this.hour) * (1 - smoothstep(sunset - 0.8, sunset + 1.8, this.hour)); }
   /** Hours since the run began. */
   get lasted(): number { return (this.day - 1) * 24 + this.hour - CONFIG.time.startHour; }
 

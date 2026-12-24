@@ -29,6 +29,8 @@ export interface MotionState {
   aim: Vector3; raise: number;
   /** Stooped over something, rolling it along. */
   pushing: boolean;
+  /** How cold and how hurt, 0 to 1, and whether he is creeping along bent low. */
+  shiver: number; frail: number; sneaking: boolean;
   /** In the air: progress from 0 to 1, height right now, and whether it is over an obstacle. */
   leap: { t: number; lift: number; over: boolean } | null;
   heightAt(x: number, z: number): number;
@@ -91,6 +93,7 @@ export class Animator {
   private air = 0;
   private torch = 0;
   private push = 0;
+  private crouch = 0;
   private vaulting = false;
   /** Knees giving on the way down from a leap. */
   private absorb = new Spring(150, 14);
@@ -147,7 +150,8 @@ export class Animator {
     this.gear.shotgun.raise = s.raise;
     const raise = smoothstep(0, 1, s.raise), kick = this.gear.shotgun.kick;
     this.push = damp(this.push, s.pushing && !s.carrying ? 1 : 0, s.pushing ? 7 : 4, dt);
-    const { load, kneel, push } = this;
+    this.crouch = damp(this.crouch, s.sneaking ? 1 : 0, 7, dt);
+    const { load, kneel, push } = this, crouch = this.crouch * (1 - kneel) * (1 - push);
     const { leap } = s;
     this.air = leap ? Math.sin(Math.PI * clamp(leap.t)) ** 0.6 : damp(this.air, 0, 18, dt);
     if (leap) this.vaulting = leap.over;
@@ -229,7 +233,7 @@ export class Animator {
     const rest = Math.tanh(2.2 * (Math.sin(this.time * 0.31) + 0.45 * Math.sin(this.time * 0.73 + 2))) * still * (1 - planted);
     const lowest = Math.min(feet[0].y, feet[1].y) - LEG.ankle;
     const hipY = 0.925 + Math.min(0, Math.max(-0.35, lowest)) + bob * lerp(0.024, -0.04, run) * move
-      - (run * 0.035 + 0.012) * move + breath * 0.004 * still - Math.abs(rest) * 0.012 - load * (0.035 + 0.02 * move) - kneel * 0.37 - push * 0.27 - give * 0.13 - over * 0.06
+      - (run * 0.035 + 0.012) * move + breath * 0.004 * still - Math.abs(rest) * 0.012 - load * (0.035 + 0.02 * move) - kneel * 0.37 - push * 0.27 - crouch * 0.24 - give * 0.13 - over * 0.06
       - (pose.drop * act + 0.035 * planted);
     bones.hips.position.set((sway * (lerp(0.03, 0.014, run) + load * 0.022) * move) + rest * 0.042, hipY, pose.shift * act * planted + this.load * 0.02);
     const hipYaw = -step * lerp(0.13, 0.2, run) * move;
@@ -279,6 +283,19 @@ export class Animator {
     bones.spine.rotation.x += push * 0.62;
     bones.chest.rotation.x += push * 0.42;
     bones.head.rotation.x -= push * 0.55;
+    bones.spine.rotation.x += crouch * 0.44 + s.shiver * 0.1;
+    bones.chest.rotation.x += crouch * 0.24 + s.shiver * 0.12 + s.frail * 0.12;
+    bones.head.rotation.x -= crouch * 0.55 + s.shiver * 0.06 + s.frail * 0.02;
+    // He drops onto the good leg and drags the other after it.
+    const limp = s.frail * move * (1 - air);
+    bones.hips.position.y -= limp * 0.05 * Math.max(0, sway);
+    bones.hips.rotation.z += limp * (0.05 + 0.07 * sway);
+    bones.spine.rotation.z -= limp * 0.09;
+    // Shaking comes in fits.
+    const fit = s.shiver * (0.55 + 0.45 * Math.sin(this.time * 1.9)), shake = Math.sin(this.time * 47) * fit;
+    bones.chest.rotation.y += shake * 0.016;
+    bones.head.rotation.y += Math.sin(this.time * 53 + 1) * fit * 0.02;
+    bones.head.rotation.z += Math.sin(this.time * 41 + 2) * fit * 0.012;
     bones.spine.rotation.x += kneel * 0.3;
     bones.chest.rotation.x += kneel * 0.32;
     bones.head.rotation.x += kneel * 0.05;
@@ -312,6 +329,15 @@ export class Animator {
     const twoHands = this.loadout.inHand === 'shotgun' ? this.loadout.drawn : 0;
     const towHand = this.tow * (1 - this.torch) * (1 - twoHands);
     if (towHand > 0.01) this.reach('L', new Vector3(0.31, -0.3 + bob * 0.01 * move, -0.17), towHand, new Vector3(0.9, 0.1, -0.5));
+    // With nothing better to do, his hands hold his side or hug some warmth in.
+    const free = (1 - this.torch) * (1 - this.tow) * (1 - twoHands) * (1 - load) * (1 - kneel) * (1 - push) * (1 - air) * (1 - act);
+    if (s.shiver * free > 0.02) {
+      const hug = s.shiver * (1 - move * 0.55) * free;
+      this.reach('L', new Vector3(-0.1, -0.2 + shake * 0.006, 0.225), hug, new Vector3(0.8, -0.5, 0.4));
+      this.reach('R', new Vector3(0.1, -0.25 - shake * 0.006, 0.2), hug * (1 - (this.loadout.inHand ? this.loadout.drawn : 0)), new Vector3(-0.8, -0.5, 0.4));
+    }
+    const hold = s.frail * free * (1 - s.shiver);
+    if (hold > 0.02) this.reach('L', new Vector3(0.12, -0.36, 0.17), hold * 0.95, new Vector3(0.9, -0.35, -0.2));
     this.holdLoad();
     this.chestTurn.copy(object.quaternion).multiply(bones.hips.quaternion).multiply(bones.spine.quaternion).multiply(bones.chest.quaternion).invert();
     this.gear.update({

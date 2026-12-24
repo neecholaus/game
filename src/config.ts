@@ -28,6 +28,7 @@ export const CONFIG = {
   player: {
     walkSpeed: 1.9,
     runSpeed: 4.7,
+    sneakSpeed: 1.05,
     acceleration: 7,
     turnSpeed: 9,
     radius: 0.32,
@@ -114,9 +115,37 @@ export const CONFIG = {
     mostAtOnce: 8,
   },
   health: {
-    healSeconds: 150, // from nothing to full
-    fireHealing: 6, // times faster beside a good fire
+    healSeconds: 420, // of good rest from nothing to full, though rest only finishes the quarter you are in
+    fireHealing: 4, // times faster beside a good fire
     restSeconds: 7, // without a wound before healing starts
+    bleedFrom: 0.14, // wounds at least this deep may bleed
+    bleedChance: 0.45,
+    bleedOutSeconds: 330, // from full health to nothing
+    bandageSeconds: 2.2,
+    bandageMends: 0.04,
+    kitSeconds: 4,
+    kitMends: 0.7,
+    slowest: 0.3, // share of speed lost when nearly dead
+  },
+  /** Minutes and seconds are how long each takes to go all the way on its own. */
+  cold: {
+    nightMinutes: 15, // a still night, from warm to frozen
+    windMinutes: 9, // a gale, on top of that
+    wetMinutes: 22, // soaked through, on a mild day
+    wetBites: 0.35, // how much faster everything chills you when soaked
+    underRoof: 0.3, // share of the cold that gets in
+    dayWarmsMinutes: 6,
+    fireWarms: 45, // seconds beside a good fire from frozen to warm
+    torchWarms: 0.0007, // heat a torch gives back each second
+    rainSoaks: 100, // seconds
+    snowSoaks: 420,
+    wadingSoaks: 700,
+    fireDries: 60,
+    roofDries: 500,
+    killsSeconds: 170, // from full health once frozen
+    slowest: 0.3, // share of speed lost when frozen
+    rainEats: 1.7, // extra wood an open fire burns in heavy rain
+    windEats: 0.8, // and in a gale
   },
   shotgun: {
     tube: 5, // shells in the magazine, besides the one in the chamber
@@ -128,6 +157,7 @@ export const CONFIG = {
     pellets: 9,
     spread: 2, // degrees either side of the aim
     range: 46, // metres
+    sway: 1.1, // degrees the aim wanders when he is at his worst
     pelletPower: 0.2, // against an axe blow's 1
     kick: 3.4, // how hard it jolts the view
     assist: 24, // degrees it helps with in the follow camera, where there is no mouse to aim with
@@ -144,6 +174,13 @@ export const CONFIG = {
     bite: 0.2, // share of your health
     patience: 7, // seconds between attacks, give or take
     toughness: 1, // full axe blows each one takes
+  },
+  birds: {
+    enabled: true,
+    flock: 9, // small birds in the trees
+    ravens: 2,
+    chirpEvery: 11, // seconds, give or take
+    croakEvery: 55,
   },
   /** Shown in mouse look, where the camera is aimed. */
   aimDot: { size: 3, color: '#000000' },

@@ -22,6 +22,8 @@ things out.
 | T | Light a kindling at a fire to carry as a torch, or put it out. One hand means weak swings only |
 | G | Take what the prompt names. Log rounds are carried in both arms, so no running or swinging |
 | G at the sled | Pull it, take a log off, or put on the round you are carrying |
+| C | Sneak, bent low. Running stands you up again |
+| H | Treat wounds with the best thing you have. Stand still: moving or being hit stops it, and nothing is used up |
 | X | Put down what you are carrying, or let go of the sled |
 | G at a door | Open or close it |
 | R at a stove | Light it or add wood. It needs kindling to start, then takes logs |
@@ -79,7 +81,12 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | The torch | `src/items/Torch.ts` |
 | How wolves behave | `src/creatures/Wolves.ts` |
 | How wolves look and move | `src/creatures/wolfModel.ts`, `src/creatures/WolfAnimator.ts` |
-| Health and dying | `health` in `src/config.ts`, `src/player/Condition.ts` |
+| Wounds, bleeding and dying | `health` in `src/config.ts`, `src/player/Condition.ts` |
+| Bandages and first aid kits | `src/items/Medicine.ts`, models in `src/world/props/goods.ts` |
+| Body heat, wet clothes, wind | `cold` in `src/config.ts`, `src/player/Cold.ts` |
+| Frost and red at the edges of the view | `src/ui/Vignette.ts` |
+| Birds: how many, how often they call | `birds` in `src/config.ts`, `src/creatures/Birds.ts`, `src/creatures/birdModel.ts` |
+| What lies in the cabin at the start | `SUPPLIES` in `src/items/Pickups.ts` |
 | What can be vaulted | `vault` in `src/world/props/catalog.ts` |
 | Picking up and putting down | `src/items/Gather.ts` |
 | The backpack you find, where it lies | `src/items/Pickups.ts` |

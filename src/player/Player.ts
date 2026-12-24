@@ -78,6 +78,13 @@ export class Player {
   /** Where the nearest threat within reach stands, if any. An axe goes for that before any tree. */
   foe: (heading: number, reach: number) => Vector3 | null = () => null;
   private facingFoe = false;
+  /** How cold and how hurt he is, 0 to 1 each. They show in how he stands and what he can manage. */
+  shiver = 0;
+  frail = 0;
+  /** Bent low, to be quiet and hard to see. */
+  sneaking = false;
+  /** How badly he holds an aim, 0 to 1. */
+  get unsteady(): number { return clamp(0.12 + 0.75 * this.shiver + 0.55 * this.frail + 0.4 * clamp(Math.hypot(this.velocity.x, this.velocity.z) / 2) - (this.sneaking ? 0.08 : 0)); }
   /** A torch takes one hand, which leaves only quick, weak swings. */
   torch = false;
   /** Off the ground: over an obstacle, or just a hop. */
@@ -112,7 +119,8 @@ export class Player {
     this.wish.z = intent.z;
     this.snowDepth = damp(this.snowDepth, this.world.siteAt(this.position.x, this.position.z).snowDepth, 8, dt);
 
-    let speed = moving ? (intent.run ? cfg.runSpeed : cfg.walkSpeed) : 0;
+    if (intent.run || this.load || this.down) this.sneaking = false;
+    let speed = moving ? (this.sneaking ? cfg.sneakSpeed : intent.run ? cfg.runSpeed : cfg.walkSpeed) : 0;
     speed *= 1 - cfg.snowDrag * clamp(this.snowDepth / 0.6);
     if (this.leap) intent = { ...intent, swing: false };
     const swing = this.animator.swing;
@@ -132,7 +140,7 @@ export class Player {
     if (moving && swing.windingUp && !this.weak) { this.weak = true; swing.loosen(); }
     if (this.load) speed = Math.min(speed, cfg.walkSpeed) * heavy(CONFIG.inventory.carrySpeed);
     if (this.drag > 0) speed = Math.min(speed, cfg.walkSpeed * 1.35) * (1 - this.drag);
-    speed *= 1 - 0.35 * this.raise;
+    speed *= (1 - 0.35 * this.raise) * (1 - CONFIG.cold.slowest * this.shiver) * (1 - CONFIG.health.slowest * this.frail);
     if (this.pushing) speed = Math.min(speed, cfg.walkSpeed * CONFIG.rolling.pushSpeed);
     if (moving && intent.aim !== null) speed *= this.strafeSpeed(intent.x, intent.z);
     if (swing.active) speed *= swing.light ? cfg.lightSwingSpeed : cfg.swingMoveSpeed;
@@ -164,12 +172,13 @@ export class Player {
       this.heading = wrapAngle(before + turn * (1 - Math.exp(-cfg.turnSpeed * heavy(CONFIG.inventory.carryTurn) * dt)));
       turnRate = wrapAngle(this.heading - before) / Math.max(dt, 1e-3);
     }
-    const event = swing.update(dt, swing.light ? cfg.lightSwingSeconds : cfg.swingSeconds * (this.facingFoe ? cfg.foeHaste : 1));
+    const event = swing.update(dt, swing.light ? cfg.lightSwingSeconds : cfg.swingSeconds * (this.facingFoe ? cfg.foeHaste : 1) * (1 + 0.3 * Math.max(this.shiver, this.frail)));
     // Belts, ropes, logs and fires all want his hands.
     this.loadout.update(this.load !== null || this.task !== null || this.down || (this.pushing && !swing.active) || (this.leap?.over ?? null) !== null, dt);
     this.gun.update(dt);
     this.aimDir.copy(this.mark3).sub(this.position).setY(this.mark3.y - this.position.y - 1.42).normalize();
     this.animator.update({
+      shiver: this.shiver, frail: this.frail, sneaking: this.sneaking,
       aim: this.aimDir, raise: this.raise, towing: this.towing,
       position: this.position, velocity: this.velocity, heading: this.heading, turnRate, snowDepth: this.snowDepth,
       look: intent.aim && { turn: wrapAngle(intent.aim.heading - this.heading), pitch: intent.aim.pitch },
@@ -302,6 +311,8 @@ export class Player {
   }
 
   get busy(): boolean { return this.task !== null; }
+  /** Knocked off whatever he was doing. */
+  interrupt(): void { this.task = null; }
 
   /** Kneel and work for a while, then do something. */
   kneelFor(seconds: number, done: () => void): void { this.task = { left: seconds, done }; }

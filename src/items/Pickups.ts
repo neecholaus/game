@@ -1,21 +1,56 @@
+import { CONFIG } from '../config';
 import { createAxe } from '../gear/axe';
+import { GEAR } from '../gear/gear';
+import type { GearId } from '../gear/types';
 import { createShellBox, createShotgun } from '../gear/shotgunModel';
 import type { Shelter } from '../world/shelters/Shelters';
 import type { Place } from '../world/shelters/layout';
-import { CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, PlaneGeometry, type Object3D } from 'three';
+import { CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, PlaneGeometry, type BufferGeometry, type Object3D } from 'three';
 import { createRng } from '../core/random';
 import { shared } from '../render/uniforms';
 import type { World } from '../world/World';
+import { PROPS } from '../world/props/catalog';
 import { createBackpack } from './backpack';
+import { ITEMS, type ItemId } from './items';
 
-export type FindId = 'backpack' | 'axe' | 'shotgun' | 'shells';
-export interface Pickup { id: FindId; name: string; x: number; z: number; object: Object3D; /** What goes when it is taken. */ taken: Object3D[]; ribbon?: Object3D }
+/** Anything that can be found: something to wield, something to stow, or the backpack. */
+export type FindId = 'backpack' | GearId | ItemId;
+export interface Pickup {
+  /** Unique in this world, so a save knows which are gone. */
+  key: string;
+  what: FindId; count: number; name: string; x: number; z: number; object: Object3D; /** What goes when it is taken. */ taken: Object3D[]; ribbon?: Object3D;
+}
+
+/** How things look lying about, when that is not simply their prop. */
+const LOOKS: Partial<Record<FindId, () => Object3D>> = {
+  axe: createAxe,
+  shotgun: () => { const gun = createShotgun(); gun.getObjectByName('slack')!.visible = false; return gun; },
+  shells: createShellBox,
+};
+const goods = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+const shapes = new Map<ItemId, BufferGeometry>();
+function lookOf(what: FindId): Object3D {
+  const made = LOOKS[what]?.();
+  if (made) return made;
+  const id = what as ItemId;
+  if (!shapes.has(id)) shapes.set(id, PROPS[ITEMS[id].prop].build(createRng(7), false));
+  const mesh = new Mesh(shapes.get(id)!, goods);
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
+}
+export const nameOf = (what: FindId, count = 1): string => {
+  if (what === 'backpack') return 'backpack';
+  const name = (what in GEAR ? GEAR[what as GearId].name : ITEMS[what as ItemId].name).toLowerCase();
+  return count > 1 ? `${name}s` : name;
+};
 
 /** Left in the cabin. Add a line, and a place for it in the shelter's layout. */
-const SUPPLIES: { id: FindId; name: string; place: 'axe' | 'gun' | 'shells'; create: () => Object3D }[] = [
-  { id: 'axe', name: 'axe', place: 'axe', create: createAxe },
-  { id: 'shotgun', name: 'shotgun', place: 'gun', create: () => { const gun = createShotgun(); gun.getObjectByName('slack')!.visible = false; return gun; } },
-  { id: 'shells', name: 'shotgun shells', place: 'shells', create: createShellBox },
+const SUPPLIES: { what: FindId; count: number; place: Exclude<keyof Shelter['layout']['places'], 'start' | 'sled'> }[] = [
+  { what: 'axe', count: 1, place: 'axe' },
+  { what: 'shotgun', count: 1, place: 'gun' },
+  { what: 'shells', count: CONFIG.shotgun.boxOf, place: 'shells' },
+  { what: 'kit', count: 1, place: 'kit' },
+  { what: 'bandage', count: 2, place: 'cloth' },
 ];
 
 const REACH = 1.7;
@@ -38,24 +73,24 @@ export class Pickups {
     object.add(pack, pole);
     object.position.set(spot.x, world.heightAt(spot.x, spot.z) - 0.05, spot.z);
     this.group.add(object);
-    this.items.push({ id: 'backpack', name: 'backpack', x: spot.x, z: spot.z, object, taken: [pack, ribbon], ribbon });
-    if (!home) return;
-    for (const { id, name, place, create } of SUPPLIES) {
-      const thing = create(), at = home.layout.places[place];
-      const { x, z } = home.toWorld(at.x, at.z);
-      const holder = new Group();
-      holder.position.set(x, home.floor + at.y, z);
-      holder.rotation.y = home.plan.rotation;
-      thing.rotation.set(...((at as Place).turn ?? [0, 0, 0]), 'YXZ');
-      holder.add(thing);
-      this.group.add(holder);
-      this.items.push({ id, name, x, z, object: holder, taken: [thing] });
-    }
+    this.items.push({ key: 'backpack', what: 'backpack', count: 1, name: 'backpack', x: spot.x, z: spot.z, object, taken: [pack, ribbon], ribbon });
+    if (home) for (const { what, count, place } of SUPPLIES) this.lay(home, `home:${place}`, home.layout.places[place], what, count);
+  }
+
+  /** Put something at a place in a shelter. */
+  lay(shelter: Shelter, key: string, at: Place, what: FindId, count: number): void {
+    const { x, z } = shelter.toWorld(at.x, at.z), thing = lookOf(what), holder = new Group();
+    holder.position.set(x, shelter.floor + at.y, z);
+    holder.rotation.y = shelter.plan.rotation;
+    thing.rotation.set(...(at.turn ?? [0, 0, 0]), 'YXZ');
+    holder.add(thing);
+    this.group.add(holder);
+    this.items.push({ key, what, count, name: nameOf(what, count), x, z, object: holder, taken: [thing] });
   }
 
   /** What has not been taken yet. */
-  save(): FindId[] { return this.items.map((i) => i.id); }
-  load(left: FindId[]): void { for (const i of [...this.items]) if (!left.includes(i.id)) this.take(i); }
+  save(): string[] { return this.items.map((i) => i.key); }
+  load(left: string[]): void { for (const i of [...this.items]) if (!left.includes(i.key)) this.take(i); }
 
   update(): void {
     const t = shared.uTime.value, wind = shared.uWind.value;

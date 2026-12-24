@@ -106,6 +106,9 @@ export class Fires {
   private at = new Vector3();
   private drift = new Vector3();
 
+  /** Rain and wind, which open fires feel and stoves do not. */
+  weather = { rain: 0, wind: 0 };
+
   constructor(private world: World) { this.group.add(this.light); }
 
   enter(world: World): void {
@@ -219,11 +222,11 @@ export class Fires {
 
   /** `others` are blazes that are not campfires but share the light. */
   update(viewer: Vector3, puffs: Puffs, others: Blaze[], dt: number): void {
-    const time = shared.uTime.value;
+    const time = shared.uTime.value, hurry = 1 + this.weather.rain * CONFIG.cold.rainEats + clamp((this.weather.wind - 1.4) / 4) * CONFIG.cold.windEats;
     for (const f of this.list) {
       const burning = f.fuel > 0;
       // A bigger fire eats its wood faster, but still outlasts a small one by far.
-      f.fuel = Math.max(0, f.fuel - dt * (f.stove ? CONFIG.stove.thrift : f.bulk ** 0.6));
+      f.fuel = Math.max(0, f.fuel - dt * (f.stove ? CONFIG.stove.thrift : f.bulk ** 0.6 * hurry));
       if (!f.stove) f.bulk = damp(f.bulk, bulkOf(f.fuel), 0.9, dt);
       // Burns high with plenty of wood, sinks as the last of it goes.
       const target = this.burnAt(f);

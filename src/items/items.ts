@@ -1,6 +1,6 @@
 import type { PropKind } from '../world/props/catalog';
 
-export type ItemId = 'kindling' | 'round' | 'shells';
+export type ItemId = 'kindling' | 'round' | 'shells' | 'bandage' | 'kit';
 
 export interface ItemDef {
   name: string;
@@ -16,6 +16,8 @@ export interface ItemDef {
 export const ITEMS: Record<ItemId, ItemDef> = {
   kindling: { name: 'Kindling', weight: 0.8, stows: true, prop: 'kindling' },
   shells: { name: 'Shotgun shell', weight: 0.05, stows: true, prop: 'shells' },
+  bandage: { name: 'Bandage', weight: 0.1, stows: true, prop: 'bandage' },
+  kit: { name: 'First aid kit', weight: 0.9, stows: true, prop: 'kit' },
   round: { name: 'Log round', weight: 9, stows: false, prop: 'round' },
 };
 

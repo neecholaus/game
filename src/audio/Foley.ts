@@ -1,6 +1,6 @@
 export type FoleySound = 'whoosh' | 'chopWood' | 'chopStone' | 'chopSnow' | 'cloth' | 'creak' | 'crash' | 'thud' | 'clunk' | 'door'
   | 'thunder' | 'thunderClose' | 'crackle' | 'pop' | 'flare' | 'hiss' | 'howl' | 'growl' | 'snarl' | 'yelp' | 'bite'
-  | 'shot' | 'pump' | 'shell' | 'dry' | 'sled';
+  | 'chirp' | 'croak' | 'flutter' | 'shot' | 'pump' | 'shell' | 'dry' | 'sled';
 
 type Synth = (t: number, noise: () => number) => number;
 
@@ -142,6 +142,49 @@ export const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: 
   bite: {
     seconds: 0.3, level: 0.75,
     make: () => { const low = smoother(), rip = smoother(); return (t, n) => { const w = n(); return low(w, 0.6) * Math.exp(-t * 130) + Math.sin(2 * Math.PI * 95 * t) * Math.exp(-t * 26) + rip(w, 0.25) * Math.exp(-(((t - 0.09) / 0.05) ** 2)) * 0.6; }; },
+  },
+  // Three calls a chickadee makes: a clear two-note whistle, thin quick notes, or its own name.
+  chirp: {
+    seconds: 1.25, level: 0.3,
+    make: () => {
+      const kind = Math.random(), base = 0.94 + Math.random() * 0.12, notes: { at: number; long: number; from: number; to: number; buzz: number; size: number }[] = [];
+      if (kind < 0.36) notes.push({ at: 0.02, long: 0.38, from: 4050, to: 3930, buzz: 0, size: 1 }, { at: 0.48, long: 0.42, from: 3420, to: 3380, buzz: 0, size: 0.85 });
+      else if (kind < 0.68) for (let i = 0, n = 2 + Math.floor(Math.random() * 4); i < n; i++) notes.push({ at: 0.02 + i * (0.13 + Math.random() * 0.05), long: 0.07, from: 7400 - Math.random() * 500, to: 6300, buzz: 0, size: 0.7 + Math.random() * 0.3 });
+      else {
+        notes.push({ at: 0.02, long: 0.06, from: 6900, to: 5200, buzz: 0, size: 0.7 }, { at: 0.11, long: 0.05, from: 6000, to: 4700, buzz: 0, size: 0.6 });
+        for (let i = 0, n = 2 + Math.floor(Math.random() * 3); i < n; i++) notes.push({ at: 0.21 + i * 0.19, long: 0.15, from: 3700, to: 3560, buzz: 1, size: 0.9 });
+      }
+      let phase = 0;
+      return (t) => {
+        const n = notes.find((o) => t >= o.at && t < o.at + o.long);
+        if (!n) return 0;
+        const k = (t - n.at) / n.long;
+        phase += ((n.from + (n.to - n.from) * k) * base) / 48000;
+        const p = phase * 6.283, voice = n.buzz ? Math.sin(p + 2.2 * Math.sin(6.283 * 430 * t)) * 0.8 : Math.sin(p) + 0.06 * Math.sin(2 * p);
+        return voice * Math.sin(Math.PI * k) ** 0.55 * n.size;
+      };
+    },
+  },
+  // A raven: hoarse, low, two or three at a time.
+  croak: {
+    seconds: 1.3, level: 0.4,
+    make: () => {
+      const calls = Array.from({ length: 2 + Math.floor(Math.random() * 2) }, (_, i) => 0.02 + i * 0.4), pitch = 185 + Math.random() * 40, nose = band(1150, 3), chest = band(620, 2.2), rough = smoother();
+      let phase = 0;
+      return (t, n) => {
+        const at = calls.find((c) => t >= c && t < c + 0.27);
+        if (at === undefined) return nose(0) * 0;
+        const k = (t - at) / 0.27;
+        phase += (pitch * (1.08 - 0.2 * k) * (1 + 0.12 * rough(n(), 0.03) * 6)) / 48000;
+        const pulse = Math.exp(-(phase % 1) * 7) - 0.14 + n() * 0.08;
+        return (nose(pulse) * 1.2 + chest(pulse)) * Math.sin(Math.PI * Math.min(1, k)) ** 0.5 * (0.75 + 0.25 * Math.sin(t * 6.283 * 31));
+      };
+    },
+  },
+  // A small flock going up.
+  flutter: {
+    seconds: 0.9, level: 0.3,
+    make: () => { const low = smoother(), sub = smoother(); return (t, n) => { const w = n(); return (low(w, 0.25) - sub(w, 0.04)) * Math.max(0, Math.sin(t * 6.283 * (23 - 5 * t) + 1.5 * Math.sin(t * 40))) * Math.min(1, t * 14) * Math.exp(-t * 2.6); }; },
   },
   // A hard crack on top of a heavy boom, driven until it clips, then a long roll off the hills.
   shot: {

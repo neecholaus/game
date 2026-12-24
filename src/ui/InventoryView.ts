@@ -6,6 +6,8 @@ export class InventoryView {
   onDrop: (what: ItemId | 'arms') => void = () => {};
   /** What is worn or in hand, as name and note. */
   gear: () => [string, string][] = () => [];
+  /** How he is, in a few words. */
+  state: () => string = () => '';
   private root = document.createElement('div');
 
   constructor(parent: HTMLElement, private bag: Inventory) {
@@ -34,6 +36,7 @@ export class InventoryView {
     const stowed = bag.list.map(({ id, count }) =>
       row(`${ITEMS[id].name}${count > 1 ? ` × ${count}` : ''}`, `${(ITEMS[id].weight * count).toFixed(1)} kg`, id)).join('');
     this.root.innerHTML = `
+      <p class="state">${this.state()}</p>
       <ul>
         ${this.gear().map(([name, note]) => row(name, note)).join('')}
         ${bag.hasPack ? row('Backpack', 'worn') : ''}

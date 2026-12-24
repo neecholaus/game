@@ -212,8 +212,8 @@ Friendly survivors, dialogue, vehicles, base building beyond boards and repairs,
 
 - [x] 0. Work already in progress committed
 - [x] 1. Runs and saving
-- [ ] 2. Cold
-- [ ] 3. Health and first aid
+- [x] 2. Cold
+- [x] 3. Health and first aid
 - [ ] 4. Senses
 - [ ] 5. Better people
 - [ ] 6. Zombies
@@ -233,3 +233,9 @@ Choices made along the way, newest last: what, why, and where to change it.
 - **Random worlds.** The user asked for this directly too: no `seed` in the address means a new world every run. A seed in the
   address is kept, even after dying, since it was asked for by name.
 - **Only one save**, plus `?slot=name` for tests. A save with anything wrong in it is dropped whole rather than half loaded.
+- **Cold numbers.** A stormy night freezes him in about 5 minutes and kills in about 8; a still night takes 17 to freeze; a
+  fire or stove brings him back in about one. All in `cold` in `src/config.ts`.
+- **Only deep wounds bleed**, and not every time (`bleedFrom`, `bleedChance`). Bleeding out from full health takes 5 and a half minutes.
+- **C is a switch**, not held. Running stands him up again.
+- **Birds** were asked for by the user during this work: a small flock and two ravens. They hide at night and in storms, and
+  fly up from people, falling trees and shots. Numbers under `birds` in `src/config.ts`.
