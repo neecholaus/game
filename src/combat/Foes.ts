@@ -7,6 +7,8 @@ export interface Blow { power: number; from: Vector3; at: Vector3; by: 'axe' | '
   way?: { x: number; z: number };
   /** Share of a load of shot that landed, 0 to 1, for guns that can take a limb off. */
   tears?: number;
+  /** The middle of where a load of shot landed, when `at` is only the highest of it. */
+  centre?: Vector3;
 }
 
 /** Anything alive or once alive that can be hit. */

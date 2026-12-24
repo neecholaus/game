@@ -112,7 +112,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Zombie growls and screams | `growl`, `roar`, `shriek` in `src/audio/throat.ts`; how often in `zombies.screams` and `screamGap` |
 | Where sounds are heard from: direction, distance, walls | `src/audio/Space.ts` |
 | How zombies walk, run and flail | `src/creatures/ZombieAnimator.ts`; see a stride with `tools/gait.js` |
-| What an axe does to a body: limbs, wounds, recoil | `gore` in `src/config.ts`; `src/combat/wounds.ts`, `src/people/limbs.ts`, `src/people/Jolt.ts`, `src/render/Limbs.ts` |
+| What an axe does to a body: limbs, wounds, recoil | `gore` in `src/config.ts`; `src/combat/wounds.ts`, `src/people/limbs.ts`, `src/people/Jolt.ts` (the whole body), `src/people/Flinch.ts` (the part that was hit), `src/render/Limbs.ts` |
 | Reticle for each gun | `src/ui/AimDot.ts` |
 | How guns are held lying down | `Lying` in `src/gear/holds.ts` |
 | Weapons list and key order | `src/ui/WeaponBar.ts`, `src/gear/Loadout.ts`; how long a gun stays out: `player.gunStaysUp`, `gunStaysOut` |

@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { CONFIG } from '../config';
 import { clamp, damp, lerp, smoothstep, wrapAngle } from '../core/math';
 import { wolfJoint, type WolfJoint, type WolfRig } from './wolfModel';
 
@@ -62,10 +63,19 @@ export class WolfAnimator {
 
   private joltAt = [0, 0]; private joltSpeed = [0, 0];
 
+  /** Quicker, and only where it was struck: head, shoulders and haunches, each thrown sideways and lengthways. */
+  private struck = [0, 0, 0, 0, 0, 0]; private struckSpeed = [0, 0, 0, 0, 0, 0];
+
   constructor(private rig: WolfRig) {}
 
   /** Struck: `x` is towards its left and `z` towards its nose, the way the blow was going. */
   jolt(x: number, z: number, power: number): void { this.joltSpeed[0] += x * power * 11; this.joltSpeed[1] += z * power * 11; }
+
+  /** As `jolt`, for the part struck `along` metres ahead of its middle. */
+  flinch(x: number, z: number, along: number, power: number): void {
+    const head = smoothstep(0.3, 0.55, along), rear = 1 - smoothstep(-0.3, 0, along), force = CONFIG.gore.flinch * Math.min(1.35, 0.5 + 0.55 * power) * 28;
+    [head, 1 - head - rear, rear].forEach((share, i) => { this.struckSpeed[i * 2] += x * share * force; this.struckSpeed[i * 2 + 1] += z * share * force; });
+  }
 
   update(s: WolfMotion, dt: number): void {
     const { bones, object } = this.rig;
@@ -79,6 +89,7 @@ export class WolfAnimator {
     this.gaze = damp(this.gaze, clamp(s.gaze === null ? 0 : wrapAngle(s.gaze), -1.25, 1.25), 6, dt);
     this.bend = damp(this.bend, clamp(s.turnRate * 0.16, -0.4, 0.4), 6, dt);
     for (let left = Math.min(dt, 0.1); left > 1e-5; left -= 1 / 120) for (const i of [0, 1]) { const h = Math.min(left, 1 / 120); this.joltSpeed[i] += (-this.joltAt[i] * 90 - this.joltSpeed[i] * 9) * h; this.joltAt[i] += this.joltSpeed[i] * h; }
+    for (let left = Math.min(dt, 0.1); left > 1e-5; left -= 1 / 120) for (let i = 0; i < 6; i++) { const h = Math.min(left, 1 / 120); this.struckSpeed[i] += (-this.struck[i] * 240 - this.struckSpeed[i] * 15) * h; this.struck[i] = clamp(this.struck[i] + this.struckSpeed[i] * h, -1.2, 1.2); }
     const [jx, jz] = this.joltAt, jolted = Math.min(1, Math.hypot(jx, jz));
     const { move, trot, gallop, crouch } = this;
     const cycle = lerp(lerp(lerp(0.75, 1.05, clamp(s.speed / 1.6)), 1.7, trot), 3.1, gallop) * size;
@@ -120,6 +131,11 @@ export class WolfAnimator {
     bones.spine.rotation.y += jx * 0.4; bones.chest.rotation.y += jx * 0.45; bones.chest.rotation.x += jz * 0.3;
     bones.neck.rotation.y -= jx * 0.8; bones.neck.rotation.x -= jz * 0.5 - jolted * 0.2;
     bones.jaw.rotation.x += jolted * 0.4;
+    const [hx, hz, fx, fz, rx, rz] = this.struck, fore = Math.hypot(fx, fz), rear = Math.hypot(rx, rz);
+    // Its head whips away; its shoulders buckle and are driven aside; its haunches are knocked out from behind it.
+    bones.neck.rotation.y += hx * 0.75; bones.head.rotation.y += hx * 0.4; bones.head.rotation.z -= hx * 0.5; bones.neck.rotation.x += hz * 0.7; bones.head.rotation.x += hz * 0.35;
+    bones.chest.rotation.y += fx * 0.6; bones.chest.rotation.z -= fx * 0.4; bones.chest.rotation.x += fore * 0.3; bones.neck.rotation.y -= fx * 0.7; bones.hips.position.z += fz * 0.1;
+    bones.hips.position.x += rx * 0.17; bones.hips.rotation.y -= rx * 0.55; bones.hips.rotation.z -= rx * 0.35; bones.hips.position.y -= rear * 0.13; bones.hips.position.z += rz * 0.1; bones.tail.rotation.y += rx * 0.8;
     object.updateMatrixWorld(true);
 
     LEGS.forEach((g, i) => {

@@ -269,6 +269,7 @@ export const CONFIG = {
     // A shotgun does it too, by how much of the shot lands and how close he is.
     shotLimbs: 0.65, shotHeads: 0.8,
     shotClose: 4, shotFar: 15, // metres; as likely as it gets, and never
+    flinch: 1, // how far the part that was hit snaps back; 0 turns it off
     limbHarm: 0.2, // extra, against a full blow's 1
     crawl: 0.55, // metres a second, with a leg gone
     stop: 0.07, // seconds everything catches as a blow lands

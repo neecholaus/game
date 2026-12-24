@@ -1,4 +1,5 @@
 import { clamp, damp, lerp, smoothstep } from '../core/math';
+import { Flinch } from '../people/Flinch';
 import { Jolt } from '../people/Jolt';
 import { poseLeg } from '../people/legs';
 import type { Person } from '../people/person';
@@ -41,6 +42,8 @@ export class ZombieAnimator {
   private lie = 0;
   private crawl = 0;
   readonly jolt: Jolt;
+  /** Which way it reels: 1 back on its heels, -1 pitched forward. */
+  given = 1;
   private rootY: number | null = null;
   private wasDown = [true, true];
   /** What is wrong with this one. */
@@ -66,7 +69,7 @@ export class ZombieAnimator {
   /** Throw its head back and let go. */
   scream(): void { this.cry = 0; }
 
-  constructor(private rig: Person, jolt = new Jolt()) { this.jolt = jolt; }
+  constructor(private rig: Person, jolt = new Jolt(), readonly flinch = new Flinch()) { this.jolt = jolt; }
 
   /** Start already down, or already up. */
   settle(lying: number): void { this.lie = lying; this.rootY = null; }
@@ -82,6 +85,7 @@ export class ZombieAnimator {
     this.lie = damp(this.lie, s.lying, s.lying === 0 ? 1.7 : 5.5, dt);
     this.crawl = damp(this.crawl, s.crawl, 4, dt);
     this.jolt.update(dt);
+    this.flinch.update(dt);
     const { move, reach, grab, beat, reel, bad, crawl } = this, down = Math.abs(this.lie), run = smoothstep(2, 3.4, s.speed);
     const ground = s.heightAt(s.x, s.z);
     this.rootY = this.rootY === null || Math.abs(this.rootY - ground) > 1.5 ? ground : damp(this.rootY, ground, 14, dt);
@@ -127,11 +131,11 @@ export class ZombieAnimator {
     bones.hips.position.set(sway * 0.035 * move + slow * 0.015 * (1 - move) + shake, 0.885 + clamp(lowest, -0.3, 0) - Math.max(0, lurch) * 0.05 - grab * 0.03 - reel * 0.08 + down * 0.03 - haste * 0.055 + bounce * haste * lerp(0.022, 0.045, run) - trip * 0.11, -0.02 * lurch);
     bones.hips.rotation.set(0.05 + haste * 0.08 + run * 0.1 + trip * 0.12, this.twist * 0.4 + sway * (0.12 * move + 0.16 * haste), 0.09 * lurch + this.tilt * 0.2 - this.bank * 0.5 + stride * haste * 0.05, 'YXZ');
     const stoop = this.stoop * (1 - reach * 0.45) * up;
-    bones.spine.rotation.set(stoop + 0.1 * move + haste * 0.12 + run * 0.12 + bounce * haste * 0.06 + trip * 0.35 + grab * 0.12 - reel * 0.35 - cry * 0.2, -this.twist * 0.3 + sway * (0.1 * move - 0.24 * haste), this.tilt * 0.5 - 0.1 * lurch - this.bank * 0.5 - stride * haste * 0.12);
-    bones.chest.rotation.set(stoop * 0.8 + breath * 0.02 + grab * 0.12 - reel * 0.3 + beat * 0.1 + trip * 0.2 - cry * 0.3, this.twist * 0.5 - sway * (0.16 * move + 0.26 * haste) + reel * 0.4 * bad, this.tilt * 0.4 + shake - stride * haste * 0.1);
+    bones.spine.rotation.set(stoop + 0.1 * move + haste * 0.12 + run * 0.12 + bounce * haste * 0.06 + trip * 0.35 + grab * 0.12 - reel * this.given * 0.13 - cry * 0.2, -this.twist * 0.3 + sway * (0.1 * move - 0.24 * haste), this.tilt * 0.5 - 0.1 * lurch - this.bank * 0.5 - stride * haste * 0.12);
+    bones.chest.rotation.set(stoop * 0.8 + breath * 0.02 + grab * 0.12 - reel * this.given * 0.1 + beat * 0.1 + trip * 0.2 - cry * 0.3, this.twist * 0.5 - sway * (0.16 * move + 0.26 * haste) + reel * 0.4 * bad, this.tilt * 0.4 + shake - stride * haste * 0.1);
     // The head hangs until there is something to look at, then lolls up at it.
     const bow = this.bow * (1 - Math.max(reach, grab) * 0.95);
-    bones.head.rotation.set(bow - stoop * reach * 1.1 - reel * 0.5 + down * 0.3 - (grab > 0.3 ? 0.18 * Math.sin(this.time * 13) * grab : 0), -this.twist * 0.6 + slow * 0.12, this.tilt * 1.1 + lurch * 0.1 + shake * 2, 'YXZ');
+    bones.head.rotation.set(bow - stoop * reach * 1.1 - reel * this.given * 0.2 + down * 0.3 - (grab > 0.3 ? 0.18 * Math.sin(this.time * 13) * grab : 0), -this.twist * 0.6 + slow * 0.12, this.tilt * 1.1 + lurch * 0.1 + shake * 2, 'YXZ');
     // Running, its eyes stay on you while the neck lets the head bounce and roll late.
     const nod = this.headNod.step(-bounce * haste * 0.2 + trip * 0.45, awake), roll = this.headRoll.step(stride * haste * 0.26 + this.bank, awake);
     bones.head.rotation.x += nod - haste * (0.18 + run * 0.2) * (1 - reach * 0.4) - cry * 0.55;
@@ -144,6 +148,7 @@ export class ZombieAnimator {
     bones.hips.rotation.z += crawl * sway * 0.1;
     bones.head.rotation.x = lerp(bones.head.rotation.x, -0.75, crawl);
     this.jolt.body(bones);
+    this.flinch.body(bones);
     poseLeg(bones, 'L', feet[0], bad > 0 ? 0.5 : 0.1);
     poseLeg(bones, 'R', feet[1], bad < 0 ? 0.5 : 0.1);
 
@@ -173,5 +178,6 @@ export class ZombieAnimator {
       bones[`skirt${side}`].rotation.set(leg.x * (leg.x < 0 ? 0.62 : 0.5), 0, leg.z * 0.6);
     });
     this.jolt.arms(bones);
+    this.flinch.limbs(bones);
   }
 }

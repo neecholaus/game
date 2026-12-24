@@ -8,6 +8,7 @@ import { GEAR } from '../gear/gear';
 import type { Arms } from '../gear/types';
 import { AxeSwing } from './AxeSwing';
 import { CRAWL_CYCLE, Prone, type ProneState } from './Prone';
+import { Flinch } from '../people/Flinch';
 import { Jolt } from '../people/Jolt';
 import { poseLeg } from '../people/legs';
 import { LEG, type Rig } from '../people/skeleton';
@@ -90,6 +91,7 @@ export class Animator {
   readonly gear: Carrier;
   /** Thrown about by blows. */
   readonly jolt = new Jolt();
+  readonly flinch = new Flinch();
   private tow = 0;
   private aimAt = new Vector3();
   private eyeAt = new Vector3();
@@ -355,6 +357,8 @@ export class Animator {
     if (lying) this.lying.body(lying, dt);
     this.jolt.update(dt);
     this.jolt.body(bones);
+    this.flinch.update(dt);
+    this.flinch.body(bones);
     poseLeg(bones, 'L', feet[0]);
     poseLeg(bones, 'R', feet[1]);
     if (lying) this.lying.legs(lying);
@@ -402,6 +406,7 @@ export class Animator {
       aim: this.aimAt.copy(s.aim).applyQuaternion(this.chestTurn), up: this.aimUp.set(0, 1, 0).applyQuaternion(this.chestTurn),
       flat, eye, above: (place) => { const p = bones.chest.localToWorld(this.placeAt.copy(place)); return p.y - s.heightAt(p.x, p.z); },
     }, this.rig.backpack.visible);
+    this.flinch.limbs(bones);
     this.swingGear(bob, step, speed, s.turnRate, dt);
   }
 

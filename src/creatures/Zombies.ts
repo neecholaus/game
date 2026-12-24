@@ -1,7 +1,7 @@
 import { Group, Vector3 } from 'three';
 import { CONFIG } from '../config';
 import type { Blow, Foe, FoeGroup } from '../combat/Foes';
-import { cuts, landing, mark } from '../combat/wounds';
+import { cuts, landing, mark, struck } from '../combat/wounds';
 import { cellSeed, createRng } from '../core/random';
 import { clamp, damp, lerp, smoothstep, wrapAngle } from '../core/math';
 import { num } from '../game/Save';
@@ -259,7 +259,10 @@ export class Zombies implements FoeGroup {
     const part = head && !low && z.health > 0.02 ? null : cuts(z.rig, blow, way.side, low, head && !low);
     if (part && part !== 'head') z.health -= CONFIG.gore.limbHarm;
     mark(z.rig, blow, way.side, way.front, low || (part !== null && isLeg(part)), head && !low);
-    z.animator.jolt.hit(way.side, way.front, blow.power * (blow.by === 'axe' ? 1 : 0.6));
+    z.animator.jolt.hit(way.side, way.front, blow.power * (blow.by === 'axe' ? 0.5 : 0.22));
+    z.animator.given = -way.front;
+    const spot = struck(z.rig, blow, way.side, low, head && !low, part);
+    z.animator.flinch.hit(z.rig.object, z.rig.bones, spot, way, blow.centre ?? blow.at, blow.power);
     const piece = part && z.rig.sever(part);
     if (piece) this.onSever(z, piece, way, blow.power);
     if (part && isLeg(part)) z.crawls = true;

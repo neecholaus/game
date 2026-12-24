@@ -434,13 +434,13 @@ for (const id of FIREARM_IDS) {
   gun.onDry = () => { sound.play('dry'); hud.notify(bag.count(ammo) ? 'Empty. Press R to load' : `Out of ${nameOf(ammo, 2)}`); };
 }
 gunfire.onHits = (hits, by, id, share, from) => {
-  const shot = new Map<Foe, { pellets: number; at: Vector3 }>();
-  for (const h of hits) if (h.what === 'body') { const s = shot.get(h.foe); if (s) { s.pellets++; if (h.at.y > s.at.y) s.at = h.at; } else shot.set(h.foe, { pellets: 1, at: h.at }); }
-  for (const [foe, { pellets, at: where }] of shot) {
+  const shot = new Map<Foe, { pellets: number; at: Vector3; sum: Vector3 }>();
+  for (const h of hits) if (h.what === 'body') { const s = shot.get(h.foe); if (s) { s.pellets++; s.sum.add(h.at); if (h.at.y > s.at.y) s.at = h.at; } else shot.set(h.foe, { pellets: 1, at: h.at, sum: h.at.clone() }); }
+  for (const [foe, { pellets, at: where, sum }] of shot) {
     const power = pellets * share * by.guns[id].numbers.power;
     bleed(foe, where, from, Math.min(1.4, 0.5 + power * 0.6));
     const load = by.guns[id].numbers.pellets;
-    foe.hit({ power, from, at: where, by: 'shot', tears: load > 1 ? pellets / load : undefined });
+    foe.hit({ power, from, at: where, by: 'shot', centre: sum.divideScalar(pellets), tears: load > 1 ? pellets / load : undefined });
   }
   severedNow = false;
   const wall = hits.find((h) => h.what === 'prop' || h.what === 'building');

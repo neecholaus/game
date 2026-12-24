@@ -1,6 +1,7 @@
 import { CONFIG } from '../config';
 import { smoothstep } from '../core/math';
-import type { Part } from '../people/limbs';
+import { Flinch, type Spot } from '../people/Flinch';
+import { isLeg, type Part } from '../people/limbs';
 import type { Person } from '../people/person';
 import type { Blow } from './Foes';
 
@@ -33,6 +34,18 @@ export function cuts(body: Person, blow: Blow, side: number, low: boolean, head:
   const near = side < 0 ? 'L' : 'R', far = near === 'L' ? 'R' : 'L';
   const tries: Part[] = low || (full && Math.random() < c.legs) ? legs(near, far) : Math.random() < 0.55 ? [`fore${near}`, `arm${near}`] : [`arm${near}`, `fore${far}`];
   return tries.find((p) => !body.lost.has(p)) ?? null;
+}
+
+/** The part of a body a blow should snap back. `part` is what it took off, if it did: then whatever that hung from. */
+export function struck(body: Person, blow: Blow, side: number, low: boolean, head: boolean, part: Part | null): Spot {
+  if (part === 'head') return 'chest';
+  if (part) return isLeg(part) ? (part.startsWith('shin') ? `thigh${part.slice(-1) as 'L' | 'R'}` : 'belly') : 'chest';
+  if (blow.by === 'shot') return Flinch.nearest(body.bones, blow.centre ?? blow.at, blow.from, body.lost);
+  // A swing is only aimed at the whole of someone, so it finds the side it came from.
+  const near = side < 0 ? 'L' : 'R';
+  if (low) return body.lost.has(`thigh${near}`) ? 'belly' : body.lost.has(`shin${near}`) ? `thigh${near}` : `shin${near}`;
+  if (head && !body.lost.has('head')) return 'head';
+  return Math.abs(side) > 0.5 && !body.lost.has(`arm${near}`) ? `arm${near}` : 'chest';
 }
 
 /** Open a wound in the cloth where a blow landed. */

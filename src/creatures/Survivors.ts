@@ -1,6 +1,6 @@
 import { AdditiveBlending, CanvasTexture, Group, Sprite, SpriteMaterial, Vector3 } from 'three';
 import type { Blow, Foe, FoeGroup, Foes } from '../combat/Foes';
-import { cuts, landing, mark } from '../combat/wounds';
+import { cuts, landing, mark, struck } from '../combat/wounds';
 import type { Shooter } from '../combat/Gunfire';
 import { CONFIG } from '../config';
 import { clamp, damp, DEG, lerp, smoothstep, wrapAngle } from '../core/math';
@@ -235,7 +235,8 @@ export class Survivors implements FoeGroup {
     s.health -= blow.power * (head ? c.headWorth : 1);
     const way = landing(s.position, s.heading, blow), low = blow.at.y - s.position.y < 0.7;
     mark(s.rig, blow, way.side, way.front, low, head);
-    s.animator.jolt.hit(way.side, way.front, blow.power * (blow.by === 'axe' ? 1 : 0.6));
+    s.animator.jolt.hit(way.side, way.front, blow.power * (blow.by === 'axe' ? 0.5 : 0.22));
+    s.animator.flinch.hit(s.rig.object, s.rig.bones, struck(s.rig, blow, way.side, low, head, null), way, blow.centre ?? blow.at, blow.power, s.health > 0);
     s.knock(way.x, way.z, 0.12 + 0.35 * Math.min(1.2, blow.power));
     s.settled = 0;
     s.rest = Math.max(s.rest, 0.7);
@@ -247,7 +248,7 @@ export class Survivors implements FoeGroup {
       const part = cuts(s.rig, blow, way.side, low, head), piece = part && s.rig.sever(part);
       if (piece) this.onSever(s, piece, way, blow.power);
       s.turnTo('dead');
-      s.fallen = new ZombieAnimator(s.rig, s.animator.jolt);
+      s.fallen = new ZombieAnimator(s.rig, s.animator.jolt, s.animator.flinch);
       const { loadout } = s.animator;
       this.gone.add(s.key);
       const drop = (i: number, what: FindId, count: number) => { const a = s.heading + i * 2.1, p = this.world.freeSpot(s.position.x + Math.sin(a) * 0.75, s.position.z + Math.cos(a) * 0.75, 0.1); this.onDrop(`fell:${s.key}:${what}`, p, what, count); };

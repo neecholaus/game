@@ -119,7 +119,7 @@ export class Wolves {
       w.heading = from + Math.PI;
       w.slot = (i / count) * Math.PI * 2;
       w.animator.onStep = (x, z, h) => this.onStep(x, z, h);
-      w.onHit = (blow) => this.strike(w, blow.power, blow.from, blow.way);
+      w.onHit = (blow) => this.strike(w, blow.power, blow.from, blow.way, blow.by === 'shot' ? blow.centre ?? blow.at : undefined);
       this.list.push(w);
       this.group.add(w.rig.object);
       // Each howl is the whole pack giving voice, so there is one, then an answer as it dies away.
@@ -129,12 +129,15 @@ export class Wolves {
   }
 
   /** An axe blow. Any hit breaks an attack; enough of them kill. */
-  strike(w: Wolf, power: number, from: Vector3, way?: { x: number; z: number }): void {
+  strike(w: Wolf, power: number, from: Vector3, way?: { x: number; z: number }, at?: Vector3): void {
     w.health -= power;
     const dx = w.position.x - from.x, dz = w.position.z - from.z, d = Math.hypot(dx, dz) || 1;
     const hard = Math.min(1.4, power), sin = Math.sin(w.heading), cos = Math.cos(w.heading), x = way ? way.x : dx / d, z = way ? way.z : dz / d;
     w.thrown.set(x, 0, z).multiplyScalar(2.6 + 4 * hard);
-    w.animator.jolt(x * cos - z * sin, x * sin + z * cos, hard);
+    w.animator.jolt(x * cos - z * sin, x * sin + z * cos, hard * 0.7);
+    // An axe meets whichever end is nearest.
+    const near = at ?? from, along = (near.x - w.position.x) * sin + (near.z - w.position.z) * cos;
+    w.animator.flinch(x * cos - z * sin, x * sin + z * cos, along, hard);
     this.onSound('yelp', w.position, 1);
     if (w.health <= 0.02) {
       w.turnTo('dead');
