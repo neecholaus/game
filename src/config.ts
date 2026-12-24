@@ -139,5 +139,14 @@ export const CONFIG = {
     footprints: 1600,
   },
   audio: { master: 0.8, wind: 0.55, footsteps: 0.5, actions: 0.6, fire: 0.6 }, // per-area levels are in audio/soundscapes.ts
-  atmosphere: 'lowSun' as 'lowSun' | 'overcast' | 'blueHour' | 'night',
+  atmosphere: 'cycle', // or the name of a mood in render/Atmosphere.ts to stay in it
+  time: {
+    dayMinutes: 30, // real minutes for a whole day and night
+    startHour: 9,
+    sunrise: 7,
+    sunset: 19,
+    sunHeight: 28, // degrees above the horizon at its highest
+    moonHeight: 42,
+    swing: 78, // degrees east and west of south where they rise and set
+  },
 };

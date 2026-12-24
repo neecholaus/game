@@ -1,12 +1,14 @@
 import GUI from 'three/examples/jsm/libs/lil-gui.module.min.js';
 import { CONFIG } from '../config';
 import { shared } from '../render/uniforms';
+import type { DayCycle } from '../render/DayCycle';
 import { MOODS, type Mood } from '../render/Atmosphere';
 
 interface Hooks {
   seed: string;
   loadSeed(seed: string): void;
-  applyMood(mood: Mood): void;
+  applyMood(mood: Mood | null): void;
+  clock: DayCycle;
   stats(): string;
   callWolves(): void;
 }
@@ -18,29 +20,39 @@ export class TuningPanel {
 
   constructor(private hooks: Hooks) {
     const world = this.gui.addFolder('World');
-    const state = { seed: hooks.seed, mood: CONFIG.atmosphere as string };
+    const state = { seed: hooks.seed, mood: CONFIG.atmosphere };
     const seed = world.add(state, 'seed').onFinishChange((s: string) => hooks.loadSeed(s));
     world.add({ random: () => { seed.setValue(Math.random().toString(36).slice(2, 8)); hooks.loadSeed(state.seed); } }, 'random').name('new random world');
 
-    const mood = { ...MOODS[state.mood] };
+    const day = this.gui.addFolder('Time of day');
+    day.add(hooks.clock, 'hour', 0, 23.99).listen();
+    day.add(CONFIG.time, 'dayMinutes', 0.5, 120).name('minutes per day');
+    day.add(CONFIG.time, 'sunHeight', 8, 60).name('noon sun height');
+
+    const mood = { ...(MOODS[state.mood] ?? MOODS.lowSun) };
     const look = this.gui.addFolder('Atmosphere');
     const push = () => hooks.applyMood(mood);
-    look.add(state, 'mood', Object.keys(MOODS)).onChange((m: string) => {
-      Object.assign(mood, MOODS[m]);
-      push();
-      look.controllersRecursive().forEach((c) => c.updateDisplay());
+    look.add(state, 'mood', ['cycle', ...Object.keys(MOODS)]).onChange((m: string) => {
+      const fixed = MOODS[m];
+      if (fixed) Object.assign(mood, fixed);
+      hooks.applyMood(fixed ? mood : null);
+      for (const c of sliders) c.updateDisplay().show(!!fixed);
     });
-    look.add(mood, 'elevation', 5, 80).name('sun height').onChange(push);
-    look.add(mood, 'azimuth', 0, 360).name('sun direction').onChange(push);
-    look.add(mood, 'sunPower', 0, 8).name('sun power').onChange(push);
-    look.add(mood, 'ambient', 0, 4).name('sky light').onChange(push);
-    look.add(mood, 'fogFar', 50, 250).name('fog distance').onChange(push);
-    look.add(mood, 'exposure', 0.2, 2).onChange(push);
-    look.add(mood, 'clouds', 0, 1).onChange(push);
-    look.add(mood, 'stars', 0, 1).onChange(push);
-    look.add(mood, 'aurora', 0, 1).onChange(push);
-    look.add(mood, 'snowfall', 0, 1).onChange(push);
-    look.add(mood, 'wind', 0, 5).onChange(push);
+    // These adjust a fixed mood, so they hide while the time of day is in charge.
+    const sliders = [
+      look.add(mood, 'elevation', 0, 80).name('sun height'),
+      look.add(mood, 'azimuth', 0, 360).name('sun direction'),
+      look.add(mood, 'sunPower', 0, 8).name('sun power'),
+      look.add(mood, 'ambient', 0, 4).name('sky light'),
+      look.add(mood, 'fogFar', 50, 250).name('fog distance'),
+      look.add(mood, 'exposure', 0.2, 2),
+      look.add(mood, 'clouds', 0, 1),
+      look.add(mood, 'stars', 0, 1),
+      look.add(mood, 'aurora', 0, 1),
+      look.add(mood, 'snowfall', 0, 1),
+      look.add(mood, 'wind', 0, 5),
+    ];
+    for (const c of sliders) c.onChange(push).show(state.mood in MOODS);
 
     const cam = this.gui.addFolder('Camera');
     cam.add(CONFIG.camera, 'followTurn', 0.3, 6).name('follow speed');

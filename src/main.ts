@@ -11,6 +11,7 @@ import { Pickups } from './items/Pickups';
 import { Condition } from './player/Condition';
 import { Player } from './player/Player';
 import { AdaptiveResolution } from './render/AdaptiveResolution';
+import { DayCycle } from './render/DayCycle';
 import { Atmosphere, MOODS, type Mood } from './render/Atmosphere';
 import { CameraRig } from './render/CameraRig';
 import { Footprints } from './render/Footprints';
@@ -43,6 +44,7 @@ const rig = new CameraRig();
 const renderer = new Renderer(container, scene, rig.camera);
 const input = new Input(renderer.gl.domElement);
 const atmosphere = new Atmosphere(scene);
+const clock = new DayCycle();
 const snowfall = new Snowfall();
 const footprints = new Footprints();
 const puffs = new Puffs();
@@ -92,6 +94,7 @@ function startRun(): void {
   torch.snuff();
   wolves.enter(world);
   condition.restore();
+  clock.reset();
   wakeIn = 0;
   player.down = vignette.closed = false;
   pickups.reset(world, spawn);
@@ -107,7 +110,14 @@ function loadSeed(seed: string): void {
   startRun();
 }
 
-function applyMood(mood: Mood): void {
+/** A mood to stay in, or null to follow the time of day. */
+let fixedMood: Mood | null = MOODS[CONFIG.atmosphere] ?? null;
+function applyMood(mood: Mood | null): void {
+  fixedMood = mood;
+  setLook(mood ?? clock.update(0));
+}
+
+function setLook(mood: Mood): void {
   atmosphere.apply(mood);
   renderer.exposure = mood.exposure;
   snowfall.intensity = mood.snowfall;
@@ -341,7 +351,7 @@ function breathe(dt: number): void {
 let fps = 60;
 let placeTimer = 0;
 const panel = new TuningPanel({
-  seed: startSeed, loadSeed, applyMood,
+  seed: startSeed, loadSeed, applyMood, clock,
   callWolves: () => wolves.spawn(player),
   stats: () => `${fps.toFixed(0)} fps, ${(renderer.gl.info.render.triangles / 1e6).toFixed(2)}M tris, ${renderer.gl.info.render.calls} draws, ${resolution.ratio.toFixed(2)}x`,
 });
@@ -349,6 +359,8 @@ const panel = new TuningPanel({
 const chest = new Vector3();
 function update(dt: number): void {
   shared.uTime.value += dt;
+  const look = clock.update(dt);
+  if (!fixedMood) setLook(look);
   if (input.wasPressed('KeyM')) map.toggle();
   if (input.wasPressed('KeyI') || input.wasPressed('Tab')) input.freeCursor(bagView.toggle());
   if (input.wasPressed('Space')) player.jump();
@@ -408,10 +420,10 @@ function frame(now: number): void {
 
 addEventListener('resize', resize);
 resize();
-applyMood(MOODS[CONFIG.atmosphere]);
+applyMood(fixedMood);
 if (rig.mode === 'look') input.setMouseLook(true);
 startRun();
 requestAnimationFrame(frame);
 
 // Handy in the browser console: blackfrost.goTo(x, z)
-if (import.meta.env.DEV) Object.assign(window, { blackfrost: { goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, torch, wolves, condition, bag, gather, applyMood, loadSeed, MOODS, update, render: () => renderer.render(), gl: renderer.gl, get world() { return world; } } });
+if (import.meta.env.DEV) Object.assign(window, { blackfrost: { goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, torch, wolves, condition, bag, gather, clock, applyMood, loadSeed, MOODS, update, render: () => renderer.render(), gl: renderer.gl, get world() { return world; } } });

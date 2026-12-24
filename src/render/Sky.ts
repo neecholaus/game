@@ -1,16 +1,22 @@
-import { BufferAttribute, BufferGeometry, Color, Mesh, ShaderMaterial, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Color, type ColorRepresentation, Mesh, ShaderMaterial, Vector3 } from 'three';
 import { NOISE_GLSL } from './glsl';
 import { shared } from './uniforms';
 
 export interface SkyLook {
   /** Colour overhead. The horizon always matches the fog, so far hills melt into it. */
-  zenith: number;
-  cloudLit: number;
-  cloudDark: number;
+  zenith: ColorRepresentation;
+  cloudLit: ColorRepresentation;
+  cloudDark: ColorRepresentation;
   /** All 0 to 1. */
   clouds: number;
   stars: number;
   aurora: number;
+  /** 1 when the light in the sky is the moon. */
+  moon: number;
+  /** Colour along the horizon where the sun has just been or is about to be, how strong, and in which direction. */
+  afterglow: ColorRepresentation;
+  glow: number;
+  glowFrom: number;
 }
 
 /** Everything above the land: gradient, sun or moon, drifting clouds, stars and northern lights. */
@@ -21,7 +27,8 @@ export class Sky {
     uHorizon: { value: new Color() }, uZenith: { value: new Color() },
     uCloudLit: { value: new Color() }, uCloudDark: { value: new Color() },
     uSunColor: { value: new Color() }, uToSun: { value: new Vector3(0, 1, 0) },
-    uClouds: { value: 0 }, uStars: { value: 0 }, uAurora: { value: 0 },
+    uClouds: { value: 0 }, uStars: { value: 0 }, uAurora: { value: 0 }, uMoon: { value: 0 }, uRisen: { value: 1 },
+    uAfterglow: { value: new Color() }, uGlow: { value: 0 }, uGlowFrom: { value: new Vector3(1, 0, 0) },
   };
 
   constructor() {
@@ -33,7 +40,7 @@ export class Sky {
     this.mesh.renderOrder = 10;
   }
 
-  apply(look: SkyLook, horizon: number, sunColor: number, toSun: Vector3): void {
+  apply(look: SkyLook, horizon: ColorRepresentation, sunColor: ColorRepresentation, toSun: Vector3, risen: number, glowFrom: Vector3): void {
     const u = this.uniforms;
     u.uHorizon.value.set(horizon);
     u.uZenith.value.set(look.zenith);
@@ -44,6 +51,11 @@ export class Sky {
     u.uClouds.value = look.clouds;
     u.uStars.value = look.stars;
     u.uAurora.value = look.aurora;
+    u.uMoon.value = look.moon;
+    u.uRisen.value = risen;
+    u.uAfterglow.value.set(look.afterglow);
+    u.uGlow.value = look.glow;
+    u.uGlowFrom.value.copy(glowFrom);
   }
 }
 
@@ -57,8 +69,8 @@ const VERTEX = /* glsl */ `
 
 const FRAGMENT = /* glsl */ `
   varying vec3 vRay;
-  uniform float uTime, uClouds, uStars, uAurora;
-  uniform vec3 uHorizon, uZenith, uCloudLit, uCloudDark, uSunColor, uToSun;
+  uniform float uTime, uClouds, uStars, uAurora, uMoon, uRisen, uGlow;
+  uniform vec3 uHorizon, uZenith, uCloudLit, uCloudDark, uSunColor, uToSun, uAfterglow, uGlowFrom;
   ${NOISE_GLSL}
 
   float billow(vec2 p) {
@@ -107,6 +119,12 @@ const FRAGMENT = /* glsl */ `
     float clear = smoothstep(0.02, 0.24, high); // haze swallows everything near the horizon
     vec3 color = mix(uHorizon, uZenith, 1.0 - exp(-max(high - 0.03, 0.0) * 3.8));
 
+    // Low sun lights the haze in a wide band, warm at the bottom and pink above it.
+    float side = dot(normalize(dir.xz + 1e-4), uGlowFrom.xz) * 0.5 + 0.5;
+    float band = uGlow * (0.12 + 0.88 * pow(side, 5.0));
+    vec3 blush = mix(uAfterglow, vec3(0.62, 0.30, 0.46), smoothstep(0.04, 0.3, high));
+    color = mix(color, blush, band * exp(-high * 5.5) * smoothstep(-0.02, 0.05, dir.y));
+
     if (uStars > 0.0 && high > 0.0) {
       vec2 flat2 = dir.xz / (1.0 + dir.y);
       float stars = starLayer(flat2 * 75.0, 0.72) + starLayer(flat2 * 140.0 + 9.0, 0.6) * 0.45;
@@ -116,10 +134,10 @@ const FRAGMENT = /* glsl */ `
     if (uAurora > 0.0 && high > 0.0) color += aurora(dir) * uAurora;
 
     float toward = max(dot(dir, uToSun), 0.0);
-    color += uSunColor * (pow(toward, 7.0) * 0.1 + pow(toward, 90.0) * 0.25 + pow(toward, 1500.0) * 0.8) * clear * (1.0 - uClouds * 0.6) * mix(1.0, 0.35, uStars);
+    color += uSunColor * (pow(toward, 7.0) * 0.1 + pow(toward, 90.0) * 0.25 + pow(toward, 1500.0) * 0.8) * clear * (1.0 - uClouds * 0.6) * mix(1.0, 0.35, uMoon) * uRisen;
     float disc = smoothstep(0.99990, 0.99994, toward) * (1.0 - smoothstep(0.7, 0.95, uClouds));
-    float face = mix(1.0, 0.65 + 0.5 * tFbm(dir.xz * 90.0), step(0.01, uStars)); // the moon is mottled
-    color = mix(color, uSunColor * mix(7.0, 1.5, step(0.01, uStars)) * face, disc);
+    float face = mix(1.0, 0.65 + 0.5 * tFbm(dir.xz * 90.0), uMoon); // the moon is mottled
+    color = mix(color, uSunColor * mix(7.0, 1.5, uMoon) * face, disc * uRisen);
 
     if (uClouds > 0.0 && high > 0.0) {
       vec2 p = dir.xz / (high + 0.16);
@@ -130,10 +148,11 @@ const FRAGMENT = /* glsl */ `
       float body = billow(q);
       float cover = smoothstep(edge, edge + 0.13, body);
       // Thinner towards the sun means that side catches the light.
-      float shade = billow(q + uToSun.xz * 0.22);
+      float shade = billow(q + uToSun.xz * 0.22 * uRisen);
       float lit = clamp(0.55 + (body - shade) * 2.6 - (body - edge) * 0.7, 0.0, 1.0);
       vec3 cloud = mix(uCloudDark, uCloudLit, lit);
-      cloud += uSunColor * pow(toward, 14.0) * (1.0 - cover * 0.8) * 0.4;
+      cloud += uAfterglow * band * exp(-high * 3.0) * 0.5;
+      cloud += uRisen * uSunColor * pow(toward, 14.0) * (1.0 - cover * 0.8) * 0.4;
       // Wisps far above the main layer.
       float wisp = smoothstep(0.42, 0.85, billow(p * vec2(0.5, 2.1) - drift * 0.4 + 30.0)) * 0.5 * min(1.0, uClouds * 2.0);
       color = mix(color, mix(uZenith, uCloudLit, 0.75), wisp * clear);
