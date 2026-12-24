@@ -357,7 +357,7 @@ export class Zombies implements FoeGroup {
 
       const pushOn = lerp(0.5, 1, z.thaw), hurry = z.fast && !z.spent ? c.run : c.chase;
       if (z.fast) {
-        z.ran = Math.max(0, z.ran + (z.spent || z.speed < c.chase * 1.15 ? -dt * (c.sprints / c.recovers) : dt));
+        z.ran = Math.max(0, z.ran + (z.spent || (z.speed < c.chase * 1.15 && z.mood !== 'chase' && z.mood !== 'grab') ? -dt * (c.sprints / c.recovers) : dt));
         if (z.ran > c.sprints * (0.75 + z.hardy)) z.spent = true; else if (z.ran <= 0) z.spent = false;
       }
       if (z.mood === 'idle') {

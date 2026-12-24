@@ -81,7 +81,7 @@ export class Bot {
     const own0 = B.loadout.owned, loaded = ['shotgun', 'pistol', 'rifle'].reduce((n, g) => n + (own0.includes(g) ? B.guns[g].loaded : 0), 0), spare = ['shells', 'bullets', 'cartridges'].reduce((n, g) => n + B.bag.count(g), 0);
     const dead = all.filter((t) => t.f.stiff !== undefined && t.f.mood !== 'idle' && t.f.mood !== 'lured' && t.d < 26), under = B.world.shelters.at(this.at.x, this.at.z), roofed = under && !under.layout.doorless, others = all.some((t) => t.f.stiff === undefined && t.d < 26);
     // One or two that run will not be shaken off: turn round and use the axe while he still can.
-    const chased = dead.filter((t) => t.d < 7), stand = chased.length > 0 && chased.length <= 2 && chased.every((t) => t.f.fast && !t.f.spent) && own0.includes('axe');
+    const chased = dead.filter((t) => t.d < 7), stand = chased.length > 0 && chased[0].f.fast && !chased[0].f.spent && chased[0].d < 5 && !chased.slice(1).some((t) => t.d < 3.5 && !t.f.fast) && chased.filter((t) => t.d < 3.5).length <= 2 && (loaded > 0 || own0.includes('axe'));
     if (stand) this.flee = 0;
     if (dead.length && !others && !roofed && !B.player.grabbed && !stand) {
       const hard = dead.length >= 2 || B.condition.health < 0.5, close = dead[0].d;
@@ -93,7 +93,7 @@ export class Bot {
       else if (hard && !loaded && close < 9) this.flee = Math.max(this.flee ?? 0, 1.5);
     }
     const crowd = all.filter((t) => t.f.stiff !== undefined && t.d < 5), indoors = B.world.shelters.at(this.at.x, this.at.z);
-    if (!indoors && (this.flee ?? 0) <= 0 && (crowd.length >= (B.condition.health < 0.5 ? 2 : 3) || B.player.grabbed) && crowd[0].d < 3) this.flee = 2.6;
+    if (!indoors && (this.flee ?? 0) <= 0 && !stand && (crowd.length >= (B.condition.health < 0.5 ? 2 : 3) || B.player.grabbed) && crowd[0].d < 3) this.flee = 2.6;
     if (this.flee > 0 && !(indoors && !indoors.layout.doorless)) {
       this.flee -= DT;
       let x = 0, z = 0;
