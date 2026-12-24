@@ -1,5 +1,6 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Points, ShaderMaterial, Vector3 } from 'three';
 import { CONFIG } from '../config';
+import { IN_SHELTER_GLSL } from './shelterLight';
 import { shared } from './uniforms';
 
 /** Flakes in the air in a steady fall. */
@@ -21,9 +22,9 @@ export class Snowfall {
     g.setAttribute('seed', new BufferAttribute(Float32Array.from({ length: n }, (_, i) => i / n), 1));
     const material = new ShaderMaterial({
       transparent: true, depthWrite: false, blending: AdditiveBlending,
-      uniforms: { uTime: shared.uTime, uWind: shared.uWind, uBlown: shared.uBlown, uTint: this.tint, uAmount: this.amount, uCentre: this.centre, uScale: this.pixelScale },
+      uniforms: { uShelterSize: shared.uShelterSize, uShelterFromWorld: shared.uShelterFromWorld, uTime: shared.uTime, uWind: shared.uWind, uBlown: shared.uBlown, uTint: this.tint, uAmount: this.amount, uCentre: this.centre, uScale: this.pixelScale },
       vertexShader: /* glsl */ `
-        attribute float seed;
+        attribute float seed; uniform mat4 uShelterFromWorld; ${IN_SHELTER_GLSL}
         uniform float uTime, uWind, uBlown, uAmount, uScale; uniform vec3 uCentre; varying float vAlpha; varying vec3 vStreak;
         void main() {
           vec3 box = vec3(46.0, 24.0, 46.0);
@@ -40,7 +41,7 @@ export class Snowfall {
           vec3 path = mat3(viewMatrix) * vec3(uWind * (0.7 + r * 0.5), -(0.9 + r * 0.8), uWind * 0.35);
           vStreak = vec3(normalize(path.xy + 1e-4) * vec2(1.0, -1.0), 1.0 + 0.7 * max(0.0, length(path.xy) - 1.5));
           gl_PointSize = clamp((0.022 + 0.03 * r) * (1.0 + 1.1 * smoothstep(0.4, 1.0, uAmount)) * uScale / -mv.z * vStreak.z, 1.0, 40.0);
-          vAlpha = step(seed, uAmount) * smoothstep(1.0, 5.0, -mv.z) * (0.35 + 0.4 * r + 0.3 * smoothstep(0.4, 1.0, uAmount));
+          vAlpha = (inShelter((uShelterFromWorld * vec4(p, 1.0)).xyz) ? 0.0 : 1.0) * step(seed, uAmount) * smoothstep(1.0, 5.0, -mv.z) * (0.35 + 0.4 * r + 0.3 * smoothstep(0.4, 1.0, uAmount));
         }`,
       fragmentShader: /* glsl */ `
         uniform vec3 uTint; varying float vAlpha; varying vec3 vStreak;

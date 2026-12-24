@@ -6,6 +6,7 @@ import type { PropKind } from './props/catalog';
 import { PropRenderer, type Mover } from './props/PropRenderer';
 import { createSeaMaterial } from './seaMaterial';
 import { createTerrainMaterial } from './terrainMaterial';
+import { Shelters } from './shelters/Shelters';
 import { closestOn, type PropInstance } from './scatter';
 import type { WorldGen } from './WorldGen';
 
@@ -19,6 +20,7 @@ const nameOf = (p: PropInstance) => `${p.kind}:${p.x.toFixed(3)}:${p.z.toFixed(3
 /** Streams chunks around the player and answers questions about the ground. */
 export class World {
   readonly group = new Group();
+  readonly shelters: Shelters;
   private chunks = new Map<string, Chunk>();
   private material: Material = createTerrainMaterial();
   private props: PropRenderer;
@@ -34,12 +36,13 @@ export class World {
 
   constructor(readonly gen: WorldGen) {
     this.props = new PropRenderer(gen.seed);
+    this.shelters = new Shelters(gen);
     this.sea = new Mesh(
       new PlaneGeometry(1200, 1200).rotateX(-Math.PI / 2),
       createSeaMaterial(),
     );
     this.sea.position.y = -0.35;
-    this.group.add(this.props.group, this.sea);
+    this.group.add(this.props.group, this.sea, this.shelters.group);
   }
 
   /** Call every frame. Builds missing chunks nearest first, spending about `budget` milliseconds. */
@@ -130,21 +133,27 @@ export class World {
         const c = closestOn(p, px, pz);
         return Math.hypot(c.x - px, c.z - pz) < p.radius + radius;
       });
-      if (!blocked) return { x: px, z: pz };
+      if (!blocked && !this.shelters.near(px, pz)?.blocks(px, pz, radius)) return { x: px, z: pz };
     }
     return { x, z };
   }
 
   heightAt(x: number, z: number): number {
+    const floor = this.shelters.near(x, z)?.floorAt(x, z);
+    if (floor != null) return floor;
     return this.chunkAt(x, z)?.heightAt(x, z) ?? this.gen.sample(x, z).height;
   }
 
   /** Everything gameplay might want to know about a spot. */
-  siteAt(x: number, z: number): Site & Ground {
+  siteAt(x: number, z: number): Site & Ground & { indoors: boolean } {
     const e = 0.8;
     const slope = Math.hypot(this.heightAt(x + e, z) - this.heightAt(x - e, z), this.heightAt(x, z + e) - this.heightAt(x, z - e)) / (2 * e);
-    const site = { ...this.gen.sample(x, z), height: this.heightAt(x, z), slope };
-    return { ...site, ...describeGround(site) };
+    const site = { ...this.gen.sample(x, z), height: this.heightAt(x, z), slope: this.shelters.near(x, z) ? Math.min(slope, 0.3) : slope };
+    const ground = describeGround(site);
+    // Swept boards.
+    const indoors = this.shelters.near(x, z)?.floorAt(x, z) != null;
+    if (indoors) Object.assign(ground, { snowDepth: 0, rock: 0 });
+    return { ...site, ...ground, indoors };
   }
 
   /** Push a circle out of any solid props it overlaps. */
@@ -167,6 +176,7 @@ export class World {
         pos.z = c.z + (dz / d) * min;
       }
     }
+    this.shelters.near(pos.x, pos.z)?.resolve(pos, radius);
   }
 
   /** Every prop whose centre lies within `reach`. */
@@ -179,6 +189,7 @@ export class World {
   }
 
   dispose(): void {
+    this.shelters.dispose();
     for (const c of this.chunks.values()) c.dispose();
     this.props.dispose();
     this.material.dispose();

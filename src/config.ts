@@ -13,6 +13,12 @@ export const CONFIG = {
     hillHeight: 15,
     mountainHeight: 190,
   },
+  shelters: {
+    nearSpawn: 1, // cabins within sight of where you start
+    elsewhere: 0, // and scattered over the rest of the map
+    apart: 220, // metres between any two of those
+    seenFrom: 210,
+  },
   scatter: {
     treeCell: 3.6, // at most one large prop per cell of this size
     coverCell: 1.7, // same for grass, twigs and small stones
@@ -81,6 +87,11 @@ export const CONFIG = {
     fearRadius: 8, // how far a big fire keeps wolves back
     reach: 2.1, // how close you must be to feed it
   },
+  stove: {
+    mostSeconds: 1500, // all the wood it holds
+    thrift: 0.6, // how fast it burns wood against an open fire
+    glow: 0.42, // light against a campfire's 1
+  },
   torch: {
     burnSeconds: 240, // how long one kindling lasts as a torch
     light: 20,
@@ -113,6 +124,15 @@ export const CONFIG = {
   aimDot: { size: 3, color: '#000000' },
   camera: {
     fov: 32,
+    /** Over the shoulder, inside a shelter. */
+    indoors: {
+      fov: 56,
+      distance: 1.25,
+      height: 1.56, // of the point the camera swings round, above the floor
+      aside: 0.36, // metres to one side of him
+      pitch: 6, // degrees below level at rest
+      ease: 4.5, // how briskly it moves in and out
+    },
     minDistance: 5.5,
     maxDistance: 34,
     startDistance: 15,
@@ -161,7 +181,7 @@ export const CONFIG = {
   },
   time: {
     dayMinutes: 30, // real minutes for a whole day and night
-    startHour: 9,
+    startHour: 18, // a new game begins in the evening; 9 is mid-morning
     sunrise: 7,
     sunset: 19,
     sunHeight: 28, // degrees above the horizon at its highest

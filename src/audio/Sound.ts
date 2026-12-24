@@ -21,6 +21,9 @@ export class Sound {
   private rainBed!: RainBed;
   /** How hard it is raining, 0 to 1. */
   rain = 0;
+  /** 0 in the open, 1 behind shut doors. */
+  indoors = 0;
+  private outside!: BiquadFilterNode;
   private fireLevel = 0;
   private firePan = 0;
   private scape: Soundscape = soundscapeFor('');
@@ -65,10 +68,12 @@ export class Sound {
     const now = this.ctx.currentTime;
     const { master, wind, footsteps, actions, fire, rain } = CONFIG.audio;
     this.master.gain.setTargetAtTime(this.muted ? 0 : master, now, 0.15);
-    this.wind.output.gain.setTargetAtTime(wind, now, 0.1);
+    // Walls take the edge off everything outside.
+    this.wind.output.gain.setTargetAtTime(wind * (1 - 0.45 * this.indoors), now, 0.15);
+    this.outside.frequency.setTargetAtTime(18000 * 0.022 ** this.indoors, now, 0.15);
     this.steps.output.gain.setTargetAtTime(footsteps * next.footsteps, now, 0.1);
     this.foley.output.gain.setTargetAtTime(actions, now, 0.1);
-    this.echo.gain.setTargetAtTime(next.echo, now, 0.3);
+    this.echo.gain.setTargetAtTime(next.echo * (1 - this.indoors), now, 0.3);
     this.wind.update(windStrength, next, dt);
     this.rainBed.level = this.rain * rain;
     this.fire.update(this.fireLevel * fire, this.firePan, dt);
@@ -87,9 +92,13 @@ export class Sound {
     limiter.threshold.value = -10;
     limiter.ratio.value = 8;
     this.master.connect(limiter).connect(ctx.destination);
-    this.wind.output.connect(this.master);
+    this.outside = ctx.createBiquadFilter();
+    this.outside.type = 'lowpass';
+    this.outside.frequency.value = 18000;
+    this.outside.connect(this.master);
+    this.wind.output.connect(this.outside);
     this.fire.output.connect(this.master);
-    this.rainBed.output.connect(this.master);
+    this.rainBed.output.connect(this.outside);
     this.steps.output.connect(this.master);
     this.foley.output.connect(this.master);
 

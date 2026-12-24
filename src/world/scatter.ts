@@ -85,6 +85,7 @@ function* fillLayer(
       // Cells straddle chunk borders; the chunk holding the point owns it.
       if (x < x0 || z < z0 || x >= x0 + size || z >= z0 + size) continue;
 
+      if (gen.isCleared(x, z, layer === 'large')) continue;
       const site = siteAt(x, z);
       if (site.ice > 0 || site.waterDepth > 0) continue;
       const clump = layer === 'large' ? 0.12 + 1.5 * gen.clump(x, z) ** 1.6 : 2.6 * gen.clump(x * 5, z * 5) ** 2.2;

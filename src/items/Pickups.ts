@@ -62,6 +62,7 @@ function findClearing(world: World, from: { x: number; z: number }, near: number
     const x = from.x + Math.cos(a) * d, z = from.z + Math.sin(a) * d;
     const site = world.siteAt(x, z);
     if (site.ice > 0 || site.waterDepth > 0 || site.slope > 0.35) continue;
+    if (world.shelters.near(x, z, 9)) continue;
     if (world.propsNear(x, z, 2.5).some((p) => p.radius > 0)) continue;
     const score = -site.slope * 3 - world.gen.clump(x, z);
     if (score > bestScore) { bestScore = score; best = { x, z, angle: rng() * Math.PI * 2 }; }

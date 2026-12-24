@@ -1,9 +1,11 @@
 import { Vector2, Vector3, Vector4 } from 'three';
 import { CONFIG } from '../config';
+import { shelterUniforms } from './shelterLight';
 import { createNoiseTexture } from './noiseTexture';
 
 /** Values shared by every custom shader. Update once per frame, read everywhere. */
 export const shared = {
+  ...shelterUniforms,
   uNoise: { value: createNoiseTexture() },
   uTime: { value: 0 },
   uWind: { value: 1 },

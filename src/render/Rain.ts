@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, LineSegments, ShaderMaterial, Vector3 } from 'three';
 import { CONFIG } from '../config';
+import { IN_SHELTER_GLSL } from './shelterLight';
 import { shared } from './uniforms';
 
 /** Streaks in a box that wraps around the camera's focus, slanting with the wind. */
@@ -22,9 +23,9 @@ export class Rain {
     g.setAttribute('info', new BufferAttribute(info, 2));
     this.lines = new LineSegments(g, new ShaderMaterial({
       transparent: true, depthWrite: false,
-      uniforms: { uTime: shared.uTime, uWind: shared.uWind, uBlown: shared.uBlown, uAmount: this.amount, uCentre: this.centre, uTint: this.tint },
+      uniforms: { uShelterSize: shared.uShelterSize, uShelterFromWorld: shared.uShelterFromWorld, uTime: shared.uTime, uWind: shared.uWind, uBlown: shared.uBlown, uAmount: this.amount, uCentre: this.centre, uTint: this.tint },
       vertexShader: /* glsl */ `
-        attribute vec2 info;
+        attribute vec2 info; uniform mat4 uShelterFromWorld; ${IN_SHELTER_GLSL}
         uniform float uTime, uWind, uBlown, uAmount; uniform vec3 uCentre; varying float vAlpha;
         void main() {
           vec3 box = vec3(34.0, 20.0, 34.0);
@@ -35,7 +36,7 @@ export class Rain {
           p -= vec3(uWind * 1.1, -fall, uWind * 0.5) * 0.042 * info.y;
           vec4 mv = viewMatrix * vec4(p, 1.0);
           gl_Position = projectionMatrix * mv;
-          vAlpha = step(info.x, uAmount) * smoothstep(1.0, 4.0, -mv.z) * mix(0.75, 0.16, info.y);
+          vAlpha = (inShelter((uShelterFromWorld * vec4(p, 1.0)).xyz) ? 0.0 : 1.0) * step(info.x, uAmount) * smoothstep(1.0, 4.0, -mv.z) * mix(0.75, 0.16, info.y);
         }`,
       fragmentShader: /* glsl */ `
         uniform vec3 uTint; varying float vAlpha;

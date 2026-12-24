@@ -214,6 +214,8 @@ export class Player {
     to.y = this.world.heightAt(to.x, to.z);
     const landing = this.world.gen.sample(to.x, to.z);
     if (top > vaultHeight || Math.abs(to.y - ground) > 1.3 || (landing.waterDepth > 0 && landing.ice === 0) || hits(end, radius).length) return null;
+    // Never through a wall.
+    for (let d = 0; d <= end; d += 0.2) if (this.world.shelters.near(x + sin * d, z + cos * d)?.blocks(x + sin * d, z + cos * d, 0.1)) return null;
     return { t: 0, seconds: clamp(0.42 + end * 0.17 - speed * 0.035, 0.5, 1.15), lift: Math.max(0.28, top - 0.12), crest: (near + far) / 2 / end, over: { from: this.position.clone(), to } };
   }
 

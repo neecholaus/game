@@ -92,6 +92,9 @@ let wakeIn = 0;
 /** Begin a fresh run in the current world: axe in hand, everything else still to find. */
 function startRun(): void {
   const spawn = world.gen.findSpawn();
+  // Start out facing the nearest shelter, a little to one side of it.
+  const cabin = world.gen.shelters[0];
+  if (cabin && CONFIG.shelters.nearSpawn) player.heading = Math.atan2(cabin.x - spawn.x, cabin.z - spawn.z) + 0.12;
   placePlayer(spawn.x, spawn.z);
   player.rig.backpack.visible = false;
   player.carry(null);
@@ -150,7 +153,7 @@ function resize(): void {
 const at = new Vector3(), drift = new Vector3();
 player.animator.onFootstep = (x, z, heading, side, strength) => {
   sound.footstep(surfaceOf(world.siteAt(x, z)), strength, side);
-  if (player.snowDepth < 0.07) return;
+  if (player.snowDepth < 0.07 || world.shelters.at(x, z)) return;
   const heightAt = (px: number, pz: number) => world.heightAt(px, pz);
   footprints.add(x, z, heading, 0.37, heightAt);
   for (let i = 0; i < 4 * strength; i++) {
@@ -240,8 +243,9 @@ function recover(dt: number): void {
   wakeIn -= dt;
   if (wakeIn < 3.2) vignette.closed = true;
   if (wakeIn > 0) return;
-  const camp = fires.list[fires.list.length - 1] ?? world.gen.findSpawn();
-  const spot = { x: camp.x + 1.4, z: camp.z };
+  const camp = fires.list.filter((f) => !f.stove || f.fuel > 0).pop();
+  const start = world.gen.findSpawn();
+  const spot = camp?.stove?.stand ?? (camp ? { x: camp.x + 1.4, z: camp.z } : start);
   placePlayer(spot.x, spot.z);
   wolves.clear();
   condition.restore(0.55);
@@ -256,6 +260,13 @@ function fireAction(): { hint: string | null; run: () => void } | null {
   const { x, z } = player.position;
   const kindling = bag.list.find((i) => i.id === 'kindling')?.count ?? 0;
   const fire = fires.nearest(x, z, CONFIG.fire.reach);
+  if (fire?.stove && !player.busy) {
+    const cold = fire.fuel <= 0;
+    if (bag.arms?.id === 'round' && cold) return { hint: null, run: () => hud.notify('Get it going with kindling first') };
+    if (bag.arms?.id === 'round') return { hint: 'Put log in stove', run: () => { player.carry(null); bag.hold(null); fires.feed(fire, 'round'); sound.play('clunk'); } };
+    if (kindling > 0) return { hint: cold ? 'Light the stove' : 'Add kindling', run: () => { bag.take('kindling'); fires.feed(fire, 'kindling'); sound.play('clunk'); } };
+    return { hint: null, run: () => hud.notify(cold ? 'Lighting it takes kindling' : 'Nothing to burn') };
+  }
   if (fire) {
     if (bag.arms?.id === 'round' && fire.fuel <= 0) return { hint: null, run: () => hud.notify('Light it with kindling first') };
     if (bag.arms?.id === 'round') return { hint: 'Add log to fire', run: () => { player.carry(null); bag.hold(null); fires.feed(fire, 'round'); sound.play('thud'); warnOfTrees(fire); } };
@@ -315,6 +326,15 @@ function handleItems(): void {
     hud.notify('Backpack equipped');
     return;
   }
+  const door = world.shelters.near(player.position.x, player.position.z);
+  if (door?.atDoor(player.position.x, player.position.z, player.heading)) {
+    prompt.show(['G', door.open ? 'Close door' : 'Open door']);
+    if (!take) return;
+    if (door.open && door.doorwayBlocked(player.position.x, player.position.z)) return hud.notify('You are in the way');
+    door.open = !door.open;
+    sound.play('door', 0.8);
+    return;
+  }
   const hints: [string, string][] = [];
   const burn = fireAction();
   if (input.wasPressed('KeyR') && !player.busy) burn?.run();
@@ -366,6 +386,8 @@ function breathe(dt: number): void {
   breathIn -= dt * (1 + effort * 1.6);
   if (breathIn > 0) return;
   breathIn = 3.4;
+  // No mist in a warm room.
+  if ((world.shelters.at(player.position.x, player.position.z)?.warmth ?? 0) > 0.3) return;
   player.rig.bones.head.localToWorld(at.set(0, 0.07, 0.15));
   for (let i = 0; i < 4; i++) {
     drift.set(Math.sin(player.heading), 0.25, Math.cos(player.heading)).multiplyScalar(0.5 + i * 0.12).add(player.velocity);
@@ -406,7 +428,7 @@ function storm(dt: number): void {
     spindrift += 0.035;
     // Snow streams along the ground from upwind.
     const px = x - 6 + (Math.random() - 0.5) * 34, pz = z - 2 + (Math.random() - 0.5) * 30;
-    if (world.siteAt(px, pz).snowDepth < 0.05) continue;
+    if (world.siteAt(px, pz).snowDepth < 0.05 || world.shelters.at(px, pz)) continue;
     at.set(px, world.heightAt(px, pz) + 0.1 + Math.random() * 0.35, pz);
     drift.set(wind * (1.3 + Math.random() * 0.8), 0.1 + Math.random() * 0.3, wind * (0.4 + Math.random() * 0.35));
     const pale: [number, number, number] = [air.r * 1.9 + 0.01, air.g * 1.9 + 0.012, air.b * 1.9 + 0.018];
@@ -421,6 +443,7 @@ function storm(dt: number): void {
   while (splash < 0 && wet > 0.02) {
     splash += 0.014;
     const px = x + (Math.random() - 0.5) * 16, pz = z + (Math.random() - 0.5) * 16;
+    if (world.shelters.near(px, pz, 4)) continue;
     at.set(px, world.heightAt(px, pz) + 0.03, pz);
     drift.set((Math.random() - 0.5) * 0.5, 0.7 + Math.random() * 0.5, (Math.random() - 0.5) * 0.5);
     puffs.emit(at, drift, 0.24, 0.035, 0.45, [air.r * 1.4 + 0.04, air.g * 1.4 + 0.04, air.b * 1.4 + 0.05], 5);
@@ -446,6 +469,7 @@ function update(dt: number): void {
   if (x || y) hud.dimHelp();
   player.update({ ...rig.steer(x, y), run: input.running, swing: input.swing, aim: rig.mode === 'look' ? { heading: rig.heading, pitch: rig.gazePitch } : null }, dt);
   world.update(player.position.x, player.position.z);
+  world.shelters.update(player.position.x, player.position.z, dt);
   rolling.update(player, puffs, dt);
   wood.update(dt);
   wildfire.update(fires.list, puffs, dt);
@@ -461,8 +485,17 @@ function update(dt: number): void {
   markTarget(dt);
   pickups.update();
 
+  const home = world.shelters.at(player.position.x, player.position.z);
+  rig.walls = home && ((spot, margin) => home.clearFor(spot, margin));
+  const beside = home ? null : world.shelters.near(player.position.x, player.position.z, 20);
+  rig.building = beside && ((spot) => beside.fills(spot, 0.28));
+  // Eyes adjust to the dim.
+  renderer.exposure = atmosphere.mood.exposure * (1 + 0.6 * rig.room);
+  sound.indoors = rig.room * (1 - 0.45 * (home?.swing ?? 0));
   rig.update(player.position, player.velocity, player.heading, (px, pz) => world.heightAt(px, pz), dt);
   world.cull(rig.camera);
+  world.shelters.light(rig.camera, air);
+  puffs.resize(drawHeight, rig.camera.fov);
   shared.uPlayerView.value.copy(chest.copy(player.position).setY(player.position.y + 1)).applyMatrix4(rig.camera.matrixWorldInverse);
   atmosphere.update(rig.pointAhead(CONFIG.render.shadowRange * 0.6, at));
   snowfall.update(rig.focus, drawHeight);

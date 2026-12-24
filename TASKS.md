@@ -7,11 +7,13 @@ Short list of things to remember. Tick or delete as they land.
 - [ ] Charcoal as an item, once it has a use
 - [ ] Burning trees should hurt if you stand in them, and scare wolves
 - [ ] Warmth: body heat, wind chill, wetness
-- [ ] Sleep by a fire to pass the night
+- [ ] Sleep in the cabin bunk or by a fire to pass the night
+- [ ] Start time is set to evening for now (`time.startHour`)
 - [ ] Rain dampening fires, storms wearing the player down
 
 ## World
-- [ ] Cabins, ranger station, fishing village, crashed plane, mine
+- [ ] More cabins over the map: raise `shelters.elsewhere` in `src/config.ts` when ready
+- [ ] More kinds of shelter: ranger station, fishing village, crashed plane, mine
 - [ ] Shelters that can be repaired into outposts
 - [ ] Loot, better the further you get from the coast
 - [ ] Thin ice that cracks, and falling in soaks you

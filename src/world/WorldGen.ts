@@ -2,6 +2,7 @@ import { CONFIG } from '../config';
 import { clamp, lerp, smoothstep } from '../core/math';
 import { Noise } from '../core/noise';
 import { createRng, hashString } from '../core/random';
+import type { ShelterPlan } from './shelters/layout';
 
 export interface Sample {
   height: number;
@@ -31,6 +32,8 @@ export class WorldGen {
   readonly seed: number;
   readonly half = CONFIG.world.size / 2;
   readonly lakes: Lake[] = [];
+  readonly shelters: ShelterPlan[] = [];
+  private spawn: { x: number; z: number };
   private noise: Noise;
   private detail: Noise;
   private rivers: RiverPoint[][] = [];
@@ -41,6 +44,8 @@ export class WorldGen {
     this.detail = new Noise(this.seed ^ 0x5bd1e995);
     this.rivers = CONFIG.world.rivers.map((centre, i) => this.traceRiver(centre, i));
     this.placeLakes();
+    this.spawn = this.chooseSpawn();
+    this.placeShelters();
   }
 
   sample(x: number, z: number): Sample {
@@ -50,6 +55,7 @@ export class WorldGen {
     this.carveRivers(s, x, z);
     this.carveLakes(s, x, z);
     this.freezeSea(s, x, z);
+    this.levelForShelters(s, x, z);
     return s;
   }
 
@@ -58,8 +64,76 @@ export class WorldGen {
     return clamp(0.5 + 0.75 * this.detail.fbm(x / 48, z / 48, 2));
   }
 
+  findSpawn(): { x: number; z: number } { return this.spawn; }
+
+  /** Whether something growing here would be in the way of a shelter, or of the view to it from the start. */
+  isCleared(x: number, z: number, tall: boolean): boolean {
+    for (const s of this.shelters) {
+      const d = Math.hypot(s.x - x, s.z - z);
+      if (d < (tall ? 9.5 : 5.2)) return true;
+      // Keep a lane open in front of the door.
+      const sin = Math.sin(s.rotation), cos = Math.cos(s.rotation), out = (x - s.x) * sin + (z - s.z) * cos;
+      if (tall && out > 0 && out < 17 && Math.abs((x - s.x) * cos - (z - s.z) * sin) < 4) return true;
+    }
+    const s = this.shelters[0];
+    if (!tall || !s || CONFIG.shelters.nearSpawn < 1) return false;
+    const { x: ax, z: az } = this.spawn, dx = s.x - ax, dz = s.z - az;
+    const t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz));
+    return Math.hypot(x - ax - dx * t, z - az - dz * t) < 3.2;
+  }
+
+  /** How unsuitable a spot is for a building, or null if it cannot stand there at all. */
+  private roughness(x: number, z: number): number | null {
+    let low = Infinity, high = -Infinity;
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 8) * Math.PI * 2, r = i === 8 ? 0 : 7, s = this.sample(x + Math.cos(a) * r, z + Math.sin(a) * r);
+      if (s.ice > 0 || s.waterDepth > 0 || s.iceBlend > 0) return null;
+      low = Math.min(low, s.height);
+      high = Math.max(high, s.height);
+    }
+    return high - low;
+  }
+
+  private placeShelters(): void {
+    const rng = createRng(this.seed ^ 0x5e17), { nearSpawn, elsewhere, apart } = CONFIG.shelters;
+    const chosen: ShelterPlan[] = [];
+    const plan = (x: number, z: number, facing: number): ShelterPlan => ({ kind: 'trapperCabin', x, z, rotation: facing, level: this.sample(x, z).height });
+    const { x: sx, z: sz } = this.spawn, eye = this.sample(sx, sz).height + 1.6;
+    if (nearSpawn > 0) {
+      let best: ShelterPlan | null = null, bestScore = -Infinity;
+      for (let i = 0; i < 160; i++) {
+        const a = (i / 40) * Math.PI * 2 + rng() * 0.1, d = 20 + (i % 4) * 3, x = sx + Math.cos(a) * d, z = sz + Math.sin(a) * d;
+        const rough = this.roughness(x, z);
+        if (rough === null) continue;
+        // Any rise in the ground between here and the start would hide it.
+        const top = this.sample(x, z).height + 1.5;
+        let hidden = 0;
+        for (let t = 0.15; t < 0.8; t += 0.1) hidden = Math.max(hidden, this.sample(lerp(sx, x, t), lerp(sz, z, t)).height - lerp(eye, top, t) + 0.6);
+        const score = -rough - hidden * 6 - this.clump(x, z) * 0.6;
+        if (score > bestScore) { bestScore = score; best = plan(x, z, Math.atan2(sx - x, sz - z) + (rng() - 0.5) * 0.9); }
+      }
+      if (best) chosen.push(best);
+    }
+    for (let tries = 0; tries < elsewhere * 120 && chosen.length < nearSpawn + elsewhere; tries++) {
+      const x = (rng() * 2 - 1) * this.half * 0.85, z = (rng() * 2 - 1) * this.half * 0.85, facing = rng() * Math.PI * 2;
+      if (chosen.some((s) => Math.hypot(s.x - x, s.z - z) < apart)) continue;
+      const rough = this.roughness(x, z);
+      if (rough !== null && rough < 1.3) chosen.push(plan(x, z, facing));
+    }
+    // Added only now, so that none of them changed the ground the others were measured on.
+    this.shelters.push(...chosen);
+  }
+
+  /** Dig a flat pad out of the slope. */
+  private levelForShelters(s: Sample, x: number, z: number): void {
+    for (const h of this.shelters) {
+      const d = Math.hypot(h.x - x, h.z - z);
+      if (d < 12 && s.ice === 0) s.height = lerp(h.level, s.height, smoothstep(5.6, 12, d));
+    }
+  }
+
   /** Open, flat ground beside a lake in the forest belt. */
-  findSpawn(): { x: number; z: number } {
+  private chooseSpawn(): { x: number; z: number } {
     let best = { x: 0, z: 0 };
     let bestScore = -Infinity;
     for (const lake of this.lakes) {

@@ -1,4 +1,4 @@
-export type FoleySound = 'whoosh' | 'chopWood' | 'chopStone' | 'chopSnow' | 'cloth' | 'creak' | 'crash' | 'thud' | 'clunk'
+export type FoleySound = 'whoosh' | 'chopWood' | 'chopStone' | 'chopSnow' | 'cloth' | 'creak' | 'crash' | 'thud' | 'clunk' | 'door'
   | 'thunder' | 'thunderClose' | 'crackle' | 'pop' | 'flare' | 'hiss' | 'howl' | 'growl' | 'snarl' | 'yelp' | 'bite';
 
 type Synth = (t: number, noise: () => number) => number;
@@ -57,6 +57,21 @@ const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: () => S
   thud: {
     seconds: 0.35, level: 0.55,
     make: () => { const low = smoother(); return (t, n) => Math.sin(2 * Math.PI * (72 + 40 * Math.exp(-t * 40)) * t) * Math.exp(-t * 19) + low(n(), 0.12) * Math.exp(-t * 22) * 0.9; },
+  },
+  // Dry hinges, then the weight of the door coming to rest.
+  door: {
+    seconds: 1, level: 0.4,
+    make: () => {
+      const wood = smoother(), body = smoother();
+      let phase = 0;
+      const pitch = 95 + Math.random() * 40;
+      return (t, n) => {
+        phase += (pitch * (1 + 0.5 * Math.sin(t * 5) + 0.2 * Math.sin(t * 31))) / 48000;
+        const squeal = wood(phase % 1 < 0.12 ? 1 : -0.1, 0.35) * Math.sin(Math.PI * Math.min(1, t / 0.7)) * 0.5;
+        const k = t - 0.72;
+        return squeal + (k > 0 ? Math.sin(2 * Math.PI * 85 * k) * Math.exp(-k * 22) + body(n(), 0.2) * Math.exp(-k * 35) : 0);
+      };
+    },
   },
   clunk: {
     seconds: 0.3, level: 0.35,

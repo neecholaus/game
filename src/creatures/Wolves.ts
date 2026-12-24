@@ -160,10 +160,13 @@ export class Wolves {
   /** Decisions made as a pack: how tight the ring is, and whose turn it is. */
   private plan(hunting: Wolf[], prey: Prey, dt: number): void {
     const fire = this.fires.nearest(prey.position.x, prey.position.z, 40);
-    const safe = fire !== null && Math.hypot(fire.x - prey.position.x, fire.z - prey.position.z) < this.fires.fearRadius(fire) - 1.5;
+    // They will not come through a door, but they will wait outside it for a while.
+    const housed = this.world.shelters.at(prey.position.x, prey.position.z) !== null;
+    const byFire = fire !== null && Math.hypot(fire.x - prey.position.x, fire.z - prey.position.z) < this.fires.fearRadius(fire) - 1.5;
+    const safe = housed || byFire;
     const fleeing = Math.hypot(prey.velocity.x, prey.velocity.z) > 2.6;
     this.turn += dt * 0.13;
-    this.ring = damp(this.ring, safe ? Math.max(13, this.fires.fearRadius(fire) + 4) : 7.5, 0.13, dt);
+    this.ring = damp(this.ring, safe ? Math.max(13, (byFire ? this.fires.fearRadius(fire) : 0) + 4) : 7.5, 0.13, dt);
     if (safe) {
       this.interest -= dt;
       if (this.interest <= 0) return this.scatter();
@@ -195,6 +198,7 @@ export class Wolves {
     const top = CONFIG.wolves.speed;
     let want = 0, face = w.heading, agility = 5;
 
+    if ((w.mood === 'charge' || w.mood === 'leap') && this.world.shelters.at(prey.position.x, prey.position.z)) w.turnTo('retreat');
     if (w.mood === 'circle') {
       const a = this.turn + w.slot;
       this.want.set(prey.position.x + Math.sin(a) * this.ring, 0, prey.position.z + Math.cos(a) * this.ring);

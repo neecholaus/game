@@ -85,6 +85,7 @@ export class Wildfire {
     this.tick += dt;
     if (this.tick > 0.5) {
       for (const f of fires) {
+        if (f.stove) continue;
         if (f.heat < 0.2) continue;
         for (const tree of this.treesNear(f.x, f.z, 4 + 2.5 * f.bulk)) {
           if (Math.random() < this.exposure(tree, f.x, f.z, f.heat, f.bulk) ** 2 * CONFIG.wildfire.catching * this.tick) this.ignite(tree);
