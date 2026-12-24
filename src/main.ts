@@ -466,7 +466,7 @@ let breath = CONFIG.scope.breathSeconds, winded = false;
 function scopeReady(): boolean { const id = loadout.ready; return isFirearm(id) && FIREARMS[id].scope === true && input.aiming && player.raise > 0.92 && rig.mode === 'look' && !player.down; }
 /** Bring the scope to his eye, and let him steady it: bent low, or by holding a breath with Shift. */
 function steadyScope(dt: number): void {
-  const c = CONFIG.scope, on = scopeReady(), holding = on && input.running && !winded;
+  const c = CONFIG.scope, on = scopeReady(), holding = on && input.running && !winded && !input.move.x && !input.move.y;
   rig.scope = on ? 1 : 0;
   rig.eye = damp(rig.eye, player.prone ? c.prone : player.sneaking ? c.crouched : c.eye, 8, dt);
   breath = holding ? breath - dt : Math.min(c.breathSeconds, breath + dt * 0.7);
@@ -1118,6 +1118,7 @@ function feel(dt: number): void {
   player.shiver = damp(player.shiver, cold.shiver, 1.5, dt);
   player.frail = damp(player.frail, condition.frail, 2, dt);
   rig.unsteady = player.unsteady;
+  rig.jostle = player.jostled;
   vignette.frost = player.shiver;
   // Said once each on the way down.
   for (const [below, words] of [[0.5, 'You are getting cold'], [0.22, 'You are freezing. Find a fire']] as const) if (cold.heat < below && numb >= below && !player.down) hud.notify(words);
@@ -1168,8 +1169,7 @@ function update(dt: number): void {
   const { x, y } = input.move;
   if (x || y) hud.dimHelp();
   takeAim();
-  const scoped = scopeReady();
-  player.update({ raise: input.aiming, ...rig.steer(x, y), run: input.running && !scoped, swing: swinging() && !rest.asleep, aim: rig.mode === 'look' ? { heading: rig.heading, pitch: rig.gazePitch } : null }, dt);
+  player.update({ raise: input.aiming, ...rig.steer(x, y), run: input.running && !(scopeReady() && !x && !y), swing: swinging() && !rest.asleep, aim: rig.mode === 'look' ? { heading: rig.heading, pitch: rig.gazePitch } : null }, dt);
   world.update(player.position.x, player.position.z);
   world.shelters.update(player.position.x, player.position.z, dt);
   rolling.update(player, puffs, dt);

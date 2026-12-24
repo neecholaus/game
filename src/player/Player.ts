@@ -103,6 +103,8 @@ export class Player {
   grabbed = false;
   struggle = 0;
   /** How badly he holds an aim, 0 to 1. */
+  /** How much running throws off a raised gun, 0 to 1. */
+  get jostled(): number { return this.raise * smoothstep(1.4, 2.4, Math.hypot(this.velocity.x, this.velocity.z)); }
   get unsteady(): number { return clamp(0.12 + 0.75 * this.shiver + 0.55 * this.frail + 0.4 * clamp(Math.hypot(this.velocity.x, this.velocity.z) / 2) - (this.prone ? 0.22 : this.sneaking ? 0.08 : 0)); }
 
   /** Drop flat. False if he cannot just now. */
@@ -157,7 +159,6 @@ export class Player {
     if (this.down) intent = { x: 0, z: 0, run: false, swing: false, aim: null, raise: false };
     const ready = this.loadout.ready, trigger = intent.swing && ready !== null && GEAR[ready].use === 'shoot';
     this.shoulder(intent.raise || trigger, trigger, isFirearm(ready), dt);
-    if (this.raise > 0.4) intent = { ...intent, run: false };
     if (this.prone) {
       if (this.load || this.towing || this.grabbed) this.getUp(true);
       const armed = this.gunId !== null;
@@ -198,7 +199,7 @@ export class Player {
     if (moving && swing.windingUp && !this.weak) { this.weak = true; swing.loosen(); }
     if (this.load) speed = Math.min(speed, cfg.walkSpeed) * heavy(CONFIG.inventory.carrySpeed);
     if (this.drag > 0) speed = Math.min(speed, cfg.walkSpeed * 1.35) * (1 - this.drag);
-    speed *= (1 - 0.35 * this.raise) * (1 - CONFIG.cold.slowest * this.shiver) * (1 - CONFIG.health.slowest * this.frail);
+    speed *= (1 - (intent.run ? cfg.aimRunSlows : 0.35) * this.raise) * (1 - CONFIG.cold.slowest * this.shiver) * (1 - CONFIG.health.slowest * this.frail);
     if (this.grabbed) { speed *= 0.2; if (moving) this.struggle += dt; }
     if (this.pushing) speed = Math.min(speed, cfg.walkSpeed * CONFIG.rolling.pushSpeed);
     if (moving && intent.aim !== null) speed *= this.strafeSpeed(intent.x, intent.z);

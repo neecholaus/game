@@ -50,6 +50,8 @@ export const CONFIG = {
   player: {
     walkSpeed: 1.9,
     runSpeed: 4.7,
+    aimRunSlows: 0.15, // share of that lost with a gun raised
+    aimRunSway: 0.75, // how far running throws the aim off, times what the gun wanders
     sneakSpeed: 1.05,
     crawlSpeed: 0.75, // flat on the ground
     crawlTurn: 3.2, // how fast he swings round there; `turnSpeed` is on his feet
