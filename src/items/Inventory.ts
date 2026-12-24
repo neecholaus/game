@@ -43,6 +43,13 @@ export class Inventory {
     this.onChange();
   }
 
+  save() { return { stowed: [...this.stowed], pack: this.pack, arms: this.inArms }; }
+  load(s: ReturnType<Inventory['save']>): void {
+    this.stowed = new Map(s.stowed.filter(([id, n]) => id in ITEMS && n > 0));
+    this.pack = s.pack;
+    this.hold(s.arms);
+  }
+
   clear(): void {
     this.stowed.clear();
     this.inArms = null;

@@ -1,6 +1,7 @@
 import { Color } from 'three';
 import { CONFIG } from '../config';
 import { lerp, smoothstep } from '../core/math';
+import { num } from '../game/Save';
 import type { Mood } from './Atmosphere';
 
 export type WeatherKind = 'clear' | 'wind' | 'snow' | 'rain' | 'thunder';
@@ -55,6 +56,15 @@ export class Weather {
     this.before = { ...FRONTS.clear };
     this.t = 1;
     this.left = this.spell('clear');
+  }
+
+  save() { return { kind: this.kind, left: this.left }; }
+  load(s: ReturnType<Weather['save']>): void {
+    this.kind = s.kind in FRONTS ? s.kind : 'clear';
+    this.before = { ...FRONTS[this.kind] };
+    this.t = 1;
+    this.left = num(s.left);
+    this.untilStrike = 6;
   }
 
   /** Bring one in now and keep it, or pass null to let the weather change by itself again. */

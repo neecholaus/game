@@ -37,6 +37,9 @@ export class Shotgun {
     this.sinceShot = 9;
   }
 
+  save() { return { tube: this.tube, chambered: this.chambered }; }
+  load(s: ReturnType<Shotgun['save']>): void { this.reset(0); this.tube = clamp(s.tube, 0, CONFIG.shotgun.tube); this.chambered = s.chambered; }
+
   /** Pull the trigger. A shell waiting in the tube gets racked first. */
   trigger(): void {
     if (this.doing === 'loading') { this.stop(); return; }

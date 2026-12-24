@@ -75,6 +75,9 @@ export class Woodcutting {
     this.world = world;
   }
 
+  /** What is in the air now, as it will lie. */
+  get loose(): PropInstance[] { return [...this.tosses.map((t) => t.to), ...this.falling.filter((f) => !f.laid).flatMap((f) => this.logsOf(f))]; }
+
   /** One blow of the axe. `heading` is the way the player faces, which is the way a tree goes over. */
   hit(target: PropInstance, point: Vector3, power: number, heading: number): void {
     const total = (this.damage.get(target) ?? 0) + power;
@@ -167,7 +170,10 @@ export class Woodcutting {
   }
 
   /** Lengths of log appear along the trunk while its branches break up. */
-  private layLogs(f: Falling): void {
+  private layLogs(f: Falling): void { for (const log of this.logsOf(f)) this.world.add(log); }
+
+  private logsOf(f: Falling): PropInstance[] {
+    const out: PropInstance[] = [];
     let along = 0.35;
     for (const length of f.yields.lengths) {
       const size = length * f.tree.scale;
@@ -177,11 +183,12 @@ export class Woodcutting {
       const lift = probe.lift * size;
       const h1 = this.world.heightAt(x - f.dir.x * probe.half, z - f.dir.z * probe.half);
       const h2 = this.world.heightAt(x + f.dir.x * probe.half, z + f.dir.z * probe.half);
-      this.world.add(makeProp(f.yields.piece, x, Math.max((h1 + h2) / 2, this.world.heightAt(x, z)) + lift, z, {
+      out.push(makeProp(f.yields.piece, x, Math.max((h1 + h2) / 2, this.world.heightAt(x, z)) + lift, z, {
         scale: size, rotation: Math.atan2(-f.dir.z, f.dir.x), pitch: Math.atan2(h2 - h1, probe.half * 2),
       }));
       along += probe.half + 0.12;
     }
+    return out;
   }
 
   /** Take a round off whichever end was struck; the last two come apart together. */

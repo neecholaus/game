@@ -152,6 +152,10 @@ export class Shelters {
     return s?.contains(x, z) ? s : null;
   }
 
+  /** Which doors stand open. */
+  save(): boolean[] { return this.list.map((s) => s.open); }
+  load(saved: boolean[]): void { this.list.forEach((s, i) => { s.open = saved[i] === true; s.swing = s.open ? 1 : 0; }); }
+
   update(x: number, z: number, dt: number): void {
     for (const s of this.list) {
       const { plan } = s, visible = Math.hypot(plan.x - x, plan.z - z) < CONFIG.shelters.seenFrom;

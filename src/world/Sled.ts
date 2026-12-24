@@ -6,6 +6,7 @@ import { Footprints, GROOVE } from '../render/Footprints';
 import { Rope } from '../render/Rope';
 import { createSled, SLED, SLOTS } from './sledModel';
 import type { World } from './World';
+import { num } from '../game/Save';
 
 interface Log { scale: number; variant: number; mesh: InstancedMesh }
 
@@ -56,6 +57,13 @@ export class Sled {
     const p = this.point(SLED.nose + 0.75);
     this.end.set(p.x + 0.15, world.heightAt(p.x, p.z) + 0.01, p.z);
     this.lay(1);
+  }
+
+  save() { return { here: this.here, x: this.position.x, z: this.position.z, heading: this.heading, towed: this.towed, logs: this.logs.map(({ scale, variant }) => ({ scale, variant })) }; }
+  load(s: ReturnType<Sled['save']>): void {
+    this.enter(this.world, s.here ? { x: num(s.x), z: num(s.z), heading: num(s.heading) } : null);
+    for (const l of s.logs) this.put(num(l.scale), num(l.variant));
+    this.towed = s.towed;
   }
 
   /** How near someone is to the sled, and whether they are at the end you pull from. */

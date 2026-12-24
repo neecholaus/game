@@ -5,7 +5,9 @@ A small survival game set in a frozen, procedurally generated Alaska. Built with
     npm install
     npm run dev
 
-Open http://localhost:5173. Add `?seed=anything` for a different world.
+Open http://localhost:5173. Every run gets a new random world; add `?seed=anything` to choose one and keep it. The game saves
+by itself and carries on when you reload. Dying ends the run and deletes the save. `?slot=test` keeps a separate save for trying
+things out.
 
 | Key | Action |
 | --- | --- |
@@ -41,6 +43,8 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 
 | To change | Edit |
 | --- | --- |
+| What a run saves | `save` in `src/main.ts`, and `save` and `load` in each module; `src/game/Save.ts` |
+| The end screen | `src/ui/EndScreen.ts` |
 | Any number: speeds, camera, density, world size | `src/config.ts` |
 | Shape of the land, rivers, lakes, sea | `src/world/WorldGen.ts` |
 | What grows where, snow depth | `src/world/biomes.ts` |
@@ -75,7 +79,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | The torch | `src/items/Torch.ts` |
 | How wolves behave | `src/creatures/Wolves.ts` |
 | How wolves look and move | `src/creatures/wolfModel.ts`, `src/creatures/WolfAnimator.ts` |
-| Health and blacking out | `health` in `src/config.ts`, `src/player/Condition.ts` |
+| Health and dying | `health` in `src/config.ts`, `src/player/Condition.ts` |
 | What can be vaulted | `vault` in `src/world/props/catalog.ts` |
 | Picking up and putting down | `src/items/Gather.ts` |
 | The backpack you find, where it lies | `src/items/Pickups.ts` |
@@ -100,7 +104,7 @@ Kindling gives a small fire a real boost and barely helps a big one; rounds are 
 woodpile and flames show how much is left, and with enough logs a campfire grows into a bonfire that is brighter, warmer
 and lasts longer. A fire within about three metres of a tree may set it alight, further for a bonfire, and that can
 spread to a tree touching it. `World` remembers every
-change, so felled trees stay felled when you come back, until the page reloads.
+change, so felled trees stay felled when you come back.
 
 `WorldGen` is a pure function of seed and position and knows nothing about rendering. `World` streams chunks around
 the player and answers gameplay questions through `heightAt` and `siteAt`. `main.ts` only wires modules together.

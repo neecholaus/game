@@ -37,6 +37,8 @@ export class Torch {
 
   ignite(): void { this.left = CONFIG.torch.burnSeconds; }
   snuff(): void { this.left = 0; }
+  save(): number { return this.left; }
+  load(left: number): void { this.left = left; }
 
   /** Call once the player has been posed. `palm` is where the left hand is. */
   update(palm: Vector3, heading: number, puffs: Puffs, dt: number): void {

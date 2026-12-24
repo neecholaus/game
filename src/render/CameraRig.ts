@@ -142,6 +142,9 @@ export class CameraRig {
   /** Start out already close in, by one shoulder: 1 looks past his left. */
   beginIndoors(side: number): void { this.room = this.space = 1; this.shoulder = this.shoulderNow = side; }
 
+  save() { return { mode: this.mode, aim: this.aim, tilt: this.tiltAim }; }
+  load(s: ReturnType<CameraRig['save']>): void { this.mode = s.mode === 'look' ? 'look' : 'follow'; this.aim = this.yaw = this.steerYaw = s.aim; this.tiltAim = this.tilt = s.tilt; }
+
   /** Jump straight to a position, behind someone facing `heading`. */
   snapTo(target: Vector3, heading: number): void {
     this.focus.copy(target);

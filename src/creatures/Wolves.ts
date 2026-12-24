@@ -71,6 +71,10 @@ export class Wolves {
     this.untilVisit = CONFIG.wolves.firstVisit;
   }
 
+  /** Packs do not wait about, only when the next is due. */
+  save(): number { return this.list.length ? 40 : this.untilVisit; }
+  load(untilVisit: number): void { this.clear(); this.untilVisit = untilVisit; }
+
   clear(): void {
     for (const w of this.list) this.group.remove(w.rig.object);
     this.list.length = 0;

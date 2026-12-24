@@ -10,6 +10,8 @@ import { clamp, damp, DEG } from './core/math';
 import { surfaceOf } from './audio/Footsteps';
 import { Sound } from './audio/Sound';
 import { CONFIG } from './config';
+import { num, Save, type SaveFile } from './game/Save';
+import { askedFor, nextSeed, pin, slot } from './game/Session';
 import { Input } from './core/input';
 import { Wolves } from './creatures/Wolves';
 import { prepareWolves } from './creatures/wolfModel';
@@ -33,6 +35,7 @@ import { Renderer } from './render/Renderer';
 import { Snowfall } from './render/Snowfall';
 import { shared } from './render/uniforms';
 import { AimDot } from './ui/AimDot';
+import { EndScreen, span } from './ui/EndScreen';
 import { Hud } from './ui/Hud';
 import { InventoryView } from './ui/InventoryView';
 import { MapView } from './ui/MapView';
@@ -45,12 +48,12 @@ import { Torch } from './items/Torch';
 import { Fires, type Fire } from './world/Fires';
 import { Rolling } from './world/Rolling';
 import { Wildfire } from './world/Wildfire';
-import { World } from './world/World';
+import { World, type SavedEdits } from './world/World';
 import { WorldGen } from './world/WorldGen';
 
 const container = document.getElementById('game')!;
 const hudRoot = document.getElementById('hud')!;
-const startSeed = new URLSearchParams(location.search).get('seed') ?? CONFIG.world.defaultSeed;
+const startSeed = nextSeed();
 
 const scene = new Scene();
 const rig = new CameraRig();
@@ -91,6 +94,7 @@ const shellCount = new ShellCount(hudRoot);
 const { loadout, gun } = player;
 const condition = new Condition();
 const vignette = new Vignette(hudRoot);
+const ending = new EndScreen(hudRoot);
 const map = new MapView(hudRoot, world.gen);
 scene.add(world.group, player.rig.object, snowfall.points, rain.lines, lightning.bolt, footprints.mesh, puffs.points, pickups.group, wood.group, fires.group, wildfire.group, torch.group, rolling.group, wolves.group, sled.group, gunfire.group, blood.mesh);
 
@@ -102,7 +106,10 @@ function placePlayer(x: number, z: number): void {
 }
 
 const palm = new Vector3();
-let wakeIn = 0;
+/** Seconds until the end screen, once he has gone down. */
+let fading = 0;
+/** The run is over, so there is nothing left to save. */
+let over = false;
 
 /** The cabin you start in, which the pointer in the corner leads back to. */
 const homeCabin = () => (CONFIG.shelters.nearSpawn > 0 ? world.shelters.list[0] ?? null : null);
@@ -136,8 +143,9 @@ function startRun(): void {
   condition.restore();
   clock.reset();
   weather.reset();
-  wakeIn = 0;
-  player.down = vignette.closed = false;
+  fading = 0;
+  over = player.down = false;
+  ending.hide();
   pickups.reset(world, spawn, home);
   if (!home) { loadout.gain('axe'); return; }
   // Straight in: on your feet by a low stove, with the camera already at his shoulder.
@@ -146,15 +154,64 @@ function startRun(): void {
   if (stove) { fires.feed(stove, 'kindling'); fires.feed(stove, 'round'); fires.settle(stove); }
 }
 
-function loadSeed(seed: string): void {
+function buildWorld(seed: string): void {
   scene.remove(world.group);
   world.dispose();
   world = new World(new WorldGen(seed));
   scene.add(world.group);
   map.setWorld(world.gen);
-  history.replaceState(null, '', `?seed=${encodeURIComponent(seed)}`);
+}
+
+/** Leave this run for a chosen world. */
+function loadSeed(seed: string): void {
+  pin(seed);
+  buildWorld(seed);
   startRun();
 }
+
+/** Everything a run remembers. Order matters: later parts lean on earlier ones. */
+const save = new Save(slot)
+  .add('world', { save: () => world.save([...wood.loose, ...rolling.loose], fires.piles), load: () => {} }) // put back before any land is built
+  .add('clock', clock).add('weather', weather)
+  .add('doors', { save: () => world.shelters.save(), load: (d: boolean[]) => world.shelters.load(d) })
+  .add('fires', fires).add('pickups', pickups).add('gear', loadout).add('gun', gun)
+  .add('player', {
+    save: () => ({ x: player.position.x, z: player.position.z, heading: player.heading }),
+    load: (s: { x: number; z: number; heading: number }) => { player.heading = num(s.heading); placePlayer(num(s.x), num(s.z)); if (world.shelters.at(s.x, s.z)) rig.beginIndoors(1); },
+  })
+  .add('bag', {
+    save: () => bag.save(),
+    load: (s: ReturnType<Inventory['save']>) => {
+      bag.load(s);
+      player.rig.backpack.visible = bag.hasPack;
+      if (bag.arms) player.carry(world.mover(ITEMS[bag.arms.id].prop, bag.arms.variant).mesh, bag.arms.scale, ITEMS[bag.arms.id].weight);
+    },
+  })
+  .add('sled', sled).add('torch', torch).add('wolves', wolves).add('condition', condition).add('camera', rig);
+
+/** Pick up a saved run. If any of it is damaged, start afresh. */
+function resume(file: SaveFile): void {
+  try {
+    buildWorld(file.seed);
+    world.load(file.parts.world as SavedEdits);
+    startRun();
+    save.restore(file);
+  } catch (e) {
+    console.warn('That save could not be read, so this is a new run', e);
+    save.erase();
+    beginAgain();
+  }
+}
+
+function beginAgain(): void {
+  buildWorld(nextSeed());
+  startRun();
+}
+
+let sinceSave = 0;
+function keepRun(): void { if (!over) save.write(world.gen.seedText); sinceSave = 0; }
+addEventListener('pagehide', keepRun);
+document.addEventListener('visibilitychange', () => { if (document.hidden) keepRun(); });
 
 const air = new Color(), faint = new Color(0.07, 0.08, 0.1);
 
@@ -322,25 +379,24 @@ wolves.onStep = (x, z, heading) => {
   if (Math.hypot(x - player.position.x, z - player.position.z) < 28 && world.siteAt(x, z).snowDepth > 0.07) footprints.add(x, z, heading, 0.15, (px, pz) => world.heightAt(px, pz));
 };
 wolves.onBite = (from) => {
-  condition.hurt(CONFIG.wolves.bite);
+  condition.hurt(CONFIG.wolves.bite, 'Wolves brought you down.');
   bleed(wound.copy(player.position).setY(player.position.y + 1), from, 0.75);
 };
 condition.onHurt = () => { vignette.flash(); rig.kick(1.6); };
-condition.onCollapse = () => { torch.snuff(); player.down = true; wakeIn = 4.2; };
+condition.onCollapse = (cause) => {
+  over = player.down = true;
+  causeOfDeath = cause;
+  fading = 2.4;
+  torch.snuff();
+  save.erase();
+};
 
-/** Black out, then come round by the last fire, or where the run began. */
-function recover(dt: number): void {
-  if (wakeIn <= 0) return;
-  wakeIn -= dt;
-  if (wakeIn < 3.2) vignette.closed = true;
-  if (wakeIn > 0) return;
-  const camp = fires.list.filter((f) => !f.stove || f.fuel > 0).pop();
-  const start = startSpot();
-  const spot = camp?.stove?.stand ?? (camp ? { x: camp.x + 1.4, z: camp.z } : start);
-  placePlayer(spot.x, spot.z);
-  wolves.clear();
-  condition.restore(0.55);
-  player.down = vignette.closed = false;
+let causeOfDeath = '';
+/** Go down, fade out, and wait to be told to begin again. */
+function finish(dt: number): void {
+  if (ending.shown) { if (ending.ready && input.wasPressed('Enter')) beginAgain(); return; }
+  if (fading <= 0 || (fading -= dt) > 0) return;
+  ending.show('You died', [causeOfDeath, `You lasted ${span(clock.lasted)}.`]);
 }
 
 bagView.gear = () => loadout.owned.map((id) => [GEAR[id].name, `${id === 'shotgun' ? `${gun.loaded} loaded, ` : ''}${loadout.inHand === id ? 'in hand' : 'on your back'}`]);
@@ -631,7 +687,8 @@ function update(dt: number): void {
   wolves.update(player, dt);
   condition.update(fires.warmthAt(player.position.x, player.position.z), dt);
   vignette.health = condition.health;
-  recover(dt);
+  finish(dt);
+  if ((sinceSave += dt) > CONFIG.saveEvery) keepRun();
   handleItems();
   markTarget(dt);
   pickups.update();
@@ -686,10 +743,11 @@ function frame(now: number): void {
 addEventListener('resize', resize);
 resize();
 applyMood(fixedMood);
+const kept = save.read();
+if (kept && (!askedFor() || askedFor() === kept.seed)) resume(kept); else startRun();
 if (rig.mode === 'look') input.setMouseLook(true);
-startRun();
 requestAnimationFrame(frame);
 setTimeout(prepareWolves, 1500);
 
 // Handy in the browser console: blackfrost.goTo(x, z)
-if (import.meta.env.DEV) Object.assign(window, { blackfrost: { goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, gun, torch, wolves, condition, bag, gather, clock, weather, lightning, rain, applyMood, loadSeed, MOODS, update, render: () => renderer.render(), gl: renderer.gl, get world() { return world; } } });
+if (import.meta.env.DEV) Object.assign(window, { blackfrost: { goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, gun, torch, wolves, condition, bag, gather, clock, weather, lightning, rain, applyMood, loadSeed, MOODS, update, save, keepRun, beginAgain, ending, vignette, hud, render: () => renderer.render(), gl: renderer.gl, get world() { return world; } } });

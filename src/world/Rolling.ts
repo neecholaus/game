@@ -43,6 +43,8 @@ export class Rolling {
   constructor(private world: World) {}
 
   get moving(): number { return this.bodies.length; }
+  /** Rounds that are not part of the scenery just now. */
+  get loose(): PropInstance[] { return this.bodies.map((b) => ({ ...b.round, tip: 1 })); }
 
   enter(world: World): void {
     for (const b of this.bodies) this.drop(b);

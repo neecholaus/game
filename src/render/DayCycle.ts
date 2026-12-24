@@ -1,6 +1,7 @@
 import { Color } from 'three';
 import { CONFIG } from '../config';
 import { lerp, smoothstep } from '../core/math';
+import { num } from '../game/Save';
 import { MOODS, type Mood } from './Atmosphere';
 
 /** The look at each hour. Between two entries everything blends. Tweak a mood in Atmosphere.ts, or its hour here. */
@@ -23,6 +24,10 @@ export class DayCycle {
   private look: Mood = { ...MOODS.night, ...this.mix };
 
   reset(): void { this.hour = CONFIG.time.startHour; this.day = 1; }
+  save() { return { hour: this.hour, day: this.day }; }
+  load(s: ReturnType<DayCycle['save']>): void { this.hour = num(s.hour); this.day = num(s.day); }
+  /** Hours since the run began. */
+  get lasted(): number { return (this.day - 1) * 24 + this.hour - CONFIG.time.startHour; }
 
   /** Move time on and return how everything should look now. The same object is reused each time. */
   update(dt: number): Mood {

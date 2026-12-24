@@ -5,7 +5,7 @@ export type FoleySound = 'whoosh' | 'chopWood' | 'chopStone' | 'chopSnow' | 'clo
 type Synth = (t: number, noise: () => number) => number;
 
 /** Each sound as a function of time in seconds. `noise` gives fresh white noise. */
-const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: () => Synth }> = {
+export const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: () => Synth }> = {
   whoosh: {
     seconds: 0.34, level: 0.22,
     make: () => { const low = smoother(), sub = smoother(); return (t, n) => { const e = Math.sin(Math.PI * Math.min(1, t / 0.32)) ** 2; const w = n(); return (low(w, 0.1 + 0.18 * e) - sub(w, 0.03)) * e; }; },
@@ -143,34 +143,39 @@ const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: () => S
     seconds: 0.3, level: 0.75,
     make: () => { const low = smoother(), rip = smoother(); return (t, n) => { const w = n(); return low(w, 0.6) * Math.exp(-t * 130) + Math.sin(2 * Math.PI * 95 * t) * Math.exp(-t * 26) + rip(w, 0.25) * Math.exp(-(((t - 0.09) / 0.05) ** 2)) * 0.6; }; },
   },
-  // A hard crack, a deep push of air, then the valley giving it back.
+  // A hard crack on top of a heavy boom, driven until it clips, then a long roll off the hills.
   shot: {
-    seconds: 2.4, level: 1,
+    seconds: 2.8, level: 1,
     make: () => {
-      const body = smoother(), tail = smoother(), far = smoother();
+      const body = smoother(), chest = smoother(), tail = smoother(), roll = smoother(), far = smoother();
+      let phase = 0;
       return (t, n) => {
-        const w = n(), echo = (at: number, size: number) => (t > at ? size * Math.min(1, (t - at) * 40) * Math.exp(-(t - at) * 4.5) : 0);
-        return w * Math.exp(-t * 70) * 1.2 + body(w, 0.22) * Math.exp(-t * 16) * 2.6 + Math.sin(2 * Math.PI * (52 + 60 * Math.exp(-t * 35)) * t) * Math.exp(-t * 11) * 1.5
-          + tail(w, 0.09) * Math.exp(-t * 4) * 1.1 + far(w, 0.05) * (echo(0.32, 1.1) + echo(0.62, 0.7) + echo(1.05, 0.45));
+        const w = n();
+        // Drops from a punch into a boom.
+        phase += (46 + 105 * Math.exp(-t * 26)) / 48000;
+        const boom = Math.sin(6.283 * phase) * Math.exp(-t * 7.5) * 1.7;
+        const blast = body(w, 0.3) * Math.exp(-t * 24) * 3.2 + chest(w, 0.085) * Math.exp(-t * 9) * 4.6;
+        const crack = w * Math.exp(-t * 260) * 1.6;
+        const echo = (at: number, size: number) => (t > at ? size * Math.min(1, (t - at) * 25) * Math.exp(-(t - at) * 3.6) : 0);
+        const air = tail(w, 0.05) * Math.exp(-t * 3.2) * 1.5 + far(roll(w, 0.045), 0.06) * (echo(0.24, 2.2) + echo(0.55, 1.5) + echo(0.98, 1));
+        return Math.tanh((crack + blast + boom) * 1.5) + air * 0.55;
       };
     },
   },
-  // Back, then forward and home.
+  // Chk-chk: the forend scrapes back to a hard stop, then runs forward and locks. Timed to his hand.
   pump: {
-    seconds: 0.55, level: 0.5,
+    seconds: 0.72, level: 0.75,
     make: () => {
-      const rub = smoother(), hits = [[0.05, 1500, 0.5], [0.16, 1050, 1], [0.3, 1700, 0.45], [0.42, 1250, 1.1]];
-      return (t, n) => hits.reduce((sum, [at, hz, size]) => {
-        const k = t - at;
-        return k < 0 ? sum : sum + size * (Math.sin(6.283 * hz * k) * 0.35 + Math.sin(6.283 * hz * 2.37 * k) * 0.25 + n() * 0.7) * Math.exp(-k * 110);
-      }, 0) + rub(n(), 0.35) * 0.16 * (Math.exp(-(((t - 0.11) / 0.04) ** 2)) + Math.exp(-(((t - 0.36) / 0.045) ** 2)));
+      const back = clack(0.185, 0.13, [610, 1130, 1870, 2950], 1), home = clack(0.45, 0.12, [740, 1390, 2280, 3500], 1.25), catchOff = clack(0.022, 0.012, [1500, 2600], 0.3);
+      return (t, n) => { const w = n(); return back(t, w) + home(t, w) + catchOff(t, w); };
     },
   },
+  // A plastic shell rubbing up past the lifter, and the catch snapping behind it.
   shell: {
-    seconds: 0.2, level: 0.32,
-    make: () => { const low = smoother(); return (t, n) => low(n(), 0.4) * Math.exp(-(((t - 0.04) / 0.02) ** 2)) * 0.7 + (t > 0.09 ? (Math.sin(6.283 * 1900 * (t - 0.09)) * 0.6 + n() * 0.5) * Math.exp(-(t - 0.09) * 120) : 0); },
+    seconds: 0.28, level: 0.36,
+    make: () => { const snap = clack(0.13, 0.1, [880, 1720, 2700], 1); return (t, n) => snap(t, n()); },
   },
-  dry: { seconds: 0.12, level: 0.3, make: () => (t, n) => (Math.sin(6.283 * 2300 * t) * 0.5 + n() * 0.6) * Math.exp(-t * 110) },
+  dry: { seconds: 0.16, level: 0.32, make: () => { const snap = clack(0.012, 0.008, [1250, 2150, 3300], 1); return (t, n) => snap(t, n()); } },
   // Runners hissing over a stretch of snow.
   sled: {
     seconds: 0.9, level: 0.26,
@@ -247,13 +252,42 @@ function throat(pitch: number, seconds: number, open: number): Synth {
   };
 }
 
+/**
+ * Steel sliding on steel and stopping dead at `at` seconds. The scrape lasts `slide` seconds. `modes` are how the parts
+ * ring, but they are held in a fist and die at once, so it clacks and does not chime.
+ */
+function clack(at: number, slide: number, modes: number[], size: number): (t: number, white: number) => number {
+  const grit = band(2600, 0.9), hit = band(1900, 0.7), body = band(330, 1.1);
+  const parts = modes.map((hz, i) => ({ hz: hz * (0.96 + Math.random() * 0.08), size: 0.34 / (1 + i * 0.35), fade: 75 + i * 30 }));
+  let rough = 1;
+  return (t, white) => {
+    const k = t - at;
+    if (Math.random() < 0.02) rough = 0.4 + Math.random();
+    // Quickens as it goes.
+    const moving = k < 0 && k > -slide ? ((k + slide) / slide) ** 1.4 * rough : 0;
+    const struck = k >= 0 ? 1 : 0;
+    // Metal bounces once, too soon after to hear as a second knock.
+    const blow = struck * (Math.exp(-k * 150) + (k > 0.013 ? 0.45 * Math.exp(-(k - 0.013) * 170) : 0));
+    const ring = struck ? parts.reduce((sum, m) => sum + m.size * Math.sin(6.283 * m.hz * k) * Math.exp(-k * m.fade), 0) : 0;
+    return size * (grit(white * moving) * 0.42 + hit(white * blow) * 2.6 + body(white * struck * Math.exp(-k * 60)) * 1.1 + ring * 1.25 + struck * Math.sin(6.283 * 165 * k) * Math.exp(-k * 55) * 0.22);
+  };
+}
+
+/** Lets through sound around one pitch. Higher `q` is narrower. */
+function band(hz: number, q: number): (x: number) => number {
+  const f = 2 * Math.sin((Math.PI * hz) / 48000);
+  let low = 0, mid = 0;
+  return (x) => { low += f * mid; mid += f * (x - low - mid / q); return mid; };
+}
+
 /** A one-pole low-pass: small amounts are dull, large amounts are bright. */
 function smoother() {
   let y = 0;
   return (x: number, amount: number) => (y += (x - y) * amount);
 }
 
-function render(ctx: BaseAudioContext, { seconds, level, make }: (typeof SOUNDS)[FoleySound]): AudioBuffer {
+/** Exported for measuring. */
+export function render(ctx: BaseAudioContext, { seconds, level, make }: (typeof SOUNDS)[FoleySound]): AudioBuffer {
   const n = Math.floor(seconds * ctx.sampleRate);
   const buffer = ctx.createBuffer(1, n, ctx.sampleRate);
   const out = buffer.getChannelData(0);

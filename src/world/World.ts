@@ -2,7 +2,7 @@ import { Frustum, Group, Matrix4, Mesh, PlaneGeometry, type Material, type Persp
 import { CONFIG } from '../config';
 import { buildChunk, type Chunk } from './Chunk';
 import { describeGround, type Ground, type Site } from './biomes';
-import type { PropKind } from './props/catalog';
+import { PROPS, type PropKind } from './props/catalog';
 import { PropRenderer, type Mover } from './props/PropRenderer';
 import { createSeaMaterial } from './seaMaterial';
 import { createTerrainMaterial } from './terrainMaterial';
@@ -14,6 +14,8 @@ const SIZE = CONFIG.world.chunkSize;
 
 /** What the player has changed in one chunk, kept while it is unloaded. */
 interface Edits { gone: Set<string>; added: PropInstance[] }
+
+export type SavedEdits = [key: string, gone: string[], added: PropInstance[]][];
 
 const nameOf = (p: PropInstance) => `${p.kind}:${p.x.toFixed(3)}:${p.z.toFixed(3)}`;
 
@@ -186,6 +188,22 @@ export class World {
       for (const p of chunk.props) if (Math.hypot(p.x - x, p.z - z) < reach) out.push(p);
     }
     return out;
+  }
+
+  /** Everything changed so far. `also` are things still in the air, `not` are looked after by someone else. */
+  save(also: PropInstance[] = [], not: Set<PropInstance> = new Set()): SavedEdits {
+    const out: SavedEdits = [...this.edits].map(([key, e]) => [key, [...e.gone], e.added.filter((p) => !not.has(p))]);
+    for (const p of also) out.push([`${Math.floor(p.x / SIZE)},${Math.floor(p.z / SIZE)}`, [], [p]]);
+    return out;
+  }
+  /** Only for a new world, before any land is built. */
+  load(saved: SavedEdits): void {
+    for (const [key, gone, added] of saved) {
+      const e = this.edits.get(key) ?? { gone: new Set<string>(), added: [] };
+      gone.forEach((name) => e.gone.add(name));
+      e.added.push(...added.filter((p) => p.kind in PROPS));
+      this.edits.set(key, e);
+    }
   }
 
   dispose(): void {

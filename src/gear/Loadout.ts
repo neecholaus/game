@@ -34,6 +34,14 @@ export class Loadout {
   }
   put(id: GearId | null): void { if (this.chosen !== id) { this.chosen = id; this.onChange(); } }
 
+  save() { return { owned: [...this.owned], chosen: this.chosen }; }
+  load(s: ReturnType<Loadout['save']>): void {
+    this.clear();
+    this.owned.push(...s.owned.filter((id) => id in GEAR));
+    this.chosen = s.chosen && this.has(s.chosen) ? s.chosen : null;
+    this.onChange();
+  }
+
   clear(): void {
     this.owned.length = 0;
     this.chosen = this.inHand = null;

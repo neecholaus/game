@@ -1,7 +1,7 @@
 /** Every number worth tweaking lives here. Units are metres, seconds and degrees. */
 export const CONFIG = {
+  saveEvery: 45, // seconds between automatic saves
   world: {
-    defaultSeed: 'blackfrost',
     size: 2400, // edge length of the playable square
     chunkSize: 64,
     chunkSegments: 64, // terrain quads per chunk edge

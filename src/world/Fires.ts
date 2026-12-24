@@ -10,6 +10,7 @@ import type { PropKind } from './props/catalog';
 import { makeProp, type PropInstance } from './scatter';
 import type { Shelter } from './shelters/Shelters';
 import type { World } from './World';
+import { num } from '../game/Save';
 
 export interface Fire {
   x: number; y: number; z: number;
@@ -117,6 +118,21 @@ export class Fires {
     for (const s of world.shelters.list) this.install(s);
   }
 
+  save() { return this.list.map((f) => ({ x: f.x, z: f.z, fuel: f.fuel, heat: f.heat, logs: f.logs, size: f.size, coals: f.coals, bulk: f.bulk, stove: f.stove !== null })); }
+  /** Stoves are matched by where they stand; everything else is laid again. */
+  load(saved: ReturnType<Fires['save']>): void {
+    for (const s of saved) {
+      const at = this.list.find((f) => f.stove && Math.hypot(f.x - s.x, f.z - s.z) < 0.5);
+      if (s.stove && !at) continue;
+      const f = at ?? this.build(num(s.x), num(s.z), true);
+      f.fuel = num(s.fuel); f.heat = num(s.heat); f.logs = num(s.logs); f.size = num(s.size); f.coals = num(s.coals); f.bulk = num(s.bulk);
+      this.restack(f);
+    }
+    this.settled = true;
+  }
+  /** Wood piles that belong to fires rather than to the scenery. */
+  get piles(): Set<PropInstance> { return new Set(this.list.flatMap((f) => f.prop ?? [])); }
+
   /** Give a shelter's stove a fire to hold. It starts cold. */
   private install(shelter: Shelter): void {
     const { stove } = shelter.layout, y = shelter.floor;
@@ -146,7 +162,7 @@ export class Fires {
     return null;
   }
 
-  build(x: number, z: number): Fire {
+  build(x: number, z: number, quietly = false): Fire {
     const y = this.world.heightAt(x, z);
     const flames = FLAMES.map(({ out, angle, wide, tall }, i) => {
       const flame = createFlame(wide, tall, 0, i === 0 ? 0.35 : 0.55);
@@ -159,7 +175,7 @@ export class Fires {
     this.group.add(...flames, embers, scorch);
     const fire: Fire = { x, y, z, fuel: CONFIG.fire.kindlingSeconds * CONFIG.fire.kindlingToBuild, heat: 0, logs: 0, prop: this.setProp(null, 'campfire', x, y, z), flames, embers, size: 0, coals: 0, bulk: 1, cleared: 1, scorch, smoke: 0, spark: 0, stove: null };
     this.list.push(fire);
-    this.onFlare(fire);
+    if (!quietly) this.onFlare(fire);
     return fire;
   }
 

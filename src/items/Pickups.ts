@@ -53,6 +53,10 @@ export class Pickups {
     }
   }
 
+  /** What has not been taken yet. */
+  save(): FindId[] { return this.items.map((i) => i.id); }
+  load(left: FindId[]): void { for (const i of [...this.items]) if (!left.includes(i.id)) this.take(i); }
+
   update(): void {
     const t = shared.uTime.value, wind = shared.uWind.value;
     for (const { ribbon } of this.items) {
