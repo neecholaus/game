@@ -733,7 +733,7 @@ const hands = createHands(parts);
 homestead.onSleep = () => {
   if (condition.bleeding) return hud.notify('Not while you are bleeding');
   if (cold.heat < CONFIG.sleep.wakesBelow + 0.1) return hud.notify('Too cold to sleep. Light the stove');
-  if (zombies.near(player.position, 30)) return hud.notify('Not with something so close');
+  if (zombies.near(player.position, CONFIG.sleep.wakesNear)) return hud.notify('Not with something so close');
   rest.begin();
 };
 /** Hours go by all at once: the fire burns down, he cools or warms, wounds knit, weather moves on. */
@@ -749,7 +749,7 @@ rest.disturbed = () => {
   if (cold.heat < CONFIG.sleep.wakesBelow) return 'The cold woke you';
   if (signal.soon(hoursIn())) return 'It is nearly time. Be on the ice';
   if (survivors.list.some((s) => s.alive && s.mood !== 'calm' && s.position.distanceTo(player.position) < 50)) return 'Someone is outside';
-  return zombies.near(player.position, 40) ? 'Something outside woke you' : null;
+  return zombies.near(player.position, CONFIG.sleep.wakesNear) ? 'Something outside woke you' : null;
 };
 rest.onWake = (why) => { hud.notify(why ?? 'You slept through'); keepRun(); };
 opening.visitor = () => {

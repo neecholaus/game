@@ -403,6 +403,7 @@ export const CONFIG = {
     secondsPerHour: 0.9, // real time
     visitor: 0.05, // chance each hour that one of the dead comes by
     wakesBelow: 0.3, // body heat
+    wakesNear: 30, // metres; nobody lies down, or sleeps on, with one of the dead closer
   },
   opening: {
     visitorAt: 150, // seconds before the first of the dead comes to the door

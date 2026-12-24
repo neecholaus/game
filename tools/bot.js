@@ -75,7 +75,7 @@ export class Bot {
     const B = this.B, all = this.threats(), [near] = all;
     // Anyone can outrun the dead. Keep well ahead of more than one, turn to shoot with room to spare, and never trade blows with a crowd.
     const own0 = B.loadout.owned, loaded = ['shotgun', 'pistol', 'rifle'].reduce((n, g) => n + (own0.includes(g) ? B.guns[g].loaded : 0), 0), spare = ['shells', 'bullets', 'cartridges'].reduce((n, g) => n + B.bag.count(g), 0);
-    const dead = all.filter((t) => t.f.stiff !== undefined && t.f.mood !== 'idle' && t.f.mood !== 'lured' && t.d < 26), roofed = B.world.shelters.at(this.at.x, this.at.z), others = all.some((t) => t.f.stiff === undefined && t.d < 26);
+    const dead = all.filter((t) => t.f.stiff !== undefined && t.f.mood !== 'idle' && t.f.mood !== 'lured' && t.d < 26), under = B.world.shelters.at(this.at.x, this.at.z), roofed = under && !under.layout.doorless, others = all.some((t) => t.f.stiff === undefined && t.d < 26);
     if (dead.length && !others && !roofed && !B.player.grabbed) {
       const hard = dead.length >= 2 || B.condition.health < 0.5, close = dead[0].d;
       // A shot carries a long way and calls more. Most are left behind instead, unless they are fast, in the way or he is nearly there.
@@ -87,7 +87,7 @@ export class Bot {
     }
     const crowd = all.filter((t) => t.f.stiff !== undefined && t.d < 5), indoors = B.world.shelters.at(this.at.x, this.at.z);
     if (!indoors && (this.flee ?? 0) <= 0 && (crowd.length >= (B.condition.health < 0.5 ? 2 : 3) || B.player.grabbed) && crowd[0].d < 3) this.flee = 2.6;
-    if (this.flee > 0 && !indoors) {
+    if (this.flee > 0 && !(indoors && !indoors.layout.doorless)) {
       this.flee -= DT;
       let x = 0, z = 0;
       for (const { f, d } of all) if (d < 14) { x += (this.at.x - f.position.x) / (d * d + 0.1); z += (this.at.z - f.position.z) / (d * d + 0.1); }
@@ -322,7 +322,7 @@ export class Bot {
       if (stove.fuel < 500 && B.bag.count('kindling') > 0) { this.goal('tending the stove'); if (this.tend(500)) return; }
       this.goal('going to bed');
       const b = home.layout.bunk, by = home.toWorld(b.x1 + 0.35, (b.z0 + b.z1) / 2);
-      if (this.walk(by, 0.5)) { if ((this.bed = (this.bed ?? 0) + DT) > 40) { this.did.add('slept'); return; } this.tap('KeyZ'); }
+      if (this.walk(by, 0.5)) { if ((this.bed = (this.bed ?? 0) + DT) > 40 || (this.naps ?? 0) > 5) { this.did.add('slept'); return; } this.tap('KeyZ'); if (this.wait > 0.39) this.naps = (this.naps ?? 0) + 1; }
       return;
     }
     if (this.wants && !B.loadout.owned.includes(this.wants)) {
@@ -380,6 +380,12 @@ export class Bot {
     this.goal(G.stage); this.still();
   }
 
+  /** One line on how things stand. The last of them are kept, to show how he died. */
+  glance() {
+    const B = this.B, v = B.player.velocity;
+    return `${this.t.toFixed(1)} ${this.doing} hp${B.condition.health.toFixed(2)} ${B.loadout.inHand} L${['shotgun', 'pistol', 'rifle'].map((g) => B.guns[g].loaded)} bag${B.bag.count('shells')},${B.bag.count('bullets')} flee${(this.flee ?? 0).toFixed(1)}${B.player.grabbed ? ' GRABBED' : ''} v${Math.hypot(v.x, v.z).toFixed(1)}${B.world.shelters.at(this.at.x, this.at.z) ? ' in' : ''} ${this.threats().slice(0, 6).map(({ f, d }) => (f.stiff !== undefined ? (f.fast ? 'runner ' : '') : f.lookout !== undefined ? 'man ' : 'wolf ') + f.mood + d.toFixed(0)).join(', ')}`;
+  }
+
   /** Play for this many simulated seconds, or until he dies or `until` says so. */
   async play(seconds, until = () => false) {
     const B = this.B, end = this.t + seconds;
@@ -394,6 +400,7 @@ export class Bot {
       if (B.condition.health < this.health - 0.04) this.say(`hurt ${B.condition.health.toFixed(2)}`);
       this.health = B.condition.health;
       this.coldest = Math.min(this.coldest ?? 1, B.cold.heat);
+      if (count % 30 === 0) { (this.box ??= []).push(this.glance()); if (this.box.length > 44) this.box.shift(); }
       if (++count % 240 === 0) await breathe();
     }
     this.still(); B.input.aiming = B.input.chopping = false;
@@ -419,7 +426,7 @@ export async function trials(B, seeds, seconds = 7200) {
       const end = await b.play(seconds);
       B.condition.hurt = hurt;
       for (let i = 0; i < 200 && end.dead; i++) B.update(DT);
-      row = { seed, minutes: +(b.t / 60).toFixed(1), kin: B.family.members.map((m) => `${m.kin.name} ${m.where}`).join(', '), aboard: G.stage === 'rescued' ? B.leaving.aboard.length : 0, raids: B.raid.stage, end: G.stage === 'rescued' ? 'RESCUED' : end.dead ? document.querySelector('.end').children[1]?.textContent : 'still going', stage: G.stage, parts: ['battery', 'fuse', 'handset'].filter((p) => G.fitted.has(p) || B.bag.count(p)).length, coldest: end.coldest, harm: killers, spent: Object.fromEntries(Object.entries(spent).filter(([, v]) => v > 20).map(([k, v]) => [k, Math.round(v)])), log: b.log };
+      row = { seed, minutes: +(b.t / 60).toFixed(1), kin: B.family.members.map((m) => `${m.kin.name} ${m.where}`).join(', '), aboard: G.stage === 'rescued' ? B.leaving.aboard.length : 0, raids: B.raid.stage, end: G.stage === 'rescued' ? 'RESCUED' : end.dead ? document.querySelector('.end').children[1]?.textContent : 'still going', stage: G.stage, parts: ['battery', 'fuse', 'handset'].filter((p) => G.fitted.has(p) || B.bag.count(p)).length, coldest: end.coldest, harm: killers, spent: Object.fromEntries(Object.entries(spent).filter(([, v]) => v > 20).map(([k, v]) => [k, Math.round(v)])), log: b.log, box: end.dead ? b.box : undefined };
     } catch (e) { row = { seed, error: String(e.stack).slice(0, 300) }; }
     window.trials.push(row);
   }
