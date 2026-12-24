@@ -29,10 +29,22 @@ export const CONFIG = {
     slopeDrag: 0.6,
     backSpeed: 0.62, // share of normal speed when walking backwards
     sideSpeed: 0.8, // and when stepping sideways
-    swingSeconds: 1.05,
+    swingSeconds: 1.55, // longer feels heavier
+    lightSwingSeconds: 0.85, // the quick swing you make while moving
+    lightSwingSpeed: 0.85, // share of normal speed during it
+    weakPower: 0.35, // how much of a full hit it counts for
     swingReach: 1.5, // how far away something can be and still be the target
-    swingMoveSpeed: 0.25, // share of normal speed while swinging
+    swingMoveSpeed: 0.55, // share of normal speed if you set off during a full swing
   },
+  /** How strongly the thing your axe would hit is lit. 0 turns it off. */
+  targetCue: 0.55,
+  inventory: {
+    pockets: 2.5, // kilograms you can stow without a backpack
+    pack: 20,
+    reach: 1.7, // how close something must be to pick it up
+    carrySpeed: 0.72, // share of walking speed with your arms full
+  },
+  wood: { toughness: 1 }, // multiplies the hits every tree and log takes
   /** Shown in mouse look, where the camera is aimed. */
   aimDot: { size: 3, color: '#000000' },
   camera: {
@@ -42,7 +54,7 @@ export const CONFIG = {
     startDistance: 15,
     pitchNear: 13, // degrees below horizontal when zoomed right in
     pitchFar: 30, // and when zoomed right out
-    frameAhead: 0.2, // aims past the player, as a share of zoom distance; 0 centres them
+    frameAhead: 0.11, // aims past the player, as a share of zoom distance; 0 centres them
     mode: 'follow' as 'follow' | 'look', // F switches in game
     followTurn: 1.7, // how briskly it swings
     sensitivity: 0.0024, // mouse look, radians per pixel
@@ -50,6 +62,7 @@ export const CONFIG = {
     lookDown: 65,
     lookSmoothing: 9, // lower is heavier
     lookDrift: 0.3, // furthest the player slides in a turn, as a share of the way to the screen edge
+    shoulder: 0.2, // how far to one side they rest afterwards, as the same kind of share
     lookSettle: 2.6, // how briskly they ease back to the middle
     lookSway: 1, // camera movement from walking and running
     windowInner: 0.8, // see-through window around a hidden player, in metres

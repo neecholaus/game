@@ -23,7 +23,7 @@ export class Input {
   constructor(private surface: HTMLElement) {
     addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.target instanceof HTMLInputElement) return;
-      if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+      if (e.code.startsWith('Arrow') || e.code === 'Space' || e.code === 'Tab') e.preventDefault();
       if (e.code === 'Escape' && this.mouseLook) this.paused = true;
       if (!e.repeat) {
         this.pressed.add(e.code);
@@ -64,6 +64,14 @@ export class Input {
       this.cursor = null;
     });
     surface.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  /** Free the cursor for a menu, or hand it back to the camera. */
+  freeCursor(on: boolean): void {
+    if (!this.mouseLook) return;
+    this.paused = on;
+    if (on && this.locked) document.exitPointerLock();
+    if (!on) this.lock();
   }
 
   /** Run something during the key press itself, for features browsers only allow then. */

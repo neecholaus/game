@@ -4,9 +4,7 @@ import { shared } from '../render/uniforms';
 import type { World } from '../world/World';
 import { createBackpack } from './backpack';
 
-export type ItemId = 'backpack';
-
-interface Pickup { id: ItemId; name: string; x: number; z: number; object: Object3D; ribbon: Object3D }
+interface Pickup { id: 'backpack'; name: string; x: number; z: number; object: Object3D; ribbon: Object3D }
 
 const REACH = 1.9;
 

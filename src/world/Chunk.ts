@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Mesh, type Material } from 'three';
+import { BufferAttribute, BufferGeometry, Mesh, Sphere, type Material } from 'three';
 import { CONFIG } from '../config';
 import { clamp, lerp } from '../core/math';
 import { describeGround, type Site } from './biomes';
@@ -33,7 +33,13 @@ export class Chunk {
   readonly mesh: Mesh;
   readonly props: PropInstance[];
   readonly solids: PropInstance[];
+  /** Encloses the ground and everything standing on it. */
+  readonly bounds: Sphere;
+  /** Raised whenever the props change, so the renderer knows to look again. */
+  version = 0;
   far = true;
+  /** Chunks away from the player. */
+  ring = 99;
   private heights = new Float32Array(ROW * ROW);
 
   constructor(gen: WorldGen, readonly cx: number, readonly cz: number, material: Material) {
@@ -82,6 +88,21 @@ export class Chunk {
     this.props = nearby.filter((p) => p.x >= x0 && p.z >= z0 && p.x < x0 + SIZE && p.z < z0 + SIZE);
     this.shadeGround(surface, nearby, x0, z0);
     this.solids = this.props.filter((p) => p.radius > 0);
+    this.bounds = g.boundingSphere!.clone();
+    this.bounds.radius += 16; // tall trees, and those leaning out over the edge
+  }
+
+  add(p: PropInstance): void {
+    this.props.push(p);
+    if (p.radius > 0) this.solids.push(p);
+    this.version++;
+  }
+
+  remove(matches: (p: PropInstance) => boolean): void {
+    for (const list of [this.props, this.solids]) {
+      for (let i = list.length - 1; i >= 0; i--) if (matches(list[i])) list.splice(i, 1);
+    }
+    this.version++;
   }
 
   /** Record how sheltered each vertex is by the trees above it. */

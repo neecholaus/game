@@ -1,11 +1,13 @@
 import type { BufferGeometry } from 'three';
 import type { Rng } from '../../core/random';
 import { buildBirch, buildLog, buildSnag, buildSpruce } from './trees';
+import { buildKindling, buildRound, buildStump, buildTimber } from './wood';
 import { buildGrass, buildRock, buildTwigs } from './ground';
 
 export type PropKind =
   | 'spruceTall' | 'spruce' | 'spruceYoung' | 'birch' | 'snag' | 'log' | 'driftwood'
-  | 'boulder' | 'stone' | 'twigs' | 'grass';
+  | 'boulder' | 'stone' | 'twigs' | 'grass'
+  | 'timber' | 'pole' | 'poleBirch' | 'stump' | 'stumpBirch' | 'round' | 'kindling';
 
 export interface PropDef {
   layer: 'large' | 'cover';
@@ -15,6 +17,10 @@ export interface PropDef {
   radius: number;
   /** Half the length at scale 1, for things lying along their own X axis. */
   half?: number;
+  /** Too low to hide the player, so never faded out in front of them. */
+  low?: boolean;
+  /** Height of the model's centre above the ground at scale 1, for things modelled around their axis. */
+  lift?: number;
   /** How far the model is pushed into the ground at scale 1. */
   sink: number;
   maxSlope: number;
@@ -24,7 +30,7 @@ export interface PropDef {
   /** Light both faces of each blade alike, for things too thin to have a dark side. */
   thin?: boolean;
   /** Surface pattern drawn by the shader. Plain bark if left out. */
-  surface?: 'birch' | 'rock';
+  surface?: 'birch' | 'rock' | 'cut';
   /** Radius at scale 1 of the shade and bare ground beneath it. */
   canopy?: number;
   /** How an axe meets it: swing style, what it is made of, and how far back to stand,
@@ -35,7 +41,12 @@ export interface PropDef {
 }
 
 const STANDING = { style: 'side', material: 'wood', stand: 0.95 } as const;
-const FALLEN = { style: 'down', material: 'wood', stand: 0.36, dip: -0.2 } as const;
+const FALLEN = { style: 'down', material: 'wood', stand: 0.52, dip: -0.5 } as const;
+
+const MADE = { layer: 'cover', low: true, scale: [1, 1] as [number, number], sink: 0, maxSlope: 9, sway: 0, castShadow: true } as const;
+const LYING = { ...MADE, layer: 'large', chop: FALLEN } as const;
+
+const THIN = { ...FALLEN, stand: 0.64, dip: -0.25 } as const;
 
 /** Add a prop by adding an entry, then list it under a biome in biomes.ts. */
 export const PROPS: Record<PropKind, PropDef> = {
@@ -44,10 +55,19 @@ export const PROPS: Record<PropKind, PropDef> = {
   spruceYoung: { layer: 'large', chop: STANDING, variants: 3, scale: [0.6, 1.3], radius: 0.16, sink: 0.12, maxSlope: 0.9, sway: 1.4, castShadow: true, canopy: 1.2, build: (r, far) => buildSpruce(r, far, 2.9, 0.95, 0.07) },
   birch: { layer: 'large', chop: STANDING, variants: 4, scale: [0.8, 1.2], radius: 0.17, sink: 0.1, maxSlope: 0.6, sway: 1.1, castShadow: true, canopy: 0.7, surface: 'birch', build: buildBirch },
   snag: { layer: 'large', chop: STANDING, variants: 3, scale: [0.8, 1.3], radius: 0.24, sink: 0.1, maxSlope: 0.7, sway: 0.2, castShadow: true, canopy: 0.8, build: buildSnag },
-  log: { layer: 'large', chop: FALLEN, variants: 2, scale: [0.8, 1.2], radius: 0.22, half: 1.45, sink: 0.05, maxSlope: 0.4, sway: 0, castShadow: true, canopy: 1.5, build: (r) => buildLog(r, 0x4a3b30) },
-  driftwood: { layer: 'large', chop: FALLEN, variants: 2, scale: [0.6, 1], radius: 0.22, half: 1.45, sink: 0.05, maxSlope: 0.4, sway: 0, castShadow: true, build: (r) => buildLog(r, 0x857a6e) },
-  boulder: { layer: 'large', chop: { style: 'down', material: 'stone', stand: 0.5 }, variants: 4, scale: [0.6, 2], radius: 0.85, sink: 0.35, maxSlope: 1.4, sway: 0, castShadow: true, canopy: 1.5, surface: 'rock', build: (r, far) => buildRock(r, far ? 2 : 6) },
+  log: { layer: 'large', low: true, chop: FALLEN, variants: 2, scale: [0.8, 1.2], radius: 0.22, half: 1.45, sink: 0.05, maxSlope: 0.4, sway: 0, castShadow: true, canopy: 1.5, build: (r) => buildLog(r, 0x4a3b30) },
+  driftwood: { layer: 'large', low: true, chop: FALLEN, variants: 2, scale: [0.6, 1], radius: 0.22, half: 1.45, sink: 0.05, maxSlope: 0.4, sway: 0, castShadow: true, build: (r) => buildLog(r, 0x857a6e) },
+  boulder: { layer: 'large', chop: { style: 'down', material: 'stone', stand: 0.6, dip: -0.5 }, variants: 4, scale: [0.6, 2], radius: 0.85, sink: 0.35, maxSlope: 1.4, sway: 0, castShadow: true, canopy: 1.5, surface: 'rock', build: (r, far) => buildRock(r, far ? 2 : 6) },
   stone: { layer: 'cover', variants: 3, scale: [0.14, 0.36], radius: 0, sink: 0.3, maxSlope: 1.6, sway: 0, castShadow: false, surface: 'rock', build: (r, far) => buildRock(r, far ? 1 : 2) },
-  twigs: { layer: 'cover', chop: { style: 'down', material: 'wood', stand: 0.6, dip: 0.4 }, variants: 3, scale: [0.7, 1.5], radius: 0, sink: 0.05, maxSlope: 0.8, sway: 1.5, castShadow: true, build: buildTwigs },
+  twigs: { layer: 'cover', chop: { style: 'down', material: 'wood', stand: 0.6, dip: 0.1 }, variants: 3, scale: [0.7, 1.5], radius: 0, sink: 0.05, maxSlope: 0.8, sway: 1.5, castShadow: true, build: buildTwigs },
   grass: { layer: 'cover', variants: 3, scale: [0.7, 1.4], radius: 0, sink: 0.05, maxSlope: 0.8, sway: 2.5, castShadow: false, thin: true, build: buildGrass },
+
+  // Made by the axe, never scattered. See Woodcutting.ts.
+  timber: { ...LYING, variants: 2, radius: 0.19, half: 1.3, lift: 0.17, build: (r) => buildTimber(r, 1.3, 0.19, 0x4a3b30, 6) },
+  pole: { ...LYING, chop: THIN, variants: 1, radius: 0.08, half: 1.1, lift: 0.07, build: (r) => buildTimber(r, 1.1, 0.075, 0x4a3b30, 7) },
+  poleBirch: { ...LYING, chop: THIN, variants: 1, radius: 0.11, half: 1.25, lift: 0.095, surface: 'birch', build: (r) => buildTimber(r, 1.25, 0.105, 0xcfcac0, 4) },
+  stump: { ...MADE, layer: 'large', variants: 1, radius: 0.2, build: (r) => buildStump(r, 0x3d3029) },
+  stumpBirch: { ...MADE, layer: 'large', variants: 1, radius: 0.2, surface: 'birch', build: (r) => buildStump(r, 0xcfcac0) },
+  round: { ...MADE, variants: 2, radius: 0.17, surface: 'cut', build: buildRound },
+  kindling: { ...MADE, variants: 2, radius: 0, build: buildKindling },
 };

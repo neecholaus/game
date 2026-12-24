@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { Vector3, type InstancedMesh, Matrix4 } from 'three';
 import { CONFIG } from '../config';
 import { clamp, damp, lerp, wrapAngle } from '../core/math';
 import { PROPS } from '../world/props/catalog';
@@ -25,6 +25,8 @@ export interface SwingImpact {
   material: 'wood' | 'stone';
   point: Vector3;
   heading: number;
+  /** 1 for a full blow, less for one made on the move. */
+  power: number;
 }
 
 /** Movement rules: momentum, slopes, deep snow, open water and solid props. */
@@ -41,6 +43,10 @@ export class Player {
   private swingHeading = 0;
   /** Stepping round on the spot to catch up with where the head is looking. */
   private pivoting = false;
+  /** Tried to swing with full arms. */
+  onHandsFull: () => void = () => {};
+  private load: InstancedMesh | null = null;
+  private weak = false;
   private target: PropInstance | null = null;
   /** The spot on the target being struck. */
   private mark = { x: 0, z: 0 };
@@ -63,19 +69,24 @@ export class Player {
     let speed = moving ? (intent.run ? cfg.runSpeed : cfg.walkSpeed) : 0;
     speed *= 1 - cfg.snowDrag * clamp(this.snowDepth / 0.6);
     const swing = this.animator.swing;
-    if (intent.swing && !swing.active) this.startSwing(intent.aim?.heading ?? this.heading);
+    if (intent.swing && !swing.active) {
+      if (this.load) this.onHandsFull(); else this.startSwing(intent.aim?.heading ?? this.heading, moving);
+    }
+    // Setting off mid-swing takes the weight out of it, but never holds you in place.
+    if (moving && swing.windingUp && !this.weak) { this.weak = true; swing.loosen(); }
+    if (this.load) speed = Math.min(speed, cfg.walkSpeed) * CONFIG.inventory.carrySpeed;
     if (moving && intent.aim !== null) speed *= this.strafeSpeed(intent.x, intent.z);
-    if (swing.active) speed *= cfg.swingMoveSpeed;
+    if (swing.active) speed *= swing.light ? cfg.lightSwingSpeed : cfg.swingMoveSpeed;
     if (moving) speed *= 1 - clamp(this.gradient(intent.x, intent.z), -0.15, 1) * cfg.slopeDrag;
     this.velocity.x = damp(this.velocity.x, intent.x * speed, cfg.acceleration, dt);
     this.velocity.z = damp(this.velocity.z, intent.z * speed, cfg.acceleration, dt);
 
-    if (swing.windingUp && this.target) this.squareUp(this.target);
+    if (swing.windingUp && this.target && !this.weak) this.squareUp(this.target);
 
     this.step(dt);
 
     let turnRate = 0;
-    const striking = swing.windingUp || (swing.active && this.target);
+    const striking = !this.weak && (swing.windingUp || (swing.active && this.target));
     // Standing still, the head looks round first and the body follows once it has to.
     const off = intent.aim === null ? 0 : Math.abs(wrapAngle(intent.aim.heading - this.heading));
     if (off > 1.15) this.pivoting = true;
@@ -87,14 +98,15 @@ export class Player {
       this.heading = wrapAngle(before + turn * (1 - Math.exp(-cfg.turnSpeed * dt)));
       turnRate = wrapAngle(this.heading - before) / Math.max(dt, 1e-3);
     }
-    const event = swing.update(dt, cfg.swingSeconds);
+    const event = swing.update(dt, swing.light ? cfg.lightSwingSeconds : cfg.swingSeconds);
     this.animator.update({
       position: this.position, velocity: this.velocity, heading: this.heading, turnRate, snowDepth: this.snowDepth,
       look: intent.aim && { turn: wrapAngle(intent.aim.heading - this.heading), pitch: intent.aim.pitch },
+      carrying: this.load !== null,
       heightAt: (x, z) => this.world.heightAt(x, z),
     }, dt);
     if (event === 'whoosh') this.onWhoosh();
-    if (event === 'land') this.land();
+    if (event === 'land') this.land(intent.aim?.heading ?? this.heading);
   }
 
   /** Backing up and sidestepping are slower than walking the way you face. */
@@ -110,16 +122,31 @@ export class Player {
   }
 
   /** Standing things get a level cut, low things a downward one. */
-  private startSwing(heading: number): void {
+  private startSwing(heading: number, moving: boolean): void {
     this.target = this.findTarget(heading);
+    this.weak = moving;
     this.swingHeading = heading;
     const chop = this.target && PROPS[this.target.kind].chop!;
     if (this.target) this.mark = closestOn(this.target, this.position.x, this.position.z);
-    this.animator.swing.start(chop?.style ?? 'side', chop !== null, chop?.dip ?? 0);
+    this.animator.swing.start(chop?.style ?? 'side', chop !== null && !moving, moving ? (chop?.style === 'down' ? 0.45 : 0) : chop?.dip ?? 0, moving);
   }
 
+  /** Fill the arms with a model, or empty them. */
+  carry(mesh: InstancedMesh | null, scale: number): void {
+    if (this.load) { this.rig.bones.chest.remove(this.load); this.load.dispose(); }
+    this.load = this.rig.load = mesh;
+    if (!mesh) return;
+    mesh.setMatrixAt(0, new Matrix4());
+    mesh.scale.setScalar(scale);
+    mesh.rotation.z = -Math.PI / 2; // on its side, across the chest
+    this.rig.bones.chest.add(mesh);
+  }
+
+  /** Where the carried thing is in the world. */
+  carriedAt(): Vector3 { return this.rig.bones.chest.localToWorld(new Vector3(0, -0.15, 0.34)); }
+
   /** The nearest choppable thing within reach and roughly ahead. */
-  private findTarget(heading: number): PropInstance | null {
+  findTarget(heading: number): PropInstance | null {
     let best: PropInstance | null = null;
     let bestScore = Infinity;
     for (const p of this.world.propsNear(this.position.x, this.position.z, 3.5)) {
@@ -143,13 +170,16 @@ export class Player {
     this.velocity.set((dx / d) * speed, 0, (dz / d) * speed);
   }
 
-  private land(): void {
+  private land(heading: number): void {
     const swing = this.animator.swing;
+    // On the move, whatever is in the way by now is what gets hit.
+    if (this.weak) this.target = this.findTarget(heading);
     this.rig.object.updateWorldMatrix(true, true);
     const point = this.rig.axe.localToWorld(new Vector3(0.1, AXE_LENGTH - 0.03, 0));
     this.onImpact({
       style: swing.style, target: this.target, point, heading: this.heading,
       material: this.target ? PROPS[this.target.kind].chop!.material : 'wood',
+      power: this.weak ? CONFIG.player.weakPower : 1,
     });
   }
 

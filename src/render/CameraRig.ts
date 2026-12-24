@@ -1,15 +1,19 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { CONFIG } from '../config';
 import type { Input } from '../core/input';
-import { clamp, damp, DEG, lerp, wrapAngle } from '../core/math';
+import { clamp, damp, DEG, lerp, smoothstep, wrapAngle } from '../core/math';
 
 export type CameraMode = 'follow' | 'look';
 
-/** The least the camera's own position rises above the player's level, as an angle. */
-const LOWEST = 2 * DEG;
+/** Height of the lens above the player's feet when it is as low as it goes. */
+const LOW_LENS = 0.4;
+/** How gradually it slows down on the way there, in radians. */
+const SOFT = 5 * DEG;
+/** Looking up also draws the camera in, by up to this share of its distance. */
+const DRAW_IN = 0.4;
 
 /** Height above the player's feet that the aim point stays clear of. */
-const HEADROOM = 2.05;
+const HEADROOM = 1.55;
 
 /** Lag that builds as the view turns and drains away once it stops. */
 class Drift {
@@ -41,6 +45,12 @@ export class CameraRig {
   private driftY = new Drift();
   private distance = CONFIG.camera.startDistance;
   private distanceTarget = this.distance;
+  /** Which side the player rests on: 1 is right of centre, -1 left. Flips when the view turns the other way. */
+  private side = 1;
+  private sideTurn = 0;
+  private shoulder = 0;
+  private jolt = 0;
+  private joltAge = 9;
   private lead = new Vector3();
   /** The yaw that movement keys are read against. */
   private steerYaw = 0;
@@ -55,8 +65,15 @@ export class CameraRig {
     return this.mode;
   }
 
-  /** The heading of whatever is in the middle of the view. */
-  get heading(): number { return wrapAngle(this.aim + Math.PI); }
+  /** The way the player should face to look at whatever is under the aim point. */
+  get heading(): number {
+    // They stand to one side of the line of sight, so meet it some way ahead.
+    const reach = 14, off = Math.tan(this.shoulder) * this.distance;
+    return wrapAngle(this.aim + Math.PI + Math.atan2(off, reach));
+  }
+
+  /** A knock from something heavy landing. 1 is a solid axe blow. */
+  kick(strength: number): void { this.jolt = strength; this.joltAge = 0; }
 
   /** How far above level the view has been tilted from its resting angle, for the head to match. */
   get gazePitch(): number {
@@ -127,31 +144,43 @@ export class CameraRig {
     this.focus.y = damp(this.focus.y, target.y, cfg.follow * 0.8, dt);
     this.focus.z = damp(this.focus.z, target.z + this.lead.z, cfg.follow, dt);
 
+    // The player rests on the side the view turned away from, until it clearly turns back.
+    const turned = this.yaw - yawBefore;
+    this.sideTurn = Math.sign(turned) === Math.sign(this.sideTurn) ? this.sideTurn + turned : turned;
+    if (Math.abs(this.sideTurn) > 7 * DEG) this.side = Math.sign(this.sideTurn);
+    const across = Math.max(cfg.shoulder * halfHeight * this.camera.aspect, 0.55 / this.distance);
+    this.shoulder = damp(this.shoulder, looking && cfg.shoulder > 0 ? this.side * Math.atan(across) : 0, 2.6, dt);
+
     // The camera's body sits where the view was a moment ago.
-    const orbit = this.yaw - lagX;
-    // It sinks as the view rises, stops just above the ground, and from there only the view tilts.
+    const lead = lagX + this.shoulder;
+    const orbit = this.yaw - lead;
+    // It sinks as the view rises, easing to a stop just above the snow. Past that the view tilts and draws in.
     const wanted = this.basePitch() + this.tilt;
-    const pitch = Math.max(LOWEST, wanted - lagY);
-    const upward = Math.max(0, LOWEST - wanted);
-    const flat = Math.cos(pitch) * this.distance;
+    const lowest = Math.asin(clamp((LOW_LENS - 1) / this.distance, -0.5, 0));
+    const ease = (angle: number) => lowest + SOFT * Math.log1p(Math.exp(Math.min(30, (angle - lowest) / SOFT)));
+    const pitch = ease(wanted - lagY);
+    const upward = ease(wanted) - wanted;
+    const distance = this.distance * (1 - DRAW_IN * smoothstep(0, 40 * DEG, upward));
+    const flat = Math.cos(pitch) * distance;
     const p = this.camera.position;
     const sin = Math.sin(orbit), cos = Math.cos(orbit);
     // Aim at a spot ahead of the player, which sets them lower in the frame. Looking down
     // stretches that gap on screen, so shorten it to keep them at the same height.
-    const ahead = cfg.frameAhead * this.distance * Math.min(1, Math.sin(this.basePitch()) / Math.sin(pitch));
+    const ahead = cfg.frameAhead * distance * Math.min(1, Math.sin(this.basePitch()) / Math.max(0.01, Math.sin(pitch)));
     const back = flat - ahead;
-    p.set(this.focus.x + sin * back, this.focus.y + 1 + Math.sin(pitch) * this.distance, this.focus.z + cos * back);
+    p.set(this.focus.x + sin * back, this.focus.y + 1 + Math.sin(pitch) * distance, this.focus.z + cos * back);
 
+    const clearance = lerp(LOW_LENS, 1.2, smoothstep(0, 12 * DEG, pitch));
     // Rise over any hill between the camera and the player.
     for (let t = 0.15; t <= 1.01; t += 0.17) {
-      const ground = heightAt(lerp(this.focus.x, p.x, t), lerp(this.focus.z, p.z, t)) + 1.2 * t;
+      const ground = heightAt(lerp(this.focus.x, p.x, t), lerp(this.focus.z, p.z, t)) + clearance * t;
       const ray = lerp(this.focus.y + 1, p.y, t);
       if (ground > ray) p.y += (ground - ray) / t;
     }
 
     // Look past the player, turned by however far the view leads the body.
     this.gaze.set(this.focus.x - sin * ahead, this.focus.y + 1, this.focus.z - cos * ahead).sub(p);
-    this.gaze.applyAxisAngle(this.camera.up, lagX);
+    this.gaze.applyAxisAngle(this.camera.up, lead);
     this.gaze.y -= Math.tan(lagY) * flat;
     // Keep the middle of the view above the player's head, so they never cover what is aimed at.
     this.lookBlend = damp(this.lookBlend, looking ? 1 : 0, 6, dt);
@@ -161,6 +190,9 @@ export class CameraRig {
     const raise = Math.max(0, overHead - angle) * this.lookBlend + upward;
     if (raise > 0) this.gaze.y = level * Math.tan(Math.min(1.45, angle + raise));
     this.camera.lookAt(this.gaze.add(p));
+
+    this.joltAge += dt;
+    if (this.joltAge < 1) this.camera.rotateX(-this.jolt * 0.007 * Math.sin(this.joltAge * 38) * Math.exp(-this.joltAge * 9));
 
     if (looking) {
       // Lean into the turn, and carry a little of each step.

@@ -12,15 +12,17 @@ interface Recipe {
   thumpHz: number;
   /** Continuous scrape under the grains. */
   scrape: number;
+  /** Everything above this pitch is muffled, in hertz. */
+  soften: number;
   level: number;
 }
 
 /** Tune or add a surface here. */
 const RECIPES: Record<Surface, Recipe> = {
-  snow: { seconds: 0.34, grains: 150, grainMs: [2, 9], crisp: 0.55, thump: 0.22, thumpHz: 85, scrape: 0.1, level: 0.6 },
-  deepSnow: { seconds: 0.5, grains: 210, grainMs: [4, 16], crisp: 0.3, thump: 0.3, thumpHz: 65, scrape: 0.2, level: 0.7 },
-  ice: { seconds: 0.24, grains: 14, grainMs: [1, 4], crisp: 0.9, thump: 0.55, thumpHz: 150, scrape: 0.05, level: 0.5 },
-  rock: { seconds: 0.22, grains: 34, grainMs: [1, 5], crisp: 0.75, thump: 0.5, thumpHz: 115, scrape: 0.08, level: 0.55 },
+  snow: { seconds: 0.4, grains: 190, grainMs: [7, 24], crisp: 0.2, thump: 0.13, thumpHz: 75, scrape: 0.13, soften: 1500, level: 0.4 },
+  deepSnow: { seconds: 0.56, grains: 230, grainMs: [10, 32], crisp: 0.13, thump: 0.17, thumpHz: 60, scrape: 0.18, soften: 1000, level: 0.46 },
+  ice: { seconds: 0.24, grains: 14, grainMs: [1, 4], crisp: 0.9, thump: 0.55, thumpHz: 150, scrape: 0.05, soften: 6000, level: 0.5 },
+  rock: { seconds: 0.22, grains: 34, grainMs: [1, 5], crisp: 0.75, thump: 0.5, thumpHz: 115, scrape: 0.08, soften: 5000, level: 0.55 },
 };
 const VARIANTS = 6;
 
@@ -93,6 +95,15 @@ function synthesise(ctx: BaseAudioContext, r: Recipe): AudioBuffer {
     phase += (2 * Math.PI * r.thumpHz * (1 + 0.8 * Math.exp(-seconds * 45))) / rate;
     out[i] += Math.sin(phase) * Math.exp(-seconds * 26) * Math.min(1, seconds * 300) * r.thump;
     out[i] *= Math.min(1, (1 - t) * 12);
+  }
+
+  // Two gentle low-pass sweeps take the hiss off, and a short fade-in takes off the click.
+  const pass = 1 - Math.exp((-2 * Math.PI * r.soften) / rate);
+  let one = 0, two = 0;
+  for (let i = 0; i < n; i++) {
+    one += (out[i] - one) * pass;
+    two += (one - two) * pass;
+    out[i] = two * Math.min(1, i / (rate * 0.012));
   }
 
   let peak = 0;

@@ -1,0 +1,50 @@
+import { CONFIG } from '../config';
+import { ITEMS, type ItemId } from './items';
+
+/** What the player has on them. Knows nothing about the world or the screen. */
+export class Inventory {
+  onChange: () => void = () => {};
+  private stowed = new Map<ItemId, number>();
+  private pack = false;
+  private inArms: { id: ItemId; scale: number; variant: number } | null = null;
+
+  get hasPack(): boolean { return this.pack; }
+  get arms() { return this.inArms; }
+  get capacity(): number { return this.pack ? CONFIG.inventory.pack : CONFIG.inventory.pockets; }
+  get weight(): number { return [...this.stowed].reduce((sum, [id, n]) => sum + ITEMS[id].weight * n, 0); }
+  get list(): { id: ItemId; count: number }[] { return [...this.stowed].map(([id, count]) => ({ id, count })); }
+
+  fits(id: ItemId): boolean { return ITEMS[id].stows && this.weight + ITEMS[id].weight <= this.capacity + 1e-6; }
+
+  stow(id: ItemId): boolean {
+    if (!this.fits(id)) return false;
+    this.stowed.set(id, (this.stowed.get(id) ?? 0) + 1);
+    this.onChange();
+    return true;
+  }
+
+  take(id: ItemId): boolean {
+    const n = this.stowed.get(id) ?? 0;
+    if (n === 0) return false;
+    if (n === 1) this.stowed.delete(id); else this.stowed.set(id, n - 1);
+    this.onChange();
+    return true;
+  }
+
+  hold(item: { id: ItemId; scale: number; variant: number } | null): void {
+    this.inArms = item;
+    this.onChange();
+  }
+
+  wearPack(on: boolean): void {
+    this.pack = on;
+    this.onChange();
+  }
+
+  clear(): void {
+    this.stowed.clear();
+    this.inArms = null;
+    this.pack = false;
+    this.onChange();
+  }
+}

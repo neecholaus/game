@@ -1,14 +1,20 @@
-import { Group, Mesh, PlaneGeometry, type Material, type Vector3 } from 'three';
+import { Frustum, Group, Matrix4, Mesh, PlaneGeometry, type Material, type PerspectiveCamera, type Vector3 } from 'three';
 import { CONFIG } from '../config';
 import { Chunk } from './Chunk';
 import { describeGround, type Ground, type Site } from './biomes';
-import { PropRenderer } from './props/PropRenderer';
+import type { PropKind } from './props/catalog';
+import { PropRenderer, type Mover } from './props/PropRenderer';
 import { createSeaMaterial } from './seaMaterial';
 import { createTerrainMaterial } from './terrainMaterial';
 import { closestOn, type PropInstance } from './scatter';
 import type { WorldGen } from './WorldGen';
 
 const SIZE = CONFIG.world.chunkSize;
+
+/** What the player has changed in one chunk, kept while it is unloaded. */
+interface Edits { gone: Set<string>; added: PropInstance[] }
+
+const nameOf = (p: PropInstance) => `${p.kind}:${p.x.toFixed(3)}:${p.z.toFixed(3)}`;
 
 /** Streams chunks around the player and answers questions about the ground. */
 export class World {
@@ -18,6 +24,10 @@ export class World {
   private props: PropRenderer;
   private sea: Mesh;
   private centre = '';
+  private edits = new Map<string, Edits>();
+  private drawn = '';
+  private frustum = new Frustum();
+  private view = new Matrix4();
 
   constructor(readonly gen: WorldGen) {
     this.props = new PropRenderer(gen.seed);
@@ -56,15 +66,60 @@ export class World {
     missing.sort((a, b) => a[2] - b[2]);
     for (const [i, j] of missing.slice(0, budget)) {
       const chunk = new Chunk(this.gen, i, j, this.material);
+      this.restore(chunk);
       this.chunks.set(`${i},${j}`, chunk);
       this.group.add(chunk.mesh);
       changed = true;
     }
 
-    if (changed) {
-      for (const c of this.chunks.values()) c.far = Math.max(Math.abs(c.cx - cx), Math.abs(c.cz - cz)) > detailRadius;
-      this.props.rebuild(this.chunks.values());
+    if (!changed) return;
+    for (const c of this.chunks.values()) {
+      c.ring = Math.max(Math.abs(c.cx - cx), Math.abs(c.cz - cz));
+      c.far = c.ring > detailRadius;
+      c.mesh.castShadow = !c.far;
     }
+  }
+
+  /** Send only the chunks in view to the renderer. Call after the camera has moved. */
+  cull(camera: PerspectiveCamera): void {
+    this.frustum.setFromProjectionMatrix(this.view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    // Close chunks always count, because their shadows can fall into view from behind.
+    const seen = [...this.chunks.values()].filter((c) => !c.far || this.frustum.intersectsSphere(c.bounds));
+    const drawn = seen.map((c) => `${c.cx},${c.cz},${c.far ? 1 : 0},${c.version}`).join(' ');
+    if (drawn === this.drawn) return;
+    this.drawn = drawn;
+    this.props.rebuild(seen);
+  }
+
+  /** Put a prop into the world for good. */
+  add(p: PropInstance): void {
+    this.editsAt(p).added.push(p);
+    this.chunkAt(p.x, p.z)?.add(p);
+  }
+
+  remove(p: PropInstance): void {
+    const edits = this.editsAt(p);
+    const at = edits.added.indexOf(p);
+    if (at >= 0) edits.added.splice(at, 1); else edits.gone.add(nameOf(p));
+    this.chunkAt(p.x, p.z)?.remove((other) => other === p);
+  }
+
+  /** A single free-moving copy of a prop model, optionally cut off below a height. */
+  mover(kind: PropKind, variant: number, cut = 0): Mover { return this.props.mover(kind, variant, cut); }
+
+  /** The nearest spot to (x, z) where something of this size does not overlap a solid prop. */
+  freeSpot(x: number, z: number, radius: number): { x: number; z: number } {
+    for (let i = 0; i < 24; i++) {
+      const d = 0.09 * i, a = i * 2.4;
+      const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+      const blocked = this.propsNear(px, pz, 3).some((p) => {
+        if (p.radius === 0) return false;
+        const c = closestOn(p, px, pz);
+        return Math.hypot(c.x - px, c.z - pz) < p.radius + radius;
+      });
+      if (!blocked) return { x: px, z: pz };
+    }
+    return { x, z };
   }
 
   heightAt(x: number, z: number): number {
@@ -110,6 +165,20 @@ export class World {
     this.material.dispose();
     this.sea.geometry.dispose();
     (this.sea.material as Material).dispose();
+  }
+
+  private editsAt(p: { x: number; z: number }): Edits {
+    const key = `${Math.floor(p.x / SIZE)},${Math.floor(p.z / SIZE)}`;
+    let edits = this.edits.get(key);
+    if (!edits) this.edits.set(key, (edits = { gone: new Set(), added: [] }));
+    return edits;
+  }
+
+  private restore(chunk: Chunk): void {
+    const edits = this.edits.get(`${chunk.cx},${chunk.cz}`);
+    if (!edits) return;
+    if (edits.gone.size) chunk.remove((p) => edits.gone.has(nameOf(p)));
+    for (const p of edits.added) chunk.add(p);
   }
 
   private chunksNear(x: number, z: number, reach: number): Set<Chunk> {

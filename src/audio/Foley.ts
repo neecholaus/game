@@ -1,4 +1,4 @@
-export type FoleySound = 'whoosh' | 'chopWood' | 'chopStone' | 'chopSnow' | 'cloth';
+export type FoleySound = 'whoosh' | 'chopWood' | 'chopStone' | 'chopSnow' | 'cloth' | 'creak' | 'crash' | 'thud' | 'clunk';
 
 type Synth = (t: number, noise: () => number) => number;
 
@@ -27,6 +27,43 @@ const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: () => S
     seconds: 0.35, level: 0.5,
     make: () => { const low = smoother(); return (t, n) => low(n(), 0.22) * Math.exp(-t * 17) * (0.6 + 0.4 * Math.random()) + Math.sin(2 * Math.PI * 70 * t) * Math.exp(-t * 28) * 0.4; },
   },
+  // Fibres letting go one after another, faster and faster.
+  creak: {
+    seconds: 1.5, level: 0.5,
+    make: () => {
+      const low = smoother();
+      let next = 0.02, since = 9, pitch = 300, force = 0;
+      return (t, n) => {
+        if (t > next) { since = 0; pitch = 180 + Math.random() * 420; force = 0.3 + 0.7 * Math.random(); next = t + (0.015 + Math.random() * 0.16) * (1.25 - t * 0.7); }
+        since += 1 / 48000;
+        return (Math.sin(2 * Math.PI * pitch * since) * 0.6 + low(n(), 0.4)) * Math.exp(-since * 70) * force * (0.35 + 0.65 * (t / 1.5));
+      };
+    },
+  },
+  // A long trunk and all its branches meeting deep snow.
+  crash: {
+    seconds: 2.2, level: 0.95,
+    make: () => {
+      const low = smoother(), air = smoother();
+      return (t, n) => {
+        const w = n();
+        const twigs = Math.random() < 0.004 * Math.exp(-t * 2.2) ? (Math.random() - 0.5) * 2.4 : 0;
+        return Math.sin(2 * Math.PI * (44 + 22 * Math.exp(-t * 9)) * t) * Math.exp(-t * 5) * 1.1
+          + low(w, 0.07) * Math.exp(-t * 3.4) * 2.6 + air(w, 0.28) * Math.exp(-t * 2.4) * 0.45 + twigs;
+      };
+    },
+  },
+  thud: {
+    seconds: 0.35, level: 0.55,
+    make: () => { const low = smoother(); return (t, n) => Math.sin(2 * Math.PI * (72 + 40 * Math.exp(-t * 40)) * t) * Math.exp(-t * 19) + low(n(), 0.12) * Math.exp(-t * 22) * 0.9; },
+  },
+  clunk: {
+    seconds: 0.3, level: 0.35,
+    make: () => {
+      const taps = [0, 0.045 + Math.random() * 0.03, 0.11 + Math.random() * 0.04].map((at) => ({ at, hz: 520 + Math.random() * 480 }));
+      return (t) => taps.reduce((sum, { at, hz }) => sum + (t > at ? Math.sin(2 * Math.PI * hz * (t - at)) * Math.exp(-(t - at) * 70) : 0), 0);
+    },
+  },
   cloth: {
     seconds: 0.75, level: 0.3,
     make: () => { const low = smoother(); return (t, n) => low(n(), 0.3) * (Math.exp(-(((t - 0.12) / 0.07) ** 2)) + 0.7 * Math.exp(-(((t - 0.42) / 0.1) ** 2))); },
@@ -46,11 +83,13 @@ export class Foley {
     }
   }
 
-  play(name: FoleySound): void {
+  play(name: FoleySound, loudness: number): void {
     const source = this.ctx.createBufferSource();
     source.buffer = this.buffers[name][Math.floor(Math.random() * VARIANTS)];
     source.playbackRate.value = 0.93 + Math.random() * 0.14;
-    source.connect(this.output);
+    const gain = this.ctx.createGain();
+    gain.gain.value = loudness;
+    source.connect(gain).connect(this.output);
     source.start();
   }
 }

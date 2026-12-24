@@ -6,12 +6,20 @@ import type { PropInstance } from '../scatter';
 import { PROPS, type PropDef, type PropKind } from './catalog';
 
 interface Batch { mesh: InstancedMesh | null; geometry: BufferGeometry; kind: PropKind; far: boolean }
+interface Source { props: PropInstance[]; far: boolean; ring: number; version: number }
+/** One free-moving model. Raise `wither` from 0 to 1 to make it break up and vanish. */
+export interface Mover { mesh: InstancedMesh; wither: { value: number } }
 
-/** One instanced batch per model, refilled whenever the set of loaded chunks changes. */
+/** Small ground cover is not drawn further out than this many chunks. */
+const COVER_RING = 2;
+
+/** One instanced batch per model, refilled whenever the set of chunks in view changes. */
 export class PropRenderer {
   readonly group = new Group();
   private batches = new Map<string, Batch>();
   private materials = new Map<PropKind, MeshStandardMaterial>();
+  /** Each chunk's instance matrices by model, so refilling a batch is only copying. */
+  private packed = new WeakMap<Source, { version: number; lists: Map<string, Float32Array> }>();
 
   constructor(seed: number) {
     (Object.keys(PROPS) as PropKind[]).forEach((kind, k) => {
@@ -26,22 +34,68 @@ export class PropRenderer {
     });
   }
 
-  rebuild(chunks: Iterable<{ props: PropInstance[]; far: boolean }>): void {
-    const lists = new Map<string, PropInstance[]>();
+  rebuild(chunks: Source[]): void {
+    const parts = new Map<string, Float32Array[]>();
     for (const chunk of chunks) {
-      for (const p of chunk.props) {
-        const key = `${p.kind}:${p.variant}:${chunk.far}`;
-        const list = lists.get(key);
-        if (list) list.push(p); else lists.set(key, [p]);
+      for (const [key, matrices] of this.pack(chunk)) {
+        if (chunk.ring > COVER_RING && PROPS[key.split(':')[0] as PropKind].layer === 'cover') continue;
+        const full = `${key}:${chunk.far}`;
+        const list = parts.get(full);
+        if (list) list.push(matrices); else parts.set(full, [matrices]);
       }
     }
-    for (const [key, batch] of this.batches) this.fill(batch, lists.get(key) ?? []);
+    for (const [key, batch] of this.batches) this.fill(batch, parts.get(key) ?? []);
   }
 
-  private fill(batch: Batch, list: PropInstance[]): void {
-    if (!batch.mesh || batch.mesh.instanceMatrix.count < list.length) {
+  mover(kind: PropKind, variant: number, cut: number): Mover {
+    const wither = { value: 0 };
+    let geometry = this.batches.get(`${kind}:${variant}:false`)!.geometry;
+    if (cut > 0) {
+      // Squash everything below the cut onto it, and make that the origin.
+      geometry = geometry.clone();
+      const p = geometry.getAttribute('position');
+      for (let i = 0; i < p.count; i++) p.setY(i, Math.max(0, p.getY(i) - cut));
+    }
+    const material = createPropMaterial(PROPS[kind], wither);
+    const mesh = new InstancedMesh(geometry, material, 1);
+    mesh.frustumCulled = false;
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.addEventListener('dispose', () => { material.dispose(); if (cut > 0) geometry.dispose(); });
+    return { mesh, wither };
+  }
+
+  private pack(chunk: Source): Map<string, Float32Array> {
+    const known = this.packed.get(chunk);
+    if (known?.version === chunk.version) return known.lists;
+    const groups = new Map<string, PropInstance[]>();
+    for (const p of chunk.props) {
+      const key = `${p.kind}:${p.variant}`;
+      const list = groups.get(key);
+      if (list) list.push(p); else groups.set(key, [p]);
+    }
+    const m = new Matrix4(), q = new Quaternion(), tilt = new Quaternion(), pos = new Vector3(), scale = new Vector3();
+    const lists = new Map<string, Float32Array>();
+    for (const [key, group] of groups) {
+      const out = new Float32Array(group.length * 16);
+      group.forEach((p, i) => {
+        q.setFromAxisAngle(UP, p.rotation);
+        if (p.pitch) q.multiply(tilt.setFromAxisAngle(TILT, p.pitch));
+        scale.setScalar(p.scale);
+        if (p.stretch) scale.set(p.scale * p.stretch[0], p.scale * p.stretch[1], p.scale * p.stretch[2]);
+        m.compose(pos.set(p.x, p.y, p.z), q, scale).toArray(out, i * 16);
+      });
+      lists.set(key, out);
+    }
+    this.packed.set(chunk, { version: chunk.version, lists });
+    return lists;
+  }
+
+  private fill(batch: Batch, parts: Float32Array[]): void {
+    const count = parts.reduce((n, p) => n + p.length, 0) / 16;
+    if (count === 0) { if (batch.mesh) batch.mesh.visible = false; return; }
+    if (!batch.mesh || batch.mesh.instanceMatrix.count < count) {
       if (batch.mesh) { this.group.remove(batch.mesh); batch.mesh.dispose(); }
-      const mesh = new InstancedMesh(batch.geometry, this.materials.get(batch.kind)!, Math.ceil(list.length * 1.4) + 8);
+      const mesh = new InstancedMesh(batch.geometry, this.materials.get(batch.kind)!, Math.ceil(count * 1.4) + 8);
       mesh.instanceMatrix.setUsage(DynamicDrawUsage);
       mesh.frustumCulled = false;
       mesh.castShadow = PROPS[batch.kind].castShadow && !batch.far;
@@ -49,14 +103,14 @@ export class PropRenderer {
       this.group.add(mesh);
       batch.mesh = mesh;
     }
-    const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), pos = new Vector3(), scale = new Vector3();
-    list.forEach((p, i) => {
-      m.compose(pos.set(p.x, p.y, p.z), q.setFromAxisAngle(up, p.rotation), scale.setScalar(p.scale));
-      batch.mesh!.setMatrixAt(i, m);
-    });
-    batch.mesh.count = list.length;
-    batch.mesh.visible = list.length > 0;
-    batch.mesh.instanceMatrix.needsUpdate = true;
+    const { instanceMatrix } = batch.mesh;
+    let at = 0;
+    for (const p of parts) { instanceMatrix.array.set(p, at); at += p.length; }
+    batch.mesh.count = count;
+    batch.mesh.visible = true;
+    instanceMatrix.clearUpdateRanges();
+    instanceMatrix.addUpdateRange(0, at);
+    instanceMatrix.needsUpdate = true;
   }
 
   dispose(): void {
@@ -65,20 +119,21 @@ export class PropRenderer {
   }
 }
 
-const SURFACE = { bark: 0, birch: 1, rock: 2 };
+const UP = new Vector3(0, 1, 0), TILT = new Vector3(0, 0, 1);
+const SURFACE = { bark: 0, birch: 1, rock: 2, cut: 3 };
 
 /** Matte surface that sways in the wind, collects snow, and fades where it hides the player. */
-function createPropMaterial(def: PropDef): MeshStandardMaterial {
+function createPropMaterial(def: PropDef, wither?: { value: number }): MeshStandardMaterial {
   const surface = SURFACE[def.surface ?? 'bark'];
-  const fades = def.layer === 'large'; // ground cover is too small to hide anyone
+  const fades = def.layer === 'large' && !def.low; // ground cover is too small to hide anyone
   const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, side: DoubleSide });
-  mat.customProgramCacheKey = () => `prop:${def.thin ?? false}:${surface}:${fades}`;
+  mat.customProgramCacheKey = () => `prop:${def.thin ?? false}:${surface}:${fades}:${!!wither}`;
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, shared, { uSway: { value: def.sway } });
+    Object.assign(shader.uniforms, shared, { uSway: { value: def.sway }, uWither: wither ?? { value: 0 } });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec3 frond; varying vec3 vFrond; varying vec3 vWPos; varying vec3 vLocal; varying float vUp;
-        uniform float uTime, uWind, uSway; uniform vec4 uHit; varying float vTint;`)
+        uniform float uTime, uWind, uSway; uniform vec4 uHit, uMark; varying float vTint, vMark;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vFrond = frond; vLocal = position; vUp = normal.y;
         #ifdef USE_INSTANCING
@@ -88,6 +143,7 @@ function createPropMaterial(def: PropDef): MeshStandardMaterial {
           float bend = uSway * uWind * position.y * 0.008 * gust;
           transformed.x += bend * (0.6 + sin(uTime * 2.1 + origin.x + position.y * 0.5));
           transformed.z += bend * sin(uTime * 1.7 + origin.y + position.y * 0.6);
+          vMark = distance(origin, uMark.xy) < 0.02 ? uMark.z : 0.0;
           float since = uTime - uHit.z;
           if (since < 1.5 && distance(origin, uHit.xy) < 0.02) {
             transformed.xz += uHit.w * 0.014 * position.y * exp(-since * 4.5) * vec2(sin(since * 34.0), cos(since * 29.0));
@@ -96,8 +152,8 @@ function createPropMaterial(def: PropDef): MeshStandardMaterial {
         #endif`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform vec3 uPlayerView; uniform vec2 uWindow; uniform float uTime;
-        varying float vTint; varying vec3 vFrond; varying vec3 vWPos; varying vec3 vLocal; varying float vUp;
+        uniform vec3 uPlayerView; uniform vec2 uWindow; uniform float uTime, uWither;
+        varying float vTint, vMark; varying vec3 vFrond; varying vec3 vWPos; varying vec3 vLocal; varying float vUp;
         ${NOISE_GLSL}
         float gOutline, gNeedle;`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
@@ -114,6 +170,7 @@ function createPropMaterial(def: PropDef): MeshStandardMaterial {
             float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
             if (hide > dither) discard;
           }
+          ${wither ? 'if (tHash(floor(vLocal.xy * 60.0) + floor(vLocal.z * 60.0) * 7.0) < uWither) discard;' : ''}
           if (vFrond.y >= 0.0) {
             // Cut the blade into needle sprays that sweep towards the tip.
             float outline = vFrond.y < 0.62 ? vFrond.y / 0.62 : (1.0 - vFrond.y) / 0.38;
@@ -132,7 +189,12 @@ function createPropMaterial(def: PropDef): MeshStandardMaterial {
           float pad = vFrond.z * 0.95 - gOutline * 0.7 - lump * 0.75 + vFrond.y * 0.1;
           diffuseColor.rgb = mix(diffuseColor.rgb, SNOW * (0.86 + 0.16 * lump), smoothstep(-0.02, 0.2, pad) * (gl_FrontFacing ? 0.95 : 0.1));
         }
-        ${SURFACE_GLSL[surface]}`)
+        ${SURFACE_GLSL[surface]}
+        if (vMark > 0.0) {
+          // What the axe would hit: a soft lift along its edges, a trace over the rest.
+          float rim = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition)));
+          diffuseColor.rgb += (diffuseColor.rgb * 0.35 + vec3(0.30, 0.24, 0.16) * (0.12 + 0.88 * rim * rim)) * vMark;
+        }`)
       .replace('#include <lights_fragment_end>', CLOUD_LIGHT_GLSL);
     if (def.thin) shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
         normal *= faceDirection;`);
@@ -161,5 +223,13 @@ const SURFACE_GLSL = [
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.29, 0.17), smoothstep(0.6, 0.72, tFbm(q * 1.3 + 9.0)) * 0.4);
       float cap = smoothstep(0.5, 0.68, vUp + (grain - 0.5) * 0.55);
       diffuseColor.rgb = mix(diffuseColor.rgb, SNOW, cap);
+    }`,
+  /* cut: rings on the sawn faces, bark round the side */ `
+    if (abs(vUp) > 0.7) {
+      float ring = length(vLocal.xz + (tNoise(vLocal.xz * 22.0) - 0.5) * 0.012);
+      diffuseColor.rgb *= 0.86 + 0.2 * sin(ring * 330.0 + vTint * 9.0);
+      diffuseColor.rgb *= mix(0.62, 1.0, smoothstep(0.185, 0.165, ring)) * mix(0.8, 1.0, smoothstep(0.0, 0.03, ring));
+    } else {
+      diffuseColor.rgb *= 0.72 + 0.55 * tNoise(vec2(atan(vLocal.z, vLocal.x) * 9.0, vLocal.y * 5.0));
     }`,
 ];

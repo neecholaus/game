@@ -14,6 +14,19 @@ export interface PropInstance {
   radius: number;
   /** Half length along the model's own X axis; 0 for anything round. */
   half: number;
+  /** Extra scale along the model's own axes, on top of `scale`. */
+  stretch?: [number, number, number];
+  /** Tilt of the model's X axis above level, for logs on a slope. */
+  pitch?: number;
+}
+
+type Extras = Partial<Pick<PropInstance, 'scale' | 'rotation' | 'variant' | 'stretch' | 'pitch' | 'radius'>>;
+
+/** A prop put down by the game rather than scattered. `lift` is how far its centre sits above the ground. */
+export function makeProp(kind: PropKind, x: number, y: number, z: number, extras: Extras = {}): PropInstance & { lift: number } {
+  const def = PROPS[kind];
+  const scale = extras.scale ?? 1;
+  return { kind, x, y, z, variant: 0, rotation: 0, radius: def.radius * scale, half: (def.half ?? 0) * scale, lift: def.lift ?? 0, ...extras, scale };
 }
 
 /** The point on a prop's centre line closest to (x, z). Round props have only their centre. */

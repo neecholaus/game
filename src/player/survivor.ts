@@ -1,4 +1,4 @@
-import { Bone, Color, Group, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh, SphereGeometry, Vector3 } from 'three';
+import { Bone, Color, Group, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh, SphereGeometry, Vector3, type Object3D } from 'three';
 import { createAxe } from '../items/axe';
 import { createBackpack } from '../items/backpack';
 import { createClothMaterial } from './clothMaterial';
@@ -48,6 +48,8 @@ export interface Rig {
   object: Group;
   /** Held in the right hand; the Animator places it. */
   axe: Group;
+  /** Set while something is held in both arms. */
+  load: Object3D | null;
   /** Hidden until found. */
   backpack: Group;
   bones: Record<JointName, Bone>;
@@ -162,5 +164,5 @@ export function createSurvivor(): Rig {
 
   const object = new Group();
   object.add(mesh);
-  return { object, bones, axe, backpack };
+  return { object, bones, axe, backpack, load: null };
 }

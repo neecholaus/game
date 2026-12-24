@@ -8,7 +8,7 @@ export class Prompt {
   }
 
   show(key: string, text: string): void {
-    const html = `<kbd>${key}</kbd>${text}`;
+    const html = `${key && `<kbd>${key}</kbd>`}${text}`;
     if (this.root.innerHTML !== html) this.root.innerHTML = html;
     this.root.classList.add('open');
   }

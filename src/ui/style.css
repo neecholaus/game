@@ -44,3 +44,24 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   border-radius: 50%; pointer-events: none; transition: opacity 0.2s;
 }
+
+.bag {
+  position: absolute; right: 40px; top: 50%; width: min(320px, calc(100vw - 80px)); padding: 18px 22px; box-sizing: border-box;
+  background: rgb(18 25 34 / 0.82); border-radius: 6px; font-size: 16px;
+  transform: translate(12px, -50%); opacity: 0; visibility: hidden; transition: opacity 0.18s, transform 0.18s, visibility 0.18s;
+}
+.bag.open { opacity: 1; transform: translate(0, -50%); visibility: visible; pointer-events: auto; }
+.bag ul { list-style: none; margin: 0; padding: 0; }
+.bag li { display: flex; align-items: center; gap: 12px; min-height: 36px; }
+.bag li span { flex: 1; }
+.bag em { font-style: normal; font-size: 14px; color: #a9b6c2; font-variant-numeric: tabular-nums; }
+.bag h2 { display: flex; justify-content: space-between; align-items: baseline; margin: 14px 0 8px; font-size: 16px; font-weight: 600; }
+.bag .empty { color: #a9b6c2; }
+.bag .load { height: 3px; background: rgb(255 255 255 / 0.14); margin-bottom: 6px; }
+.bag .load i { display: block; height: 100%; background: #c98a4b; transition: width 0.2s; }
+.bag button {
+  font: inherit; font-size: 14px; color: inherit; background: rgb(255 255 255 / 0.1); border: 0; border-radius: 4px; padding: 4px 12px; cursor: pointer;
+}
+.bag button:hover { background: rgb(255 255 255 / 0.2); }
+.bag button:focus-visible { outline: 2px solid #c98a4b; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .bag { transition: none; } }

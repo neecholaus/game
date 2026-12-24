@@ -47,6 +47,8 @@ export class TuningPanel {
     cam.add(CONFIG.camera, 'lookUp', 0, 80).name('look up limit');
     cam.add(CONFIG.camera, 'lookSmoothing', 2, 25).name('look smoothing');
     cam.add(CONFIG.camera, 'lookDrift', 0, 0.8).name('look drift');
+    cam.add(CONFIG.camera, 'shoulder', 0, 0.6).name('shoulder offset');
+    cam.add(CONFIG, 'targetCue', 0, 1).name('target cue');
     cam.add(CONFIG.camera, 'lookSettle', 0.5, 8).name('drift settle');
     cam.add(CONFIG.camera, 'lookSway', 0, 4).name('walking sway');
     cam.add(CONFIG.aimDot, 'size', 0, 20).name('dot size');
@@ -71,7 +73,7 @@ export class TuningPanel {
     move.add(CONFIG.player, 'snowDrag', 0, 0.9);
     move.add(CONFIG.player, 'backSpeed', 0.3, 1);
     move.add(CONFIG.player, 'sideSpeed', 0.3, 1);
-    move.add(CONFIG.player, 'swingSeconds', 0.5, 2);
+    move.add(CONFIG.player, 'swingSeconds', 0.6, 2.5);
 
     this.gui.add(this.info, 'stats').disable().listen();
     this.gui.hide();
