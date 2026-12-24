@@ -2,6 +2,7 @@ import { Vector3 } from 'three';
 import { createAxe } from './axe';
 import { pointing, standing } from './frames';
 import { AXE_CARRY } from './holds';
+import { createMachinegun, MACHINEGUN } from './machinegunModel';
 import { createPistol, PISTOL } from './pistolModel';
 import { createRifle, RIFLE } from './rifleModel';
 import { createShotgun, SHOTGUN } from './shotgunModel';
@@ -31,6 +32,12 @@ export const GEAR: Record<GearId, GearDef> = {
     // Outside the shotgun, a little further round and lying steeper.
     slung: { at: v(-0.09, 0.2, -0.262), turn: pointing(v(0.22, -0.97, 0), v(0.97, 0.22, 0)), via: v(-0.42, 0.42, 0.1) },
     drawBy: RIFLE.grip, grip: RIFLE.grip, drawElbow: v(-0.75, 0.7, 0.35), drawSeconds: 1.15, bladed: 0.72,
+  },
+  machinegun: {
+    name: 'Machine gun', use: 'shoot', twoHanded: true, create: createMachinegun,
+    // Outermost, crossing the others: stock behind the right shoulder, muzzle well out past the left hip.
+    slung: { at: v(-0.13, 0.13, -0.33), turn: pointing(v(0.68, -0.73, 0), v(0.73, 0.68, 0)), via: v(-0.44, 0.4, 0.08) },
+    drawBy: MACHINEGUN.grip, grip: MACHINEGUN.grip, drawElbow: v(-0.75, 0.7, 0.35), drawSeconds: 1.3, bladed: 0.62,
   },
   pistol: {
     name: 'Pistol', use: 'shoot', twoHanded: false, create: createPistol,

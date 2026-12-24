@@ -5,6 +5,7 @@ import { GEAR } from '../gear/gear';
 import type { GearId } from '../gear/types';
 import { createShellBox, createShotgun } from '../gear/shotgunModel';
 import { createCartridgeBox, createRifle } from '../gear/rifleModel';
+import { createAmmoCan, createMachinegun } from '../gear/machinegunModel';
 import type { Shelter } from '../world/shelters/Shelters';
 import type { Place, PlaceId } from '../world/shelters/layout';
 import { CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, PlaneGeometry, type BufferGeometry, type Object3D } from 'three';
@@ -33,6 +34,8 @@ const LOOKS: Partial<Record<FindId, () => Object3D>> = {
   bullets: createRoundsBox,
   rifle: () => { const gun = createRifle(); gun.getObjectByName('slack')!.visible = false; return gun; },
   cartridges: createCartridgeBox,
+  machinegun: createMachinegun,
+  belt: createAmmoCan,
   note: () => { const m = new Mesh(new PlaneGeometry(0.15, 0.2, 3, 3).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: 0xd8cfb8, roughness: 1, side: DoubleSide })), p = m.geometry.getAttribute('position'); for (let i = 0; i < p.count; i++) p.setY(i, 0.006 + 0.012 * ((i * 7) % 5) / 5); m.geometry.computeVertexNormals(); const g = new Group(); g.add(m); return g; },
 };
 const goods = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
@@ -65,6 +68,8 @@ const SUPPLIES: { what: FindId; count: number; place: Exclude<PlaceId, 'start' |
   { what: 'axe', count: 1, place: 'axe' },
   { what: 'shotgun', count: 1, place: 'gun' },
   { what: 'shells', count: CONFIG.shotgun.boxOf, place: 'shells' },
+  { what: 'machinegun', count: 1, place: 'heavy' },
+  { what: 'belt', count: CONFIG.machinegun.boxOf, place: 'belts' },
   { what: 'pistol', count: 1, place: 'pistol' },
   { what: 'bullets', count: CONFIG.pistol.boxOf, place: 'bullets' },
   { what: 'flare', count: CONFIG.flare.inCabin, place: 'flares' },
@@ -79,6 +84,8 @@ const REACH = 1.7;
 export class Pickups {
   readonly group = new Group();
   private items: Pickup[] = [];
+  /** The key of everything laid out at the start of this run. */
+  private laid: string[] = [];
 
   /** Lay out the items for a fresh start. The surrounding chunks must already be loaded. */
   reset(world: World, spawn: { x: number; z: number }, home: Shelter | null): void {
@@ -97,6 +104,7 @@ export class Pickups {
         this.lay(s, `${n}:${i}`, this.settle({ ...at, x: at.x + shift }, what), what, count);
       });
     });
+    this.laid = this.items.map((i) => i.key);
   }
 
   /** With no cabin to leave it in, the backpack waits in a clearing, flagged so it can be seen. */
@@ -144,9 +152,11 @@ export class Pickups {
   }
 
   /** What has not been taken yet. */
-  save() { return { left: this.items.filter((i) => !i.dropped).map((i) => i.key), dropped: this.items.filter((i) => i.dropped).map(({ key, x, z, what, count }) => ({ key, x, z, what, count })) }; }
-  load(s: ReturnType<Pickups['save']>, world: World): void {
-    for (const i of [...this.items]) if (!s.left.includes(i.key)) this.take(i);
+  save() { return { laid: this.laid, left: this.items.filter((i) => !i.dropped).map((i) => i.key), dropped: this.items.filter((i) => i.dropped).map(({ key, x, z, what, count }) => ({ key, x, z, what, count })) }; }
+  load(s: Omit<ReturnType<Pickups['save']>, 'laid'> & { laid?: string[] }, world: World): void {
+    // Something put in the game since that save was made is still there to be found.
+    const had = (key: string) => (s.laid ? s.laid.includes(key) : key !== 'home:heavy' && key !== 'home:belts');
+    for (const i of [...this.items]) if (had(i.key) && !s.left.includes(i.key)) this.take(i);
     for (const d of s.dropped) this.drop(world, d.key, d.x, d.z, d.what, d.count);
   }
 

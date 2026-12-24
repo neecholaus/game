@@ -80,7 +80,9 @@ class Lying {
 }
 
 /** What a long gun must say about itself to be held. `bolt` is there if the right hand works the action. */
-export interface LongGun { muzzle: Vector3; grip: Vector3; butt: Vector3; support: Vector3; loading: Vector3; stroke: number; bolt?: Vector3 }
+export interface LongGun { muzzle: Vector3; grip: Vector3; butt: Vector3; support: Vector3; loading: Vector3; stroke: number; bolt?: Vector3;
+  /** Fed from a box that comes off whole, at `loading`; `handle` is what cocks it afterwards. */
+  magazine?: boolean; handle?: Vector3 }
 
 /** Both hands: across the body when carried, into the shoulder to aim, tipped over to load. */
 export class LongGunHold implements Hold {
@@ -92,6 +94,8 @@ export class LongGunHold implements Hold {
   readonly shell = v(0, 0, 0);
   shellShown = false;
   slide = 0;
+  /** Where the box of rounds is, in the gun's own space, or null when it is home. */
+  magazine: Vector3 | null = null;
   private loading = 0;
   constructor(private gun: Firearm, private on: LongGun, private heft = 1) {}
 
@@ -134,7 +138,7 @@ export class LongGunHold implements Hold {
       at.lerp(there, l);
       turn.slerp(tipped, l);
     }
-    lying?.lift(at, turn, [parts.muzzle, parts.grip, parts.support]);
+    lying?.lift(at, turn, parts.magazine ? [parts.muzzle, parts.grip, parts.support, parts.loading.clone().setY(parts.loading.y - 0.03)] : [parts.muzzle, parts.grip, parts.support]);
     const on = (p: Vector3) => p.clone().applyQuaternion(turn).add(at);
     const right = on(parts.grip);
     // Working a bolt, the right hand leaves the grip, lifts the handle and draws it back.
@@ -145,7 +149,17 @@ export class LongGunHold implements Hold {
     if (!parts.bolt) support.z -= this.slide * parts.stroke;
     const hand = on(support), feeding = gun.feeding;
     this.shellShown = false;
-    if (feeding !== null) {
+    this.magazine = null;
+    if (feeding !== null && parts.magazine) {
+      // The old box comes away in his hand, a full one comes back, and he cocks it.
+      const well = on(parts.loading), pouch = v(0.2, -0.38, 0.12), p = feeding;
+      if (lying) pouch.lerp(lying.from(0.02, -0.2, 0.36), body.flat);
+      if (p < 0.16) hand.lerp(well, smoothstep(0, 0.12, p));
+      else if (p < 0.44) hand.lerpVectors(well, pouch, smoothstep(0.16, 0.4, p));
+      else if (p < 0.78) hand.lerpVectors(pouch, well, smoothstep(0.46, 0.72, p));
+      else hand.copy(well).lerp(on(parts.handle!.clone().setZ(parts.handle!.z - 0.08 * smoothstep(0.86, 0.9, p) * (1 - smoothstep(0.92, 0.95, p)))), smoothstep(0.78, 0.86, p));
+      if (!gun.magazineIn) this.magazine = hand.clone().sub(at).applyQuaternion(turn.clone().invert());
+    } else if (feeding !== null) {
       // Down to the pocket, back up with a shell, and a push with the thumb.
       const port = on(parts.loading), pocket = v(0.17, -0.36, 0.13);
       if (lying) pocket.lerp(lying.from(0.02, -0.2, 0.32), body.flat);

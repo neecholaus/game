@@ -4,7 +4,7 @@ import { growl, roar, shriek } from './throat';
 
 export type FoleySound = 'whoosh' | 'chopWood' | 'chopStone' | 'chopSnow' | 'cloth' | 'creak' | 'crash' | 'thud' | 'clunk' | 'door'
   | 'thunder' | 'thunderClose' | 'crackle' | 'pop' | 'flare' | 'fizz' | 'hiss' | 'howl' | 'growl' | 'snarl' | 'yelp' | 'bite'
-  | 'groan' | 'rasp' | 'pained' | 'dying' | 'scream' | 'beat' | 'glass' | 'ice' | 'splat' | 'chirp' | 'croak' | 'flutter' | 'shot' | 'rifleShot' | 'bolt' | 'knock' | 'chug' | 'static' | 'voice' | 'engine' | 'mutter' | 'shout' | 'hurt' | 'pump' | 'pistolShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled';
+  | 'groan' | 'rasp' | 'pained' | 'dying' | 'scream' | 'beat' | 'glass' | 'ice' | 'splat' | 'chirp' | 'croak' | 'flutter' | 'shot' | 'rifleShot' | 'bolt' | 'knock' | 'chug' | 'static' | 'voice' | 'engine' | 'mutter' | 'shout' | 'hurt' | 'pump' | 'pistolShot' | 'machineShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled';
 
 type Synth = (t: number, noise: () => number) => number;
 
@@ -299,6 +299,20 @@ export const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: 
         const blast = body(w, 0.5) * Math.exp(-t * 42) * 3 + chest(w, 0.16) * Math.exp(-t * 17) * 3.4, crack = w * Math.exp(-t * 330) * 2;
         const echo = (at: number, size: number) => (t > at ? size * Math.min(1, (t - at) * 30) * Math.exp(-(t - at) * 5) : 0);
         return Math.tanh((crack + blast + punch) * 1.5) + (tail(w, 0.09) * Math.exp(-t * 5) * 0.9 + far(roll(w, 0.07), 0.09) * (echo(0.2, 1.7) + echo(0.48, 1.1) + echo(0.85, 0.6))) * 0.5;
+      };
+    },
+  },
+  // Short and hard, since the next is on its heels, with only a little coming back off the trees.
+  machineShot: {
+    seconds: 0.85, level: 0.7,
+    make: () => {
+      const body = smoother(), chest = smoother(), tail = smoother(), works = clack(0.045, 0.02, [720, 1540, 2600], 0.35);
+      let phase = 0;
+      return (t, n) => {
+        const w = n();
+        phase += (62 + 170 * Math.exp(-t * 40)) / 48000;
+        const crack = w * Math.exp(-t * 240) * 2.6, blast = body(w, 0.44) * Math.exp(-t * 40) * 3.3 + chest(w, 0.12) * Math.exp(-t * 19) * 3.8;
+        return Math.tanh((crack + blast + Math.sin(6.283 * phase) * Math.exp(-t * 17) * 1.4) * 1.5) + works(t, w) + tail(w, 0.06) * Math.exp(-t * 5.5) * 0.55 * Math.min(1, (0.85 - t) * 6);
       };
     },
   },

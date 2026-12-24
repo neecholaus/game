@@ -205,7 +205,10 @@ function startSpot(): { x: number; z: number } {
   return home && place ? home.toWorld(place.x, place.z) : world.gen.findSpawn();
 }
 
-/** Begin a fresh run in the current world: nothing on you, everything still to find. */
+/** Pockets full of rounds, as `startAmmo` says. */
+function giveAmmo(): void { for (const [id, n] of Object.entries(CONFIG.startAmmo)) if (n > 0) bag.stow(id as ItemId, n); }
+
+/** Begin a fresh run in the current world: only rounds and flares on you, everything still to find. */
 function startRun(): void {
   const spawn = world.gen.findSpawn(), home = homeCabin(), start = startSpot();
   if (home) player.heading = home.plan.rotation;
@@ -254,6 +257,7 @@ function startRun(): void {
   const crate = world.tower.toWorld(TOWER.onCrate.x, TOWER.onCrate.z);
   pickups.leave('tower:shells', { x: crate.x, y: world.tower.at.level + TOWER.onCrate.y, z: crate.z }, 'shells', CONFIG.tower.shells);
   bag.stow('flare', CONFIG.flare.atStart);
+  giveAmmo();
   if (!home) { loadout.gain('axe'); return; }
   // Straight in: on your feet by a low stove, with the camera already at his shoulder.
   rig.beginIndoors(1);
@@ -284,7 +288,7 @@ const save = new Save(slot)
   .add('doors', { save: () => world.shelters.save(), load: (d: ReturnType<World['shelters']['save']>) => world.shelters.load(d) })
   .add('fires', fires).add('pickups', { save: () => pickups.save(), load: (s: ReturnType<Pickups['save']>) => pickups.load(s, world) }).add('gear', loadout).add('guns', {
     save: () => Object.fromEntries(FIREARM_IDS.map((id) => [id, guns[id].save()])),
-    load: (s: Record<string, ReturnType<Firearm['save']>>) => { for (const id of FIREARM_IDS) guns[id].load(s[id]); },
+    load: (s: Record<string, ReturnType<Firearm['save']>>) => { for (const id of FIREARM_IDS) if (s[id]) guns[id].load(s[id]); else guns[id].reset(); },
   })
   .add('player', {
     save: () => ({ x: player.position.x, z: player.position.z, heading: player.heading }),
@@ -299,7 +303,8 @@ const save = new Save(slot)
     },
   })
   .add('sled', sled).add('torch', torch).add('headlamp', headlamp).add('wolves', wolves).add('zombies', zombies).add('survivors', survivors).add('condition', condition).add('cold', cold).add('chest', chest).add('food', food).add('opening', opening).add('charted', charted).add('signal', signal).add('notes', notes).add('camera', rig)
-  .addLater('flares', { save: () => flares.save(), load: (s: ReturnType<Flares['save']> | null) => { if (s) { flares.load(s); flareOut = flares.held !== null && !loadout.chosen; } else if (!bag.count('flare')) bag.stow('flare', CONFIG.flare.atStart); } });
+  .addLater('flares', { save: () => flares.save(), load: (s: ReturnType<Flares['save']> | null) => { if (s) { flares.load(s); flareOut = flares.held !== null && !loadout.chosen; } else if (!bag.count('flare')) bag.stow('flare', CONFIG.flare.atStart); } })
+  .addLater('ammo', { save: () => ({ given: true }), load: (s: { given: boolean } | null) => { if (!s) giveAmmo(); } });
 
 /** Pick up a saved run. If any of it is damaged, start afresh. */
 function resume(file: SaveFile): void {
@@ -440,7 +445,7 @@ gunfire.onHits = (hits, by, id, share, from) => {
     const power = pellets * share * by.guns[id].numbers.power;
     bleed(foe, where, from, Math.min(1.4, 0.5 + power * 0.6));
     const load = by.guns[id].numbers.pellets;
-    foe.hit({ power, from, at: where, by: 'shot', centre: sum.divideScalar(pellets), tears: load > 1 ? pellets / load : undefined });
+    foe.hit({ power, from, at: where, by: 'shot', centre: sum.divideScalar(pellets), tears: load > 1 ? pellets / load : FIREARMS[id].tears });
   }
   severedNow = false;
   const wall = hits.find((h) => h.what === 'prop' || h.what === 'building');
@@ -720,7 +725,9 @@ function fireAction(): { hint: string | null; run: () => void } | null {
 }
 
 /** Flares keep one number whatever he finds, straight after every weapon there is. */
-const FLARE_KEY = Object.keys(GEAR).length + 1;
+const FLARE_KEY = 5;
+/** The number for a place on his back. They step round the flare's. */
+const keyFor = (place: number) => (place + 1 < FLARE_KEY ? place + 1 : place + 2);
 /** The flare in his hand is what a click will throw. */
 let flareOut = false;
 /** A click has been used up on a throw, until the button comes up again. */
@@ -809,13 +816,13 @@ function collect(what: FindId, count: number): string | null {
       return `Took ${n} ${nameOf(ammo, n)} from it`;
     }
     loadout.gain(id, !(litHand() && GEAR[id].twoHanded));
-    return `${GEAR[id].name}: press ${loadout.owned.indexOf(id) + 1} to put away or take out`;
+    return `${GEAR[id].name}: press ${keyFor(loadout.owned.indexOf(id))} to put away or take out`;
   }
   const id = what as ItemId;
   if (!bag.stow(id, count)) { hud.notify(gather.obstacle(id) ?? 'No room'); return null; }
   return `${count > 1 ? `${count} ` : ''}${nameOf(id, count)}${FOUND[id] ?? ''}`.replace(/^./, (c) => c.toUpperCase());
 }
-const FOUND: Partial<Record<ItemId, string>> = { shells: '. R loads the shotgun', bullets: '. R loads the pistol', cartridges: '. R loads the rifle', tin: '. V to eat', battery: ' for a radio', fuse: ' for a radio', handset: ' for a radio', kit: '. H treats your wounds', bandage: '. H stops bleeding' };
+const FOUND: Partial<Record<ItemId, string>> = { shells: '. R loads the shotgun', bullets: '. R loads the pistol', cartridges: '. R loads the rifle', belt: '. R loads the machine gun', tin: '. V to eat', battery: ' for a radio', fuse: ' for a radio', handset: ' for a radio', kit: '. H treats your wounds', bandage: '. H stops bleeding' };
 
 /** Whether the display is up: he pressed R or a number, or is loading. */
 function checking(): boolean { return weaponBar.shown || (player.gun?.loading ?? false); }
@@ -826,7 +833,7 @@ function handleGear(): void {
   if (input.wasPressed('KeyR')) weaponBar.show();
   if (input.wasPressed(`Digit${FLARE_KEY}`) && !player.down) { weaponBar.show(); takeFlare(both); }
   for (let i = 0; i < loadout.owned.length; i++) {
-    if (!input.wasPressed(`Digit${i + 1}`)) continue;
+    if (!input.wasPressed(`Digit${keyFor(i)}`)) continue;
     const id = loadout.owned[i];
     weaponBar.show();
     if (bag.arms) hud.notify('Put it down first');
@@ -1182,7 +1189,7 @@ function update(dt: number): void {
   if (gun && gunId) shellCount.update(loadout.ready === gunId ? FIREARMS[gunId].ammo : null, !gun.idle || player.raise > 0.5, gun.chambered, gun.stored, gun.numbers.holds, bag.count(FIREARMS[gunId].ammo), dt);
   else shellCount.update(null, false, false, 0, 0, 0, dt);
   slots.length = 0;
-  loadout.owned.forEach((id, i) => slots.push({ id, key: i + 1 }));
+  loadout.owned.forEach((id, i) => slots.push({ id, key: keyFor(i) }));
   if (flares.held || bag.count('flare')) slots.push({ id: 'flare', key: FLARE_KEY });
   weaponBar.update(slots, flareOut ? 'flare' : loadout.chosen, flares.held ? (flareOut ? loadout.chosen : 'flare') : null, dt);
   wood.update(dt);

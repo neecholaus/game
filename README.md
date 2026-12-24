@@ -13,13 +13,13 @@ things out.
 | --- | --- |
 | WASD / arrows | Move, relative to the camera |
 | Shift | Run, gun raised or not; aim is a little off while he does |
-| 1, 2, 3 | Take out or put away the axe, shotgun or pistol, in the order you found them. What you are not holding hangs on your back or belt |
+| 1 to 4, and 6 | Take out or put away what you carry: the axe first, then guns in the order you found them. 5 is always flares. What you are not holding hangs on your back or belt |
 | 5 | Strike a flare, then click to throw it where you look. The dead go to a thrown one, and wolves keep off. Shift and 5 lights it in his left hand and keeps the axe or pistol in his right; 5 then makes the next click throw it |
-| Click, or hold the left button | Swing the axe, or fire the shotgun. A full axe blow needs you standing still; on the move it is quick and weak |
+| Click, or hold the left button | Swing the axe, or fire the gun in hand; the machine gun keeps going while it is held. A full axe blow needs you standing still; on the move it is quick and weak |
 | Right click, held | Zoom in close, or raise and aim the shotgun |
 | Space | Vault a log, rock or stump in front of you, or hop if there is nothing there |
 | R | Build a fire from two kindling, or feed the one beside you |
-| R with a gun | Load it: shells one at a time, or a whole pistol magazine. A fire or stove beside you comes first |
+| R with a gun | Load it: shells one at a time, or a whole pistol magazine or machine gun box. A fire or stove beside you comes first |
 | T | Light a kindling at a fire to carry as a torch, or put it out. One hand means weak swings only |
 | L | Headlamp on or off. In the dark, whoever it shines on sees you from far off, and keeping low hides you much less |
 | G | Take what the prompt names. Log rounds are carried in both arms, so no running or swinging |

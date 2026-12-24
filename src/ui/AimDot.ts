@@ -7,6 +7,8 @@ const RETICLES: Record<FirearmId, string> = {
   shotgun: '<circle r="9.5" stroke-dasharray="11.92 3" stroke-dashoffset="-1.5"/><circle class="solid" r="1.3"/>',
   // Iron sights: a post between two shoulders.
   pistol: '<path d="M-9 0H-4.5M4.5 0H9M0 4.5V8"/><circle class="solid" r="1.2"/>',
+  // Four corners, about as wide as it scatters.
+  machinegun: '<path d="M-8 -4.5V-8H-4.5M4.5 -8H8V-4.5M8 4.5V8H4.5M-4.5 8H-8V4.5"/><circle class="solid" r="1.1"/>',
   // Fine crosshairs, open in the middle.
   rifle: '<path d="M-12 0H-3.5M3.5 0H12M0 -12V-3.5M0 3.5V12"/><circle class="solid" r="0.8"/>',
 };

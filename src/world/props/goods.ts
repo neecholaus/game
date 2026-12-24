@@ -49,6 +49,18 @@ export function buildBullets(): BufferGeometry {
   return m.build();
 }
 
+/** A few rounds of a belt, lying flat. */
+export function buildBelt(): BufferGeometry {
+  const m = new MeshBuilder(), brass = new Color(0xb8924a), steel = new Color(0x3a3d40);
+  for (let i = 0; i < 9; i++) {
+    const x = (i - 4) * 0.015, z = Math.sin(i * 0.7) * 0.012;
+    m.tube(new Vector3(x, 0.008, z - 0.025), new Vector3(x, 0.008, z + 0.018), 0.006, 0.0058, 8, brass);
+    m.tube(new Vector3(x, 0.008, z + 0.018), new Vector3(x, 0.008, z + 0.033), 0.0045, 0.001, 8, new Color(0x9b5b3a));
+    m.tube(new Vector3(x, 0.008, z - 0.012), new Vector3(x, 0.008, z + 0.004), 0.0068, 0.0068, 8, steel);
+  }
+  return m.build();
+}
+
 /** Three long rounds in a clip, on their sides. */
 export function buildCartridges(): BufferGeometry {
   const m = new MeshBuilder(), brass = new Color(0xb8924a);

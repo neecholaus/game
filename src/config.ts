@@ -105,6 +105,7 @@ export const CONFIG = {
   inventory: {
     pockets: 4, // kilograms you can stow without a backpack
     pack: 20,
+    ammoWeighs: 0, // share of its real weight that rounds count for; 1 is all of it
     reach: 1.7, // how close something must be to pick it up
     heaviest: 15, // kilograms that slow you all the way down to the shares below
     carrySpeed: 0.3, // of walking speed
@@ -203,6 +204,26 @@ export const CONFIG = {
     rainEats: 1.7, // extra wood an open fire burns in heavy rain
     windEats: 0.8, // and in a gale
   },
+  /** A light one, fired from the shoulder. */
+  machinegun: {
+    holds: 100, // in the box under it
+    foundWith: 101,
+    boxOf: 300, // in the can beside it
+    loadSeconds: 3.6, // for a fresh box
+    raiseSeconds: 0.45,
+    cycleSeconds: 0.1, // between shots
+    pellets: 1,
+    spread: 1.3,
+    range: 110,
+    sway: 1.35,
+    power: 0.34,
+    tears: 0.06, // chance of taking something off, against a whole load of shot
+    kick: 1.5,
+    assist: 14,
+    frightens: 0.2, // each shot
+  },
+  /** Rounds in his pockets at the start of a run. */
+  startAmmo: { shells: 150, bullets: 250, cartridges: 80, belt: 900 },
   pistol: {
     holds: 7, // rounds in the magazine
     foundWith: 6,
@@ -336,8 +357,8 @@ export const CONFIG = {
     aimWorst: 7, aimBest: 1.7, aimLookout: 0.55, // degrees off, before and after he has steadied
     steadies: 5.5, // seconds
     shotgunKeeps: 8, pistolKeeps: 12, rifleKeeps: 45, // metres each likes to fight from
-    shootsFrom: { shotgun: 17, pistol: 28, rifle: 130 },
-    firesEvery: { shotgun: 1.5, pistol: 0.75, rifle: 3.4 },
+    shootsFrom: { shotgun: 17, pistol: 28, rifle: 130, machinegun: 28 },
+    firesEvery: { shotgun: 1.5, pistol: 0.75, rifle: 3.4, machinegun: 0.75 },
     swingSeconds: 1.15, swingEvery: 1.7,
     breaksDoors: 3,
   },
@@ -385,7 +406,7 @@ export const CONFIG = {
   },
   /** What hunters can hear, see and follow. Distances are metres on a calm day. */
   senses: {
-    noise: { crawl: 1.1, sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, pistol: 130, rifle: 320, cry: 26, beat: 24, radio: 150, flare: 24 },
+    noise: { crawl: 1.1, sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, pistol: 130, rifle: 320, machinegun: 240, cry: 26, beat: 24, radio: 150, flare: 24 },
     stormCovers: 0.7, // share of a noise lost in the worst storm
     wallsMuffle: 0.45, // share that gets out of a shut building
     seeByDay: 48,

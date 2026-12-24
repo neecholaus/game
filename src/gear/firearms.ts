@@ -4,13 +4,14 @@ import type { FoleySound } from '../audio/Foley';
 import type { ItemId } from '../items/items';
 import { CONFIG } from '../config';
 import type { Firearm } from './Firearm';
+import { MACHINEGUN } from './machinegunModel';
 import { PISTOL } from './pistolModel';
 import { Repeater } from './Repeater';
 import { RIFLE } from './rifleModel';
 import { SelfLoader } from './SelfLoader';
 import { SHOTGUN } from './shotgunModel';
 
-export type FirearmId = 'shotgun' | 'pistol' | 'rifle';
+export type FirearmId = 'shotgun' | 'pistol' | 'rifle' | 'machinegun';
 
 /** Everything about a gun apart from its model and hold. To add one: an entry here, one in gear.ts, and a hold in Carrier.ts. */
 export interface FirearmDef {
@@ -22,6 +23,10 @@ export interface FirearmDef {
   sounds: { shot: FoleySound; cycle: FoleySound; unload?: FoleySound; insert: FoleySound };
   /** The spent case: a paper hull or bare brass. Flash and smoke against a shotgun's 1. */
   brass: boolean; flash: number;
+  /** Share of the usual smoke, for guns that would soon hide everything in it. */
+  smoke?: number;
+  /** How likely one round is to take something off, against a whole load of shot. */
+  tears?: number;
   /** Looked through, not along. */
   scope?: boolean;
   /** Metres a second, and the distance the sights are set for. Without it a shot lands at once. */
@@ -40,6 +45,10 @@ export const FIREARMS: Record<FirearmId, FirearmDef> = {
   pistol: {
     ammo: 'bullets', workings: () => new SelfLoader(CONFIG.pistol), points: PISTOL, noise: 'pistol',
     sounds: { shot: 'pistolShot', cycle: 'slide', unload: 'magazineOut', insert: 'magazineIn' }, brass: true, flash: 0.55,
+  },
+  machinegun: {
+    ammo: 'belt', workings: () => new SelfLoader(CONFIG.machinegun), points: MACHINEGUN, noise: 'machinegun',
+    sounds: { shot: 'machineShot', cycle: 'bolt', unload: 'magazineOut', insert: 'clunk' }, brass: true, flash: 0.8, smoke: 0.2, tears: CONFIG.machinegun.tears,
   },
 };
 export const FIREARM_IDS = Object.keys(FIREARMS) as FirearmId[];

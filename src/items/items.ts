@@ -1,7 +1,8 @@
+import { CONFIG } from '../config';
 import type { PropKind } from '../world/props/catalog';
 import type { PartId } from '../world/shelters/stock';
 
-export type ItemId = 'kindling' | 'round' | 'shells' | 'bullets' | 'cartridges' | 'bandage' | 'kit' | 'tin' | 'flare' | PartId;
+export type ItemId = 'kindling' | 'round' | 'shells' | 'bullets' | 'cartridges' | 'belt' | 'bandage' | 'kit' | 'tin' | 'flare' | PartId;
 
 export interface ItemDef {
   name: string;
@@ -13,16 +14,18 @@ export interface ItemDef {
   prop: PropKind;
 }
 
+const AMMO = CONFIG.inventory.ammoWeighs;
 /** Add an item here and it can be picked up, stowed or carried, and dropped. */
 export const ITEMS: Record<ItemId, ItemDef> = {
   kindling: { name: 'Kindling', weight: 0.8, stows: true, prop: 'kindling' },
-  shells: { name: 'Shotgun shell', weight: 0.05, stows: true, prop: 'shells' },
-  bullets: { name: 'Pistol round', weight: 0.02, stows: true, prop: 'bullets' },
+  shells: { name: 'Shotgun shell', weight: 0.05 * AMMO, stows: true, prop: 'shells' },
+  bullets: { name: 'Pistol round', weight: 0.02 * AMMO, stows: true, prop: 'bullets' },
   bandage: { name: 'Bandage', weight: 0.1, stows: true, prop: 'bandage' },
   kit: { name: 'First aid kit', weight: 0.9, stows: true, prop: 'kit' },
   tin: { name: 'Tinned food', weight: 0.4, stows: true, prop: 'tin' },
   flare: { name: 'Flare', weight: 0.12, stows: true, prop: 'flare' },
-  cartridges: { name: 'Rifle round', weight: 0.04, stows: true, prop: 'cartridges' },
+  cartridges: { name: 'Rifle round', weight: 0.04 * AMMO, stows: true, prop: 'cartridges' },
+  belt: { name: 'Machine gun round', weight: 0.02 * AMMO, stows: true, prop: 'belt' },
   battery: { name: 'Radio battery', weight: 4, stows: true, prop: 'battery' },
   fuse: { name: 'Radio fuse', weight: 0.1, stows: true, prop: 'fuse' },
   handset: { name: 'Radio handset', weight: 0.6, stows: true, prop: 'handset' },

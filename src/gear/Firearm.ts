@@ -9,6 +9,8 @@ export interface FirearmNumbers {
   sway: number; kick: number;
   /** Degrees it helps with in the follow camera, and the chance each wolf in earshot runs. */
   assist: number; frightens: number;
+  /** Seconds from one shot to the next, for guns that load themselves. */
+  cycleSeconds?: number;
 }
 
 /** The workings of a gun: what is in it and what it is doing. Knows nothing about looks or aim. */
@@ -39,6 +41,9 @@ export abstract class Firearm {
   abstract get slide(): number;
   /** Progress of loading, 0 to 1, or null. */
   abstract get feeding(): number | null;
+
+  /** Whether its magazine is in place, for guns that have one. */
+  get magazineIn(): boolean { return true; }
 
   abstract trigger(): void;
   abstract reload(): void;

@@ -111,7 +111,7 @@ export class Gunfire {
     this.flash.material.uniforms.uTurn.value = Math.random() * 6;
     this.flash.position.copy(this.muzzle).addScaledVector(aim, 0.14);
     this.light.position.copy(this.muzzle).addScaledVector(aim, 0.35);
-    for (let i = 0; i < 14 * size; i++) {
+    for (let i = 0; i < 14 * size * (FIREARMS[id].smoke ?? 1); i++) {
       this.drift.copy(aim).multiplyScalar(1 + Math.random() * 6).add(this.dir.set(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5));
       puffs.emit(this.muzzle, this.drift, 0.8 + Math.random() * 1.1, 0.12 + Math.random() * 0.22, 0.16, [0.6, 0.6, 0.62], -0.15);
     }

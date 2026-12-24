@@ -6,6 +6,7 @@ import type { Bones } from '../people/skeleton';
 import type { Guns } from './firearms';
 import { AxeHold, between, LongGunHold, mix, PistolHold } from './holds';
 import type { Loadout } from './Loadout';
+import { MACHINEGUN } from './machinegunModel';
 import { createHolster, PISTOL, seatMagazine } from './pistolModel';
 import { createCartridge, RIFLE } from './rifleModel';
 import type { SelfLoader } from './SelfLoader';
@@ -20,6 +21,7 @@ const OVER_PACK = 0.215;
 export class Carrier {
   private shotgun: LongGunHold;
   private rifle: LongGunHold;
+  private machinegun: LongGunHold;
   private pistol: PistolHold;
   private holster = createHolster();
   private toChest = new Matrix4();
@@ -35,8 +37,9 @@ export class Carrier {
     const { chest } = bones;
     this.shotgun = new LongGunHold(guns.shotgun, SHOTGUN);
     this.rifle = new LongGunHold(guns.rifle, RIFLE, 1.5);
+    this.machinegun = new LongGunHold(guns.machinegun, MACHINEGUN, 0.35);
     this.pistol = new PistolHold(guns.pistol as SelfLoader);
-    this.holds = { axe: new AxeHold(swing), shotgun: this.shotgun, pistol: this.pistol, rifle: this.rifle };
+    this.holds = { axe: new AxeHold(swing), shotgun: this.shotgun, pistol: this.pistol, rifle: this.rifle, machinegun: this.machinegun };
     for (const id of IDS) {
       this.models[id] = GEAR[id].create();
       this.models[id].visible = false;
@@ -111,6 +114,9 @@ export class Carrier {
     this.cartridge.visible = rifleHeld && this.rifle.shellShown;
     if (this.cartridge.visible) { this.cartridge.position.copy(this.rifle.shell); this.cartridge.quaternion.copy(rifle.quaternion); }
     this.sling.visible = (gun.visible && !held) || (rifle.visible && !rifleHeld);
+    const heavy = models.machinegun, heavyHeld = inHand === 'machinegun';
+    heavy.getObjectByName('slide')!.position.z = MACHINEGUN.handle.z - (heavyHeld ? this.guns.machinegun.slide : 0) * MACHINEGUN.travel;
+    heavy.getObjectByName('magazine')!.position.copy((heavyHeld && this.machinegun.magazine) || MACHINEGUN.loading);
     this.sling.scale.z = lerp(1, 1.04, this.pack);
     this.shell.visible = held && this.shotgun.shellShown;
     if (this.shell.visible) { this.shell.position.copy(this.shotgun.shell); this.shell.quaternion.copy(gun.quaternion); }

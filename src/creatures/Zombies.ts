@@ -253,6 +253,8 @@ export class Zombies implements FoeGroup {
   /** Any blow staggers one. A full swing takes the head; bullets need to find it. */
   private strike(z: Zombie, blow: Blow): void {
     if (!z.alive) return;
+    // One of a burst: it is reeling already.
+    const again = z.mood === 'reel' && z.time < 0.35;
     const top = blow.at.y - z.position.y > 1.46 && !z.lying, head = blow.by === 'axe' ? z.lying !== 0 || (blow.power > 0.8 && Math.random() > CONFIG.zombies.glances) : blow.by === 'shot' && top;
     const way = landing(z.position, z.heading, blow), low = !z.lying && blow.at.y - z.position.y < 0.7;
     z.health -= blow.power * (head && !low ? CONFIG.zombies.headWorth : 1);
@@ -269,7 +271,7 @@ export class Zombies implements FoeGroup {
     z.roused = 45;
     z.wise = 15;
     z.thaw = Math.max(z.thaw, 0.4);
-    if (blow.power > 0.15 && z.mood !== 'climb') z.knock(way.x, way.z, 0.24 + 0.5 * Math.min(1.4, blow.power));
+    if (blow.power > 0.15 && z.mood !== 'climb') z.knock(way.x, way.z, (0.24 + 0.5 * Math.min(1.4, blow.power)) * (again ? 0.35 : 1));
     this.onSound('splat', z.position, Math.min(1, 0.4 + blow.power * 0.5));
     if (z.health <= 0.02) {
       const was = z.lying;
@@ -279,7 +281,7 @@ export class Zombies implements FoeGroup {
       this.forget(z);
       this.moved.delete(z.key);
       if (!z.rig.lost.has('head')) this.onSound('dying', z.position, 1);
-    } else { z.turnTo('reel'); z.lying = z.crawls ? 1 : 0; if (piece) this.cry(z, 0.7); else this.onSound('pained', z.position, 1); }
+    } else { z.turnTo('reel'); z.lying = z.crawls ? 1 : 0; if (piece) this.cry(z, 0.7); else if (!again) this.onSound('pained', z.position, 1); }
   }
 
   update(victim: Victim, dt: number): void {
