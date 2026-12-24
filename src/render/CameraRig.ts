@@ -75,8 +75,8 @@ export class CameraRig {
   private sights = 0;
   /** How badly a raised gun wanders, 0 to 1. The view goes with it, so the dot never lies. */
   unsteady = 0;
-  /** How hard running shakes a raised gun, 0 to 1. The view goes with this too. */
-  jostle = 0;
+  /** How hard running jerks the view, 0 to 1, and how far a gun is raised, which he steadies. */
+  jostle = 0; levelled = 0;
   private jostled = 0;
   /** Degrees the gun in hand wanders at worst. */
   sway = 1;
@@ -286,7 +286,7 @@ export class CameraRig {
     this.jostled = damp(this.jostled, this.jostle, 8, dt);
     if (this.jostled > 0.01) {
       // Side to side with each stride, up and down with each footfall, and never quite the same twice.
-      const t = this.time, much = this.jostled * this.sway * CONFIG.player.aimRunSway * DEG;
+      const t = this.time, { runSway, aimRunSway } = CONFIG.player, much = this.jostled * lerp(runSway, this.sway * aimRunSway, this.levelled) * DEG;
       this.camera.rotateY((Math.sin(t * 8.2) + 0.7 * Math.sin(t * 3.1 + 1)) * much);
       this.camera.rotateX((Math.sin(t * 16.4 + 0.5) * 0.7 + 0.6 * Math.sin(t * 4.3)) * much);
     }

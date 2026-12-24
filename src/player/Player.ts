@@ -103,8 +103,9 @@ export class Player {
   grabbed = false;
   struggle = 0;
   /** How badly he holds an aim, 0 to 1. */
-  /** How much running throws off a raised gun, 0 to 1. */
-  get jostled(): number { return this.raise * smoothstep(1.4, 2.4, Math.hypot(this.velocity.x, this.velocity.z)); }
+  private running = false;
+  /** How hard he is running, 0 to 1, whatever is in his hands. */
+  get jostled(): number { return !this.running ? 0 : smoothstep(1.4, 2.4, Math.hypot(this.velocity.x, this.velocity.z)); }
   get unsteady(): number { return clamp(0.12 + 0.75 * this.shiver + 0.55 * this.frail + 0.4 * clamp(Math.hypot(this.velocity.x, this.velocity.z) / 2) - (this.prone ? 0.22 : this.sneaking ? 0.08 : 0)); }
 
   /** Drop flat. False if he cannot just now. */
@@ -172,6 +173,7 @@ export class Player {
     // Only something with an edge can be swung.
     if (intent.swing && (ready === null || GEAR[ready].use !== 'swing') && !this.load) intent = { ...intent, swing: false };
     const moving = Math.hypot(intent.x, intent.z) > 0.01;
+    this.running = intent.run && moving;
     this.wish.x = intent.x;
     this.wish.z = intent.z;
     this.snowDepth = damp(this.snowDepth, this.world.siteAt(this.position.x, this.position.z).snowDepth, 8, dt);

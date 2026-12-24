@@ -1118,7 +1118,7 @@ function feel(dt: number): void {
   player.shiver = damp(player.shiver, cold.shiver, 1.5, dt);
   player.frail = damp(player.frail, condition.frail, 2, dt);
   rig.unsteady = player.unsteady;
-  rig.jostle = player.jostled;
+  rig.jostle = player.jostled; rig.levelled = player.raise;
   vignette.frost = player.shiver;
   // Said once each on the way down.
   for (const [below, words] of [[0.5, 'You are getting cold'], [0.22, 'You are freezing. Find a fire']] as const) if (cold.heat < below && numb >= below && !player.down) hud.notify(words);
