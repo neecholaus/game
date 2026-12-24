@@ -15,7 +15,7 @@ import type { World } from '../world/World';
 import { Walker, type Spot } from './Walker';
 import { ZombieAnimator } from './ZombieAnimator';
 
-export type ZombieSound = 'groan' | 'rasp' | 'bite' | 'beat' | 'glass' | 'ice' | 'splat';
+export type ZombieSound = 'groan' | 'rasp' | 'scream' | 'bite' | 'beat' | 'glass' | 'ice' | 'splat';
 type Mood = 'idle' | 'check' | 'chase' | 'search' | 'grab' | 'beat' | 'climb' | 'reel' | 'dead';
 
 /** What they need from whoever they are after. */
@@ -82,6 +82,8 @@ export class Zombies implements FoeGroup {
   private biteIn = 0;
   /** Seconds before any can take hold again, once he has pulled free. */
   private slipping = 0;
+  /** Seconds before any can scream again. */
+  private hush = 0;
   onStep: (x: number, z: number, heading: number, dragged: boolean) => void = () => {};
   onBreak: (shelter: Shelter, barrier: Barrier) => void = () => {};
   /** Others the dead will go for: wolves, and people in other shelters. */
@@ -237,6 +239,14 @@ export class Zombies implements FoeGroup {
     if (n.reach > 120) this.untilScan = 0;
   }
 
+  /** A scream if it is due one, and a growl otherwise. The whole body goes into it. */
+  private cry(z: Zombie, chance: number): void {
+    if (this.hush > 0 || Math.random() > chance) { this.onSound('rasp', z.position, 1); return; }
+    this.hush = CONFIG.zombies.screamGap * (0.7 + Math.random() * 0.6);
+    z.animator.scream();
+    this.onSound('scream', z.position, 1);
+  }
+
   /** Any blow staggers one. A full swing takes the head; bullets need to find it. */
   private strike(z: Zombie, blow: Blow): void {
     if (!z.alive) return;
@@ -261,7 +271,7 @@ export class Zombies implements FoeGroup {
       if (!was) z.falls = Math.atan2(way.x, way.z) + (z.lying > 0 ? 0 : Math.PI);
       this.forget(z);
       this.moved.delete(z.key);
-    } else { z.turnTo('reel'); z.lying = z.crawls ? 1 : 0; }
+    } else { z.turnTo('reel'); z.lying = z.crawls ? 1 : 0; if (piece) this.cry(z, 0.7); }
   }
 
   update(victim: Victim, dt: number): void {
@@ -269,6 +279,7 @@ export class Zombies implements FoeGroup {
     victim.grabbed = false;
     this.biteIn -= dt;
     this.slipping -= dt;
+    this.hush -= dt;
     const living = this.list.filter((z) => z.alive);
     for (const z of [...this.list]) this.act(z, victim, living, dt);
     if (!victim.grabbed) victim.struggle = 0;
@@ -293,7 +304,7 @@ export class Zombies implements FoeGroup {
       if (heat > 0.75 && !world.shelters.at(at.x, at.z)) { z.health -= c.fireHurts * dt; if (z.health <= 0) { z.turnTo('dead'); z.lying = 1; this.forget(z); return; } }
       if (z.lying && z.thaw > 0.5 && !z.crawls) z.lying = 0;
       if ((z.think -= dt) <= 0) { this.look(z, victim, 0.25); z.think = 0.25; }
-      if ((z.mumble -= dt) <= 0 && z.stiff < 0.5) { z.mumble = (z.mood === 'chase' || z.mood === 'beat' ? 3 : 11) * (0.6 + Math.random()); this.onSound(z.mood === 'chase' ? 'rasp' : 'groan', at, z.mood === 'idle' ? 0.55 : 0.9); }
+      if ((z.mumble -= dt) <= 0 && z.stiff < 0.5) { z.mumble = (z.mood === 'chase' || z.mood === 'beat' ? 3 : 11) * (0.6 + Math.random()); if (z.mood === 'chase') this.cry(z, z.fast ? 0.35 : 0.1); else this.onSound('groan', at, z.mood === 'idle' ? 0.55 : 0.9); }
 
       const pushOn = lerp(0.5, 1, z.thaw), hurry = z.fast ? c.run : c.chase;
       if (z.mood === 'idle') {
@@ -387,12 +398,13 @@ export class Zombies implements FoeGroup {
 
   private look(z: Zombie, victim: Victim, dt: number): void {
     if (z.stiff > 0.6 || z.mood === 'grab' || z.mood === 'climb') return;
+    const c = CONFIG.zombies;
     const seen = victim.down ? 0 : this.senses.sees(z.position, 1.5, z.mood === 'chase' ? null : z.heading, victim);
-    z.notice = clamp(z.notice + (seen > 0.05 ? seen * dt * (victim.sneaking ? 0.6 : 1.7) : -dt * 0.12), 0, 1);
+    z.notice = clamp(z.notice + (seen > 0.05 ? seen * dt * (victim.prone ? 0.35 : victim.sneaking ? 0.6 : 1.7) : -dt * 0.12), 0, 1);
     if (z.mood === 'chase' || z.mood === 'beat') { if (seen > 0.05) { z.goal = { x: victim.position.x, z: victim.position.z }; z.notice = 1; } return; }
     if (z.notice >= 0.55 && seen > 0.05) {
       z.goal = { x: victim.position.x, z: victim.position.z };
-      if (z.mood !== 'reel') { z.turnTo('chase'); this.onSound('rasp', z.position, 1); this.senses.make('cry', z.position.x, z.position.z, 0.7); }
+      if (z.mood !== 'reel') { z.turnTo('chase'); this.cry(z, z.fast ? 1 : c.screams); this.senses.make('cry', z.position.x, z.position.z, 0.7); }
     } else if (z.notice > 0.2 && z.mood === 'idle' && seen > 0.05) { z.goal = { x: victim.position.x, z: victim.position.z }; z.turnTo('check'); }
     else if (z.mood === 'idle' && this.other(z, 9)) z.turnTo('chase');
   }

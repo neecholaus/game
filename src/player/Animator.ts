@@ -1,4 +1,4 @@
-import { Quaternion, Vector3 } from 'three';
+import { Euler, Quaternion, Vector3 } from 'three';
 import { CONFIG } from '../config';
 import { clamp, damp, lerp, smoothstep } from '../core/math';
 import { Carrier } from '../gear/Carrier';
@@ -34,6 +34,8 @@ export interface MotionState {
   pushing: boolean;
   /** How cold and how hurt, 0 to 1, and whether he is creeping along bent low. */
   shiver: number; frail: number; sneaking: boolean;
+  /** Lying flat, 0 to 1, and whether his hands are taken up with a gun there. Leave out for anyone who never does. */
+  prone?: number; armed?: boolean;
   /** In the air: progress from 0 to 1, height right now, and whether it is over an obstacle. */
   leap: { t: number; lift: number; over: boolean } | null;
   heightAt(x: number, z: number): number;
@@ -73,6 +75,9 @@ class Spring {
  */
 export class Animator {
   onFootstep: FootstepListener = () => {};
+  /** Each pull forward along the ground. */
+  onCrawl: (x: number, z: number, heading: number, side: number) => void = () => {};
+  private pull = 0;
   readonly swing = new AxeSwing();
   readonly guns = createGuns();
   readonly loadout = new Loadout();
@@ -165,26 +170,39 @@ export class Animator {
     this.pivot = damp(this.pivot, clamp(Math.abs(s.turnRate) * 0.4) * (1 - this.move), 12, dt);
 
     // Steps shorten going backwards, and more so sideways, where the feet would cross.
-    const stride = lerp(0.4, ahead > 0 ? 1 : 0.7, Math.abs(ahead));
-    const cycle = lerp(lerp(0.9, 1.45, clamp(speed / 1.9)), 2.75, this.run) * stride * (1 - load * 0.22); // metres per two steps
+    const stride = lerp(0.6, ahead > 0 ? 1 : 0.7, Math.abs(ahead));
+    const flat = smoothstep(0, 1, s.prone ?? 0);
+    const cycle = flat > 0.5 ? 0.95 : lerp(lerp(0.9, 1.45, clamp(speed / 1.9)), 2.75, this.run) * stride * (1 - load * 0.22); // metres per two steps
     const duty = lerp(0.62, 0.4, this.run); // share of the cycle each foot is down
     this.phase = (this.phase + (speed * dt) / cycle + Math.abs(s.turnRate) * this.pivot * 0.3 * dt) % 1;
     // `sway` leans onto whichever foot is down; `step` is 1 when the left foot is furthest forward.
     // The shoulders and then the arms answer the hips a moment late, which is what keeps it loose.
     const turn = this.phase * Math.PI * 2;
     const sway = Math.sin(turn - 0.25);
-    const step = Math.cos(turn - 0.25) * ahead;
-    const late = Math.cos(turn - 0.6) * ahead;
-    const later = Math.cos(turn - 1.05) * ahead;
+    // Sideways the feet still go one after the other, so the hips, shoulders and arms still answer them.
+    const across = Math.abs(aside) * (1 - Math.abs(ahead));
+    const gait = (Math.abs(ahead) + across * 0.85) * lerp(-1, 1, smoothstep(-0.5, -0.1, ahead));
+    const step = Math.cos(turn - 0.25) * gait;
+    const late = Math.cos(turn - 0.6) * gait;
+    const later = Math.cos(turn - 1.05) * gait;
     // On a diagonal the hips turn towards the way the feet are going.
-    const hipTurn = Math.max(-0.45, Math.min(0.45, aside * ahead * 0.9)) * this.move;
+    const hipTurn = clamp(aside * (ahead * 0.9 + (1 - Math.abs(ahead)) * 0.68), -0.68, 0.68) * this.move;
 
     const ground = leap?.over ? s.position.y : s.heightAt(s.position.x, s.position.z);
     this.rootY = this.rootY === null || Math.abs(this.rootY - ground) > 2 ? ground : damp(this.rootY, ground, 16, dt);
     const sink = Math.min(0.09, s.snowDepth * 0.22);
     const lift = leap?.lift ?? 0;
     object.position.set(s.position.x, this.rootY + lift, s.position.z);
-    object.rotation.set(0, s.heading, 0);
+    if (flat > 0.01) {
+      // Lying down he follows the ground from head to foot and side to side.
+      const at = (fore: number, left: number) => s.heightAt(s.position.x + Math.sin(s.heading) * fore + Math.cos(s.heading) * left, s.position.z + Math.cos(s.heading) * fore - Math.sin(s.heading) * left);
+      const head = at(0.7, 0), foot = at(-0.8, 0);
+      object.position.y = lerp(object.position.y, Math.max((head * 0.8 + foot * 0.7) / 1.5, ground - 0.05), flat);
+      object.rotation.set(-Math.atan((head - foot) / 1.5) * flat, s.heading, clamp(Math.atan((at(0, 0.3) - at(0, -0.3)) / 0.6), -0.5, 0.5) * flat, 'YXZ');
+      const beat = Math.floor(this.phase * 2);
+      if (flat > 0.8 && beat !== this.pull && speed > 0.1) this.onCrawl(s.position.x, s.position.z, s.heading, beat ? 1 : -1);
+      this.pull = beat;
+    } else object.rotation.set(0, s.heading, 0, 'YXZ');
 
     // Feet step in the direction of travel, whichever way the body faces.
     const sin = Math.sin(s.heading), cos = Math.cos(s.heading);
@@ -209,9 +227,11 @@ export class Animator {
         : lerp(0.65 + this.run * 0.5, -0.32, smoothstep(0.1, 0.95, t))) * this.move * (ahead > 0 ? ahead : ahead * 0.5)
         + (i === 1 ? Math.max(0, pose.shift) * 4.5 * act * planted + 0.95 * kneel : 0);
 
-      const width = lerp(lerp(LEG.hipWidth + 0.02, 0.065, this.run * this.move), 0.24, Math.abs(aside) * this.move);
+      const width = lerp(lerp(LEG.hipWidth + 0.02, 0.065, this.run * this.move), 0.15, Math.abs(aside) * this.move);
       const x = side * (width + 0.1 * this.stance[i] + 0.035 * load) + aside * along;
-      const zGround = ahead * along + (1 - this.move) * side * lerp(lerp(0.03, 0.23, this.stance[i]), 0.27, kneel);
+      const zGround = ahead * along + (1 - this.move) * side * lerp(lerp(0.03, 0.23, this.stance[i]), 0.27, kneel)
+      // Stepping across, one foot passes in front of the other.
+        - side * aside * (1 - Math.abs(ahead)) * 0.075 * this.move;
       // In the air the left leg leads and the right tucks up behind.
       const z = lerp(zGround, i === 0 ? 0.3 + over * 0.12 : -0.24 - over * 0.02, air);
       const wx = s.position.x + x * cos + z * sin;
@@ -219,7 +239,7 @@ export class Animator {
       const floor = s.heightAt(wx, wz) - this.rootY!;
       const slope = s.heightAt(wx + sin * 0.12, wz + cos * 0.12) - s.heightAt(wx - sin * 0.12, wz - cos * 0.12);
 
-      if (down && !this.planted[i] && !leap && Math.max(this.move, this.pivot) > 0.3) this.onFootstep(wx, wz, s.heading + hipTurn, side, 0.6 + this.run * 0.4);
+      if (down && !this.planted[i] && !leap && flat < 0.3 && Math.max(this.move, this.pivot) > 0.3) this.onFootstep(wx, wz, s.heading + hipTurn, side, 0.6 + this.run * 0.4);
       this.planted[i] = down;
       const heelRaise = Math.max(0, pitch) * 0.11;
       const y = lerp(floor - lift, i === 0 ? 0.2 + over * 0.2 : 0.17 + over * 0.27, air) - sink * (1 - air) + raise * (1 - air) + LEG.ankle + heelRaise;
@@ -313,10 +333,12 @@ export class Animator {
     bones.head.rotation.x += raise * 0.13 * tuck + kick * 0.05;
     bones.head.rotation.z += raise * 0.17 * tuck;
 
+    if (flat > 0) this.lieDown(flat, s.armed ?? false, step, sway, breath);
     this.jolt.update(dt);
     this.jolt.body(bones);
     poseLeg(bones, 'L', feet[0]);
     poseLeg(bones, 'R', feet[1]);
+    if (flat > 0) this.trailLegs(flat);
     this.poseArm('L', 1, -late, -later, breath, rest);
     // The axe weighs its arm down, so that side swings less.
     const laden = this.loadout.inHand === 'axe' ? 0.5 * this.loadout.drawn : 0;
@@ -343,12 +365,53 @@ export class Animator {
     const hold = s.frail * free * (1 - s.shiver);
     if (hold > 0.02) this.reach('L', new Vector3(0.12, -0.36, 0.17), hold * 0.95, new Vector3(0.9, -0.35, -0.2));
     this.holdLoad();
+    if (flat > 0) this.crawlArms(flat);
     this.chestTurn.copy(object.quaternion).multiply(bones.hips.quaternion).multiply(bones.spine.quaternion).multiply(bones.chest.quaternion).invert();
     this.gear.update({
       arms: this.arms, move, run, bob, time: this.time, dt, leftBusy: Math.max(this.torch, towHand),
       aim: this.aimAt.copy(s.aim).applyQuaternion(this.chestTurn), up: this.aimUp.set(0, 1, 0).applyQuaternion(this.chestTurn),
     }, this.rig.backpack.visible);
     this.swingGear(bob, step, speed, s.turnRate, dt);
+  }
+
+  /** Face down and propped on his elbows: hips on the snow, chest up, eyes ahead. */
+  private lieDown(flat: number, armed: boolean, step: number, sway: number, breath: number): void {
+    const { bones } = this.rig, { move } = this, to = (r: Euler, x: number, y: number, z: number) => r.set(lerp(r.x, x, flat), lerp(r.y, y, flat), lerp(r.z, z, flat));
+    // Lower and flatter on the move, higher to see or shoot.
+    const up = armed ? 1 : 1 - move * 0.55, spine = -0.12 - 0.16 * up, chest = -0.14 - 0.3 * up + breath * 0.012;
+    // Going down, the knees fold first and the chest follows.
+    bones.hips.position.set(lerp(bones.hips.position.x, sway * 0.025 * move, flat), lerp(bones.hips.position.y, 0.15, flat) - Math.sin(Math.PI * flat) * 0.1, lerp(bones.hips.position.z, -0.12, flat));
+    to(bones.hips.rotation, 1.5, -step * 0.13 * move, sway * 0.07 * move);
+    to(bones.spine.rotation, spine, -sway * 0.08 * move, step * 0.1 * move);
+    to(bones.chest.rotation, chest, sway * 0.13 * move, -step * 0.12 * move);
+    to(bones.head.rotation, clamp(-(1.5 + spine + chest) + 0.12 - this.headPitch * 0.8, -1.35, 0.2), this.headTurn * 0.55, -this.headTurn * 0.25);
+  }
+
+  private legTurn = new Quaternion();
+  private legEuler = new Euler();
+  /** Legs out behind, each knee drawn up to the side in turn to push. */
+  private trailLegs(flat: number): void {
+    const { bones } = this.rig;
+    for (const [side, sign, offset] of [['L', 1, Math.PI], ['R', -1, 0]] as const) {
+      const draw = (0.5 + 0.5 * Math.sin(this.phase * Math.PI * 2 + offset)) * this.move, set = (bone: 'thigh' | 'shin' | 'foot', x: number, y: number, z: number) =>
+        bones[`${bone}${side}`].quaternion.slerp(this.legTurn.setFromEuler(this.legEuler.set(x, y, z, 'ZYX')), flat);
+      set('thigh', 0.03, sign * (0.35 + 0.95 * draw), sign * (0.13 + 0.62 * draw));
+      set('shin', 0.06 + 1.25 * draw, 0, 0);
+      set('foot', 1.15 - 0.5 * draw, sign * 0.2, 0);
+    }
+  }
+
+  private hand = new Vector3();
+  /** Forearms on the ground, hauling one after the other. */
+  private crawlArms(flat: number): void {
+    const { bones, object } = this.rig;
+    object.updateWorldMatrix(true, true);
+    for (const [side, sign, offset] of [['L', 1, 0], ['R', -1, Math.PI]] as const) {
+      const a = this.phase * Math.PI * 2 + offset, ahead = Math.cos(a), lift = Math.max(0, -Math.sin(a)) * this.move, lit = side === 'L' ? this.torch : 0;
+      // A torch is held up and out of the snow.
+      this.hand.set(sign * lerp(0.13, 0.2, this.move) + lit * 0.16, 0.055 + lift * 0.08 + lit * 0.3, 0.66 + ahead * 0.17 * this.move);
+      this.reach(side, bones.chest.worldToLocal(object.localToWorld(this.hand)), flat, new Vector3(sign * 0.85, -0.45, 0.35));
+    }
   }
 
   /** Pack, scarf and coat tails react to the body rather than being posed. */
@@ -365,7 +428,8 @@ export class Animator {
     bones.scarfEnd.rotation.set(Math.min(0.1, pitch * 0.6 + flutter), 0, roll * 0.8);
     for (const side of ['L', 'R'] as const) {
       const leg = bones[`thigh${side}`].rotation;
-      bones[`skirt${side}`].rotation.set(leg.x * (leg.x < 0 ? 0.62 : 0.5), 0, leg.z * 0.6);
+      const up = 1 - bones.hips.rotation.x / 1.6 * (bones.hips.rotation.x > 0.8 ? 1 : 0);
+      bones[`skirt${side}`].rotation.set(leg.x * (leg.x < 0 ? 0.62 : 0.5) * up, 0, leg.z * 0.6);
     }
   }
 

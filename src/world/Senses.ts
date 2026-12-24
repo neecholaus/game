@@ -8,7 +8,9 @@ export type NoiseKind = keyof typeof CONFIG.senses.noise;
 /** Something that could be heard out to `reach` metres. */
 export interface Noise { kind: NoiseKind; x: number; z: number; reach: number }
 /** Whoever is being looked for. */
-export interface Quarry { position: Vector3; velocity: Vector3; sneaking: boolean }
+export interface Quarry { position: Vector3; velocity: Vector3; sneaking: boolean; prone?: boolean;
+  /** 0 in the open to 1 deep in brush or snow, which only helps lying down. */
+  cover?: number }
 /** One spot on a trail. Later ones are fresher. */
 export interface Track { x: number; z: number; order: number; age: number }
 
@@ -48,7 +50,7 @@ export class Senses {
     const c = CONFIG.senses, still = Math.hypot(q.velocity.x, q.velocity.z) < 0.3;
     const plain = lerp(c.seeByDay, c.seeByNight, this.night) * (still ? c.stillHides : 1);
     // Light gives him away in the dark, and does little by day.
-    return Math.max(plain, lerp(0, c.seeLit, this.lit * this.night)) * (q.sneaking ? c.sneakHides : 1) * (1 - c.stormBlinds * this.storm);
+    return Math.max(plain, lerp(0, c.seeLit, this.lit * this.night)) * (q.prone ? c.proneHides * (1 - c.coverHides * (q.cover ?? 0)) : q.sneaking ? c.sneakHides : 1) * (1 - c.stormBlinds * this.storm);
   }
 
   /** How plainly `q` is seen from a pair of eyes: 0 not at all, 1 unmistakable. `heading` null looks all round, and `keen` eyes see further. */
@@ -59,7 +61,7 @@ export class Senses {
       const facing = (Math.sin(heading) * dx + Math.cos(heading) * dz) / d;
       seen *= clamp((facing + 0.25) / 0.6);
     }
-    if (seen > 0) seen *= this.clear(this.eye.copy(from).setY(from.y + eyeHeight), this.p.copy(q.position).setY(q.position.y + (q.sneaking ? 0.85 : 1.35)).clone());
+    if (seen > 0) seen *= this.clear(this.eye.copy(from).setY(from.y + eyeHeight), this.p.copy(q.position).setY(q.position.y + (q.prone ? 0.32 : q.sneaking ? 0.85 : 1.35)).clone());
     this.watch?.look(from, q.position, seen);
     return seen;
   }

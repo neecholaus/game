@@ -92,11 +92,30 @@ export class Player {
   frail = 0;
   /** Bent low, to be quiet and hard to see. */
   sneaking = false;
+  /** Flat on the ground, and how far down he has got, 0 to 1. He counts as sneaking there too. */
+  prone = false;
+  low = 0;
+  /** How well what he lies in hides him, 0 to 1. Set from outside. */
+  cover = 0;
+  /** Seconds the gun stays out while lying down. Otherwise his hands are for crawling. */
+  private gunOut = 0;
   /** Something has hold of him, and how long he has been pulling away. */
   grabbed = false;
   struggle = 0;
   /** How badly he holds an aim, 0 to 1. */
-  get unsteady(): number { return clamp(0.12 + 0.75 * this.shiver + 0.55 * this.frail + 0.4 * clamp(Math.hypot(this.velocity.x, this.velocity.z) / 2) - (this.sneaking ? 0.08 : 0)); }
+  get unsteady(): number { return clamp(0.12 + 0.75 * this.shiver + 0.55 * this.frail + 0.4 * clamp(Math.hypot(this.velocity.x, this.velocity.z) / 2) - (this.prone ? 0.22 : this.sneaking ? 0.08 : 0)); }
+
+  /** Drop flat. False if he cannot just now. */
+  lieDown(): boolean {
+    if (this.prone || this.down || this.load || this.towing || this.grabbed || this.leap || this.animator.swing.active) return false;
+    this.prone = this.sneaking = true;
+    this.task = null;
+    return true;
+  }
+  /** Up to a crouch, or all the way. */
+  getUp(stand = false): void { if (this.down) return; this.prone = false; this.sneaking = !stand; }
+  /** Have the gun out, even lying down. */
+  wantGun(): void { this.gunOut = 1.4; }
 
   /** A torch takes one hand, which leaves only quick, weak swings. */
   torch = false;
@@ -108,6 +127,7 @@ export class Player {
   /** The spot on the target being struck. */
   private mark = { x: 0, z: 0 };
   private next = new Vector3();
+  private probe = new Vector3();
 
   constructor(private world: World) {}
 
@@ -116,6 +136,8 @@ export class Player {
     this.world = world;
     this.position.set(x, world.heightAt(x, z), z);
     this.animator.rootY = this.position.y;
+    this.prone = this.sneaking = false;
+    this.low = 0;
     this.velocity.set(0, 0, 0);
   }
 
@@ -125,6 +147,16 @@ export class Player {
     const ready = this.loadout.ready, trigger = intent.swing && ready !== null && GEAR[ready].use === 'shoot';
     this.shoulder(intent.raise || trigger, trigger, isFirearm(ready), dt);
     if (this.raise > 0.4) intent = { ...intent, run: false };
+    if (this.prone) {
+      if (this.load || this.towing || this.grabbed) this.getUp(true);
+      const armed = this.gunId !== null;
+      if (armed && (intent.raise || intent.swing || this.raise > 0 || this.gun!.loading)) this.wantGun();
+      // An axe needs him off the ground: he gets up, and swings if it is still asked for.
+      if (intent.swing && !armed) this.getUp();
+      intent = { ...intent, run: false, swing: false };
+    }
+    this.gunOut = Math.max(0, this.gunOut - dt);
+    this.low = clamp(this.low + (this.prone ? dt : -dt) / cfg.proneSeconds);
     // Only something with an edge can be swung.
     if (intent.swing && (ready === null || GEAR[ready].use !== 'swing') && !this.load) intent = { ...intent, swing: false };
     const moving = Math.hypot(intent.x, intent.z) > 0.01;
@@ -133,9 +165,11 @@ export class Player {
     this.snowDepth = damp(this.snowDepth, this.world.siteAt(this.position.x, this.position.z).snowDepth, 8, dt);
 
     if (intent.run || this.load || this.down) this.sneaking = false;
-    let speed = moving ? (this.sneaking ? cfg.sneakSpeed : intent.run ? cfg.runSpeed : cfg.walkSpeed) : 0;
+    let speed = moving ? (this.prone ? cfg.crawlSpeed : this.sneaking ? cfg.sneakSpeed : intent.run ? cfg.runSpeed : cfg.walkSpeed) : 0;
     speed *= 1 - cfg.snowDrag * clamp(this.snowDepth / 0.6);
-    if (this.leap) intent = { ...intent, swing: false };
+    // Getting down and up takes his feet from under him.
+    speed *= 1 - 0.75 * Math.sin(Math.PI * this.low);
+    if (this.leap || this.low > 0.25) intent = { ...intent, swing: false };
     const swing = this.animator.swing;
     if (this.task) {
       if (moving || intent.swing || this.down) this.task = null;
@@ -183,16 +217,16 @@ export class Player {
       const before = this.heading;
       const face = striking ? this.swingFacing() : levelled ? Math.atan2(this.mark3.x - this.position.x, this.mark3.z - this.position.z) : intent.aim?.heading ?? Math.atan2(intent.x, intent.z);
       const turn = wrapAngle(face - before);
-      this.heading = wrapAngle(before + turn * (1 - Math.exp(-cfg.turnSpeed * heavy(CONFIG.inventory.carryTurn) * dt)));
+      this.heading = wrapAngle(before + turn * (1 - Math.exp(-lerp(cfg.turnSpeed, cfg.crawlTurn, this.low) * heavy(CONFIG.inventory.carryTurn) * dt)));
       turnRate = wrapAngle(this.heading - before) / Math.max(dt, 1e-3);
     }
     const event = swing.update(dt, swing.light ? cfg.lightSwingSeconds : cfg.swingSeconds * (this.facingFoe ? cfg.foeHaste : 1) * (1 + 0.3 * Math.max(this.shiver, this.frail)));
     // Belts, ropes, logs and fires all want his hands.
-    this.loadout.update(this.load !== null || this.task !== null || this.down || (this.pushing && !swing.active) || (this.leap?.over ?? null) !== null, dt);
+    this.loadout.update(this.load !== null || this.task !== null || this.down || (this.low > 0.1 && this.gunOut <= 0) || (this.pushing && !swing.active) || (this.leap?.over ?? null) !== null, dt);
     for (const id of FIREARM_IDS) this.guns[id].update(dt);
-    this.aimDir.copy(this.mark3).sub(this.position).setY(this.mark3.y - this.position.y - 1.42).normalize();
+    this.aimDir.copy(this.mark3).sub(this.position).setY(this.mark3.y - this.position.y - this.shoulderHeight).normalize();
     this.animator.update({
-      shiver: this.shiver, frail: this.frail, sneaking: this.sneaking,
+      shiver: this.shiver, frail: this.frail, sneaking: this.sneaking, prone: this.low, armed: this.gunOut > 0 || this.raise > 0,
       aim: this.aimDir, raise: this.raise, towing: this.towing,
       position: this.position, velocity: this.velocity, heading: this.heading, turnRate, snowDepth: this.snowDepth,
       look: intent.aim && { turn: wrapAngle(intent.aim.heading - this.heading), pitch: intent.aim.pitch },
@@ -219,7 +253,8 @@ export class Player {
   /** Where shots are measured from: his shoulder, so a muzzle poking through a wall gains nothing. */
   /** Set while his eye is at a scope: shots then leave from there, so they go where it looks. */
   eyeAt: Vector3 | null = null;
-  shoulderPoint(out: Vector3): Vector3 { if (this.eyeAt) return out.copy(this.eyeAt); return out.set(this.position.x, this.position.y + 1.42, this.position.z); }
+  private get shoulderHeight(): number { return lerp(1.42, 0.4, this.low); }
+  shoulderPoint(out: Vector3): Vector3 { if (this.eyeAt) return out.copy(this.eyeAt); return out.set(this.position.x, this.position.y + this.shoulderHeight, this.position.z); }
 
   /** Backing up and sidestepping are slower than walking the way you face. */
   private strafeSpeed(x: number, z: number): number {
@@ -250,6 +285,7 @@ export class Player {
   jump(): void {
     if (this.leap || this.down || this.grabbed || this.animator.swing.active) return;
     if (this.load) return this.onHandsFull();
+    if (this.prone) return this.getUp(true);
     this.task = null;
     const speed = Math.hypot(this.velocity.x, this.velocity.z);
     // Go the way they are moving, or the way they face when standing still.
@@ -317,8 +353,9 @@ export class Player {
     return this.leftPalm(out);
   }
 
+  get carrying(): boolean { return this.load !== null; }
   get airborne(): boolean { return this.leap !== null; }
-  get canPush(): boolean { return !this.towing && this.raise < 0.3 && !this.leap && !this.down && !this.task && !this.animator.swing.active; }
+  get canPush(): boolean { return !this.towing && !this.prone && this.raise < 0.3 && !this.leap && !this.down && !this.task && !this.animator.swing.active; }
 
   /** Move him bodily, when something solid needs the room. */
   nudge(x: number, z: number): void {
@@ -332,7 +369,7 @@ export class Player {
   interrupt(): void { this.task = null; }
 
   /** Kneel and work for a while, then do something. */
-  kneelFor(seconds: number, done: () => void): void { this.task = { left: seconds, done }; }
+  kneelFor(seconds: number, done: () => void): void { if (this.prone) this.getUp(); this.task = { left: seconds, done }; }
 
   /** Fill the arms with a model, or empty them. */
   carry(mesh: InstancedMesh | null, scale = 1, weight = 0): void {
@@ -396,6 +433,15 @@ export class Player {
     else this.next.set(x, 0, z);
 
     this.world.resolveCollisions(this.next, CONFIG.player.radius, true);
+    if (this.low > 0.3) {
+      // Lying down he is long: his head and feet need room as well.
+      for (const along of [0.62, -0.7]) {
+        const ox = Math.sin(this.heading) * along * this.low, oz = Math.cos(this.heading) * along * this.low;
+        this.probe.set(this.next.x + ox, 0, this.next.z + oz);
+        this.world.resolveCollisions(this.probe, 0.17, true);
+        this.next.x = this.probe.x - ox; this.next.z = this.probe.z - oz;
+      }
+    }
     const limit = CONFIG.world.size / 2 - 30;
     this.next.x = clamp(this.next.x, -limit, limit);
     this.next.z = clamp(this.next.z, -limit, limit);

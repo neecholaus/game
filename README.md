@@ -56,7 +56,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Who wears what, and in which colours | `src/people/looks.ts` |
 | The coats, hats, boots and builds to choose from | `src/people/wardrobe.ts` |
 | The painted look | `src/render/paint.ts`, `paint` (people, wolves) and `paintWorld` (trees, rocks, buildings) in `src/config.ts` |
-| Test tools: whole runs, frame time, a crowd | `tools/bot.js`, `tools/speed.js`, `tools/crowd.js`, `tools/chop.js`; each says how to use it at the top |
+| Test tools: whole runs, frame time, a crowd | `tools/bot.js`, `tools/speed.js`, `tools/crowd.js`, `tools/chop.js`, `tools/gait.js`; each says how to use it at the top |
 | How far noise carries and how well you are seen | `senses` in `src/config.ts`, `src/world/Senses.ts`; the tuning panel can draw it |
 | Walk, run and idle motion | `src/player/Animator.ts` |
 | Axe swing poses and timing | `src/player/AxeSwing.ts` |
@@ -105,6 +105,9 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Body heat, wet clothes, wind | `cold` in `src/config.ts`, `src/player/Cold.ts` |
 | Frost and red at the edges of the view | `src/ui/Vignette.ts` |
 | Blood: hits, trails, pools | `src/render/Blood.ts`, `blood` in `src/config.ts` |
+| Lying down: speed, how long C is held, camera, how well it hides you | `player.crawlSpeed`, `player.proneHold`, `camera.prone`, `senses.proneHides` and `coverHides` in `src/config.ts`; pose in `src/player/Animator.ts` |
+| Zombie growls and screams | `groan`, `rasp`, `scream` in `src/audio/Foley.ts`; how often in `zombies.screams` and `screamGap` |
+| How zombies walk, run and flail | `src/creatures/ZombieAnimator.ts`; see a stride with `tools/gait.js` |
 | What an axe does to a body: limbs, wounds, recoil | `gore` in `src/config.ts`; `src/combat/wounds.ts`, `src/people/limbs.ts`, `src/people/Jolt.ts`, `src/render/Limbs.ts` |
 | Rounds in the gun | `src/ui/ShellCount.ts` |
 | Health and warmth marks, and the compass home | `src/ui/Vitals.ts`, `src/ui/Homeward.ts`; sizes and colours in `src/ui/style.css` |

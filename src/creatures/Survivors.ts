@@ -304,7 +304,7 @@ export class Survivors implements FoeGroup {
       if (seen) { s.blind = 0; s.goal = { x: target.position.x, z: target.position.z }; } else s.blind += dt;
       return;
     }
-    s.notice = clamp(s.notice + (s.seen > 0.04 ? s.seen * dt * c.notices * (quarry.sneaking ? 0.55 : 1) * (s.mood === 'calm' ? 1 : 1.6) : -dt * 0.06));
+    s.notice = clamp(s.notice + (s.seen > 0.04 ? s.seen * dt * c.notices * (quarry.prone ? 0.35 : quarry.sneaking ? 0.55 : 1) * (s.mood === 'calm' ? 1 : 1.6) : -dt * 0.06));
     if (s.seen > 0.04) {
       s.goal = { x: quarry.position.x, z: quarry.position.z };
       if (s.notice >= 0.95) return this.engage(s, this.player);

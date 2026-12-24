@@ -1,6 +1,6 @@
 export type FoleySound = 'whoosh' | 'chopWood' | 'chopStone' | 'chopSnow' | 'cloth' | 'creak' | 'crash' | 'thud' | 'clunk' | 'door'
   | 'thunder' | 'thunderClose' | 'crackle' | 'pop' | 'flare' | 'hiss' | 'howl' | 'growl' | 'snarl' | 'yelp' | 'bite'
-  | 'groan' | 'rasp' | 'beat' | 'glass' | 'ice' | 'splat' | 'chirp' | 'croak' | 'flutter' | 'shot' | 'rifleShot' | 'bolt' | 'knock' | 'chug' | 'static' | 'voice' | 'engine' | 'mutter' | 'shout' | 'hurt' | 'pump' | 'pistolShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled';
+  | 'groan' | 'rasp' | 'scream' | 'beat' | 'glass' | 'ice' | 'splat' | 'chirp' | 'croak' | 'flutter' | 'shot' | 'rifleShot' | 'bolt' | 'knock' | 'chug' | 'static' | 'voice' | 'engine' | 'mutter' | 'shout' | 'hurt' | 'pump' | 'pistolShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled';
 
 type Synth = (t: number, noise: () => number) => number;
 
@@ -158,9 +158,10 @@ export const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: 
   mutter: { seconds: 0.6, level: 0.15, make: () => { const f = 98 + Math.random() * 34; return voiced(0.5, (t) => f * (1 + 0.28 * smooth(t / 0.4)), [320, 900, 2300], 0.1); } },
   shout: { seconds: 0.85, level: 0.33, make: () => { const f = 165 + Math.random() * 50; return voiced(0.7, (t) => f * (1 + 0.5 * Math.sin(Math.min(1, t / 0.45) * 2.4)), [620, 1250, 2600], 0.5); } },
   hurt: { seconds: 0.5, level: 0.28, make: () => { const f = 190 + Math.random() * 50; return voiced(0.38, (t) => f * (1.25 - 1.1 * t), [560, 1080, 2500], 0.6); } },
-  // The dead: a slack, breathy moan, and a harsher one when they have someone.
-  groan: { seconds: 2.4, level: 0.4, make: () => voiceless(72 + Math.random() * 38, 2.4, 0.5) },
-  rasp: { seconds: 1.3, level: 0.6, make: () => voiceless(115 + Math.random() * 55, 1.3, 1.1) },
+  // The dead: a deep growl from the chest, a harder one as they come on, and a scream.
+  groan: { seconds: 2.2, level: 0.5, make: () => beast(44 + Math.random() * 16, 2.2, 0.25) },
+  rasp: { seconds: 1.25, level: 0.68, make: () => beast(62 + Math.random() * 22, 1.25, 0.9) },
+  scream: { seconds: 1.9, level: 0.75, make: () => scream(1.9) },
   // Flat hands and forearms on heavy boards.
   beat: {
     seconds: 0.6, level: 0.75,
@@ -372,15 +373,40 @@ function rumble(seconds: number, close: boolean): Synth {
   };
 }
 
-/** Breath dragged over slack cords: `harsh` adds grit and lifts the pitch in the middle. */
-function voiceless(pitch: number, seconds: number, harsh: number): Synth {
-  const throat_ = band(430 + 120 * harsh, 2.4), mouth = band(980 + 300 * harsh, 2), breath = band(1700, 0.9), rough = smoother(), bend = Math.random() * 6;
-  let phase = 0;
+/**
+ * An animal growl out of a human chest. The cords beat slowly and unevenly, every other beat stronger, and the mouth
+ * opens as it goes. `rage` from 0 to 1 opens it wider and overdrives it.
+ */
+function beast(pitch: number, seconds: number, rage: number): Synth {
+  const chest = band(165 + 40 * rage, 1.6), gullet = band(420 + 160 * rage, 2.6), mouth = band(1050 + 350 * rage, 2.4), spit = band(2500, 1.2), drift = smoother(), dull = smoother();
+  const lurch = Math.random() * 6, peakAt = 0.35 + Math.random() * 0.3;
+  let phase = 0, beatSize = 1, last = 0;
   return (t, n) => {
-    const w = n(), k = t / seconds, swell = Math.sin(Math.PI * Math.min(1, k)) ** 0.7;
-    phase += (pitch * (0.85 + 0.35 * Math.sin(Math.PI * k) * (0.5 + harsh * 0.5)) * (1 + 0.05 * Math.sin(t * 5 + bend) + rough(w, 0.02) * (0.6 + harsh))) / 48000;
-    const p = phase % 1, cords = Math.exp(-p * 6) - 0.16 + (Math.floor(phase) % 2 ? 0.14 * harsh : 0);
-    return (throat_(cords) * 1.5 + mouth(cords + w * 0.12 * harsh) * 0.7 + breath(w) * (0.12 + 0.12 * harsh)) * swell;
+    const w = n(), k = Math.min(1, t / seconds), open = Math.exp(-(((k - peakAt) / 0.3) ** 2));
+    phase += (pitch * (0.82 + (0.3 + 0.45 * rage) * open) * (1 + 0.07 * Math.sin(t * 17 + lurch) + drift(w, 0.004) * 2.2)) / 48000;
+    // No two beats alike: that is what makes it a growl and not a note.
+    if (Math.floor(phase) !== last) { last = Math.floor(phase); beatSize = (last % 2 ? 0.55 : 1) * (0.65 + 0.7 * Math.random()); }
+    const p = phase % 1, cords = (Math.exp(-p * 7) * beatSize - 0.12) + w * Math.exp(-p * 4) * (0.22 + 0.3 * rage) * beatSize;
+    const said = chest(cords) * 1.5 + gullet(cords) * (0.7 + 0.9 * open) + mouth(cords) * (0.15 + (0.35 + 0.6 * rage) * open) + spit(w * Math.exp(-p * 5)) * 0.12 * rage * open;
+    return dull(Math.tanh(said * (2 + 3.5 * rage)), 0.55) * smooth(k * 9) * smooth((1 - k) * 3.2);
+  };
+}
+
+/** Torn out of it: up fast, breaking and splitting at the top, and falling away into the growl underneath. */
+function scream(seconds: number): Synth {
+  const top = 620 + Math.random() * 330, shapes = [band(850, 2.2), band(1750, 3), band(3100, 3)], under = beast(70, seconds, 1), hoarse = smoother(), rough = 58 + Math.random() * 34;
+  const breaks = [0.22 + Math.random() * 0.15, 0.5 + Math.random() * 0.15];
+  let phase = 0, split = 0;
+  return (t, n) => {
+    const w = n(), k = Math.min(1, t / seconds), rise = 1 - Math.exp(-t * 13), fall = smooth((k - 0.55) / 0.45);
+    // The voice cracks to another pitch and back.
+    split += ((breaks.some((b) => k > b && k < b + 0.07) ? 1 : 0) - split) * 0.004;
+    phase += (top * (0.45 + 0.55 * rise - 0.5 * fall) * (1 - 0.3 * split) * (1 + 0.025 * Math.sin(t * 41) + hoarse(w, 0.03) * 0.55)) / 48000;
+    const p = phase * 6.283, voice = Math.sin(p) + 0.7 * Math.sin(2 * p) + 0.45 * Math.sin(3 * p) + 0.3 * Math.sin(p * 0.5);
+    // Beating this fast is what the ear takes for alarm.
+    const torn = 0.55 + 0.45 * Math.sin(6.283 * rough * t + 2 * Math.sin(t * 23)), source = (voice * 0.5 + w * (0.35 + 0.5 * split)) * torn;
+    const cry = Math.tanh((shapes[0](source) * 1.3 + shapes[1](source) + shapes[2](source) * 0.5) * 3) * smooth(t / 0.05) * (1 - fall) ** 0.8;
+    return cry + under(t, n) * (0.25 + 0.5 * smooth((k - 0.4) / 0.4));
   };
 }
 

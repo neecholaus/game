@@ -92,6 +92,8 @@ export class CameraRig {
   /** Looking through a scope: set to 1 to put it to his eye. How far it has got is `through`. */
   scope = 0;
   through = 0;
+  /** How flat he is lying, 0 to 1: the camera goes down with him. */
+  low = 0;
   /** Height of his eye now. */
   eye = 1.6;
 
@@ -209,12 +211,12 @@ export class CameraRig {
       this.camera.near = lerp(0.3, 0.07, room);
       this.camera.updateProjectionMatrix();
     }
-    const reach = lerp(lerp(this.distance, Math.max(cfg.aimNearest, this.distance * cfg.aimDistance), this.zoom), close.distance * lerp(1, 0.75, this.zoom * (1 - this.sights)), room);
+    const reach = lerp(lerp(1, cfg.prone.distance, this.low) * lerp(this.distance, Math.max(cfg.aimNearest, this.distance * cfg.aimDistance), this.zoom), close.distance * lerp(1, 0.75, this.zoom * (1 - this.sights)), room);
     // Look left and he slides to the right-hand side, as outdoors, and he stays by that shoulder.
     if (Math.abs(lead) > 0.05) this.shoulder = Math.sign(lead);
     // A long gun sits in his right shoulder, so looking along it is done from that side.
     this.shoulderNow = damp(this.shoulderNow, this.sighting ? -1 : this.shoulder, this.sighting ? 7 : 3.2, dt);
-    const tall = lerp(lerp(1, 1.45, this.zoom), close.height, room), follow = lerp(cfg.follow, 13, room);
+    const tall = lerp(lerp(1, 1.45, this.zoom) * lerp(1, cfg.prone.height, this.low), close.height, room), follow = lerp(cfg.follow, 13, room);
     this.lead.x = damp(this.lead.x, velocity.x * cfg.lookAhead * (1 - room), lerp(1.8, 6, room), dt);
     this.lead.z = damp(this.lead.z, velocity.z * cfg.lookAhead * (1 - room), lerp(1.8, 6, room), dt);
     this.focus.x = damp(this.focus.x, target.x + this.lead.x, follow, dt);
@@ -255,7 +257,7 @@ export class CameraRig {
     this.lookBlend = damp(this.lookBlend, looking ? 1 : 0, 6, dt);
     const level = Math.hypot(this.gaze.x, this.gaze.z);
     const angle = Math.atan2(this.gaze.y, level);
-    const overHead = Math.atan2(this.focus.y + HEADROOM - p.y, flat);
+    const overHead = Math.atan2(this.focus.y + lerp(HEADROOM, 0.75, this.low) - p.y, flat);
     const raise = Math.max(0, overHead - angle) * this.lookBlend * (1 - room) + upward;
     if (raise > 0) this.gaze.y = level * Math.tan(Math.min(1.45, angle + raise));
     this.gaze.add(p);
@@ -347,7 +349,7 @@ export class CameraRig {
   /** The close framing now: indoors, along a gun, or part way between. */
   private get close(): { fov: number; distance: number; height: number; aside: number; pitch: number } {
     const { indoors: a, sights: b } = CONFIG.camera, k = this.sights, at = this.framing;
-    at.fov = lerp(a.fov, b.fov, k); at.distance = lerp(a.distance, b.distance, k); at.height = lerp(a.height, b.height, k);
+    at.fov = lerp(a.fov, b.fov, k); at.distance = lerp(a.distance, b.distance, k); at.height = lerp(a.height, b.height, k) * lerp(1, CONFIG.camera.prone.close, this.low);
     at.aside = lerp(a.aside, b.aside, k); at.pitch = lerp(a.pitch, b.pitch, k);
     return at;
   }
@@ -368,6 +370,6 @@ export class CameraRig {
   private basePitch(): number {
     const cfg = CONFIG.camera;
     const zoom = (this.distance - cfg.minDistance) / (cfg.maxDistance - cfg.minDistance);
-    return lerp(lerp(cfg.pitchNear, cfg.pitchFar, clamp(zoom)), this.close.pitch, this.room) * DEG;
+    return lerp(lerp(cfg.pitchNear, cfg.pitchFar, clamp(zoom)), this.close.pitch, this.room) * lerp(1, cfg.prone.pitch, this.low) * DEG;
   }
 }

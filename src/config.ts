@@ -51,6 +51,10 @@ export const CONFIG = {
     walkSpeed: 1.9,
     runSpeed: 4.7,
     sneakSpeed: 1.05,
+    crawlSpeed: 0.75, // flat on the ground
+    crawlTurn: 3.2, // how fast he swings round there; `turnSpeed` is on his feet
+    proneSeconds: 0.55, // to get down, or up
+    proneHold: 0.28, // seconds of holding C that mean lie down
     acceleration: 7,
     turnSpeed: 9,
     radius: 0.32,
@@ -231,7 +235,9 @@ export const CONFIG = {
     fov: 7.5, // degrees seen through it
     eye: 1.6, // height above his feet
     crouched: 1.02,
+    prone: 0.46,
     crouchSteadies: 0.45, // share of the wander left when bent low
+    proneSteadies: 0.2, // and lying down
     breathSteadies: 0.12, // and while holding a breath
     breathSeconds: 4.5,
   },
@@ -317,6 +323,8 @@ export const CONFIG = {
     appear: 88, // metres off they come into being, and further off they are forgotten
     most: 26,
     fast: 0.08, // share that can run
+    screams: 0.4, // chance one screams as it sees you; those that run always do
+    screamGap: 2.6, // seconds between screams, so a crowd does not all go at once
     lying: 0.3, // share found lying down
     walk: 0.65, // metres a second, wandering
     chase: 1.85,
@@ -349,13 +357,15 @@ export const CONFIG = {
   },
   /** What hunters can hear, see and follow. Distances are metres on a calm day. */
   senses: {
-    noise: { sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, pistol: 130, rifle: 320, cry: 26, beat: 24, radio: 150 },
+    noise: { crawl: 1.1, sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, pistol: 130, rifle: 320, cry: 26, beat: 24, radio: 150 },
     stormCovers: 0.7, // share of a noise lost in the worst storm
     wallsMuffle: 0.45, // share that gets out of a shut building
     seeByDay: 48,
     seeByNight: 13,
     seeLit: 65, // carrying a torch or beside a fire in the dark
     sneakHides: 0.55, // share of the distance left when bent low
+    proneHides: 0.26, // flat on the ground
+    coverHides: 0.6, // further share gone lying in thick brush or deep snow
     stillHides: 0.75,
     stormBlinds: 0.65,
     boughsHide: 0.55, // what each tree's branches let through
@@ -389,6 +399,8 @@ export const CONFIG = {
     },
     /** Looking along a raised gun. */
     sights: { fov: 40, distance: 1.3, height: 1.58, aside: 0.42, pitch: 3, ease: 8 },
+    /** Lying down: shares of the usual height, distance and downward angle. */
+    prone: { height: 0.5, close: 0.36, distance: 0.7, pitch: 0.7 },
     minDistance: 5.5,
     maxDistance: 34,
     startDistance: 15,

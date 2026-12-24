@@ -106,6 +106,7 @@ export class Input {
     return this.clicked || this.chopping;
   }
 
+  isHeld(code: string): boolean { return this.held.has(code); }
   wasPressed(code: string): boolean {
     return this.pressed.has(code);
   }

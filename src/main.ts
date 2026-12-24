@@ -53,7 +53,7 @@ import { Rain } from './render/Rain';
 import { Weather } from './render/Weather';
 import { Atmosphere, MOODS, type Mood } from './render/Atmosphere';
 import { CameraRig } from './render/CameraRig';
-import { Footprints } from './render/Footprints';
+import { Footprints, GROOVE } from './render/Footprints';
 import { showCrash, showImpact, showStrike } from './render/impacts';
 import { Puffs } from './render/Puffs';
 import { Renderer } from './render/Renderer';
@@ -95,6 +95,8 @@ const rain = new Rain();
 const lightning = new Lightning();
 const snowfall = new Snowfall();
 const footprints = new Footprints();
+/** Furrows left by crawling. */
+const furrow = new Footprints(260, GROOVE);
 const puffs = new Puffs();
 const resolution = new AdaptiveResolution();
 const hud = new Hud(hudRoot);
@@ -156,8 +158,13 @@ homestead.lived = (shelter) => survivors.living(shelter) > 0;
 player.foes = foes;
 /** The player as others see him: something that can be shot at and struck. */
 const self: Foe = {
-  position: player.position, girth: 0.25, middle: 1.25, get alive() { return !player.down; },
-  holds: (p) => { const y = p.y - player.position.y, tall = player.sneaking ? 1.35 : 1.8; return y > 0 && y < tall && Math.hypot(p.x - player.position.x, p.z - player.position.z) < (y > tall - 0.3 ? 0.17 : 0.26); },
+  position: player.position, girth: 0.25, get middle() { return player.prone ? 0.28 : 1.25; }, get alive() { return !player.down; },
+  holds: (p) => {
+    if (player.low > 0.6) {
+      const dx = p.x - player.position.x, dz = p.z - player.position.z, sin = Math.sin(player.heading), cos = Math.cos(player.heading), up = p.y - player.position.y;
+      return up > 0 && up < 0.5 && Math.abs(dx * sin + dz * cos) < 0.85 && Math.abs(dx * cos - dz * sin) < 0.26;
+    }
+    const y = p.y - player.position.y, tall = player.sneaking ? 1.35 : 1.8; return y > 0 && y < tall && Math.hypot(p.x - player.position.x, p.z - player.position.z) < (y > tall - 0.3 ? 0.17 : 0.26); },
   hit: (blow) => {
     condition.hurt(Math.min(0.62, blow.power * CONFIG.survivors.harm * (blow.at.y - player.position.y > 1.5 ? 1.5 : 1)), blow.by === 'shot' ? 'You were shot by someone who lived here.' : 'You were cut down by someone who lived here.');
     bleed(self, wound.copy(player.position).setY(player.position.y + 1.2), blow.from, 0.7);
@@ -166,13 +173,14 @@ const self: Foe = {
 survivors.player = self;
 survivors.foes = new Foes([{ list: [self] }, zombies, wolves]);
 const map = new MapView(hudRoot, world.gen);
-scene.add(world.group, player.rig.object, snowfall.points, rain.lines, lightning.bolt, footprints.mesh, puffs.points, pickups.group, wood.group, fires.group, wildfire.group, torch.group, rolling.group, headlamp.group, wolves.group, zombies.group, survivors.group, birds.group, sensesView.group, sled.group, gunfire.group, blood.mesh, limbs.group, plane);
+scene.add(world.group, player.rig.object, snowfall.points, rain.lines, lightning.bolt, footprints.mesh, furrow.mesh, puffs.points, pickups.group, wood.group, fires.group, wildfire.group, torch.group, rolling.group, headlamp.group, wolves.group, zombies.group, survivors.group, birds.group, sensesView.group, sled.group, gunfire.group, blood.mesh, limbs.group, plane);
 
 function placePlayer(x: number, z: number): void {
   world.update(x, z, Infinity);
   player.enter(world, x, z);
   rig.snapTo(player.position, player.heading);
   footprints.clear();
+  furrow.clear();
 }
 
 const palm = new Vector3();
@@ -349,6 +357,44 @@ player.animator.onFootstep = (x, z, heading, side, strength) => {
   }
 };
 
+player.animator.onCrawl = (x, z, heading, side) => {
+  sound.footstep(surfaceOf(world.siteAt(x, z)), 0.2, side);
+  senses.make('crawl', x, z);
+  if (player.snowDepth < 0.07 || world.shelters.at(x, z)) return;
+  furrow.add(x - Math.sin(heading) * 0.3, z - Math.cos(heading) * 0.3, heading, 0.95, (px, pz) => world.heightAt(px, pz));
+  senses.step(x, z);
+};
+const COVER: Record<string, number> = { grass: 0.2, twigs: 0.35 };
+let untilCover = 0;
+/** How well he is hidden where he lies: brush close round him, or snow deep enough to sink in. */
+function lookForCover(dt: number): void {
+  if (!player.prone) { player.cover = 0; return; }
+  if ((untilCover -= dt) > 0) return;
+  untilCover = 0.3;
+  const { x, z } = player.position;
+  let brush = 0;
+  for (const p of world.propsNear(x, z, 1.5)) if (Math.hypot(p.x - x, p.z - z) < 1.5) brush += COVER[p.kind] ?? 0;
+  player.cover = clamp(brush + 0.6 * clamp((player.snowDepth - 0.12) / 0.4));
+}
+/** C: a tap bends him low or brings him up a step, and holding it puts him flat. */
+let heldC = -1;
+function stance(dt: number): void {
+  if (input.wasPressed('KeyC')) {
+    if (player.prone) { player.getUp(); heldC = -1; }
+    else { heldC = player.sneaking ? 1 : 0; if (!player.sneaking) player.sneaking = true; cHeld = 0; }
+  }
+  if (heldC >= 0) {
+    if (input.isHeld('KeyC')) {
+      if ((cHeld += dt) >= CONFIG.player.proneHold) {
+        heldC = -1;
+        if (player.lieDown()) sound.play('cloth', 0.7); else if (player.carrying) hud.notify('Put it down first'); else if (player.towing) hud.notify('Let go of the sled first');
+      }
+    } else { if (heldC === 1) player.sneaking = false; heldC = -1; }
+  }
+  if (player.prone && !input.aiming && (input.wasPressed('ShiftLeft') || input.wasPressed('ShiftRight'))) player.getUp(true);
+}
+let cHeld = 0;
+
 player.onLand = (hard) => {
   const { x, z } = player.position, side = Math.cos(player.heading) * 0.11, back = -Math.sin(player.heading) * 0.11;
   for (const s of [1, -1]) player.animator.onFootstep(x + side * s, z + back * s, player.heading, s, 0.8 + 0.4 * hard);
@@ -410,10 +456,10 @@ function scopeReady(): boolean { const id = loadout.ready; return isFirearm(id) 
 function steadyScope(dt: number): void {
   const c = CONFIG.scope, on = scopeReady(), holding = on && input.running && !winded;
   rig.scope = on ? 1 : 0;
-  rig.eye = damp(rig.eye, player.sneaking ? c.crouched : c.eye, 8, dt);
+  rig.eye = damp(rig.eye, player.prone ? c.prone : player.sneaking ? c.crouched : c.eye, 8, dt);
   breath = holding ? breath - dt : Math.min(c.breathSeconds, breath + dt * 0.7);
   if (breath <= 0) winded = true; else if (breath > c.breathSeconds * 0.6) winded = false;
-  if (on) rig.unsteady = player.unsteady * (player.sneaking ? c.crouchSteadies : 1) * (holding ? c.breathSteadies : winded ? 1.8 : 1);
+  if (on) rig.unsteady = player.unsteady * (player.prone ? c.proneSteadies : player.sneaking ? c.crouchSteadies : 1) * (holding ? c.breathSteadies : winded ? 1.8 : 1);
 }
 
 /** What a raised gun points at: whatever is under the dot, or in the follow camera the nearest animal ahead. */
@@ -527,7 +573,7 @@ wolves.onSound = (kind, where, loudness) => playAt(kind, where, loudness, kind =
 wolves.onStep = (x, z, heading) => {
   if (Math.hypot(x - player.position.x, z - player.position.z) < 28 && world.siteAt(x, z).snowDepth > 0.07) footprints.add(x, z, heading, 0.15, (px, pz) => world.heightAt(px, pz));
 };
-zombies.onSound = (kind, where, loudness) => playAt(kind, where, loudness, kind === 'beat' || kind === 'glass' ? 16 : 13);
+zombies.onSound = (kind, where, loudness) => playAt(kind, where, loudness, kind === 'scream' ? 38 : kind === 'beat' || kind === 'glass' ? 16 : 13);
 zombies.onStep = (x, z, heading, dragged) => {
   if (Math.hypot(x - player.position.x, z - player.position.z) < 32 && world.siteAt(x, z).snowDepth > 0.07) footprints.add(x, z, heading, dragged ? 0.46 : 0.36, (px, pz) => world.heightAt(px, pz));
 };
@@ -784,6 +830,7 @@ function handleItems(): void {
   handleGear();
   // Asked for while the gun was still coming off his back.
   const { gun, gunId } = player, spare = gunId ? bag.count(FIREARMS[gunId].ammo) : 0;
+  if (loadWhenOut) player.wantGun();
   if (loadWhenOut && gun && loadout.ready === gunId && gun.idle) { gun.reload(); loadWhenOut = false; }
   if (!gun) loadWhenOut = false;
   const letGo = sled.towed && !bag.arms;
@@ -837,7 +884,7 @@ function handleItems(): void {
   if (loads && !gun!.loaded && gun!.idle && spare) hints.push(['R', 'Load']);
   if (loads && input.wasPressed('KeyR')) {
     shellCount.show();
-    if (gun!.full) { /* The rounds say so. */ } else if (!spare) hud.notify(`No ${nameOf(FIREARMS[gunId!].ammo, 2)} left`); else loadWhenOut = true;
+    if (gun!.full) { /* The rounds say so. */ } else if (!spare) hud.notify(`No ${nameOf(FIREARMS[gunId!].ammo, 2)} left`); else { loadWhenOut = true; player.wantGun(); }
   } else if (input.wasPressed('KeyR') && !player.busy) burn?.run();
   else if (burn?.hint) hints.push(['R', burn.hint]);
   const light = handleTorch();
@@ -984,6 +1031,7 @@ function feel(dt: number): void {
   senses.lit = Math.max(torch.lit ? 1 : 0, signal.running && world.tower.distance(player.position) < 13 ? 0.9 : 0, headlamp.on ? CONFIG.headlamp.showsYou : 0, Math.min(1, fire * 1.6));
   senses.update(dt);
   footprints.update(senses.snow, dt);
+  furrow.update(senses.snow, dt);
   sensesView.update(dt);
 }
 
@@ -1010,7 +1058,9 @@ function update(dt: number): void {
   if (input.wasPressed('KeyV') && !player.down) eat();
   if (rest.asleep && (input.move.x || input.move.y)) rest.wake('');
   if (input.wasPressed('Space')) player.jump();
-  if (input.wasPressed('KeyC')) player.sneaking = !player.sneaking;
+  if (!player.down) stance(dt);
+  lookForCover(dt);
+  rig.low = player.low * player.low * (3 - 2 * player.low);
   if (input.wasPressed('KeyH') && !player.down) { const why = medicine.use(); if (why) hud.notify(why); }
   if (input.wasPressed('KeyL') && !player.down) { headlamp.toggle(); sound.play('dry', 0.4); }
   if (input.wasPressed('Backquote')) panel.toggle();
@@ -1046,7 +1096,7 @@ function update(dt: number): void {
   survivors.eye.copy(zombies.eye);
   survivors.night = clock.night;
   survivors.playerSpeed.copy(player.velocity);
-  survivors.playerLow = player.sneaking;
+  survivors.playerLow = player.sneaking && !player.prone;
   survivors.update(player, dt);
   birds.update(player.position, clock.night, stormy(), dt);
   food.update(dt);
