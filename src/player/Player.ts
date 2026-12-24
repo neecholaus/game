@@ -115,6 +115,8 @@ export class Player {
   /** Up to a crouch, or all the way. */
   getUp(stand = false): void { if (this.down) return; this.prone = false; this.sneaking = !stand; }
   /** Have the gun out, even lying down. */
+  /** Only a gun is any use down there. */
+  private get gunWanted(): boolean { return this.gunOut > 0 && isFirearm(this.loadout.chosen); }
   wantGun(): void { this.gunOut = CONFIG.player.gunStaysOut; }
 
   /** A torch takes one hand, which leaves only quick, weak swings. */
@@ -227,11 +229,11 @@ export class Player {
     }
     const event = swing.update(dt, swing.light ? cfg.lightSwingSeconds : cfg.swingSeconds * (this.facingFoe ? cfg.foeHaste : 1) * (1 + 0.3 * Math.max(this.shiver, this.frail)));
     // Belts, ropes, logs and fires all want his hands.
-    this.loadout.update(this.load !== null || this.task !== null || this.down || (this.low > 0.1 && this.gunOut <= 0) || (this.pushing && !swing.active) || (this.leap?.over ?? null) !== null, dt);
+    this.loadout.update(this.load !== null || this.task !== null || this.down || (this.low > 0.1 && !this.gunWanted) || (this.pushing && !swing.active) || (this.leap?.over ?? null) !== null, dt);
     for (const id of FIREARM_IDS) this.guns[id].update(dt);
     this.aimDir.copy(this.mark3).sub(this.position).setY(this.mark3.y - this.position.y - this.shoulderHeight).normalize();
     this.animator.update({
-      shiver: this.shiver, frail: this.frail, sneaking: this.sneaking, prone: this.low, armed: this.gunOut > 0 || this.raise > 0,
+      shiver: this.shiver, frail: this.frail, sneaking: this.sneaking, prone: this.low, armed: this.gunWanted || this.raise > 0,
       aim: this.aimDir, raise: this.raise, towing: this.towing,
       position: this.position, velocity: this.velocity, heading: this.heading, turnRate, snowDepth: this.snowDepth,
       look: intent.aim && { turn: wrapAngle(intent.aim.heading - this.heading), pitch: intent.aim.pitch },

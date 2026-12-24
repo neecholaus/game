@@ -90,6 +90,8 @@ export class Animator {
   readonly jolt = new Jolt();
   private tow = 0;
   private aimAt = new Vector3();
+  private eyeAt = new Vector3();
+  private placeAt = new Vector3();
   private aimUp = new Vector3();
   private chestTurn = new Quaternion();
   private phase = 0;
@@ -338,7 +340,7 @@ export class Animator {
     bones.head.rotation.x += raise * 0.13 * tuck + kick * 0.05;
     bones.head.rotation.z += raise * 0.17 * tuck;
 
-    const lying: ProneState | null = flat > 0 ? { flat, speed, phase: this.phase, breath, look: s.look?.turn ?? 0, pitch: s.look?.pitch ?? 0, armed: s.armed ?? false, torch: this.torch, heightAt: s.heightAt } : null;
+    const lying: ProneState | null = flat > 0 ? { flat, speed, phase: this.phase, breath, look: s.look?.turn ?? 0, pitch: s.look?.pitch ?? 0, armed: s.armed ?? false, bladed: tuck, torch: this.torch, heightAt: s.heightAt } : null;
     if (lying) this.lying.body(lying, dt);
     this.jolt.update(dt);
     this.jolt.body(bones);
@@ -373,9 +375,12 @@ export class Animator {
     this.holdLoad();
     if (lying) this.lying.arms(lying, (side, target, amount, elbow) => this.reach(side, target, amount, elbow));
     this.chestTurn.copy(object.quaternion).multiply(bones.hips.quaternion).multiply(bones.spine.quaternion).multiply(bones.chest.quaternion).invert();
+    if (lying) object.updateWorldMatrix(true, true);
+    const eye = this.eyeAt.set(0, 0.11, 0.09).applyQuaternion(bones.head.quaternion).add(bones.head.position);
     this.gear.update({
       arms: this.arms, move, run, bob, time: this.time, dt, leftBusy: Math.max(this.torch, towHand),
       aim: this.aimAt.copy(s.aim).applyQuaternion(this.chestTurn), up: this.aimUp.set(0, 1, 0).applyQuaternion(this.chestTurn),
+      flat, eye, above: (place) => { const p = bones.chest.localToWorld(this.placeAt.copy(place)); return p.y - s.heightAt(p.x, p.z); },
     }, this.rig.backpack.visible);
     this.swingGear(bob, step, speed, s.turnRate, dt);
   }

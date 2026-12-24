@@ -37,8 +37,39 @@ export async function gait(B) {
     const e = P.rig.bones[k].matrixWorld.elements;
     return [k, Math.round((e[13] - B.world.heightAt(e[12], e[14])) * 100)];
   }));
+  /**
+   * How he holds a gun lying down, looking `turns` (radians, left is positive) and `tilts` up from where he lies. Top row lowered,
+   * bottom row raised. Gives how many degrees the barrel is off the look, and in
+   * centimetres how far his right hand is from the grip and that elbow is above the snow.
+   */
+  const guns = (id, turns = [0, 0.6, 1.4, -1.4], tilts = [0, 0, 0, 0], round = 1.2, up = 0.8, away = 3.1) => {
+    for (const z of [...Z.list]) Z.remove(z);
+    Z.slipping = 1e9; B.rig.mode = 'look';
+    if (!P.prone) { P.lieDown(); step(60); }
+    B.loadout.load({ owned: ['axe', 'rifle', 'shotgun', 'pistol'], chosen: id });
+    B.goTo(P.position.x + 6, P.position.z + 4); B.rig.focus && step(30); if (!P.prone) { P.lieDown(); step(60); }
+    const cam = B.rig.camera, out = [], base = P.heading, V = cam.position.constructor;
+    for (let i = 0; i < 8; i++) {
+      B.input.aiming = false; B.rig.aim += Math.atan2(Math.sin(base + turns[i % 4] - B.rig.heading), Math.cos(base + turns[i % 4] - B.rig.heading)); B.rig.tilt = tilts[i % 4];
+      P.wantGun(); step(i % 4 ? 90 : 160); P.wantGun(); step(60);
+      if (i > 3) { B.input.aiming = true; step(80); }
+      const gear = P.animator.gear, model = gear.models[id], dir = new V(0, 0, 1).transformDirection(model.matrixWorld), look = cam.getWorldDirection(new V());
+      const off = (a, b) => Math.round((Math.atan2(Math.sin(a - b), Math.cos(a - b)) * 180) / Math.PI);
+      out.push({ raise: +P.raise.toFixed(1), body: off(P.heading, base), side: off(Math.atan2(dir.x, dir.z), B.rig.heading), rise: off(Math.asin(dir.y), Math.asin(look.y)), true: Math.round((dir.angleTo(P.aimDir) * 180) / Math.PI) });
+      const arms = P.animator.arms, { grip } = B.GEAR[id], elbow = P.rig.bones.foreR.matrixWorld.elements;
+      Object.assign(out[i], { hand: Math.round(arms.palm('R').distanceTo(grip.clone().applyQuaternion(model.quaternion).add(model.position)) * 100), elbow: Math.round((elbow[13] - B.world.heightAt(elbow[12], elbow[14])) * 100) });
+      const was = [cam.position.clone(), cam.quaternion.clone(), cam.fov], f = P.position, h = B.rig.heading + round, x = f.x + Math.sin(h) * away, z = f.z + Math.cos(h) * away;
+      const seen = P.rig.object.visible; P.rig.object.visible = true;
+      cam.position.set(x, Math.max(B.world.heightAt(x, z) + 0.25, f.y + up), z); cam.fov = 45; cam.lookAt(f.x + Math.sin(P.heading) * 0.35 + Math.sin(B.rig.heading) * 0.4, f.y + 0.3, f.z + Math.cos(P.heading) * 0.35 + Math.cos(B.rig.heading) * 0.4); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); B.render();
+      const from = document.querySelector('canvas:not(#gait)'), s = from.height * 0.9, w = s * 0.75;
+      ink.drawImage(from, (from.width - w) / 2, from.height * 0.05, w, s, (i % 4) * 300, Math.floor(i / 4) * 400, 300, 400);
+      P.rig.object.visible = seen; cam.position.copy(was[0]); cam.quaternion.copy(was[1]); cam.fov = was[2]; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    }
+    B.input.aiming = false; B.rig.tilt = 0; step(200);
+    return out;
+  };
   return {
-    step, film, sweep, clear,
+    step, film, sweep, clear, guns,
     /** One coming at him from `off` metres. */
     zombie(fast, every = 5, off = 26, round = 1.2) {
       for (const z of [...Z.list]) Z.remove(z);

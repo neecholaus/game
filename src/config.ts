@@ -387,7 +387,7 @@ export const CONFIG = {
   },
   /** Shown in mouse look, where the camera is aimed. */
   /** `color` over anything bright, `onDark` once what is behind it is darker than `darkBelow` (0 black, 1 white). */
-  aimDot: { size: 3, color: '#000000', onDark: '#ffffff', darkBelow: 0.4 },
+  aimDot: { size: 3, line: 1.1, color: '#000000', onDark: '#ffffff', darkBelow: 0.4 },
   camera: {
     fov: 32,
     /** Over the shoulder, inside a shelter. */

@@ -2,7 +2,7 @@ import { Color, Scene, Vector3 } from 'three';
 import { trace } from './combat/Ballistics';
 import { Gunfire } from './combat/Gunfire';
 import type { Firearm } from './gear/Firearm';
-import { FIREARMS, FIREARM_IDS, isFirearm } from './gear/firearms';
+import { FIREARMS, FIREARM_IDS, isFirearm, type FirearmId } from './gear/firearms';
 import { GEAR } from './gear/gear';
 import type { GearId } from './gear/types';
 import { Blood } from './render/Blood';
@@ -463,6 +463,12 @@ function steadyScope(dt: number): void {
   if (on) rig.unsteady = player.unsteady * (player.prone ? c.proneSteadies : player.sneaking ? c.crouchSteadies : 1) * (holding ? c.breathSteadies : winded ? 1.8 : 1);
 }
 
+/** The gun that would fire this instant if he pulled the trigger, if any. */
+function gunReady(): FirearmId | null {
+  const { gun, gunId } = player;
+  return gun && loadout.ready === gunId && player.raise > 0.96 && gun.chambered && gun.idle ? gunId : null;
+}
+
 /** What a raised gun points at: whatever is under the dot, or in the follow camera the nearest animal ahead. */
 function takeAim(): void {
   const { position, mark3, heading } = player;
@@ -749,7 +755,11 @@ function handleGear(): void {
     weaponBar.show();
     if (bag.arms) hud.notify('Put it down first');
     else if (torch.lit && GEAR[id].twoHanded) hud.notify('Needs both hands. Put the torch out first');
-    else loadout.choose(i);
+    // Lying down his hands are for crawling, so what he chose last may need bringing out again.
+    else {
+      if (loadout.chosen !== id || !player.prone || loadout.inHand === id) loadout.choose(i);
+      if (loadout.chosen === id) player.wantGun();
+    }
   }
 }
 
@@ -1154,7 +1164,7 @@ function update(dt: number): void {
   scopeView.update(rig.through);
   player.rig.object.visible = !through;
   player.eyeAt = through ? scopeEye.setFromMatrixPosition(rig.camera.matrixWorld) : null;
-  aimDot.update(rig.mode === 'look' && !through, renderer.glance.brightness);
+  aimDot.update(rig.mode === 'look' && !through, renderer.glance.brightness, gunReady());
   panel.update();
 
   placeTimer -= dt;
@@ -1190,4 +1200,4 @@ setTimeout(prepareWolves, 1500);
 setTimeout(() => preparePeople(DEAD, () => preparePeople(SURVIVORS)), 2200);
 
 // Handy in the browser console: blackfrost.goTo(x, z)
-if (import.meta.env.DEV) Object.assign(window, { blackfrost: { CONFIG, goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, guns, get gun() { return player.gun; }, torch, wolves, zombies, survivors, foes, birds, senses, sensesView, headlamp, rest, charted, food, chest, opening, homestead, signal, notes, reading, condition, cold, medicine, bag, gather, clock, weather, lightning, rain, applyMood, loadSeed, MOODS, update, save, keepRun, beginAgain, ending, vignette, hud, render: () => renderer.render(), sizeTo: (w: number, h: number, ratio: number) => { drawHeight = renderer.resize(w, h, ratio); rig.camera.aspect = w / h; rig.camera.updateProjectionMatrix(); }, gl: renderer.gl, get world() { return world; }, get home() { return homeCabin(); } } });
+if (import.meta.env.DEV) Object.assign(window, { blackfrost: { CONFIG, GEAR, goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, guns, get gun() { return player.gun; }, torch, wolves, zombies, survivors, foes, birds, senses, sensesView, headlamp, rest, charted, food, chest, opening, homestead, signal, notes, reading, condition, cold, medicine, bag, gather, clock, weather, lightning, rain, applyMood, loadSeed, MOODS, update, save, keepRun, beginAgain, ending, vignette, hud, render: () => renderer.render(), sizeTo: (w: number, h: number, ratio: number) => { drawHeight = renderer.resize(w, h, ratio); rig.camera.aspect = w / h; rig.camera.updateProjectionMatrix(); }, gl: renderer.gl, get world() { return world; }, get home() { return homeCabin(); } } });

@@ -20,6 +20,8 @@ export interface ProneState {
   look: number; pitch: number;
   /** Hands taken up with a gun. */
   armed: boolean;
+  /** Turned side-on behind a long gun, 0 to 1, which brings the left shoulder forward to reach along it. */
+  bladed: number;
   torch: number;
   heightAt(x: number, z: number): number;
 }
@@ -36,7 +38,7 @@ export class Prone {
   /** The look carried on past half a turn rather than jumping, and the chest and hips coming after it. */
   private eyes = 0; private ribs = 0; private pelvis = 0;
   private pitch = 0;
-  private armed = 0;
+  private armed = 0; private bladed = 0;
   private hipsAt = new Quaternion(); private spineAt = new Quaternion(); private chestAt = new Quaternion();
   private a = new Quaternion(); private b = new Quaternion();
   private euler = new Euler();
@@ -59,6 +61,7 @@ export class Prone {
     if (flat < 0.02) { this.eyes = this.ribs = this.pelvis = s.look; }
     this.move = damp(this.move, smoothstep(0.03, 0.3, s.speed), 7, dt);
     this.armed = damp(this.armed, s.armed ? 1 : 0, 8, dt);
+    this.bladed = damp(this.bladed, s.armed ? s.bladed : 0, 7, dt);
     const gap = Math.atan2(Math.sin(s.look - this.eyes), Math.cos(s.look - this.eyes));
     const wanted = this.eyes + gap;
     this.eyes = damp(this.eyes, wanted, 16, dt);
@@ -72,7 +75,7 @@ export class Prone {
     // Propped up to look about, low on the move, half sitting on his back.
     const up = side * 0.55 + (down > 0 ? lerp(0.68, 0.42, move * (1 - armed)) : lerp(0.78, 0.92, armed)) * (1 - side) + Math.max(0, this.pitch) * 0.18 * down + s.breath * 0.012 + Math.abs(Math.sin(beat)) * 0.07 * move;
     // The knee that is up shortens that side: ribs bend towards it, and that hip comes off the snow.
-    const bend = 0.6 * Math.sin(ribs) + 0.14 * Math.sin(2 * ribs) - late * 0.2;
+    const bend = 0.6 * Math.sin(ribs) + 0.14 * Math.sin(2 * ribs) - late * 0.2 - this.bladed * 0.42 * Math.max(0, down);
     const hipBend = -0.1 * Math.sin(pelvis) + wave * 0.2;
     // His backside comes up as a knee slides in under it, tipping towards the other hip, and sinks as that leg pushes out.
     const heave = move * Math.max(0, Math.cos(hipsOver)) * (0.5 + 0.5 * Math.cos(2 * beat + 0.55)), ride = move * Math.max(0, Math.cos(hipsOver));

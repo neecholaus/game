@@ -29,6 +29,12 @@ export interface Body {
   /** Where to point, and which way is up. */
   aim: Vector3;
   up: Vector3;
+  /** Lying flat, 0 to 1. */
+  flat: number;
+  /** Between his eyes. */
+  eye: Vector3;
+  /** How far a place is above the snow under it. */
+  above(place: Vector3): number;
 }
 
 /** Works out where something in the hand goes. Kept apart from the model, so either can be swapped alone. */
