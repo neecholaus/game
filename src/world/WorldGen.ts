@@ -2,7 +2,7 @@ import { CONFIG } from '../config';
 import { clamp, lerp, smoothstep } from '../core/math';
 import { Noise } from '../core/noise';
 import { createRng, hashString } from '../core/random';
-import type { ShelterPlan } from './shelters/layout';
+import type { ShelterKind, ShelterPlan } from './shelters/layout';
 
 export interface Sample {
   height: number;
@@ -97,7 +97,7 @@ export class WorldGen {
   private placeShelters(): void {
     const rng = createRng(this.seed ^ 0x5e17), { nearSpawn, elsewhere, apart } = CONFIG.shelters;
     const chosen: ShelterPlan[] = [];
-    const plan = (x: number, z: number, facing: number): ShelterPlan => ({ kind: 'trapperCabin', x, z, rotation: facing, level: this.sample(x, z).height });
+    const plan = (x: number, z: number, facing: number, kind: ShelterKind = 'trapperCabin'): ShelterPlan => ({ kind, x, z, rotation: facing, level: this.sample(x, z).height });
     const { x: sx, z: sz } = this.spawn, eye = this.sample(sx, sz).height + 1.6;
     if (nearSpawn > 0) {
       let best: ShelterPlan | null = null, bestScore = -Infinity;
@@ -114,11 +114,14 @@ export class WorldGen {
       }
       if (best) chosen.push(best);
     }
-    for (let tries = 0; tries < elsewhere * 120 && chosen.length < nearSpawn + elsewhere; tries++) {
-      const x = (rng() * 2 - 1) * this.half * 0.85, z = (rng() * 2 - 1) * this.half * 0.85, facing = rng() * Math.PI * 2;
+    const kinds: ShelterKind[] = ['trapperCabin', 'rangerHut', 'leanTo', 'trapperCabin', 'fallenCabin', 'rangerHut', 'huntingBlind', 'trapperCabin'], edge = this.half * 0.85;
+    for (let tries = 0; tries < elsewhere * 160 && chosen.length < nearSpawn + elsewhere; tries++) {
+      const x = sx + (rng() * 2 - 1) * CONFIG.shelters.furthest, z = sz + (rng() * 2 - 1) * CONFIG.shelters.furthest;
+      if (Math.abs(x) > edge || Math.abs(z) > edge || Math.hypot(x - sx, z - sz) > CONFIG.shelters.furthest) continue;
+      const facing = rng() * Math.PI * 2;
       if (chosen.some((s) => Math.hypot(s.x - x, s.z - z) < apart)) continue;
       const rough = this.roughness(x, z);
-      if (rough !== null && rough < 1.3) chosen.push(plan(x, z, facing));
+      if (rough !== null && rough < 1.3) chosen.push(plan(x, z, facing, kinds[(chosen.length - nearSpawn) % kinds.length]));
     }
     // Added only now, so that none of them changed the ground the others were measured on.
     this.shelters.push(...chosen);

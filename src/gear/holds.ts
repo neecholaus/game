@@ -2,7 +2,6 @@ import { Quaternion, Vector3 } from 'three';
 import { clamp, damp, lerp, smoothstep } from '../core/math';
 import type { AxeSwing } from '../player/AxeSwing';
 import { pointing, standing } from './frames';
-import { SHOTGUN } from './shotgunModel';
 import type { Firearm } from './Firearm';
 import { PISTOL } from './pistolModel';
 import type { SelfLoader } from './SelfLoader';
@@ -54,8 +53,11 @@ export class AxeHold implements Hold {
   }
 }
 
+/** What a long gun must say about itself to be held. `bolt` is there if the right hand works the action. */
+export interface LongGun { grip: Vector3; butt: Vector3; support: Vector3; loading: Vector3; stroke: number; bolt?: Vector3 }
+
 /** Both hands: across the body when carried, into the shoulder to aim, tipped over to load. */
-export class ShotgunHold implements Hold {
+export class LongGunHold implements Hold {
   /** 0 carried, 1 in the shoulder. Set by the Player. */
   raise = 0;
   /** Recoil now, for the body to rock with. */
@@ -65,10 +67,10 @@ export class ShotgunHold implements Hold {
   shellShown = false;
   slide = 0;
   private loading = 0;
-  constructor(private gun: Firearm) {}
+  constructor(private gun: Firearm, private on: LongGun, private heft = 1) {}
 
   pose(body: Body, share: number): Pose {
-    const { arms, run, move } = body, { gun } = this;
+    const { arms, run, move } = body, { gun, on: parts } = this;
     const jog = run * move;
     this.loading = damp(this.loading, gun.loading ? 1 : 0, 10, body.dt);
     this.slide = gun.slide;
@@ -80,10 +82,10 @@ export class ShotgunHold implements Hold {
     const carry = pointing(v(0.74, lerp(0.2, 0.5, jog) + bounce, lerp(0.64, 0.45, jog)), v(-0.12, 1, 0.1));
 
     const up = smoothstep(0, 1, this.raise);
-    const aimed = body.aim.clone().addScaledVector(body.up, this.kick * 0.13 - this.slide * 0.025).normalize();
+    const aimed = body.aim.clone().addScaledVector(body.up, this.kick * 0.13 * this.heft - this.slide * 0.025).normalize();
     const shouldered = pointing(aimed, body.up);
     const butt = v(-0.13, 0.155, 0.075 - this.kick * 0.05);
-    const aimAt = butt.sub(SHOTGUN.butt.clone().applyQuaternion(shouldered));
+    const aimAt = butt.sub(parts.butt.clone().applyQuaternion(shouldered));
 
     // On the way up the muzzle comes round before the butt settles.
     const at = carryAt.lerp(aimAt, up), turn = carry.slerp(shouldered, up);
@@ -93,15 +95,18 @@ export class ShotgunHold implements Hold {
       turn.slerp(pointing(v(0.5, 0.42, 0.76), v(-0.75, 0.62, 0.1)), l);
     }
     const on = (p: Vector3) => p.clone().applyQuaternion(turn).add(at);
-    arms.reach('R', on(SHOTGUN.grip), share, lerp(0, 0.55, up));
+    const right = on(parts.grip);
+    // Working a bolt, the right hand leaves the grip, lifts the handle and draws it back.
+    if (parts.bolt) { const at_ = parts.bolt.clone(); at_.z -= this.slide * parts.stroke; at_.y += Math.min(1, this.slide * 3) * 0.045; right.lerp(on(at_), smoothstep(0, 0.12, this.slide)); }
+    arms.reach('R', right, share, lerp(0, 0.55, up));
 
-    const support = SHOTGUN.support.clone();
-    support.z -= this.slide * SHOTGUN.stroke;
+    const support = parts.support.clone();
+    if (!parts.bolt) support.z -= this.slide * parts.stroke;
     const hand = on(support), feeding = gun.feeding;
     this.shellShown = false;
     if (feeding !== null) {
       // Down to the pocket, back up with a shell, and a push with the thumb.
-      const port = on(SHOTGUN.loading), pocket = v(0.17, -0.36, 0.13);
+      const port = on(parts.loading), pocket = v(0.17, -0.36, 0.13);
       const down = smoothstep(0, 0.36, feeding), back = smoothstep(0.42, 0.78, feeding);
       hand.lerpVectors(feeding < 0.4 ? port : pocket, feeding < 0.4 ? pocket : port, feeding < 0.4 ? down : back);
       hand.z += Math.sin(Math.PI * (feeding < 0.4 ? down : back)) * 0.05;

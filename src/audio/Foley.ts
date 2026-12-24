@@ -1,6 +1,6 @@
 export type FoleySound = 'whoosh' | 'chopWood' | 'chopStone' | 'chopSnow' | 'cloth' | 'creak' | 'crash' | 'thud' | 'clunk' | 'door'
   | 'thunder' | 'thunderClose' | 'crackle' | 'pop' | 'flare' | 'hiss' | 'howl' | 'growl' | 'snarl' | 'yelp' | 'bite'
-  | 'groan' | 'rasp' | 'beat' | 'glass' | 'ice' | 'splat' | 'chirp' | 'croak' | 'flutter' | 'shot' | 'pump' | 'pistolShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled';
+  | 'groan' | 'rasp' | 'beat' | 'glass' | 'ice' | 'splat' | 'chirp' | 'croak' | 'flutter' | 'shot' | 'rifleShot' | 'bolt' | 'knock' | 'pump' | 'pistolShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled';
 
 type Synth = (t: number, noise: () => number) => number;
 
@@ -229,6 +229,35 @@ export const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: 
         return Math.tanh((crack + blast + boom) * 1.5) + air * 0.55;
       };
     },
+  },
+  // A whip-crack and a long roll coming back off the hills.
+  rifleShot: {
+    seconds: 4.6, level: 1,
+    make: () => {
+      const body = smoother(), chest = smoother(), tail = smoother(), roll = smoother(), far = smoother();
+      let phase = 0;
+      return (t, n) => {
+        const w = n();
+        phase += (52 + 170 * Math.exp(-t * 34)) / 48000;
+        const crack = w * Math.exp(-t * 170) * 3.4, blast = body(w, 0.42) * Math.exp(-t * 30) * 3.6 + chest(w, 0.1) * Math.exp(-t * 11) * 4.2;
+        const echo = (at: number, size: number, fade: number) => (t > at ? size * Math.min(1, (t - at) * 14) * Math.exp(-(t - at) * fade) : 0);
+        const hills = tail(w, 0.06) * Math.exp(-t * 2.4) * 1.3 + far(roll(w, 0.05), 0.07) * (echo(0.32, 3, 2.6) + echo(0.8, 2.4, 2) + echo(1.5, 1.8, 1.7) + echo(2.4, 1.1, 1.6));
+        return Math.tanh((crack + blast + Math.sin(6.283 * phase) * Math.exp(-t * 9) * 1.5) * 1.7) + hills * 0.6;
+      };
+    },
+  },
+  // Up, back, forward, down.
+  bolt: {
+    seconds: 1.05, level: 0.6,
+    make: () => {
+      const up = clack(0.08, 0.02, [1700, 2900], 0.6), back = clack(0.34, 0.16, [820, 1600, 2600], 0.9), home = clack(0.72, 0.15, [900, 1750, 3000], 1), down = clack(0.88, 0.02, [1300, 2400], 0.8);
+      return (t, n) => { const w = n(); return up(t, w) + back(t, w) + home(t, w) + down(t, w); };
+    },
+  },
+  // A hammer on a nail, three times.
+  knock: {
+    seconds: 1.2, level: 0.5,
+    make: () => { const low = smoother(); return (t, n) => { const k = t % 0.4, w = n(); return (Math.sin(6.283 * 240 * k) * Math.exp(-k * 42) + low(w, 0.3) * Math.exp(-k * 60) * 1.6 + Math.sin(6.283 * 2350 * k) * Math.exp(-k * 60) * 0.3) * (t < 1.15 ? 1 : 0); }; },
   },
   // Shorter and sharper than the shotgun, with less weight under it.
   pistolShot: {

@@ -4,8 +4,9 @@ import { createAxe } from '../gear/axe';
 import { GEAR } from '../gear/gear';
 import type { GearId } from '../gear/types';
 import { createShellBox, createShotgun } from '../gear/shotgunModel';
+import { createCartridgeBox, createRifle } from '../gear/rifleModel';
 import type { Shelter } from '../world/shelters/Shelters';
-import type { Place } from '../world/shelters/layout';
+import type { Place, PlaceId } from '../world/shelters/layout';
 import { CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, PlaneGeometry, type BufferGeometry, type Object3D } from 'three';
 import { createRng } from '../core/random';
 import { shared } from '../render/uniforms';
@@ -19,7 +20,7 @@ export type FindId = 'backpack' | GearId | ItemId;
 export interface Pickup {
   /** Unique in this world, so a save knows which are gone. */
   key: string;
-  what: FindId; count: number; name: string; x: number; z: number; object: Object3D; /** What goes when it is taken. */ taken: Object3D[]; ribbon?: Object3D;
+  what: FindId; count: number; name: string; x: number; z: number; object: Object3D; /** What goes when it is taken. */ taken: Object3D[]; ribbon?: Object3D; /** Left there during the run rather than by the seed. */ dropped?: boolean;
 }
 
 /** How things look lying about, when that is not simply their prop. */
@@ -29,6 +30,8 @@ const LOOKS: Partial<Record<FindId, () => Object3D>> = {
   shells: createShellBox,
   pistol: createPistol,
   bullets: createRoundsBox,
+  rifle: () => { const gun = createRifle(); gun.getObjectByName('slack')!.visible = false; return gun; },
+  cartridges: createCartridgeBox,
 };
 const goods = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
 const shapes = new Map<ItemId, BufferGeometry>();
@@ -48,7 +51,7 @@ export const nameOf = (what: FindId, count = 1): string => {
 };
 
 /** Left in the cabin. Add a line, and a place for it in the shelter's layout. */
-const SUPPLIES: { what: FindId; count: number; place: Exclude<keyof Shelter['layout']['places'], 'start' | 'sled'> }[] = [
+const SUPPLIES: { what: FindId; count: number; place: Exclude<PlaceId, 'start' | 'sled' | 'chest'> }[] = [
   { what: 'axe', count: 1, place: 'axe' },
   { what: 'shotgun', count: 1, place: 'gun' },
   { what: 'shells', count: CONFIG.shotgun.boxOf, place: 'shells' },
@@ -56,6 +59,7 @@ const SUPPLIES: { what: FindId; count: number; place: Exclude<keyof Shelter['lay
   { what: 'bullets', count: CONFIG.pistol.boxOf, place: 'bullets' },
   { what: 'kit', count: 1, place: 'kit' },
   { what: 'bandage', count: 2, place: 'cloth' },
+  { what: 'kindling', count: 3, place: 'kindling' },
 ];
 
 const REACH = 1.7;
@@ -79,7 +83,29 @@ export class Pickups {
     object.position.set(spot.x, world.heightAt(spot.x, spot.z) - 0.05, spot.z);
     this.group.add(object);
     this.items.push({ key: 'backpack', what: 'backpack', count: 1, name: 'backpack', x: spot.x, z: spot.z, object, taken: [pack, ribbon], ribbon });
-    if (home) for (const { what, count, place } of SUPPLIES) this.lay(home, `home:${place}`, home.layout.places[place], what, count);
+    if (home) for (const { what, count, place } of SUPPLIES) { const at = home.layout.places[place]; if (at) this.lay(home, `home:${place}`, at, what, count); }
+    // Then whatever the seed left everywhere else, the best of it in the best places.
+    world.shelters.list.forEach((s, n) => {
+      if (s === home) return;
+      const { goods, part } = s.stock, all = part ? [{ what: part as FindId, count: 1 }, ...goods] : goods;
+      all.forEach(({ what, count }, i) => {
+        const at = s.layout.spots[i % s.layout.spots.length], shift = Math.floor(i / s.layout.spots.length) * 0.22;
+        this.lay(s, `${n}:${i}`, this.settle({ ...at, x: at.x + shift }, what), what, count);
+      });
+    });
+  }
+
+  /** Long things lie on their side. */
+  private settle(at: Place, what: FindId): Place { return what === 'rifle' ? { ...at, y: at.y + 0.025, turn: [0, at.turn?.[1] ?? 0, Math.PI / 2] } : at; }
+
+  /** Leave something on the ground, such as what the dead were carrying. It keeps its place in a save. */
+  drop(world: World, key: string, x: number, z: number, what: FindId, count: number): void {
+    const thing = lookOf(what), holder = new Group(), flat = what in GEAR;
+    holder.position.set(x, world.heightAt(x, z) + (flat ? 0.03 : 0.005), z);
+    thing.rotation.set(0, Math.random() * 6, flat ? Math.PI / 2 : 0, 'YXZ');
+    holder.add(thing);
+    this.group.add(holder);
+    this.items.push({ key, what, count, name: nameOf(what, count), x, z, object: holder, taken: [thing], dropped: true });
   }
 
   /** Put something at a place in a shelter. */
@@ -94,10 +120,15 @@ export class Pickups {
   }
 
   /** What has not been taken yet. */
-  save(): string[] { return this.items.map((i) => i.key); }
-  load(left: string[]): void { for (const i of [...this.items]) if (!left.includes(i.key)) this.take(i); }
+  save() { return { left: this.items.filter((i) => !i.dropped).map((i) => i.key), dropped: this.items.filter((i) => i.dropped).map(({ key, x, z, what, count }) => ({ key, x, z, what, count })) }; }
+  load(s: ReturnType<Pickups['save']>, world: World): void {
+    for (const i of [...this.items]) if (!s.left.includes(i.key)) this.take(i);
+    for (const d of s.dropped) this.drop(world, d.key, d.x, d.z, d.what, d.count);
+  }
 
-  update(): void {
+  /** Only what is near enough to see is drawn. */
+  update(x: number, z: number): void {
+    for (const i of this.items) i.object.visible = Math.hypot(i.x - x, i.z - z) < 70;
     const t = shared.uTime.value, wind = shared.uWind.value;
     for (const { ribbon } of this.items) {
       if (!ribbon) continue;

@@ -6,10 +6,11 @@ import { CONFIG } from '../config';
 import type { Firearm } from './Firearm';
 import { PISTOL } from './pistolModel';
 import { Repeater } from './Repeater';
+import { RIFLE } from './rifleModel';
 import { SelfLoader } from './SelfLoader';
 import { SHOTGUN } from './shotgunModel';
 
-export type FirearmId = 'shotgun' | 'pistol';
+export type FirearmId = 'shotgun' | 'pistol' | 'rifle';
 
 /** Everything about a gun apart from its model and hold. To add one: an entry here, one in gear.ts, and a hold in Carrier.ts. */
 export interface FirearmDef {
@@ -21,12 +22,20 @@ export interface FirearmDef {
   sounds: { shot: FoleySound; cycle: FoleySound; unload?: FoleySound; insert: FoleySound };
   /** The spent case: a paper hull or bare brass. Flash and smoke against a shotgun's 1. */
   brass: boolean; flash: number;
+  /** Looked through, not along. */
+  scope?: boolean;
+  /** Metres a second, and the distance the sights are set for. Without it a shot lands at once. */
+  flight?: { speed: number; zero: number };
 }
 
 export const FIREARMS: Record<FirearmId, FirearmDef> = {
   shotgun: {
     ammo: 'shells', workings: () => new Repeater(CONFIG.shotgun), points: SHOTGUN, noise: 'shot',
     sounds: { shot: 'shot', cycle: 'pump', insert: 'shell' }, brass: false, flash: 1,
+  },
+  rifle: {
+    ammo: 'cartridges', workings: () => new Repeater(CONFIG.rifle, CONFIG.rifle.settleSeconds), points: RIFLE, noise: 'rifle',
+    sounds: { shot: 'rifleShot', cycle: 'bolt', insert: 'shell' }, brass: true, flash: 1.15, scope: true, flight: CONFIG.rifle.flight,
   },
   pistol: {
     ammo: 'bullets', workings: () => new SelfLoader(CONFIG.pistol), points: PISTOL, noise: 'pistol',

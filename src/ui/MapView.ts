@@ -1,6 +1,7 @@
 import { CONFIG } from '../config';
 import { clamp, lerp } from '../core/math';
 import { describeGround } from '../world/biomes';
+import type { Mark } from '../game/Charted';
 import type { WorldGen } from '../world/WorldGen';
 
 const RES = 480;
@@ -10,6 +11,8 @@ export class MapView {
   private root = document.createElement('div');
   private canvas = document.createElement('canvas');
   private marker = document.createElement('i');
+  private places = document.createElement('div');
+  private shown = '';
   private row = 0;
   private image: ImageData;
   private ctx: CanvasRenderingContext2D;
@@ -19,7 +22,9 @@ export class MapView {
     this.canvas.width = this.canvas.height = RES;
     this.ctx = this.canvas.getContext('2d')!;
     this.image = this.ctx.createImageData(RES, RES);
-    this.root.append(this.canvas, this.marker);
+    this.places.className = 'places';
+    this.places.append(this.marker);
+    this.root.append(this.canvas, this.places);
     parent.appendChild(this.root);
   }
 
@@ -32,8 +37,19 @@ export class MapView {
     this.ctx.putImageData(this.image, 0, 0);
   }
 
-  update(x: number, z: number, heading: number): void {
-    const size = CONFIG.world.size;
+  update(x: number, z: number, heading: number, marks: Mark[]): void {
+    const size = CONFIG.world.size, now = JSON.stringify(marks);
+    if (now !== this.shown) {
+      this.shown = now;
+      this.places.replaceChildren(...marks.map((m) => {
+        const b = document.createElement('b');
+        b.className = m.kind;
+        b.textContent = m.label;
+        b.style.left = `${(m.x / size + 0.5) * 100}%`;
+        b.style.top = `${(m.z / size + 0.5) * 100}%`;
+        return b;
+      }), this.marker);
+    }
     this.marker.style.left = `${(x / size + 0.5) * 100}%`;
     this.marker.style.top = `${(z / size + 0.5) * 100}%`;
     this.marker.style.transform = `translate(-50%, -50%) rotate(${Math.PI - heading}rad)`;

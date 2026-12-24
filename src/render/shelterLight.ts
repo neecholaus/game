@@ -72,11 +72,13 @@ ShaderChunk.lights_pars_begin += /* glsl */ `
 MeshStandardMaterial.prototype.onBeforeCompile = (shader) => { Object.assign(shader.uniforms, shelterUniforms); };
 
 const lamp = 'getPointLightInfo( pointLight, geometryPosition, directLight );';
+const spot = 'getSpotLightInfo( spotLight, geometryPosition, directLight );';
 const sky = 'vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );';
 if (!ShaderChunk.lights_fragment_begin.includes(lamp)) throw new Error('three.js changed its lamp shader; update shelterLight.ts');
 ShaderChunk.lights_fragment_begin = ShaderChunk.lights_fragment_begin
   .replace('vec3 geometryPosition = - vViewPosition;', 'vec3 geometryPosition = - vViewPosition;\nvec3 shelterPosition = uShelterSize.x > 0.0 ? ( uShelterFromView * vec4( geometryPosition, 1.0 ) ).xyz : vec3( 0.0 );')
   .replace(lamp, `${lamp}\n\t\tif ( uShelterSize.x > 0.0 && directLight.visible && dot( directLight.color, vec3( 1.0 ) ) > 0.0005 ) directLight.color *= throughWalls( shelterPosition, ( uShelterFromView * vec4( pointLight.position, 1.0 ) ).xyz );`)
+  .replace(spot, `${spot}\n\t\tif ( uShelterSize.x > 0.0 && directLight.visible ) directLight.color *= throughWalls( shelterPosition, ( uShelterFromView * vec4( spotLight.position, 1.0 ) ).xyz );`)
   .replace(sky, `${sky}\n`);
 ShaderChunk.lights_fragment_end = `
 #if defined( RE_IndirectDiffuse )

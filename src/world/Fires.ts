@@ -109,6 +109,9 @@ export class Fires {
   /** Rain and wind, which open fires feel and stoves do not. */
   weather = { rain: 0, wind: 0 };
 
+  /** Whether someone is there to keep this shelter's stove in wood. */
+  tended: (shelter: Shelter) => boolean = (s) => s.stock.people > 0;
+
   constructor(private world: World) { this.group.add(this.light); }
 
   enter(world: World): void {
@@ -118,7 +121,9 @@ export class Fires {
     this.lit = null;
     this.bright = 0;
     this.settled = false;
-    for (const s of world.shelters.list) this.install(s);
+    for (const s of world.shelters.list) if (s.layout.stove) this.install(s, s.layout.stove);
+    // Where people live, the stove is already going.
+    for (const f of this.list) if (f.stove && this.tended(f.stove.shelter)) { f.fuel = CONFIG.stove.mostSeconds * 0.7; f.logs = 2; f.heat = this.burnAt(f); f.size = f.coals = 1; }
   }
 
   save() { return this.list.map((f) => ({ x: f.x, z: f.z, fuel: f.fuel, heat: f.heat, logs: f.logs, size: f.size, coals: f.coals, bulk: f.bulk, stove: f.stove !== null })); }
@@ -137,8 +142,8 @@ export class Fires {
   get piles(): Set<PropInstance> { return new Set(this.list.flatMap((f) => f.prop ?? [])); }
 
   /** Give a shelter's stove a fire to hold. It starts cold. */
-  private install(shelter: Shelter): void {
-    const { stove } = shelter.layout, y = shelter.floor;
+  private install(shelter: Shelter, stove: { x: number; z: number }): void {
+    const y = shelter.floor;
     const spot = (ahead: number, up: number, aside = 0) => { const p = shelter.toWorld(stove.x + aside, stove.z + ahead); return new Vector3(p.x, y + up, p.z); };
     const at = spot(0, 0.29);
     const flames = STOVE_FLAMES.map(({ aside, ahead, wide, tall }) => {
@@ -159,7 +164,8 @@ export class Fires {
   /** Why a fire cannot be built here, or null if it can. */
   obstacle(x: number, z: number): string | null {
     const site = this.world.siteAt(x, z);
-    if (site.indoors) return 'Use the stove in here';
+    const roof = this.world.shelters.at(x, z);
+    if (site.indoors) return roof?.layout.stove ? 'Use the stove in here' : 'It would burn the place down';
     if (site.ice > 0 || site.waterDepth > 0) return 'Not on the ice';
     if (site.slope > 0.6) return 'Too steep for a fire';
     return null;
@@ -224,6 +230,7 @@ export class Fires {
   update(viewer: Vector3, puffs: Puffs, others: Blaze[], dt: number): void {
     const time = shared.uTime.value, hurry = 1 + this.weather.rain * CONFIG.cold.rainEats + clamp((this.weather.wind - 1.4) / 4) * CONFIG.cold.windEats;
     for (const f of this.list) {
+      if (f.stove && f.fuel < CONFIG.stove.mostSeconds * 0.3 && this.tended(f.stove.shelter)) f.fuel += CONFIG.stove.mostSeconds * 0.4;
       const burning = f.fuel > 0;
       // A bigger fire eats its wood faster, but still outlasts a small one by far.
       f.fuel = Math.max(0, f.fuel - dt * (f.stove ? CONFIG.stove.thrift : f.bulk ** 0.6 * hurry));
@@ -249,7 +256,8 @@ export class Fires {
         setFlame(flame, alive * clamp((f.size + f.bulk - 1 - from) * (i === 0 ? 0.9 : 1.9)), f.bulk);
       });
       f.embers.scale.setScalar(f.bulk);
-      if (Math.hypot(f.x - viewer.x, f.z - viewer.z) > 70) continue;
+      // Chimney smoke is worth seeing from a long way off.
+      if (Math.hypot(f.x - viewer.x, f.z - viewer.z) > (f.stove ? 170 : 70)) continue;
       f.smoke -= dt;
       f.spark -= dt * f.heat;
       if (f.smoke <= 0 && f.heat > 0.02) {

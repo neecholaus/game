@@ -25,6 +25,15 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
 .map.open { opacity: 1; transform: translate(-50%, -50%) rotate(-0.6deg); }
 .map canvas { width: 100%; height: 100%; display: block; filter: sepia(0.22); }
 .map { container-type: size; }
+.places { position: absolute; inset: 14px; }
+.places b {
+  position: absolute; transform: translate(-4px, -50%); padding-left: 13px; font: 500 12px/1 Georgia, serif; color: #2a241c; white-space: nowrap;
+  text-shadow: 0 0 3px #e9e3d4, 0 0 3px #e9e3d4, 0 0 6px #e9e3d4;
+}
+.places b::before { content: ''; position: absolute; left: 0; top: 50%; width: 8px; height: 8px; box-sizing: border-box; transform: translateY(-50%); border: 1.5px solid #2a241c; background: #e9e3d4; }
+.places .home::before { background: #2a241c; }
+.places .tower::before { border-radius: 50%; border-color: #a5381f; }
+.places .rescue::before { border-radius: 50%; background: #a5381f; border-color: #a5381f; }
 .map i {
   position: absolute; width: 14px; height: 18px; background: #a5381f; clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%);
 }
@@ -91,3 +100,9 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
 .end .again { margin-top: 38px; font-size: 16px; }
 .end kbd { font: inherit; font-weight: 600; color: #eef2f5; margin-right: 10px; }
 .bag .state { margin: 0 0 10px; color: #a9b6c2; }
+
+.scope { position: absolute; inset: 0; opacity: 0; transition: opacity 0.12s; background: radial-gradient(circle at center, transparent 0, transparent 39vmin, rgb(4 5 7 / 0.75) 42.5vmin, #040507 44vmin); }
+.scope svg { position: absolute; left: 50%; top: 50%; width: 87vmin; height: 87vmin; transform: translate(-50%, -50%); }
+.sleep { position: absolute; inset: 0; display: flex; justify-content: center; align-items: center; background: #04060a; opacity: 0; transition: opacity 0.9s; font-size: 22px; font-weight: 300; color: #b9c4ce; }
+.sleep.on { opacity: 1; }
+.bag h2 + ul + h2 { margin-top: 20px; }

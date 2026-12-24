@@ -16,6 +16,8 @@ export interface Exposure {
   roof: boolean; room: number;
   /** Heat from the nearest fire, 0 to 1, and whether he carries a torch. */
   fire: number; torch: boolean;
+  /** Lately eaten. */
+  fed: boolean;
 }
 
 /** Body heat and wet clothes. Knows nothing about health or how any of it looks. */
@@ -36,7 +38,7 @@ export class Cold {
 
     const wind = e.roof ? 0 : clamp((e.wind - 1.4) / 4, 0, 1.25);
     let loss = e.night / (c.nightMinutes * 60) + wind / (c.windMinutes * 60) + this.wet / (c.wetMinutes * 60);
-    loss *= (1 + c.wetBites * this.wet) * (e.roof ? c.underRoof : 1) * (1 - 0.25 * e.moving);
+    loss *= (1 + c.wetBites * this.wet) * (e.roof ? c.underRoof : 1) * (1 - 0.25 * e.moving) * (e.fed ? CONFIG.food.chillSlowed : 1);
     // A still winter's day holds its own against the walk.
     const mild = ((1 - e.night) * (1 - clamp(wind)) * (1 - this.wet)) / (c.dayWarmsMinutes * 60);
     this.heat = clamp(this.heat + (warm / c.fireWarms + (e.torch ? c.torchWarms : 0) + mild - loss) * dt);

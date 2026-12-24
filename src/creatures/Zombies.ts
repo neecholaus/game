@@ -115,11 +115,13 @@ export class Zombies implements FoeGroup {
   private dealt(cx: number, cz: number): { key: string; x: number; z: number; heading: number; look: number; lying: number; rng: () => number }[] {
     const c = CONFIG.zombies, rng = createRng(cellSeed(this.world.gen.seed, cx, cz, 77)), size = c.cell, mx = (cx + 0.5) * size, mz = (cz + 0.5) * size;
     const far = Math.hypot(mx - this.home.x, mz - this.home.z), half = CONFIG.world.size / 2 - 20;
-    const close = this.world.shelters.list.slice(1).some((s) => Math.hypot(s.plan.x - mx, s.plan.z - mz) < size * 0.9);
-    let wanted = lerp(c.nearHome, c.farOut, smoothstep(50, c.farFrom, far)) + (close ? c.byShelters : 0);
+    const by = this.world.shelters.list.slice(1).find((s) => Math.hypot(s.plan.x - mx, s.plan.z - mz) < size * 0.9);
+    let wanted = lerp(c.nearHome, c.farOut, smoothstep(50, c.farFrom, far)) + (by && !by.stock.people ? c.byShelters : 0);
+    // People keep the ground around them clear.
+    if (by?.stock.people) wanted *= 0.25;
     wanted *= 0.4 + rng() * 1.2;
     // Now and then a whole knot of them.
-    if (far > 170 && rng() < 0.06) wanted += 4 + rng() * 4;
+    if (far > 170 && !by?.stock.people && rng() < 0.06) wanted += 4 + rng() * 4;
     const n = Math.floor(wanted + rng()), out = [], hub = { x: rng(), z: rng() };
     for (let i = 0; i < n; i++) {
       const loose = n > 3 ? 0.3 : 1, x = (cx + clamp(hub.x + (rng() - 0.5) * loose, 0.02, 0.98)) * size, z = (cz + clamp(hub.z + (rng() - 0.5) * loose, 0.02, 0.98)) * size;
@@ -168,6 +170,9 @@ export class Zombies implements FoeGroup {
   }
 
   private forget(z: Zombie): void { if (!z.key.startsWith('+')) this.gone.add(z.key); }
+
+  /** Whether any that are awake stand this close. */
+  near(at: { x: number; z: number }, reach: number): boolean { return this.list.some((z) => z.alive && z.stiff < 0.5 && Math.hypot(z.position.x - at.x, z.position.z - at.z) < reach); }
 
   private remove(z: Zombie): void {
     this.group.remove(z.rig.object);

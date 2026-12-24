@@ -4,9 +4,10 @@ import type { AxeSwing } from '../player/AxeSwing';
 import { GEAR } from './gear';
 import type { Bones } from '../people/skeleton';
 import type { Guns } from './firearms';
-import { AxeHold, between, mix, PistolHold, ShotgunHold } from './holds';
+import { AxeHold, between, LongGunHold, mix, PistolHold } from './holds';
 import type { Loadout } from './Loadout';
 import { createHolster, PISTOL, seatMagazine } from './pistolModel';
+import { createCartridge, RIFLE } from './rifleModel';
 import type { SelfLoader } from './SelfLoader';
 import { createShell, createWornSling, SHOTGUN } from './shotgunModel';
 import type { Body, GearId, Hold } from './types';
@@ -17,7 +18,8 @@ const OVER_PACK = 0.215;
 
 /** Puts every piece of gear where it belongs on the body: on the back, in the hands, or on its way between. */
 export class Carrier {
-  private shotgun: ShotgunHold;
+  private shotgun: LongGunHold;
+  private rifle: LongGunHold;
   private pistol: PistolHold;
   private holster = createHolster();
   private toChest = new Matrix4();
@@ -26,19 +28,21 @@ export class Carrier {
   private holds: Record<GearId, Hold>;
   private sling = createWornSling();
   private shell = createShell();
+  private cartridge = createCartridge();
   private pack = 0;
 
   constructor(private bones: Bones, swing: AxeSwing, private guns: Guns, private loadout: Loadout) {
     const { chest } = bones;
-    this.shotgun = new ShotgunHold(guns.shotgun);
+    this.shotgun = new LongGunHold(guns.shotgun, SHOTGUN);
+    this.rifle = new LongGunHold(guns.rifle, RIFLE, 1.5);
     this.pistol = new PistolHold(guns.pistol as SelfLoader);
-    this.holds = { axe: new AxeHold(swing), shotgun: this.shotgun, pistol: this.pistol };
+    this.holds = { axe: new AxeHold(swing), shotgun: this.shotgun, pistol: this.pistol, rifle: this.rifle };
     for (const id of IDS) {
       this.models[id] = GEAR[id].create();
       this.models[id].visible = false;
       chest.add(this.models[id]);
     }
-    chest.add(this.sling, this.shell);
+    chest.add(this.sling, this.shell, this.cartridge);
     const { at, turn } = GEAR.pistol.slung;
     this.holster.position.copy(at);
     this.holster.quaternion.copy(turn);
@@ -97,7 +101,13 @@ export class Carrier {
     const gun = models.shotgun, held = inHand === 'shotgun' && drawn > 0.45;
     gun.getObjectByName('forend')!.position.z = held ? -this.guns.shotgun.slide * SHOTGUN.stroke : 0;
     gun.getObjectByName('slack')!.visible = held;
-    this.sling.visible = gun.visible && !held;
+    const rifle = models.rifle, rifleHeld = inHand === 'rifle' && drawn > 0.45, bolt = rifle.getObjectByName('bolt')!, back_ = rifleHeld ? this.guns.rifle.slide : 0;
+    rifle.getObjectByName('slack')!.visible = rifleHeld;
+    bolt.position.z = 0.045 - Math.max(0, back_ - 0.2) * 1.25 * RIFLE.stroke;
+    bolt.rotation.z = -Math.min(1, back_ * 5) * 1.1;
+    this.cartridge.visible = rifleHeld && this.rifle.shellShown;
+    if (this.cartridge.visible) { this.cartridge.position.copy(this.rifle.shell); this.cartridge.quaternion.copy(rifle.quaternion); }
+    this.sling.visible = (gun.visible && !held) || (rifle.visible && !rifleHeld);
     this.sling.scale.z = lerp(1, 1.04, this.pack);
     this.shell.visible = held && this.shotgun.shellShown;
     if (this.shell.visible) { this.shell.position.copy(this.shotgun.shell); this.shell.quaternion.copy(gun.quaternion); }

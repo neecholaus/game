@@ -70,10 +70,13 @@ function buildShell(l: Layout): BufferGeometry {
   const m = new Carpentry(), rng = createRng(4177);
   const r = l.wallThick / 2, course = 0.235, courses = Math.round((l.wallTop + l.step) / course);
   const shade = (c: Color, spread = 0.3) => c.clone().multiplyScalar(1 - spread / 2 + rng() * spread);
-  const openings = [l.door, ...l.windows];
+  const openings = [l.door, ...l.windows], timber = l.paint === undefined ? LOG : new Color(l.paint);
+  /** Where the roof has fallen in. */
+  const hole = l.ruined ? [l.halfX * 0.05, l.halfX * 0.86] : null;
 
   // Walls: logs laid in courses, notched past each other at the corners and cut away at the openings.
-  for (const wall of ['front', 'back', 'left', 'right'] as const) {
+  if (l.walls === 'boards') boardWalls(m, l, timber, shade);
+  else for (const wall of ['front', 'back', 'left', 'right'] as const) {
     const side = wall === 'left' || wall === 'right', half = side ? l.halfZ : l.halfX, lift = side ? course / 2 : 0;
     const gable = side ? Math.ceil((l.rise - 0.1) / course) : 0;
     for (let i = 0; i < courses + gable; i++) {
@@ -87,13 +90,18 @@ function buildShell(l: Layout): BufferGeometry {
         const a = o.along - o.width / 2, b = o.along + o.width / 2;
         runs = runs.flatMap(([p, q]): [number, number][] => (b < p || a > q ? [[p, q]] : [[p, a], [b, q]]));
       }
-      const color = shade(LOG);
+      // The tops of two walls have come down with the roof.
+      if (l.ruined && (wall === 'front' || wall === 'right')) {
+        const lost = i - (courses - 4) + rng() * 0.8;
+        if (lost > 0) runs = runs.flatMap(([p, q]): [number, number][] => (wall === 'front' ? [[p, Math.min(q, l.halfX * (0.75 - lost * 0.2))]] : [[p, Math.min(q, l.halfZ * (0.5 - lost * 0.3))]]));
+      }
+      const color = shade(timber);
       for (const [a, b] of runs) if (b - a > 0.05) m.log(onWall(l, wall, a, y), onWall(l, wall, b, y), r + 0.006, color);
     }
   }
 
   // Moss and boards behind the gable logs, so nothing shows between them and the roof.
-  for (const s of [-1, 1]) {
+  if (l.walls === 'logs') for (const s of l.ruined ? [-1] : [-1, 1]) {
     const x = s * (l.halfX - 0.03), low = l.wallTop - 0.1, n = v(s, 0, 0);
     const p = [v(x, low, -l.halfZ), v(x, low, l.halfZ), v(x, l.wallTop + l.rise + 0.04, 0)];
     m.tri([p[0], p[1], p[2]], [DARK, DARK, DARK], [n, n, n], p.flatMap((q) => [q.z, WOOD, q.y]));
@@ -109,9 +117,12 @@ function buildShell(l: Layout): BufferGeometry {
     piece(o.along + o.width / 2 - t / 2, o.bottom + o.height / 2, t, o.height);
     piece(o.along, top + 0.02, o.width + 0.22, 0.1, deep + 0.04);
     // Chinking where the logs above and below were cut to fit.
-    piece(o.along, top + 0.16, o.width + 0.1, 0.26, 0.12, LOG);
-    if (o !== l.door) piece(o.along, o.bottom - 0.14, o.width + 0.1, 0.26, 0.12, LOG);
+    if (l.walls === 'logs') {
+      piece(o.along, top + 0.16, o.width + 0.1, 0.26, 0.12, LOG);
+      if (o !== l.door) piece(o.along, o.bottom - 0.14, o.width + 0.1, 0.26, 0.12, LOG);
+    }
     if (o === l.door) continue;
+    if (l.unglazed) { piece(o.along, o.bottom, o.width + 0.12, 0.05, deep + 0.04); continue; }
     piece(o.along, o.bottom, o.width + 0.18, 0.06, deep + 0.12);
     piece(o.along, o.bottom + o.height / 2, o.width, 0.03, 0.04);
     piece(o.along, o.bottom + o.height / 2, 0.03, o.height, 0.04);
@@ -123,7 +134,7 @@ function buildShell(l: Layout): BufferGeometry {
   const board = 0.2, inner = l.halfX - 0.02;
   for (let x = -inner; x < inner - 0.01; x += board) m.box(v(x + board / 2, -0.03, 0), v(board - 0.008, 0.06, l.halfZ * 2 - 0.04), shade(PLANK, 0.35), WOOD, 'z');
   m.box(v(0, -0.07, 0), v(l.halfX * 2, 0.01, l.halfZ * 2), DARK, WOOD, 'z');
-  m.box(v(l.door.along, -l.step / 2 - 0.02, l.halfZ + 0.5), v(1.25, 0.06, 0.44), shade(PLANK), WOOD, 'x');
+  m.box(v(l.door.along, -l.step / 2 - 0.02, l.halfZ + 0.5), v(Math.min(1.25, l.door.width + 0.15), 0.06, 0.44), shade(PLANK), WOOD, 'x');
   m.box(v(l.door.along, -0.03, l.halfZ), v(l.door.width, 0.06, 0.34), shade(DARK), WOOD, 'x');
 
   // Roof: rafters, boards, and a winter's worth of snow, pillowed towards the eaves.
@@ -131,10 +142,19 @@ function buildShell(l: Layout): BufferGeometry {
   for (const s of [1, -1]) {
     // `down` is along the slope from the ridge, `up` out of it.
     const lay = (p: Vector3) => v(p.x, l.wallTop + l.rise - Math.sin(slope) * p.z + Math.cos(slope) * p.y, s * (Math.cos(slope) * p.z + Math.sin(slope) * p.y));
-    for (let z = 0; z < run; z += 0.21) m.box(v(0, 0.03, z + 0.105), v(wide * 2, 0.04, 0.211), shade(PLANK, 0.3), WOOD, 'x', lay);
+    const open = hole && s === 1 ? hole : null;
+    for (let z = 0; z < run; z += 0.21) {
+      const tone = shade(PLANK, 0.3);
+      if (!open) { m.box(v(0, 0.03, z + 0.105), v(wide * 2, 0.04, 0.211), tone, WOOD, 'x', lay); continue; }
+      // Boards broken off at all lengths round the gap.
+      const a = open[0] - 0.3 + rng() * 0.6, b = open[1] - 0.3 + rng() * 0.5;
+      m.box(v((a - wide) / 2, 0.03, z + 0.105), v(a + wide, 0.04, 0.211), tone, WOOD, 'x', lay);
+      m.box(v((b + wide) / 2, 0.03, z + 0.105), v(wide - b, 0.04, 0.211), tone, WOOD, 'x', lay);
+    }
     // Bark laid over the joints keeps the light out.
-    m.box(v(0, 0.056, run / 2), v(wide * 2 - 0.02, 0.012, run - 0.02), DARK, WOOD, 'x', lay);
-    for (let x = -2.6; x <= 2.7; x += 1.3) m.box(v(x, -0.04, run / 2 - 0.05), v(0.09, 0.12, run - 0.2), shade(DARK), WOOD, 'z', lay);
+    if (!open) m.box(v(0, 0.056, run / 2), v(wide * 2 - 0.02, 0.012, run - 0.02), DARK, WOOD, 'x', lay);
+    const step = (l.halfX - 0.7) / 2;
+    for (let x = -l.halfX + 0.7; x <= l.halfX - 0.69; x += step) m.box(v(x, -0.04, run / 2 - 0.05), v(0.09, 0.12, run - 0.2), shade(DARK), WOOD, 'z', lay);
     const cols = 26, rows = 10, depth = (i: number, j: number) => {
       const a = (i / cols) * 2 - 1, b = j / rows;
       return 0.09 + 0.24 * (1 - Math.abs(a) ** 7) * (1 - Math.max(0, b * 1.02 - 0.02) ** 9) + 0.035 * Math.sin(i * 0.45 + s) * Math.sin(j * 0.6 + i * 0.2);
@@ -155,6 +175,8 @@ function buildShell(l: Layout): BufferGeometry {
       return n.y < 0 ? n.negate() : n;
     };
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+      const across = ((i + 0.5) / cols * 2 - 1) * wide;
+      if (open && across > open[0] - 0.15 && across < open[1]) continue;
       for (const c of [[[0, 0], [1, 0], [1, 1]], [[0, 0], [1, 1], [0, 1]]]) m.snow(c.map(([a, b]) => at(i + a, j + b)), c.map(([a, b]) => normal(i + a, j + b)));
     }
     // Close its edges down onto the boards.
@@ -164,7 +186,7 @@ function buildShell(l: Layout): BufferGeometry {
   }
   m.log(v(-wide + 0.05, l.wallTop + l.rise - 0.1, 0), v(wide - 0.05, l.wallTop + l.rise - 0.1, 0), 0.09, shade(LOG));
   // A tie beam or two to hang things from.
-  for (const x of [-1.6, 1.6]) m.log(v(x, l.wallTop - 0.02, -l.halfZ), v(x, l.wallTop - 0.02, l.halfZ), 0.085, shade(LOG));
+  if (l.halfX > 1.8) for (const x of [-l.halfX * 0.485, l.halfX * 0.485]) m.log(v(x, l.wallTop - 0.02, -l.halfZ), v(x, l.wallTop - 0.02, l.halfZ), 0.085, shade(LOG));
 
   // Snow drifted against the walls, except in front of the door.
   const drift = (a: Vector3, b: Vector3, out: Vector3) => {
@@ -187,16 +209,53 @@ function buildShell(l: Layout): BufferGeometry {
   drift(v(-X, 0, -Z), v(X, 0, -Z), v(0, 0, -1));
   drift(v(-X, 0, -Z), v(-X, 0, Z), v(-1, 0, 0));
   drift(v(X, 0, -Z), v(X, 0, Z), v(1, 0, 0));
-  drift(v(-X, 0, Z), v(l.door.along - gap, 0, Z), v(0, 0, 1));
-  drift(v(l.door.along + gap, 0, Z), v(X, 0, Z), v(0, 0, 1));
+  if (l.door.along - gap > -X + 0.3) drift(v(-X, 0, Z), v(l.door.along - gap, 0, Z), v(0, 0, 1));
+  if (l.door.along + gap < X - 0.3) drift(v(l.door.along + gap, 0, Z), v(X, 0, Z), v(0, 0, 1));
+
+  if (hole) {
+    // Snow heaped on the floor under the gap, with a rafter and some boards lying in it.
+    const cx = (hole[0] + hole[1]) / 2, cz = l.halfZ * 0.42, n = 12, sx = l.halfX * 0.52, sz = l.halfZ * 0.5;
+    const at = (i: number, j: number) => { const a = (i / n) * 2 - 1, b = (j / n) * 2 - 1; return v(cx + a * sx, -0.02 + 0.62 * Math.max(0, 1 - a * a) ** 1.3 * Math.max(0, 1 - b * b) ** 1.3 * (0.85 + 0.15 * Math.sin(i * 1.7 + j)), cz + b * sz); };
+    const up = (i: number, j: number) => { const e = (a: number) => Math.min(n, Math.max(0, a)); const t = new Vector3().subVectors(at(e(i + 1), j), at(e(i - 1), j)).cross(new Vector3().subVectors(at(i, e(j + 1)), at(i, e(j - 1)))).normalize(); return t.y < 0 ? t.negate() : t; };
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) for (const c of [[[0, 0], [1, 0], [1, 1]], [[0, 0], [1, 1], [0, 1]]]) m.snow(c.map(([a, b]) => at(i + a, j + b)), c.map(([a, b]) => up(i + a, j + b)));
+    m.log(v(cx - 0.9, 0.05, cz + 0.9), v(cx + 0.7, 1.55, cz - 0.8), 0.07, shade(LOG), 8);
+    for (let i = 0; i < 6; i++) {
+      const a = rng() * 3, px = cx + (rng() - 0.5) * 2, pz = cz + (rng() - 0.5) * 1.6, tip = 0.15 + rng() * 0.45;
+      m.box(v(0, 0, 0), v(1.1 + rng() * 0.6, 0.03, 0.2), shade(PLANK, 0.4), WOOD, 'x', (p) => v(px + p.x * Math.cos(a) - p.z * Math.sin(a), 0.42 + p.y + p.x * tip, pz + p.x * Math.sin(a) + p.z * Math.cos(a)));
+    }
+  }
 
   furnish(m, l, shade);
   return m.build();
 }
 
+/** Upright boards with battens over the joints, cut away round the openings, and up into the gables. */
+function boardWalls(m: Carpentry, l: Layout, paint: Color, shade: (c: Color, s?: number) => Color): void {
+  const wide = 0.19, t = l.wallThick;
+  for (const wall of ['front', 'back', 'left', 'right'] as const) {
+    const side = wall === 'left' || wall === 'right', half = (side ? l.halfZ : l.halfX) + t / 2, n = Math.round((half * 2) / wide), w = (half * 2) / n;
+    for (let i = 0; i < n; i++) {
+      const along = -half + (i + 0.5) * w, top = side ? ceilingAt(l, Math.min(l.halfZ, Math.abs(along))) + 0.02 : l.wallTop + 0.03;
+      let runs: [number, number][] = [[-l.step - 0.05, top]];
+      for (const o of [l.door, ...l.windows]) if (o.wall === wall && Math.abs(along - o.along) < o.width / 2 + w * 0.3) runs = runs.flatMap(([a, b]): [number, number][] => [[a, Math.min(b, o.bottom)], [Math.max(a, o.bottom + o.height), b]]);
+      const tone = shade(paint, 0.35), bare = shade(PLANK, 0.3);
+      for (const [a, b] of runs) {
+        if (b - a < 0.03) continue;
+        const y = (a + b) / 2, tall = b - a;
+        // Painted outside, bare within.
+        m.box(onWall(l, wall, along, y, t * 0.27), side ? v(t * 0.46, tall, w - 0.006) : v(w - 0.006, tall, t * 0.46), tone, WOOD, 'y');
+        m.box(onWall(l, wall, along, y, -t * 0.27), side ? v(t * 0.46, tall, w - 0.006) : v(w - 0.006, tall, t * 0.46), bare, WOOD, 'y');
+        if (i) m.box(onWall(l, wall, along - w / 2, y, t * 0.55), side ? v(0.02, tall, 0.04) : v(0.04, tall, 0.02), tone, WOOD, 'y');
+      }
+    }
+  }
+  for (const x of [-1, 1]) for (const z of [-1, 1]) m.box(v(x * (l.halfX + 0.01), (l.wallTop - l.step) / 2, z * (l.halfZ + 0.01)), v(t + 0.08, l.wallTop + l.step, t + 0.08), shade(DARK), WOOD, 'y');
+}
+
 /** A bunk, a table with a stool, shelves, firewood and a few things left behind. */
 function furnish(m: Carpentry, l: Layout, shade: (c: Color, s?: number) => Color): void {
-  const [, bunk, table] = l.furniture;
+  const { bunk, table } = l;
+  if (bunk) {
   const bx = (bunk.x0 + bunk.x1) / 2, bz = (bunk.z0 + bunk.z1) / 2, bw = bunk.x1 - bunk.x0, bl = bunk.z1 - bunk.z0;
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.log(v(bx + sx * (bw / 2 - 0.05), 0, bz + sz * (bl / 2 - 0.05)), v(bx + sx * (bw / 2 - 0.05), 0.62, bz + sz * (bl / 2 - 0.05)), 0.045, shade(LOG), 8);
   m.box(v(bx, 0.36, bz), v(bw - 0.04, 0.1, bl - 0.04), shade(PLANK), WOOD, 'z');
@@ -204,7 +263,9 @@ function furnish(m: Carpentry, l: Layout, shade: (c: Color, s?: number) => Color
   m.box(v(bx, 0.54, bz + 0.25), v(bw - 0.04, 0.06, bl * 0.66), WOOL, CLOTH);
   m.box(v(bx, 0.575, bz - 0.08), v(bw - 0.03, 0.03, 0.12), PALE, CLOTH);
   m.box(v(bx, 0.57, bz - bl / 2 + 0.24), v(bw - 0.28, 0.12, 0.3), FUR.clone().multiplyScalar(1.8), CLOTH);
+  }
 
+  if (table) {
   const tx = (table.x0 + table.x1) / 2, tz = (table.z0 + table.z1) / 2, tw = table.x1 - table.x0, tl = table.z1 - table.z0;
   for (let i = 0; i < 4; i++) m.box(v(table.x0 + (i + 0.5) * (tw / 4), 0.76, tz), v(tw / 4 - 0.006, 0.045, tl), shade(PLANK), WOOD, 'z');
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.box(v(tx + sx * (tw / 2 - 0.07), 0.37, tz + sz * (tl / 2 - 0.08)), v(0.07, 0.74, 0.07), shade(DARK), WOOD, 'y');
@@ -214,27 +275,29 @@ function furnish(m: Carpentry, l: Layout, shade: (c: Color, s?: number) => Color
   m.log(v(tx + 0.18, 0.783, tz - 0.38), v(tx + 0.18, 0.86, tz - 0.38), 0.022, PALE, 8, CLOTH);
   m.log(v(tx - 0.62, 0.42, tz + 0.12), v(tx - 0.62, 0.46, tz + 0.12), 0.17, shade(PLANK), 14);
   for (const a of [0.4, 2.5, 4.6]) m.log(v(tx - 0.62 + Math.cos(a) * 0.14, 0, tz + 0.12 + Math.sin(a) * 0.14), v(tx - 0.62 + Math.cos(a) * 0.09, 0.42, tz + 0.12 + Math.sin(a) * 0.09), 0.02, shade(DARK), 6);
+  }
 
   // Shelves in the back corner, with tins and jars.
   const sx = l.halfX - 0.29, back = -l.halfZ + 0.6;
-  for (const y of [1.25, 1.65]) {
+  if (l.shelves) for (const y of [1.25, 1.65]) {
     m.box(v(sx, y, back - 0.05), v(0.24, 0.03, 0.8), shade(PLANK), WOOD, 'z');
     for (let i = 0; i < 4; i++) m.log(v(sx, y + 0.015, back - 0.35 + i * 0.19), v(sx, y + 0.1 + (i % 3) * 0.03, back - 0.35 + i * 0.19), 0.045, [new Color(0x7a3327), new Color(0x55604a), new Color(0x8b8f90), new Color(0x8a6b35)][(i + Math.round(y * 10)) % 4], 10, METAL);
   }
   // Pegs by the door with snowshoes: a hoop and lacing each.
-  for (const x of [0.02, 0.42]) {
+  if (l.snowshoes) for (const x of [0.02, 0.42]) {
     const z = l.halfZ - 0.17, hoop = Array.from({ length: 17 }, (_, i) => { const a = (i / 16) * Math.PI * 2; return v(x + Math.sin(a) * 0.13, 1.35 + Math.cos(a) * 0.3, z); });
     for (let i = 0; i < 16; i++) m.log(hoop[i], hoop[i + 1], 0.011, PALE, 5);
     for (let i = -3; i <= 3; i++) { const w = 0.13 * Math.sqrt(1 - (i / 4) ** 2); m.log(v(x - w, 1.35 + i * 0.075, z), v(x + w, 1.35 + i * 0.075, z), 0.005, FUR, 4); }
   }
   // Rug in front of the stove, and a stone hearth under it.
+  if (!l.stove) return;
   m.box(v(l.stove.x, 0.008, 0.05), v(1.7, 0.016, 1.15), FUR.clone().multiplyScalar(1.5), CLOTH);
   m.box(v(l.stove.x, 0.02, l.stove.z), v(1.15, 0.04, 1.15), new Color(0x57585a), METAL);
 }
 
 /** The iron stove, open at the mouth, with its pipe going up through the roof. */
-function buildStove(l: Layout): BufferGeometry {
-  const m = new Carpentry(), { x, z } = l.stove, w = 0.6, d = 0.66, y0 = 0.26, y1 = 0.86, t = 0.035;
+function buildStove(l: Layout, at: { x: number; z: number }): BufferGeometry {
+  const m = new Carpentry(), { x, z } = at, w = 0.6, d = 0.66, y0 = 0.26, y1 = 0.86, t = 0.035;
   const box = (cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, c = IRON) => m.box(v(x + cx, cy, z + cz), v(sx, sy, sz), c, METAL);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(sx * 0.24, 0.15, sz * 0.26, 0.05, 0.24, 0.05);
   const mid = (y0 + y1) / 2, tall = y1 - y0;
@@ -333,26 +396,55 @@ function createGlass(): ShaderMaterial {
   });
 }
 
-export interface CabinModel { object: Group; door: Mesh; /** One for each window. */ panes: Mesh[]; /** Boards that can be nailed over each way in, the door first. */ boards: Mesh[][]; glass: ShaderMaterial; stoveLogs: Mesh[] }
-let parts: { shell: BufferGeometry; stove: BufferGeometry; door: BufferGeometry; wood: BufferGeometry; board: BufferGeometry; timber: MeshStandardMaterial; glass: ShaderMaterial } | null = null;
+export interface CabinModel { object: Group; door: Mesh; /** One for each window. */ panes: Mesh[]; /** Boards that can be nailed over each way in, the door first. */ boards: Mesh[][]; /** Of the chest, if there is one. */ lid: Mesh | null; glass: ShaderMaterial; stoveLogs: Mesh[] }
+interface Parts { shell: BufferGeometry; stove: BufferGeometry | null; door: BufferGeometry }
+const parts = new Map<Layout, Parts>();
+let common: { wood: BufferGeometry; board: BufferGeometry; chest: BufferGeometry; lid: BufferGeometry; timber: MeshStandardMaterial; glass: ShaderMaterial } | null = null;
 
-/** One cabin. The heavy parts are made once and shared by them all. */
+/** A plank chest with iron straps. Its lid is separate and hinged along the back. */
+function buildChest(): { chest: BufferGeometry; lid: BufferGeometry } {
+  const m = new Carpentry(), lid = new Carpentry(), w = 0.86, d = 0.46, h = 0.4;
+  for (let i = 0; i < 3; i++) for (const s of [-1, 1]) m.box(v(0, 0.03 + (i + 0.5) * (h / 3), s * (d / 2 - 0.015)), v(w, h / 3 - 0.005, 0.03), PLANK.clone().multiplyScalar(0.7 + i * 0.07), WOOD, 'x');
+  for (const s of [-1, 1]) m.box(v(s * (w / 2 - 0.015), 0.03 + h / 2, 0), v(0.03, h, d - 0.06), PLANK.clone().multiplyScalar(0.75), WOOD, 'z');
+  m.box(v(0, 0.04, 0), v(w - 0.04, 0.03, d - 0.04), DARK);
+  for (const s of [-0.3, 0.3]) { m.box(v(s, 0.03 + h / 2, d / 2 + 0.004), v(0.045, h, 0.008), IRON, METAL); lid.box(v(s, 0.022, d / 2 + 0.002), v(0.045, 0.054, d + 0.012), IRON, METAL); }
+  for (let i = 0; i < 3; i++) lid.box(v(0, 0.022, (i + 0.5) * (d / 3)), v(w + 0.03, 0.045, d / 3 - 0.004), PLANK.clone().multiplyScalar(0.8 + ((i * 2) % 3) * 0.06), WOOD, 'x');
+  lid.box(v(0, 0, d + 0.008), v(0.07, 0.09, 0.014), IRON, METAL);
+  return { chest: m.build(), lid: lid.build() };
+}
+
+/** One building. The heavy parts are made once for each layout and shared. */
 export function createCabin(l: Layout): CabinModel {
-  if (!parts) {
-    const wood = new Carpentry();
+  if (!common) {
+    const wood = new Carpentry(), board = new Carpentry();
     wood.log(v(-0.2, 0, 0), v(0.2, 0, 0), 0.055, LOG, 9);
-    const board = new Carpentry();
     board.box(v(0, 0, 0), v(1, 0.15, 0.028), PLANK, WOOD, 'x');
-    parts = { shell: buildShell(l), stove: buildStove(l), door: buildDoor(l), wood: wood.build(), board: board.build(), timber: createMaterial(), glass: createGlass() };
+    common = { wood: wood.build(), board: board.build(), ...buildChest(), timber: createMaterial(), glass: createGlass() };
   }
-  const object = new Group(), solid = (g: BufferGeometry) => { const mesh = new Mesh(g, parts!.timber); mesh.castShadow = mesh.receiveShadow = true; return mesh; };
-  object.add(solid(parts.shell), solid(parts.stove));
-  const door = solid(parts.door);
+  const { timber, glass } = common, shared_ = common;
+  let own = parts.get(l);
+  if (!own) parts.set(l, (own = { shell: buildShell(l), stove: l.stove && buildStove(l, l.stove), door: buildDoor(l) }));
+  const object = new Group(), solid = (g: BufferGeometry) => { const mesh = new Mesh(g, timber); mesh.castShadow = mesh.receiveShadow = true; return mesh; };
+  object.add(solid(own.shell));
+  if (own.stove) object.add(solid(own.stove));
+  const door = solid(own.door);
   door.position.set(l.door.along - l.door.width / 2 + 0.08, 0, l.halfZ);
+  door.visible = !l.doorless;
   object.add(door);
+  let lid: Mesh | null = null;
+  const keep = l.places.chest;
+  if (keep) {
+    const chest = solid(shared_.chest);
+    chest.position.set(keep.x, keep.y, keep.z);
+    chest.rotation.y = keep.turn?.[1] ?? 0;
+    lid = solid(shared_.lid);
+    lid.position.set(0, 0.43, -0.23);
+    chest.add(lid);
+    object.add(chest);
+  }
   const panes: Mesh[] = [];
   for (const o of l.windows) {
-    const pane = new Mesh(new PlaneGeometry(o.width - 0.1, o.height), parts.glass);
+    const pane = new Mesh(new PlaneGeometry(o.width - 0.1, o.height), glass);
     pane.position.copy(onWall(l, o.wall, o.along, o.bottom + o.height / 2));
     if (o.wall === 'left' || o.wall === 'right') pane.rotation.y = Math.PI / 2;
     pane.renderOrder = 18;
@@ -361,7 +453,7 @@ export function createCabin(l: Layout): CabinModel {
   }
   // Nailed on the inside, each a little crooked.
   const boards = [l.door, ...l.windows].map((o, i) => [0, 1, 2].map((k) => {
-    const mesh = solid(parts!.board), side = o.wall === 'left' || o.wall === 'right', inward = o.wall === 'front' || o.wall === 'right' ? -1 : 1;
+    const mesh = solid(shared_.board), side = o.wall === 'left' || o.wall === 'right', inward = o.wall === 'front' || o.wall === 'right' ? -1 : 1;
     mesh.position.copy(onWall(l, o.wall, o.along, o.bottom + o.height * [0.5, 0.22, 0.78][k]));
     mesh.position[side ? 'x' : 'z'] += inward * (l.wallThick / 2 + 0.02);
     mesh.rotation.set(0, side ? Math.PI / 2 : 0, ((i * 5 + k * 7) % 5 - 2) * 0.045, 'YXZ');
@@ -370,13 +462,13 @@ export function createCabin(l: Layout): CabinModel {
     object.add(mesh);
     return mesh;
   }));
-  const stoveLogs = [[-0.02, 0.35, 0.02, 0.12], [0.02, 0.36, -0.12, -0.1], [0, 0.45, -0.04, 0.3]].map(([x, y, z, turn]) => {
-    const mesh = solid(parts!.wood);
-    mesh.position.set(l.stove.x + x, y, l.stove.z + z);
+  const hearth = l.stove, stoveLogs = !hearth ? [] : [[-0.02, 0.35, 0.02, 0.12], [0.02, 0.36, -0.12, -0.1], [0, 0.45, -0.04, 0.3]].map(([x, y, z, turn]) => {
+    const mesh = solid(shared_.wood);
+    mesh.position.set(hearth.x + x, y, hearth.z + z);
     mesh.rotation.y = turn;
     mesh.visible = false;
     object.add(mesh);
     return mesh;
   });
-  return { object, door, panes, boards, glass: parts.glass, stoveLogs };
+  return { object, door, panes, boards, lid, glass, stoveLogs };
 }

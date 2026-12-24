@@ -15,9 +15,11 @@ export const CONFIG = {
   },
   shelters: {
     nearSpawn: 1, // cabins within sight of where you start
-    elsewhere: 0, // and scattered over the rest of the map
-    apart: 220, // metres between any two of those
+    elsewhere: 15, // and scattered over the country around
+    apart: 170, // metres between any two of those
+    furthest: 1000, // metres from the start
     seenFrom: 210,
+    chartedFrom: 45, // how close before one goes on the map
   },
   scatter: {
     treeCell: 3.6, // at most one large prop per cell of this size
@@ -72,7 +74,7 @@ export const CONFIG = {
     tracks: 1400, // marks left before the oldest fade
   },
   inventory: {
-    pockets: 2.5, // kilograms you can stow without a backpack
+    pockets: 4, // kilograms you can stow without a backpack
     pack: 20,
     reach: 1.7, // how close something must be to pick it up
     heaviest: 15, // kilograms that slow you all the way down to the shares below
@@ -187,8 +189,55 @@ export const CONFIG = {
     assist: 24, // degrees it helps with in the follow camera, where there is no mouse to aim with
     frightens: 0.55, // chance that each wolf in earshot runs
   },
+  rifle: {
+    holds: 4,
+    foundWith: 3,
+    pumpSeconds: 1.15, // to work the bolt
+    settleSeconds: 0.45, // before he starts on it
+    loadSeconds: 0.75,
+    raiseSeconds: 0.42,
+    pellets: 1,
+    spread: 0.02,
+    range: 230, // about as far as the fog lets anyone see
+    sway: 0.62,
+    power: 2.4,
+    throughWood: 0.6, // share of its power left after one wall
+    kick: 5.5,
+    assist: 10,
+    frightens: 0.9,
+    flight: { speed: 620, zero: 75 }, // metres a second, and metres
+  },
+  scope: {
+    fov: 7.5, // degrees seen through it
+    eye: 1.6, // height above his feet
+    crouched: 1.02,
+    crouchSteadies: 0.45, // share of the wander left when bent low
+    breathSteadies: 0.12, // and while holding a breath
+    breathSeconds: 4.5,
+  },
   blood: { drops: 1, stains: 260 }, // how much shows on a hit; 0 turns it off
+  stock: {
+    lived: 0.45, // share of shelters with people in them
+  },
+  food: {
+    lasts: 300, // seconds a meal goes on helping
+    warms: 0.15, // share of full warmth at once
+    healing: 2.5, // times faster while it lasts
+    chillSlowed: 0.7, // how fast he loses heat while it lasts
+  },
+  sleep: {
+    hours: 8,
+    secondsPerHour: 0.9, // real time
+    visitor: 0.05, // chance each hour that one of the dead comes by
+    wakesBelow: 0.3, // body heat
+  },
+  opening: {
+    visitorAt: 150, // seconds before the first of the dead comes to the door
+  },
   home: {
+    boardCost: 2, // kindling for each board
+    boardSeconds: 2.6,
+    mends: 0.5, // share of a sound door one board's worth of wood puts back
     doorStrength: 26, // blows from the dead a sound door takes
     glassStrength: 5,
     boardStrength: 13, // each board
@@ -231,7 +280,7 @@ export const CONFIG = {
   },
   /** What hunters can hear, see and follow. Distances are metres on a calm day. */
   senses: {
-    noise: { sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, pistol: 130, cry: 26, beat: 24 },
+    noise: { sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, pistol: 130, rifle: 320, cry: 26, beat: 24 },
     stormCovers: 0.7, // share of a noise lost in the worst storm
     wallsMuffle: 0.45, // share that gets out of a shut building
     seeByDay: 48,

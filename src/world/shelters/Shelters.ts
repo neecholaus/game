@@ -4,6 +4,7 @@ import { clamp, damp, lerp } from '../../core/math';
 import { MOST_OPENINGS } from '../../render/shelterLight';
 import { shared } from '../../render/uniforms';
 import { num } from '../../game/Save';
+import { stockShelters, type Stock } from './stock';
 import type { WorldGen } from '../WorldGen';
 import { createCabin, type CabinModel } from './cabinModel';
 import { ceilingAt, LAYOUTS, type Box, type Layout, type Opening, type ShelterPlan } from './layout';
@@ -35,22 +36,29 @@ export class Shelter {
   private ajar = false;
   get door(): Barrier { return this.barriers[0]; }
   /** Nothing holds a broken door shut. */
-  get open(): boolean { return this.ajar || this.door.broken; }
+  get open(): boolean { return this.layout.doorless === true || this.ajar || this.door.broken; }
   set open(open: boolean) { this.ajar = open; }
   /** 0 shut, 1 wide open. */
   swing = 0;
   /** How well its stove burns. */
   warmth = 0;
   model: CabinModel | null = null;
+  /** The chest's lid, 0 shut to 1 open. */
+  lid = 0;
+  chestOpen = false;
   private sin: number;
   private cos: number;
   private walls: Box[] = [];
   private leaf: Box;
 
-  constructor(readonly plan: ShelterPlan) {
+  constructor(readonly plan: ShelterPlan, /** Who lives here and what is in it. */ readonly stock: Stock) {
     const l = (this.layout = LAYOUTS[plan.kind]);
     this.floor = plan.level + l.step;
     this.barriers = [l.door, ...l.windows].map((o) => new Barrier(o));
+    if (l.doorless) this.door.body = 0;
+    this.barriers.forEach((b, i) => { if (i && (l.unglazed || stock.broken.includes(i - 1))) b.body = 0; });
+    this.ajar = stock.ajar;
+    this.swing = this.open ? 1 : 0;
     this.sin = Math.sin(plan.rotation);
     this.cos = Math.cos(plan.rotation);
     const t = l.wallThick / 2 + 0.01, X = l.halfX + t, Z = l.halfZ + t, a = l.door.along - l.door.width / 2 + 0.07, b = l.door.along + l.door.width / 2 - 0.07;
@@ -189,6 +197,26 @@ export class Shelter {
     return w > 0.25 * Math.hypot(dx, dz);
   }
 
+  /** The door or window within arm's reach from inside, and faced. */
+  barrierBy(x: number, z: number, heading: number): Barrier | null {
+    if (!this.contains(x, z)) return null;
+    let best: Barrier | null = null, least = 1.15;
+    for (const b of this.barriers) {
+      const at = this.beside(b.opening, -0.2), dx = at.x - x, dz = at.z - z, d = Math.hypot(dx, dz);
+      if (d < least && (d < 0.35 || (Math.sin(heading) * dx + Math.cos(heading) * dz) / d > 0.35)) { least = d; best = b; }
+    }
+    return best;
+  }
+
+  /** Close to something in here: the bunk or the chest. */
+  by(what: 'bunk' | 'chest', x: number, z: number): boolean {
+    const p = this.toLocal(x, z), l = this.layout, c = l.places.chest;
+    if (!this.contains(x, z)) return false;
+    if (what === 'chest') return c !== undefined && Math.hypot(p.x - c.x, p.z - c.z) < 1.2;
+    const b = l.bunk;
+    return b !== null && Math.hypot(p.x - clamp(p.x, b.x0, b.x1), p.z - clamp(p.z, b.z0, b.z1)) < 0.75;
+  }
+
   /** Someone standing in the way keeps it from shutting. */
   doorwayBlocked(x: number, z: number): boolean {
     const p = this.toLocal(x, z), b = this.leaf;
@@ -205,7 +233,7 @@ export class Shelters {
   private lens = new Vector3();
   private matrix = new Matrix4();
 
-  constructor(gen: WorldGen) { this.list = gen.shelters.map((p) => new Shelter(p)); }
+  constructor(gen: WorldGen) { const stocks = stockShelters(gen); this.list = gen.shelters.map((p, i) => new Shelter(p, stocks[i])); }
 
   /** The one whose surroundings include this spot, if any. */
   near(x: number, z: number, reach = 7): Shelter | null {
@@ -247,7 +275,10 @@ export class Shelters {
       if (s.model) s.model.object.visible = visible;
       s.swing = damp(s.swing, s.open ? 1 : 0, 4.5, dt);
       if (s.model) {
-        const { door, panes, boards } = s.model, gone = s.door.body <= 0;
+        const { door, panes, boards, lid } = s.model;
+        s.lid = damp(s.lid, s.chestOpen ? 1 : 0, 7, dt);
+        if (lid) lid.rotation.x = -1.25 * s.lid;
+        const gone = s.door.body <= 0;
         door.rotation.set(gone ? 0.1 : 0, gone ? 1.35 : s.swing * 1.9, gone ? -0.09 : 0);
         panes.forEach((pane, i) => { pane.visible = s.barriers[i + 1].body > 0; });
         boards.forEach((row, i) => row.forEach((b, k) => { b.visible = k < Math.ceil(s.barriers[i].boards); }));

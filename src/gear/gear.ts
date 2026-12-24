@@ -3,6 +3,7 @@ import { createAxe } from './axe';
 import { pointing, standing } from './frames';
 import { AXE_CARRY } from './holds';
 import { createPistol, PISTOL } from './pistolModel';
+import { createRifle, RIFLE } from './rifleModel';
 import { createShotgun, SHOTGUN } from './shotgunModel';
 import type { GearDef, GearId } from './types';
 
@@ -24,6 +25,12 @@ export const GEAR: Record<GearId, GearDef> = {
     // Stock up behind the right shoulder, muzzle down to the left hip.
     slung: { at: v(-0.165, 0.16, -0.205), turn: pointing(v(0.46, -0.89, 0), v(0.89, 0.46, 0)), via: v(-0.42, 0.42, 0.1) },
     drawBy: SHOTGUN.grip, grip: SHOTGUN.grip, drawElbow: v(-0.75, 0.7, 0.35), drawSeconds: 0.95, bladed: 0.72,
+  },
+  rifle: {
+    name: 'Hunting rifle', use: 'shoot', twoHanded: true, create: createRifle,
+    // Outside the shotgun, a little further round and lying steeper.
+    slung: { at: v(-0.09, 0.2, -0.262), turn: pointing(v(0.22, -0.97, 0), v(0.97, 0.22, 0)), via: v(-0.42, 0.42, 0.1) },
+    drawBy: RIFLE.grip, grip: RIFLE.grip, drawElbow: v(-0.75, 0.7, 0.35), drawSeconds: 1.15, bladed: 0.72,
   },
   pistol: {
     name: 'Pistol', use: 'shoot', twoHanded: false, create: createPistol,

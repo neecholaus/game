@@ -1,6 +1,7 @@
 import type { PropKind } from '../world/props/catalog';
+import type { PartId } from '../world/shelters/stock';
 
-export type ItemId = 'kindling' | 'round' | 'shells' | 'bullets' | 'bandage' | 'kit';
+export type ItemId = 'kindling' | 'round' | 'shells' | 'bullets' | 'cartridges' | 'bandage' | 'kit' | 'tin' | PartId;
 
 export interface ItemDef {
   name: string;
@@ -19,6 +20,11 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   bullets: { name: 'Pistol round', weight: 0.02, stows: true, prop: 'bullets' },
   bandage: { name: 'Bandage', weight: 0.1, stows: true, prop: 'bandage' },
   kit: { name: 'First aid kit', weight: 0.9, stows: true, prop: 'kit' },
+  tin: { name: 'Tinned food', weight: 0.4, stows: true, prop: 'tin' },
+  cartridges: { name: 'Rifle round', weight: 0.04, stows: true, prop: 'cartridges' },
+  battery: { name: 'Radio battery', weight: 4, stows: true, prop: 'battery' },
+  fuse: { name: 'Radio fuse', weight: 0.1, stows: true, prop: 'fuse' },
+  handset: { name: 'Radio handset', weight: 0.6, stows: true, prop: 'handset' },
   round: { name: 'Log round', weight: 9, stows: false, prop: 'round' },
 };
 

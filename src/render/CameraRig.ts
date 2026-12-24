@@ -89,6 +89,11 @@ export class CameraRig {
   /** Asks whether a building outdoors fills a spot, so the camera can stay in front of it. */
   building: ((at: Vector3) => boolean) | null = null;
   private inFront = 1;
+  /** Looking through a scope: set to 1 to put it to his eye. How far it has got is `through`. */
+  scope = 0;
+  through = 0;
+  /** Height of his eye now. */
+  eye = 1.6;
 
   toggleMode(): CameraMode {
     this.mode = this.mode === 'follow' ? 'look' : 'follow';
@@ -129,7 +134,7 @@ export class CameraRig {
     const { x, y } = input.takeLook(dt);
     this.zooming = input.aiming;
     // Finer control while zoomed in.
-    const speed = cfg.sensitivity * lerp(1, cfg.aimSensitivity, Math.max(this.zoom, this.sights));
+    const speed = cfg.sensitivity * lerp(1, cfg.aimSensitivity, Math.max(this.zoom, this.sights)) * lerp(1, 0.22, this.through);
     if (this.mode === 'look') {
       this.aim -= x * speed;
       if (input.wasPressed('KeyQ')) this.aim -= cfg.yawStep * DEG;
@@ -257,6 +262,15 @@ export class CameraRig {
     if (room > 0) this.overShoulder(p, orbit, dt);
     this.stayInFront(p, tall, dt);
     this.camera.lookAt(this.gaze);
+    this.through = this.scope ? Math.min(1, this.through + dt * 5) : Math.max(0, this.through - dt * 7);
+    const scoped = this.through > 0.55;
+    if (scoped) {
+      // Everything else about the view stays; only the lens moves to his eye.
+      p.set(target.x - sin * 0.32, target.y + this.eye, target.z - cos * 0.32);
+      this.camera.fov = CONFIG.scope.fov;
+      this.camera.near = 0.2;
+      this.camera.updateProjectionMatrix();
+    }
 
     const wander = this.unsteady * this.sights * this.sway * DEG;
     if (wander > 0) {

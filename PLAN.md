@@ -217,8 +217,8 @@ Friendly survivors, dialogue, vehicles, base building beyond boards and repairs,
 - [x] 4. Senses
 - [x] 5. Better people
 - [x] 6. Zombies
-- [ ] 7. Home and opening
-- [ ] 8. Shelters and loot
+- [x] 7. Home and opening
+- [x] 8. Shelters and loot
 - [ ] 9. Survivors
 - [ ] 10. Sniper rifle
 - [ ] 11. Radio tower
@@ -252,3 +252,16 @@ Choices made along the way, newest last: what, why, and where to change it.
   Each bite costs 14% of health. Moving breaks a grip in under a second. Three are survivable with care, ten are not. All under
   `zombies` in `src/config.ts`. Wolves will turn on them if they come close.
 - **Doors** hold one of the dead for about 22 seconds, a group for less; a window for about four. Boards add about 11 each.
+- **The first evening:** the stove starts with two kindling in it and three more lie beside it. One slow zombie comes to the door
+  after 150 seconds (`opening`), and only if the player is near home.
+- **Boards** cost two kindling each, nailed up from inside with **B**. The door must be shut. Pulling one off with **G** gives one
+  back. The same key and cost mends a damaged door. Numbers under `home`.
+- **Sleep** (**Z** by the bunk) passes up to 8 hours in about 8 seconds. Cold, blood, the dead or moving wake him. `sleep`.
+- **The chest** is only in the home cabin and has no limit. **Pockets** went from 2.5 to 4 kg: the first evening's finds filled
+  them, leaving no room for the kindling the stove needs.
+- **Food** (**V**) is never needed. It warms a little, then heals faster and chills slower for five minutes. `food`.
+- **Fuel is kindling.** No lamp oil: nothing in the game would burn it.
+- **Shelters:** 15 beyond home, at least 170 m apart, within 1 km of the start; about half the livable ones have people. The one
+  nearest home that could be lived in always stands empty. `shelters` and `stock`. Checked over 24 seeds.
+- **Map marks** appear within 45 m of a place (`shelters.chartedFrom`).
+- **Test player:** `tools/bot.js` plays by pressing keys, much faster than real time, and is not part of the build.

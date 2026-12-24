@@ -1,4 +1,5 @@
 import { Vector3, type InstancedMesh, Matrix4 } from 'three';
+import type { Foes } from '../combat/Foes';
 import { CONFIG } from '../config';
 import { clamp, damp, lerp, wrapAngle } from '../core/math';
 import { PROPS } from '../world/props/catalog';
@@ -81,6 +82,8 @@ export class Player {
   down = false;
   /** Where the nearest threat within reach stands, if any. An axe goes for that before any tree. */
   foe: (heading: number, reach: number) => Vector3 | null = () => null;
+  /** Everyone his shots can hit. Set once in main. */
+  foes!: Foes;
   private facingFoe = false;
   /** How cold and how hurt he is, 0 to 1 each. They show in how he stands and what he can manage. */
   shiver = 0;
@@ -92,6 +95,7 @@ export class Player {
   struggle = 0;
   /** How badly he holds an aim, 0 to 1. */
   get unsteady(): number { return clamp(0.12 + 0.75 * this.shiver + 0.55 * this.frail + 0.4 * clamp(Math.hypot(this.velocity.x, this.velocity.z) / 2) - (this.sneaking ? 0.08 : 0)); }
+
   /** A torch takes one hand, which leaves only quick, weak swings. */
   torch = false;
   /** Off the ground: over an obstacle, or just a hop. */
@@ -211,7 +215,9 @@ export class Player {
   /** Where a place on the gun in his hands is in the world. */
   gunPoint(where: 'muzzle' | 'ejection', out: Vector3): Vector3 { const id = isFirearm(this.loadout.inHand) ? this.loadout.inHand : 'shotgun'; return this.animator.gear.place(id, FIREARMS[id].points[where], out); }
   /** Where shots are measured from: his shoulder, so a muzzle poking through a wall gains nothing. */
-  shoulderPoint(out: Vector3): Vector3 { return out.set(this.position.x, this.position.y + 1.42, this.position.z); }
+  /** Set while his eye is at a scope: shots then leave from there, so they go where it looks. */
+  eyeAt: Vector3 | null = null;
+  shoulderPoint(out: Vector3): Vector3 { if (this.eyeAt) return out.copy(this.eyeAt); return out.set(this.position.x, this.position.y + 1.42, this.position.z); }
 
   /** Backing up and sidestepping are slower than walking the way you face. */
   private strafeSpeed(x: number, z: number): number {
