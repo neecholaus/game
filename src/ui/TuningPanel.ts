@@ -2,6 +2,7 @@ import GUI from 'three/examples/jsm/libs/lil-gui.module.min.js';
 import { CONFIG } from '../config';
 import { shared } from '../render/uniforms';
 import type { DayCycle } from '../render/DayCycle';
+import { FRONTS, type Weather, type WeatherKind } from '../render/Weather';
 import { MOODS, type Mood } from '../render/Atmosphere';
 
 interface Hooks {
@@ -9,6 +10,7 @@ interface Hooks {
   loadSeed(seed: string): void;
   applyMood(mood: Mood | null): void;
   clock: DayCycle;
+  weather: Weather;
   stats(): string;
   callWolves(): void;
 }
@@ -28,6 +30,12 @@ export class TuningPanel {
     day.add(hooks.clock, 'hour', 0, 23.99).listen();
     day.add(CONFIG.time, 'dayMinutes', 0.5, 120).name('minutes per day');
     day.add(CONFIG.time, 'sunHeight', 8, 60).name('noon sun height');
+
+    const sky = this.gui.addFolder('Weather');
+    sky.add({ weather: 'changing' }, 'weather', ['changing', ...Object.keys(FRONTS)]).onChange((k: string) => hooks.weather.hold(k === 'changing' ? null : (k as WeatherKind)));
+    sky.add(CONFIG.weather, 'clearMinutes', 0.5, 30).name('minutes between storms');
+    sky.add(CONFIG.weather, 'stormMinutes', 0.5, 20).name('minutes a storm lasts');
+    sky.add(CONFIG.weather, 'flash', 0, 1).name('lightning brightness');
 
     const mood = { ...(MOODS[state.mood] ?? MOODS.lowSun) };
     const look = this.gui.addFolder('Atmosphere');
@@ -87,6 +95,7 @@ export class TuningPanel {
     audio.add(CONFIG.audio, 'footsteps', 0, 1.5);
     audio.add(CONFIG.audio, 'actions', 0, 1.5);
     audio.add(CONFIG.audio, 'fire', 0, 1.5);
+    audio.add(CONFIG.audio, 'rain', 0, 1.5);
 
     const move = this.gui.addFolder('Player');
     move.add(CONFIG.player, 'walkSpeed', 0.5, 4);

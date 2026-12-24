@@ -62,38 +62,51 @@ export function buildKindling(rng: Rng): BufferGeometry {
   return m.build();
 }
 
-const CHAR = new Color(0x17130f), STONES = [new Color(0x5c5f64), new Color(0x6a6763), new Color(0x4d5157)];
+const CHAR = new Color(0x17130f), BARK = new Color(0x4d3a2b), SPLIT = new Color(0x9a7448);
 
-/** A ring of stones round whatever is burning, or what is left of it. */
-export function buildCampfire(rng: Rng, state: 'sticks' | 'logs' | 'ashes'): BufferGeometry {
+/** How far gone a campfire is: the twigs it starts from, how many logs are on it, or what is left. */
+export type FireWood = { twigs: number } | { logs: number; /** Logs side by side in each layer. */ across?: number } | 'low' | 'ashes';
+
+/** Just the wood, no hearth. Everything stands or leans about the middle. */
+export function buildCampfire(rng: Rng, wood: FireWood): BufferGeometry {
   const m = new MeshBuilder();
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2 + rng() * 0.2, r = 0.43 + rng() * 0.05, s = 0.075 + rng() * 0.045;
-    const at = v(Math.cos(a) * r, -0.02, Math.sin(a) * r), color = STONES[i % 3];
-    const lean = v((rng() - 0.5) * 0.04, s * 0.75, (rng() - 0.5) * 0.04);
-    m.tube(at, at.clone().add(lean), s, s * 1.05, 7, color);
-    m.tube(at.clone().add(lean), at.clone().add(lean).add(v(0, s * 0.45, 0)), s * 1.05, s * 0.35, 7, color);
-    m.tube(at.clone().add(lean).add(v(0, s * 0.45, 0)), at.clone().add(lean).add(v(0, s * 0.5, 0)), s * 0.35, 0, 7, color);
+  const stick = (from: Vector3, to: Vector3, thick: number, color: Color) => m.tube(from, to, thick, thick * 0.6, 5, color);
+  // Burnt ends and flakes lying about.
+  for (let i = 0; i < 9; i++) {
+    const a = rng() * 6.28, r = 0.16 + rng() * 0.32, turn = rng() * 6.28, l = 0.03 + rng() * 0.06, s = 0.012 + rng() * 0.014;
+    const at = v(Math.cos(a) * r, s + 0.012, Math.sin(a) * r), d = v(Math.cos(turn) * l, 0, Math.sin(turn) * l);
+    stick(at.clone().sub(d), at.add(d), s, CHAR);
   }
-  if (state === 'ashes') {
-    m.tube(v(0, 0, 0), v(0, 0.05, 0), 0.3, 0.05, 10, new Color(0x3a3836));
-    for (let i = 0; i < 4; i++) {
-      const a = rng() * 6, d = v(Math.cos(a) * 0.14, 0, Math.sin(a) * 0.14);
-      m.tube(v(0, 0.045, 0).sub(d), v(0, 0.05, 0).add(d), 0.022, 0.012, 5, CHAR);
+  if (wood === 'ashes' || wood === 'low') {
+    m.tube(v(0, 0, 0), v(0, 0.045, 0), 0.3, 0.06, 12, new Color(wood === 'low' ? 0x2a2624 : 0x4a4846));
+    // The last sticks have fallen flat.
+    for (let i = 0; i < (wood === 'low' ? 6 : 4); i++) {
+      const a = i * 1.1 + rng() * 0.5, r = 0.15 + rng() * 0.1, lean = wood === 'low' ? 0.05 : 0;
+      stick(v(-Math.cos(a) * r, 0.05, -Math.sin(a) * r), v(Math.cos(a) * r, 0.06 + lean * rng(), Math.sin(a) * r), 0.021, CHAR);
     }
     return m.build();
   }
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2 + rng() * 0.3, foot = v(Math.cos(a) * 0.25, 0, Math.sin(a) * 0.25);
-    m.tube(foot, v(-Math.cos(a) * 0.04, 0.34 + rng() * 0.09, -Math.sin(a) * 0.04), 0.021, 0.012, 5, i % 3 ? CHAR : new Color(0x4a3322));
+  const twigs = 'twigs' in wood ? wood.twigs : 6;
+  for (let i = 0; i < twigs; i++) {
+    const a = (i / twigs) * Math.PI * 2 + rng() * 0.35, out = 0.2 + rng() * 0.09;
+    const top = v(-Math.cos(a) * 0.05, 0.32 + rng() * 0.16, -Math.sin(a) * 0.05);
+    stick(v(Math.cos(a) * out, 0, Math.sin(a) * out), top, 0.017 + rng() * 0.009, i % 3 === 0 ? SPLIT : i % 3 === 1 ? BARK : CHAR);
   }
-  if (state === 'logs') {
-    for (const [a, y] of [[0.5, 0.11], [2.1, 0.2], [3.9, 0.12]]) {
-      const d = v(Math.cos(a) * 0.27, 0.03, Math.sin(a) * 0.27), at = v(-Math.sin(a) * 0.09, y, Math.cos(a) * 0.09);
-      const from = at.clone().sub(d), to = at.clone().add(d), out = d.clone().normalize();
-      m.tube(from, to, 0.085, 0.08, 9, CHAR);
-      cap(m, from, out.clone().negate(), 0.083, 9);
-      cap(m, to, out, 0.078, 9);
+  if ('logs' in wood) {
+    // Two along, two across, and so on up. The lowest are black; the last one on is still fresh.
+    const across = wood.across ?? 2, long = 0.33 + (across - 2) * 0.105;
+    for (let i = 0; i < wood.logs; i++) {
+      const layer = Math.floor(i / across), top = i === wood.logs - 1 && i % across === 0;
+      const turn = 0.4 + layer * Math.PI / 2 + (rng() - 0.5) * 0.3, thick = 0.082 + rng() * 0.016, half = long - layer * 0.025 + rng() * 0.04;
+      const aside = top ? 0 : ((i % across) / (across - 1) - 0.5) * (0.27 + (across - 2) * 0.2) * (1 - layer * 0.04);
+      const d = v(Math.cos(turn), 0, Math.sin(turn)), at = v(-d.z * aside, 0.085 + layer * 0.155, d.x * aside);
+      const from = at.clone().addScaledVector(d, -half), to = at.clone().addScaledVector(d, half);
+      const fresh = i > 0 && i >= wood.logs - across;
+      m.tube(from, to, thick, thick * 0.94, 9, fresh ? BARK : CHAR);
+      for (const [end, way, r] of [[from, -1, thick], [to, 1, thick * 0.94]] as const) {
+        if (fresh) cap(m, end, d.clone().multiplyScalar(way), r, 9);
+        else m.tube(end, end.clone().addScaledVector(d, way * 0.015), r, 0, 9, CHAR);
+      }
     }
   }
   return m.build();

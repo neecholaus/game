@@ -1,6 +1,8 @@
 import { BufferAttribute, BufferGeometry, Color, Group, Mesh, MeshStandardMaterial, PointLight, Vector3 } from 'three';
 import { CONFIG } from '../config';
 import { clamp, damp, lerp } from '../core/math';
+import { createEmbers, type Embers } from '../render/embers';
+import { NOISE_GLSL } from '../render/glsl';
 import { createFlame, dropFlame, setFlame, type Flame } from '../render/flame';
 import type { Puffs } from '../render/Puffs';
 import { shared } from '../render/uniforms';
@@ -16,7 +18,16 @@ export interface Fire {
   heat: number;
   logs: number;
   prop: PropInstance;
-  flame: Flame;
+  /** One in the middle and more around it, which join in as the fire grows. */
+  flames: Flame[];
+  embers: Embers;
+  /** How big it looks, easing towards what its fuel deserves. */
+  size: number;
+  coals: number;
+  /** Against a full campfire: 1 up to there, then growing. */
+  bulk: number;
+  /** How far the ground has been cleared. */
+  cleared: number;
   scorch: Mesh;
   /** Smoke and spark timers. */
   smoke: number;
@@ -27,6 +38,39 @@ export interface Fire {
 export interface Blaze { x: number; y: number; z: number; heat: number; /** Against a campfire's 1. */ power: number }
 
 /** Campfires: what burns, for how long, and the light, smoke and sparks they give off. */
+/** How big a fire is against a full campfire's 1. Wood past that builds it into a bonfire. */
+const bulkOf = (fuel: number) => (1 + Math.max(0, fuel - CONFIG.fire.hearty) / CONFIG.fire.growth) ** 0.6;
+
+/** Stacks for a growing bonfire: from what size each is used, and how wide it is at scale 1. */
+const STACKS = [['campfire8', 2.3, 2.3], ['campfire7', 1.6, 1.62], ['campfire6', 1.2, 1.3]] as const;
+
+/** The pile of wood that shows how much is left, and its scale. */
+function pileFor(fuel: number, logs: number): [PropKind, number] {
+  const bulk = bulkOf(fuel), stack = logs > 0 && STACKS.find(([, from]) => bulk >= from);
+  return stack ? [stack[0], bulk / stack[2]] : [smallPile(fuel, logs), bulk];
+}
+
+function smallPile(fuel: number, logs: number): PropKind {
+  if (fuel <= 0) return 'ashes';
+  if (fuel < 45) return 'campfireLow';
+  if (logs === 0) return fuel < 130 ? 'campfire' : 'campfireFull';
+  return `campfire${clamp(Math.ceil(fuel / 140), 1, 5) as 1 | 2 | 3 | 4 | 5}`;
+}
+
+/** Where each flame stands, how big it is, and the size of fire it needs before it appears. */
+const FLAMES = [
+  { out: 0, angle: 0, wide: 1.35, tall: 2.1, from: -0.12 },
+  { out: 0.2, angle: 0.6, wide: 0.85, tall: 1.25, from: 0.14 },
+  { out: 0.22, angle: 2.7, wide: 0.8, tall: 1.1, from: 0.26 },
+  { out: 0.21, angle: 4.6, wide: 0.9, tall: 1.4, from: 0.4 },
+  { out: 0.14, angle: 1.7, wide: 1, tall: 1.75, from: 0.58 },
+  // These only join a bonfire.
+  { out: 0.34, angle: 3.6, wide: 0.7, tall: 1.05, from: 1.1 },
+  { out: 0.32, angle: 0.1, wide: 0.75, tall: 1.2, from: 1.3 },
+  { out: 0.36, angle: 5.4, wide: 0.65, tall: 0.95, from: 1.6 },
+  { out: 0.36, angle: 2, wide: 0.7, tall: 1.1, from: 2 },
+];
+
 export class Fires {
   readonly group = new Group();
   /** Asked for every so often by the nearest burning fire. */
@@ -63,11 +107,16 @@ export class Fires {
 
   build(x: number, z: number): Fire {
     const y = this.world.heightAt(x, z);
-    const flame = createFlame(1.7, 1.6);
-    flame.position.set(x, y + 0.06, z);
+    const flames = FLAMES.map(({ out, angle, wide, tall }, i) => {
+      const flame = createFlame(wide, tall, 0, i === 0 ? 0.35 : 0.55);
+      flame.position.set(x + Math.cos(angle) * out, y + 0.05, z + Math.sin(angle) * out);
+      return flame;
+    });
+    const embers = createEmbers(0.42);
+    embers.position.set(x, y + 0.055, z);
     const scorch = this.scorch(x, z);
-    this.group.add(flame, scorch);
-    const fire: Fire = { x, y, z, fuel: CONFIG.fire.kindlingSeconds * CONFIG.fire.kindlingToBuild, heat: 0, logs: 0, prop: this.setProp(null, 'campfire', x, y, z), flame, scorch, smoke: 0, spark: 0 };
+    this.group.add(...flames, embers, scorch);
+    const fire: Fire = { x, y, z, fuel: CONFIG.fire.kindlingSeconds * CONFIG.fire.kindlingToBuild, heat: 0, logs: 0, prop: this.setProp(null, 'campfire', x, y, z), flames, embers, size: 0, coals: 0, bulk: 1, cleared: 1, scorch, smoke: 0, spark: 0 };
     this.list.push(fire);
     this.onFlare(fire);
     return fire;
@@ -80,8 +129,7 @@ export class Fires {
     const gain = kind === 'round' ? roundSeconds * lerp(roundWhenSmall, 1, size) : kindlingSeconds * lerp(1, kindlingWhenBig, size);
     fire.fuel = Math.min(mostSeconds, fire.fuel + gain);
     if (kind === 'round') fire.logs++;
-    const want: PropKind = fire.logs > 0 ? 'campfireLogs' : 'campfire';
-    if (fire.prop.kind !== want) fire.prop = this.setProp(fire.prop, want, fire.x, fire.y, fire.z);
+    this.restack(fire);
     for (let i = 0; i < 16; i++) this.throwSpark(fire, 1.6);
     this.onFlare(fire);
   }
@@ -89,18 +137,19 @@ export class Fires {
   nearest(x: number, z: number, reach: number): Fire | null {
     let best: Fire | null = null, bestD = reach;
     for (const f of this.list) {
-      const d = Math.hypot(f.x - x, f.z - z);
+      // Measured from its edge, so a bonfire can be fed without climbing into it.
+      const d = Math.hypot(f.x - x, f.z - z) - (f.bulk - 1) * 0.5;
       if (d < bestD) { bestD = d; best = f; }
     }
     return best;
   }
 
   /** How far around a fire animals will not come. */
-  fearRadius(f: Fire): number { return f.heat < 0.08 ? 0 : lerp(3, CONFIG.fire.fearRadius, f.heat); }
+  fearRadius(f: Fire): number { return f.heat < 0.08 ? 0 : lerp(3, CONFIG.fire.fearRadius, f.heat) * f.bulk ** 0.8; }
 
   /** Warmth felt at a spot, 0 to 1. */
   warmthAt(x: number, z: number): number {
-    return this.list.reduce((most, f) => Math.max(most, f.heat * clamp(1.4 - Math.hypot(f.x - x, f.z - z) / 4.5)), 0);
+    return this.list.reduce((most, f) => Math.max(most, f.heat * clamp(1.4 - Math.hypot(f.x - x, f.z - z) / (4.5 * f.bulk))), 0);
   }
 
   /** `others` are blazes that are not campfires but share the light. */
@@ -108,31 +157,44 @@ export class Fires {
     const time = shared.uTime.value;
     for (const f of this.list) {
       const burning = f.fuel > 0;
-      f.fuel = Math.max(0, f.fuel - dt);
+      // A bigger fire eats its wood faster, but still outlasts a small one by far.
+      f.fuel = Math.max(0, f.fuel - dt * f.bulk ** 0.6);
+      f.bulk = damp(f.bulk, bulkOf(f.fuel), 0.9, dt);
       // Burns high with plenty of wood, sinks as the last of it goes.
-      const target = burning ? lerp(0.3, 1, clamp(f.fuel / CONFIG.fire.roaring) ** 0.6) : 0;
+      const target = burning ? lerp(0.14, 1, clamp(f.fuel / CONFIG.fire.roaring) ** 0.6) : 0;
       f.heat = damp(f.heat, target, target > f.heat ? 0.9 : 0.35, dt);
       if (burning && f.fuel === 0) {
         f.logs = 0;
         this.onOut(f);
-        f.prop = this.setProp(f.prop, 'ashes', f.x, f.y, f.z);
       }
-      setFlame(f.flame, f.heat);
+      this.restack(f);
+      // Flames answer the wood at once in kind but not in haste. Coals build slowly and outlive them.
+      f.size = damp(f.size, burning ? clamp(f.fuel / CONFIG.fire.hearty) ** 0.75 : 0, 0.8, dt);
+      f.coals = damp(f.coals, burning ? clamp(0.45 + f.size) : 0, burning ? 0.12 : 0.035, dt);
+      f.embers.material.uniforms.uGlow.value = f.coals;
+      f.embers.visible = f.coals > 0.02;
+      const alive = clamp(f.heat / 0.14);
+      FLAMES.forEach(({ from }, i) => {
+        const flame = f.flames[i], out = FLAMES[i].out * f.bulk, angle = FLAMES[i].angle;
+        flame.position.set(f.x + Math.cos(angle) * out, f.y + 0.05, f.z + Math.sin(angle) * out);
+        setFlame(flame, alive * clamp((f.size + f.bulk - 1 - from) * (i === 0 ? 0.9 : 1.9)), f.bulk);
+      });
+      f.embers.scale.setScalar(f.bulk);
       if (Math.hypot(f.x - viewer.x, f.z - viewer.z) > 70) continue;
       f.smoke -= dt;
       f.spark -= dt * f.heat;
       if (f.smoke <= 0 && f.heat > 0.02) {
         f.smoke = 0.16;
-        this.at.set(f.x + (Math.random() - 0.5) * 0.2, f.y + 0.7 + f.heat * 0.7, f.z + (Math.random() - 0.5) * 0.2);
+        this.at.set(f.x + (Math.random() - 0.5) * 0.2, f.y + (0.5 + f.size * 1.3) * f.bulk, f.z + (Math.random() - 0.5) * 0.2);
         this.drift.set(0.5 * shared.uWind.value + Math.random() * 0.3, 2 + Math.random(), 0.25);
-        puffs.emit(this.at, this.drift, 3, 0.42, 0.1, [0.33, 0.33, 0.35], -0.12);
+        puffs.emit(this.at, this.drift, 3, 0.42 * f.bulk, 0.1, [0.33, 0.33, 0.35], -0.12);
       }
-      if (f.spark <= 0) { f.spark = 0.12 + Math.random() * 0.3; if (f.heat > 0.15) this.throwSpark(f, 1); }
+      if (f.spark <= 0) { f.spark = (0.1 + Math.random() * 0.3) / (0.4 + f.size * f.bulk ** 2); if (f.heat > 0.1) this.throwSpark(f, Math.sqrt(f.bulk)); }
     }
 
     // The brightest blaze from where the viewer stands gets the light and the sound.
     const glow = (b: Blaze) => (b.heat * b.power) / ((b.x - viewer.x) ** 2 + (b.z - viewer.z) ** 2 + 9);
-    const best = [...this.list.map((f) => ({ x: f.x, y: f.y, z: f.z, heat: f.heat, power: 1 })), ...others]
+    const best = [...this.list.map((f) => ({ x: f.x, y: f.y, z: f.z, heat: f.heat, power: f.bulk })), ...others]
       .reduce<Blaze | null>((a, b) => (b.heat > 0.03 && (!a || glow(b) > glow(a)) ? b : a), null);
     // Changing over, it dims before it moves, so nothing jumps.
     const moved = !best || !this.lit || Math.hypot(best.x - this.lit.x, best.z - this.lit.z) > 0.1;
@@ -143,7 +205,7 @@ export class Fires {
     const { x, y, z, power } = this.lit;
     const flicker = 0.86 + 0.1 * Math.sin(time * 11.3) * Math.sin(time * 7.1) + 0.07 * Math.sin(time * 23.7) + 0.05 * Math.sin(time * 3.1);
     this.light.position.set(x + Math.sin(time * 9.1) * 0.04, y + 0.75 + this.lit.heat * 0.35 + (power - 1) * 1.2, z + Math.sin(time * 7.7) * 0.04);
-    this.light.distance = CONFIG.fire.lightRange * Math.sqrt(power);
+    this.light.distance = CONFIG.fire.lightRange * power ** 0.75;
     this.light.intensity = CONFIG.fire.light * this.bright * flicker;
     this.crackle -= dt;
     if (this.crackle <= 0 && this.lit.heat > 0.05) {
@@ -155,8 +217,21 @@ export class Fires {
   /** The blaze being lit and heard, if any. */
   get loudest(): Blaze | null { return this.lit; }
 
+  /** Swap the pile when enough has been added or burned. */
+  private restack(f: Fire): void {
+    const [want, scale] = pileFor(f.fuel, f.logs);
+    if (f.prop.kind !== want || Math.abs(f.prop.scale / scale - 1) > 0.05) f.prop = this.setProp(f.prop, want, f.x, f.y, f.z, scale);
+    // It melts and scorches more ground as it grows, and that stays bare.
+    if (bulkOf(f.fuel) > f.cleared * 1.12) {
+      f.cleared = bulkOf(f.fuel);
+      this.clearGround(f.scorch);
+      f.scorch = this.scorch(f.x, f.z, f.cleared ** 0.75);
+      this.group.add(f.scorch);
+    }
+  }
+
   private throwSpark(f: Fire, force: number): void {
-    this.at.set(f.x + (Math.random() - 0.5) * 0.3, f.y + 0.4, f.z + (Math.random() - 0.5) * 0.3);
+    this.at.set(f.x + (Math.random() - 0.5) * 0.5 * f.bulk, f.y + 0.4 * f.bulk, f.z + (Math.random() - 0.5) * 0.5 * f.bulk);
     this.drift.set((Math.random() - 0.5) * 1.6 * force, (2.4 + Math.random() * 2.2) * force, (Math.random() - 0.5) * 1.6 * force);
     this.puff(0.9 + Math.random() * 0.8);
   }
@@ -164,18 +239,18 @@ export class Fires {
   /** Set once at start-up so feeding a fire can throw sparks too. */
   sparks: Puffs | null = null;
 
-  private setProp(old: PropInstance | null, kind: PropKind, x: number, y: number, z: number): PropInstance {
+  private setProp(old: PropInstance | null, kind: PropKind, x: number, y: number, z: number, scale = 1): PropInstance {
     if (old) this.world.remove(old);
-    const prop = makeProp(kind, x, y, z, { rotation: old?.rotation ?? Math.random() * 6 });
+    const prop = makeProp(kind, x, y, z, { scale, rotation: old?.rotation ?? Math.random() * 6 });
     this.world.add(prop);
     return prop;
   }
 
   /** Bare, blackened ground where the snow has melted, draped over the slope. */
-  private scorch(x0: number, z0: number): Mesh {
-    const rings = [0, 0.35, 0.62, 0.85, 1.1, 1.35], around = 28;
+  private scorch(x0: number, z0: number, size = 1): Mesh {
+    const rings = [0, 0.4, 0.75, 1.05, 1.4, 1.75].map((r) => r * size), around = 36;
     const position: number[] = [], color: number[] = [], normal: number[] = [], index: number[] = [];
-    const ash = new Color(0x0d0b0a), earth = new Color(0x2b221a);
+    const ash = new Color(0x14110f), earth = new Color(0x5a4836);
     rings.forEach((r, i) => {
       for (let k = 0; k < around; k++) {
         const a = (k / around) * Math.PI * 2, wobble = 1 + 0.13 * Math.sin(a * 3 + x0) + 0.08 * Math.sin(a * 7 + z0);
@@ -183,7 +258,7 @@ export class Fires {
         const c = ash.clone().lerp(earth, i / 4);
         position.push(x, this.world.heightAt(x, z) + 0.022, z);
         normal.push(0, 1, 0);
-        color.push(c.r, c.g, c.b, [1, 1, 1, 0.85, 0.35, 0][i]);
+        color.push(c.r, c.g, c.b, [1, 1, 1, 0.9, 0.5, 0][i]);
         if (i > 0) {
           const n = (k + 1) % around, p = (i - 1) * around, q = i * around;
           index.push(p + k, p + n, q + k, q + k, p + n, q + n);
@@ -195,15 +270,36 @@ export class Fires {
     g.setAttribute('normal', new BufferAttribute(new Float32Array(normal), 3));
     g.setAttribute('color', new BufferAttribute(new Float32Array(color), 4));
     g.setIndex(index);
-    const mesh = new Mesh(g, new MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+    const ground = new MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    // Trodden soil: grit, clumps, a few dead stems, and snow creeping back in at a ragged edge.
+    ground.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, shared);
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPlace;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = position.xz;');
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vPlace; ${NOISE_GLSL}`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          float clump = tFbm(vPlace * 6.0), grit = tNoise(vPlace * 55.0), patch_ = tFbm(vPlace * 1.7 + 3.0);
+          diffuseColor.rgb *= (0.3 + 1.15 * clump * clump + 0.4 * grit) * (0.55 + 0.9 * patch_);
+          float stem = smoothstep(0.86, 0.95, tNoise(vec2(vPlace.x * 9.0 + vPlace.y * 5.0, vPlace.y * 70.0 - vPlace.x * 40.0)));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.11, 0.055), stem * 0.6 * step(0.05, diffuseColor.r));
+          diffuseColor.a = smoothstep(0.28, 0.5, diffuseColor.a * 1.1 + (patch_ - 0.5) * 1.1 + (clump - 0.5) * 0.6 + (grit - 0.5) * 0.15);`);
+    };
+    const mesh = new Mesh(g, ground);
     mesh.receiveShadow = true;
     return mesh;
   }
 
   private discard(f: Fire): void {
-    dropFlame(f.flame);
-    this.group.remove(f.scorch);
-    f.scorch.geometry.dispose();
-    (f.scorch.material as MeshStandardMaterial).dispose();
+    f.flames.forEach(dropFlame);
+    this.clearGround(f.scorch);
+    this.group.remove(f.embers);
+    f.embers.geometry.dispose();
+    f.embers.material.dispose();
+  }
+
+  private clearGround(scorch: Mesh): void {
+    this.group.remove(scorch);
+    scorch.geometry.dispose();
+    (scorch.material as MeshStandardMaterial).dispose();
   }
 }

@@ -1,5 +1,5 @@
 export type FoleySound = 'whoosh' | 'chopWood' | 'chopStone' | 'chopSnow' | 'cloth' | 'creak' | 'crash' | 'thud' | 'clunk'
-  | 'crackle' | 'pop' | 'flare' | 'hiss' | 'howl' | 'growl' | 'snarl' | 'yelp' | 'bite';
+  | 'thunder' | 'thunderClose' | 'crackle' | 'pop' | 'flare' | 'hiss' | 'howl' | 'growl' | 'snarl' | 'yelp' | 'bite';
 
 type Synth = (t: number, noise: () => number) => number;
 
@@ -91,6 +91,9 @@ const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: () => S
     seconds: 1.4, level: 0.35,
     make: () => { const low = smoother(); return (t, n) => { const w = n(); return (w - low(w, 0.35)) * Math.min(1, t * 30) * Math.exp(-t * 3.4) * (0.7 + 0.3 * Math.random()); }; },
   },
+  // Far thunder is all roll; close thunder tears first and rolls after.
+  thunder: { seconds: 6.5, level: 0.8, make: () => rumble(6.5, false) },
+  thunderClose: { seconds: 6, level: 0.95, make: () => rumble(6, true) },
   howl: {
     seconds: 3.6, level: 0.5,
     make: () => {
@@ -138,15 +141,25 @@ export class Foley {
 
   constructor(private ctx: BaseAudioContext) {
     this.output = ctx.createGain();
-    for (const name of Object.keys(SOUNDS) as FoleySound[]) {
-      this.buffers[name] = Array.from({ length: VARIANTS }, () => render(ctx, SOUNDS[name]));
-    }
+    // Made one at a time between frames, because all of them at once would freeze the game for a moment.
+    const names = Object.keys(SOUNDS) as FoleySound[];
+    for (const name of names) this.buffers[name] = [];
+    const waiting = Array.from({ length: VARIANTS }, () => names).flat();
+    const makeNext = () => {
+      const name = waiting.shift();
+      if (!name) return;
+      this.buffers[name].push(render(ctx, SOUNDS[name]));
+      setTimeout(makeNext, 30);
+    };
+    makeNext();
   }
 
   /** `pan` runs from -1, hard left, to 1. */
   play(name: FoleySound, loudness: number, pan = 0): void {
     const source = this.ctx.createBufferSource();
-    source.buffer = this.buffers[name][Math.floor(Math.random() * VARIANTS)];
+    const made = this.buffers[name];
+    if (!made.length) made.push(render(this.ctx, SOUNDS[name]));
+    source.buffer = made[Math.floor(Math.random() * made.length)];
     source.playbackRate.value = 0.93 + Math.random() * 0.14;
     const gain = this.ctx.createGain();
     gain.gain.value = loudness;
@@ -155,6 +168,23 @@ export class Foley {
     source.connect(gain).connect(side).connect(this.output);
     source.start();
   }
+}
+
+/** Several overlapping booms, each duller than the last. */
+function rumble(seconds: number, close: boolean): Synth {
+  const deep = smoother(), deeper = smoother(), tear = smoother();
+  const booms = Array.from({ length: close ? 6 : 5 }, (_, i) => ({ at: (close ? 0.05 : 0.2) + i * (0.35 + Math.random() * 0.55), size: (0.5 + Math.random() * 0.7) * 0.86 ** i }));
+  let crack = 0;
+  return (t, n) => {
+    const w = n();
+    let swell = 0;
+    for (const b of booms) if (t > b.at) swell += b.size * Math.min(1, (t - b.at) * (close ? 30 : 7)) * Math.exp(-(t - b.at) * 1.5);
+    const roll = deeper(deep(w, 0.018), 0.03) * 15 * swell;
+    if (!close) return roll * Math.min(1, (seconds - t) * 1.5);
+    if (Math.random() < 0.004 * Math.exp(-t * 4)) crack = 1;
+    crack *= 0.997;
+    return (roll + tear(w, 0.45) * (crack * 0.7 + Math.exp(-t * 9)) * Math.exp(-t * 2.2) * 1.3) * Math.min(1, (seconds - t) * 1.5);
+  };
 }
 
 /** A low, uneven rattle through a closed or open throat. */

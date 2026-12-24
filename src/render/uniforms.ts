@@ -7,6 +7,10 @@ export const shared = {
   uNoise: { value: createNoiseTexture() },
   uTime: { value: 0 },
   uWind: { value: 1 },
+  /** How far the wind has carried things so far: wind added up over time, so a change in it never makes them jump. */
+  uBlown: { value: 0 },
+  /** Lightning, 0 to 1. */
+  uFlash: { value: 0 },
   /** The last tree struck: x, z, time, strength. */
   uHit: { value: new Vector4(0, 0, -100, 0) },
   /** The prop the axe would strike: x, z, brightness. */

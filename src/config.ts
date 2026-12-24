@@ -65,7 +65,9 @@ export const CONFIG = {
     roundSeconds: 240, // burning time a log adds to a roaring fire
     roundWhenSmall: 0.5, // share of that it gives a small one
     roaring: 240, // seconds of fuel at which a fire burns at full size
-    mostSeconds: 900,
+    hearty: 620, // seconds of fuel that make a full campfire; past this it grows into a bonfire
+    growth: 900, // fuel past that for each step up in size; lower grows faster
+    mostSeconds: 12000, // a bonfire this big is as far as it goes
     light: 34,
     lightRange: 20, // metres
     fearRadius: 8, // how far a big fire keeps wolves back
@@ -135,11 +137,20 @@ export const CONFIG = {
     targetFps: 60,
     shadowSize: 3072,
     shadowRange: 58,
-    snowflakes: 3500,
+    snowflakes: 9000, // in the worst blizzard
+    raindrops: 5200,
     footprints: 1600,
   },
-  audio: { master: 0.8, wind: 0.55, footsteps: 0.5, actions: 0.6, fire: 0.6 }, // per-area levels are in audio/soundscapes.ts
+  audio: { master: 0.8, wind: 0.55, footsteps: 0.5, actions: 0.6, fire: 0.6, rain: 0.5 }, // per-area levels are in audio/soundscapes.ts
   atmosphere: 'cycle', // or the name of a mood in render/Atmosphere.ts to stay in it
+  weather: {
+    changes: true, // false keeps whatever weather it is
+    clearMinutes: 6, // between storms, give or take
+    stormMinutes: 3.5,
+    rollIn: 40, // seconds to arrive or clear
+    odds: { wind: 3, snow: 4, rain: 2, thunder: 2 }, // how often each comes, against the others
+    flash: 1, // brightness of lightning; lower it if the flashes bother you
+  },
   time: {
     dayMinutes: 30, // real minutes for a whole day and night
     startHour: 9,

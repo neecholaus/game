@@ -42,10 +42,10 @@ export class Wildfire {
   }
 
   /** How exposed a tree is to a fire of this heat, 0 to 1. Boughs count, not just the trunk. */
-  private exposure(tree: PropInstance, x: number, z: number, heat: number): number {
+  private exposure(tree: PropInstance, x: number, z: number, heat: number, bulk: number): number {
     const boughs = (PROPS[tree.kind].canopy ?? 0) * 0.7 * tree.scale;
     const gap = Math.hypot(tree.x - x, tree.z - z) - boughs;
-    return clamp(1 - Math.max(0, gap) / (0.4 + CONFIG.wildfire.reach * heat)) * heat;
+    return clamp(1 - Math.max(0, gap) / (0.4 + CONFIG.wildfire.reach * heat * bulk)) * heat;
   }
 
   private treesNear(x: number, z: number, reach: number): PropInstance[] {
@@ -53,7 +53,7 @@ export class Wildfire {
   }
 
   /** Whether a roaring fire here could light a tree. */
-  risky(x: number, z: number): boolean { return this.treesNear(x, z, 6).some((t) => this.exposure(t, x, z, 1) > 0.05); }
+  risky(x: number, z: number, bulk = 1): boolean { return this.treesNear(x, z, 4 + 2.5 * bulk).some((t) => this.exposure(t, x, z, 1, bulk) > 0.05); }
 
   ignite(tree: PropInstance): void {
     if (this.list.length >= CONFIG.wildfire.mostAtOnce) return;
@@ -86,8 +86,8 @@ export class Wildfire {
     if (this.tick > 0.5) {
       for (const f of fires) {
         if (f.heat < 0.2) continue;
-        for (const tree of this.treesNear(f.x, f.z, 6)) {
-          if (Math.random() < this.exposure(tree, f.x, f.z, f.heat) ** 2 * CONFIG.wildfire.catching * this.tick) this.ignite(tree);
+        for (const tree of this.treesNear(f.x, f.z, 4 + 2.5 * f.bulk)) {
+          if (Math.random() < this.exposure(tree, f.x, f.z, f.heat, f.bulk) ** 2 * CONFIG.wildfire.catching * this.tick) this.ignite(tree);
         }
       }
       this.tick = 0;

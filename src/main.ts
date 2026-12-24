@@ -1,4 +1,4 @@
-import { Scene, Vector3 } from 'three';
+import { Color, Scene, Vector3 } from 'three';
 import { surfaceOf } from './audio/Footsteps';
 import { Sound } from './audio/Sound';
 import { CONFIG } from './config';
@@ -12,6 +12,9 @@ import { Condition } from './player/Condition';
 import { Player } from './player/Player';
 import { AdaptiveResolution } from './render/AdaptiveResolution';
 import { DayCycle } from './render/DayCycle';
+import { Lightning } from './render/Lightning';
+import { Rain } from './render/Rain';
+import { Weather } from './render/Weather';
 import { Atmosphere, MOODS, type Mood } from './render/Atmosphere';
 import { CameraRig } from './render/CameraRig';
 import { Footprints } from './render/Footprints';
@@ -30,7 +33,7 @@ import { Vignette } from './ui/Vignette';
 import type { PropInstance } from './world/scatter';
 import { Woodcutting } from './world/Woodcutting';
 import { Torch } from './items/Torch';
-import { Fires } from './world/Fires';
+import { Fires, type Fire } from './world/Fires';
 import { Wildfire } from './world/Wildfire';
 import { World } from './world/World';
 import { WorldGen } from './world/WorldGen';
@@ -45,6 +48,9 @@ const renderer = new Renderer(container, scene, rig.camera);
 const input = new Input(renderer.gl.domElement);
 const atmosphere = new Atmosphere(scene);
 const clock = new DayCycle();
+const weather = new Weather();
+const rain = new Rain();
+const lightning = new Lightning();
 const snowfall = new Snowfall();
 const footprints = new Footprints();
 const puffs = new Puffs();
@@ -69,7 +75,7 @@ const wolves = new Wolves(world, fires);
 const condition = new Condition();
 const vignette = new Vignette(hudRoot);
 const map = new MapView(hudRoot, world.gen);
-scene.add(world.group, player.rig.object, snowfall.points, footprints.mesh, puffs.points, pickups.group, wood.group, fires.group, wildfire.group, torch.group, wolves.group);
+scene.add(world.group, player.rig.object, snowfall.points, rain.lines, lightning.bolt, footprints.mesh, puffs.points, pickups.group, wood.group, fires.group, wildfire.group, torch.group, wolves.group);
 
 function placePlayer(x: number, z: number): void {
   world.update(x, z, Infinity);
@@ -95,6 +101,7 @@ function startRun(): void {
   wolves.enter(world);
   condition.restore();
   clock.reset();
+  weather.reset();
   wakeIn = 0;
   player.down = vignette.closed = false;
   pickups.reset(world, spawn);
@@ -110,11 +117,13 @@ function loadSeed(seed: string): void {
   startRun();
 }
 
+const air = new Color(), faint = new Color(0.07, 0.08, 0.1);
+
 /** A mood to stay in, or null to follow the time of day. */
 let fixedMood: Mood | null = MOODS[CONFIG.atmosphere] ?? null;
 function applyMood(mood: Mood | null): void {
   fixedMood = mood;
-  setLook(mood ?? clock.update(0));
+  setLook(weather.update(mood ?? clock.update(0), 0));
 }
 
 function setLook(mood: Mood): void {
@@ -122,6 +131,10 @@ function setLook(mood: Mood): void {
   renderer.exposure = mood.exposure;
   snowfall.intensity = mood.snowfall;
   shared.uWind.value = mood.wind;
+  // Flakes and drops are lit by the air around them, never quite black.
+  air.set(mood.fog);
+  snowfall.tint.value.copy(air).multiplyScalar(1.5).add(faint);
+  rain.tint.value.copy(air).multiplyScalar(1.7).add(faint);
 }
 
 let drawHeight = 1;
@@ -237,7 +250,7 @@ function fireAction(): { hint: string | null; run: () => void } | null {
   const fire = fires.nearest(x, z, CONFIG.fire.reach);
   if (fire) {
     if (bag.arms?.id === 'round' && fire.fuel <= 0) return { hint: null, run: () => hud.notify('Light it with kindling first') };
-    if (bag.arms?.id === 'round') return { hint: 'Add log to fire', run: () => { player.carry(null); bag.hold(null); fires.feed(fire, 'round'); sound.play('thud'); } };
+    if (bag.arms?.id === 'round') return { hint: 'Add log to fire', run: () => { player.carry(null); bag.hold(null); fires.feed(fire, 'round'); sound.play('thud'); warnOfTrees(fire); } };
     if (kindling > 0) return { hint: fire.fuel > 0 ? 'Add kindling' : 'Light it again', run: () => { bag.take('kindling'); fires.feed(fire, 'kindling'); sound.play('clunk'); } };
     return { hint: null, run: () => hud.notify('Nothing to burn') };
   }
@@ -251,8 +264,7 @@ function fireAction(): { hint: string | null; run: () => void } | null {
     sound.play('clunk');
     player.kneelFor(CONFIG.fire.buildSeconds, () => {
       for (let i = 0; i < need; i++) bag.take('kindling');
-      fires.build(spot.x, spot.z);
-      warnOfTrees(spot.x, spot.z);
+      warnOfTrees(fires.build(spot.x, spot.z));
     });
   } };
 }
@@ -271,7 +283,12 @@ function handleTorch(): [string, string] | null {
 }
 
 /** A word of warning when a fire is close enough to set a tree alight. */
-function warnOfTrees(x: number, z: number): void { if (wildfire.risky(x, z)) hud.notify('Close enough to set the trees alight'); }
+const warned = new WeakSet<object>();
+function warnOfTrees(fire: Fire): void {
+  if (warned.has(fire) || !wildfire.risky(fire.x, fire.z, fire.bulk * 1.1)) return;
+  warned.add(fire);
+  hud.notify('Close enough to set the trees alight');
+}
 
 /** Keys that take, put down and burn. The prompt always names what will happen. */
 let toldAboutFire = false;
@@ -351,16 +368,65 @@ function breathe(dt: number): void {
 let fps = 60;
 let placeTimer = 0;
 const panel = new TuningPanel({
-  seed: startSeed, loadSeed, applyMood, clock,
+  seed: startSeed, loadSeed, applyMood, clock, weather,
   callWolves: () => wolves.spawn(player),
   stats: () => `${fps.toFixed(0)} fps, ${(renderer.gl.info.render.triangles / 1e6).toFixed(2)}M tris, ${renderer.gl.info.render.calls} draws, ${resolution.ratio.toFixed(2)}x`,
 });
+
+weather.onChange = (front) => hud.notify(front.notice);
+/** Thunder still on its way: light arrives at once, sound takes three seconds a kilometre. */
+let thunder: { wait: number; distance: number; pan: number }[] = [];
+weather.onStrike = (distance) => {
+  // Most strikes fall somewhere in view, where they can be enjoyed.
+  const off = (Math.random() - 0.5) * (Math.random() < 0.65 ? 1.2 : 6);
+  lightning.strike(player.position, rig.heading + off, distance);
+  thunder.push({ wait: distance / 343, distance, pan: -Math.sin(off) * 0.5 });
+};
+
+let spindrift = 0, splash = 0;
+/** What a storm does close to the ground, and the thunder that follows each flash. */
+function storm(dt: number): void {
+  for (const t of thunder) {
+    if ((t.wait -= dt) > 0) continue;
+    sound.play(t.distance < 700 ? 'thunderClose' : 'thunder', 1.5 / (0.8 + t.distance / 900), t.pan);
+  }
+  thunder = thunder.filter((t) => t.wait > 0);
+
+  const { drift: lifted, rain: wet } = weather.now, wind = shared.uWind.value, { x, z } = player.position;
+  spindrift -= dt * lifted;
+  while (spindrift < 0 && lifted > 0.02) {
+    spindrift += 0.035;
+    // Snow streams along the ground from upwind.
+    const px = x - 6 + (Math.random() - 0.5) * 34, pz = z - 2 + (Math.random() - 0.5) * 30;
+    if (world.siteAt(px, pz).snowDepth < 0.05) continue;
+    at.set(px, world.heightAt(px, pz) + 0.1 + Math.random() * 0.35, pz);
+    drift.set(wind * (1.3 + Math.random() * 0.8), 0.1 + Math.random() * 0.3, wind * (0.4 + Math.random() * 0.35));
+    const pale: [number, number, number] = [air.r * 1.9 + 0.01, air.g * 1.9 + 0.012, air.b * 1.9 + 0.018];
+    puffs.emit(at, drift, 1.5, 0.6 + Math.random() * 0.7, 0.42, pale, 0);
+    // A blizzard also throws whole sheets of it past at head height.
+    if (weather.now.snow < 1 || Math.random() < 0.55) continue;
+    at.y += 0.8 + Math.random() * 3.5;
+    drift.multiplyScalar(1.5);
+    puffs.emit(at, drift, 1.4, 2 + Math.random() * 2, 0.15, pale, 0);
+  }
+  splash -= dt * wet;
+  while (splash < 0 && wet > 0.02) {
+    splash += 0.014;
+    const px = x + (Math.random() - 0.5) * 16, pz = z + (Math.random() - 0.5) * 16;
+    at.set(px, world.heightAt(px, pz) + 0.03, pz);
+    drift.set((Math.random() - 0.5) * 0.5, 0.7 + Math.random() * 0.5, (Math.random() - 0.5) * 0.5);
+    puffs.emit(at, drift, 0.24, 0.035, 0.45, [air.r * 1.4 + 0.04, air.g * 1.4 + 0.04, air.b * 1.4 + 0.05], 5);
+  }
+}
 
 const chest = new Vector3();
 function update(dt: number): void {
   shared.uTime.value += dt;
   const look = clock.update(dt);
-  if (!fixedMood) setLook(look);
+  setLook(weather.update(fixedMood ?? look, dt));
+  shared.uBlown.value += shared.uWind.value * dt;
+  lightning.update(dt);
+  storm(dt);
   if (input.wasPressed('KeyM')) map.toggle();
   if (input.wasPressed('KeyI') || input.wasPressed('Tab')) input.freeCursor(bagView.toggle());
   if (input.wasPressed('Space')) player.jump();
@@ -391,6 +457,8 @@ function update(dt: number): void {
   shared.uPlayerView.value.copy(chest.copy(player.position).setY(player.position.y + 1)).applyMatrix4(rig.camera.matrixWorldInverse);
   atmosphere.update(rig.pointAhead(CONFIG.render.shadowRange * 0.6, at));
   snowfall.update(rig.focus, drawHeight);
+  rain.update(rig.focus, weather.now.rain);
+  sound.rain = weather.now.rain;
   sound.update(shared.uWind.value, dt);
   breathe(dt);
   map.update(player.position.x, player.position.z, player.heading);
@@ -426,4 +494,4 @@ startRun();
 requestAnimationFrame(frame);
 
 // Handy in the browser console: blackfrost.goTo(x, z)
-if (import.meta.env.DEV) Object.assign(window, { blackfrost: { goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, torch, wolves, condition, bag, gather, clock, applyMood, loadSeed, MOODS, update, render: () => renderer.render(), gl: renderer.gl, get world() { return world; } } });
+if (import.meta.env.DEV) Object.assign(window, { blackfrost: { goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, torch, wolves, condition, bag, gather, clock, weather, lightning, rain, applyMood, loadSeed, MOODS, update, render: () => renderer.render(), gl: renderer.gl, get world() { return world; } } });

@@ -8,7 +8,7 @@ export type PropKind =
   | 'spruceTall' | 'spruce' | 'spruceYoung' | 'birch' | 'snag' | 'log' | 'driftwood'
   | 'boulder' | 'stone' | 'twigs' | 'grass'
   | 'timber' | 'pole' | 'poleBirch' | 'stump' | 'stumpBirch' | 'round' | 'kindling'
-  | 'charred' | 'charcoal' | 'campfire' | 'campfireLogs' | 'ashes';
+  | 'charred' | 'charcoal' | 'campfireLow' | 'campfire' | 'campfireFull' | 'campfire1' | 'campfire2' | 'campfire3' | 'campfire4' | 'campfire5' | 'campfire6' | 'campfire7' | 'campfire8' | 'ashes';
 
 export interface PropDef {
   layer: 'large' | 'cover';
@@ -51,6 +51,8 @@ const LYING = { ...MADE, layer: 'large', chop: FALLEN } as const;
 
 const THIN = { ...FALLEN, stand: 0.64, dip: -0.25 } as const;
 
+const HEARTH = { ...MADE, variants: 1, radius: 0.38 } as const;
+
 /** Add a prop by adding an entry, then list it under a biome in biomes.ts. */
 export const PROPS: Record<PropKind, PropDef> = {
   spruceTall: { layer: 'large', chop: STANDING, variants: 4, scale: [0.85, 1.25], radius: 0.34, sink: 0.2, maxSlope: 0.8, sway: 1, castShadow: true, canopy: 2.6, build: (r, far) => buildSpruce(r, far, 12, 2.1, 0.24) },
@@ -75,7 +77,17 @@ export const PROPS: Record<PropKind, PropDef> = {
   kindling: { ...MADE, variants: 2, radius: 0, build: buildKindling },
   charred: { ...MADE, low: false, layer: 'large', variants: 2, radius: 0.15, build: buildCharred },
   charcoal: { ...MADE, variants: 2, radius: 0, build: buildCharcoal },
-  campfire: { ...MADE, variants: 1, radius: 0.42, build: (r) => buildCampfire(r, 'sticks') },
-  campfireLogs: { ...MADE, variants: 1, radius: 0.42, build: (r) => buildCampfire(r, 'logs') },
-  ashes: { ...MADE, variants: 1, radius: 0, build: (r) => buildCampfire(r, 'ashes') },
+  // A fire goes through these as wood is added and burns away. See Fires.ts.
+  campfireLow: { ...HEARTH, build: (r) => buildCampfire(r, 'low') },
+  campfire: { ...HEARTH, build: (r) => buildCampfire(r, { twigs: 9 }) },
+  campfireFull: { ...HEARTH, build: (r) => buildCampfire(r, { twigs: 19 }) },
+  campfire1: { ...HEARTH, build: (r) => buildCampfire(r, { logs: 1 }) },
+  campfire2: { ...HEARTH, build: (r) => buildCampfire(r, { logs: 2 }) },
+  campfire3: { ...HEARTH, build: (r) => buildCampfire(r, { logs: 3 }) },
+  campfire4: { ...HEARTH, build: (r) => buildCampfire(r, { logs: 5 }) },
+  campfire5: { ...HEARTH, build: (r) => buildCampfire(r, { logs: 7 }) },
+  campfire6: { ...HEARTH, radius: 0.48, build: (r) => buildCampfire(r, { logs: 13, across: 3 }) },
+  campfire7: { ...HEARTH, radius: 0.6, build: (r) => buildCampfire(r, { logs: 22, across: 4 }) },
+  campfire8: { ...HEARTH, radius: 0.85, build: (r) => buildCampfire(r, { logs: 39, across: 6 }) },
+  ashes: { ...HEARTH, radius: 0, build: (r) => buildCampfire(r, 'ashes') },
 };

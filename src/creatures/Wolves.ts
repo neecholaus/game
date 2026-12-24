@@ -159,11 +159,11 @@ export class Wolves {
 
   /** Decisions made as a pack: how tight the ring is, and whose turn it is. */
   private plan(hunting: Wolf[], prey: Prey, dt: number): void {
-    const fire = this.fires.nearest(prey.position.x, prey.position.z, 14);
+    const fire = this.fires.nearest(prey.position.x, prey.position.z, 40);
     const safe = fire !== null && Math.hypot(fire.x - prey.position.x, fire.z - prey.position.z) < this.fires.fearRadius(fire) - 1.5;
     const fleeing = Math.hypot(prey.velocity.x, prey.velocity.z) > 2.6;
     this.turn += dt * 0.13;
-    this.ring = damp(this.ring, safe ? 13 : 7.5, 0.13, dt);
+    this.ring = damp(this.ring, safe ? Math.max(13, this.fires.fearRadius(fire) + 4) : 7.5, 0.13, dt);
     if (safe) {
       this.interest -= dt;
       if (this.interest <= 0) return this.scatter();
@@ -233,7 +233,7 @@ export class Wolves {
     }
 
     // Fire turns back even a charge.
-    const fire = w.mood === 'dead' ? null : this.fires.nearest(w.position.x, w.position.z, 12);
+    const fire = w.mood === 'dead' ? null : this.fires.nearest(w.position.x, w.position.z, 40);
     if (fire) {
       const fx = w.position.x - fire.x, fz = w.position.z - fire.z;
       if (Math.hypot(fx, fz) < this.fires.fearRadius(fire)) {
@@ -301,7 +301,7 @@ export class Wolves {
   }
 
   private avoidFire(p: Vector3): void {
-    const f = this.fires.nearest(p.x, p.z, 14);
+    const f = this.fires.nearest(p.x, p.z, 40);
     if (!f) return;
     const r = this.fires.fearRadius(f) + 1.5, dx = p.x - f.x, dz = p.z - f.z, d = Math.hypot(dx, dz) || 1;
     if (d < r) { p.x = f.x + (dx / d) * r; p.z = f.z + (dz / d) * r; }

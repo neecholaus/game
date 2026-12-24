@@ -2,6 +2,7 @@ import { CONFIG } from '../config';
 import { FireBed } from './FireBed';
 import { Foley, type FoleySound } from './Foley';
 import { Footsteps, type Surface } from './Footsteps';
+import { RainBed } from './RainBed';
 import { soundscapeFor, type Soundscape } from './soundscapes';
 import { Wind } from './Wind';
 
@@ -17,6 +18,9 @@ export class Sound {
   private steps!: Footsteps;
   private foley!: Foley;
   private fire!: FireBed;
+  private rainBed!: RainBed;
+  /** How hard it is raining, 0 to 1. */
+  rain = 0;
   private fireLevel = 0;
   private firePan = 0;
   private scape: Soundscape = soundscapeFor('');
@@ -59,13 +63,14 @@ export class Sound {
     this.scape = next;
 
     const now = this.ctx.currentTime;
-    const { master, wind, footsteps, actions, fire } = CONFIG.audio;
+    const { master, wind, footsteps, actions, fire, rain } = CONFIG.audio;
     this.master.gain.setTargetAtTime(this.muted ? 0 : master, now, 0.15);
     this.wind.output.gain.setTargetAtTime(wind, now, 0.1);
     this.steps.output.gain.setTargetAtTime(footsteps * next.footsteps, now, 0.1);
     this.foley.output.gain.setTargetAtTime(actions, now, 0.1);
     this.echo.gain.setTargetAtTime(next.echo, now, 0.3);
     this.wind.update(windStrength, next, dt);
+    this.rainBed.level = this.rain * rain;
     this.fire.update(this.fireLevel * fire, this.firePan, dt);
   }
 
@@ -75,6 +80,7 @@ export class Sound {
     this.steps = new Footsteps(ctx);
     this.foley = new Foley(ctx);
     this.fire = new FireBed(ctx);
+    this.rainBed = new RainBed(ctx);
     this.master = ctx.createGain();
     this.master.gain.value = 0;
     const limiter = ctx.createDynamicsCompressor();
@@ -83,6 +89,7 @@ export class Sound {
     this.master.connect(limiter).connect(ctx.destination);
     this.wind.output.connect(this.master);
     this.fire.output.connect(this.master);
+    this.rainBed.output.connect(this.master);
     this.steps.output.connect(this.master);
     this.foley.output.connect(this.master);
 

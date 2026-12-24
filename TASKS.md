@@ -7,7 +7,8 @@ Short list of things to remember. Tick or delete as they land.
 - [ ] Charcoal as an item, once it has a use
 - [ ] Burning trees should hurt if you stand in them, and scare wolves
 - [ ] Warmth: body heat, wind chill, wetness
-- [ ] Day and night, with storms that roll in
+- [ ] Sleep by a fire to pass the night
+- [ ] Rain dampening fires, storms wearing the player down
 
 ## World
 - [ ] Cabins, ranger station, fishing village, crashed plane, mine

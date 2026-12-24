@@ -2,6 +2,7 @@ import { Color, type ColorRepresentation, DirectionalLight, Fog, HemisphereLight
 import { CONFIG } from '../config';
 import { DEG, smoothstep } from '../core/math';
 import { Sky, type SkyLook } from './Sky';
+import { shared } from './uniforms';
 
 export interface Mood extends SkyLook {
   sun: ColorRepresentation; sunPower: number; elevation: number; azimuth: number;
@@ -29,6 +30,8 @@ export const MOODS: Record<string, Mood> = {
   night: { sun: 0xa9c0ea, sunPower: 1.1, elevation: 38, azimuth: 40, sky: 0x33497a, ground: 0x18223a, ambient: 2.2, fog: 0x1b2842, fogNear: 14, fogFar: 135, exposure: 1.2, snowfall: 0.15, wind: 0.5,
     zenith: 0x050a18, cloudLit: 0x34435f, cloudDark: 0x101828, clouds: 0.18, stars: 1, aurora: 1, moon: 1, afterglow: 0xe0683c, glow: 0, glowFrom: 285 },
 };
+
+const FLASH = new Color(0.55, 0.62, 0.9);
 
 /** Lower than this and shadows would stretch right out of the shadow map. */
 const LOWEST_LIGHT = 5;
@@ -88,6 +91,10 @@ export class Atmosphere {
   }
 
   update(focus: Vector3): void {
+    // Lightning lights the whole scene from the clouds.
+    const flash = shared.uFlash.value;
+    this.skyLight.intensity = this.mood.ambient + flash * 9;
+    this.fog.color.copy(this.backdrop).lerp(FLASH, flash * 0.4);
     // Move the shadow box in whole texels, otherwise shadow edges crawl as you walk.
     const texel = (CONFIG.render.shadowRange * 2) / CONFIG.render.shadowSize;
     const r = Math.round(focus.dot(this.right) / texel) * texel;

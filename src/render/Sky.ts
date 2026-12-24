@@ -23,7 +23,7 @@ export interface SkyLook {
 export class Sky {
   readonly mesh: Mesh;
   private uniforms = {
-    uNoise: shared.uNoise, uTime: shared.uTime,
+    uNoise: shared.uNoise, uTime: shared.uTime, uBlown: shared.uBlown, uFlash: shared.uFlash,
     uHorizon: { value: new Color() }, uZenith: { value: new Color() },
     uCloudLit: { value: new Color() }, uCloudDark: { value: new Color() },
     uSunColor: { value: new Color() }, uToSun: { value: new Vector3(0, 1, 0) },
@@ -69,7 +69,7 @@ const VERTEX = /* glsl */ `
 
 const FRAGMENT = /* glsl */ `
   varying vec3 vRay;
-  uniform float uTime, uClouds, uStars, uAurora, uMoon, uRisen, uGlow;
+  uniform float uTime, uBlown, uFlash, uClouds, uStars, uAurora, uMoon, uRisen, uGlow;
   uniform vec3 uHorizon, uZenith, uCloudLit, uCloudDark, uSunColor, uToSun, uAfterglow, uGlowFrom;
   ${NOISE_GLSL}
 
@@ -141,7 +141,7 @@ const FRAGMENT = /* glsl */ `
 
     if (uClouds > 0.0 && high > 0.0) {
       vec2 p = dir.xz / (high + 0.16);
-      vec2 drift = uTime * vec2(0.006, 0.0035);
+      vec2 drift = uTime * vec2(0.002, 0.001) + uBlown * vec2(0.006, 0.0035);
       vec2 q = p * 2.1 + drift;
       q += (tNoise(q * 1.7 + 4.0) - 0.5) * 0.5;
       float edge = mix(0.74, 0.16, uClouds);
@@ -158,5 +158,6 @@ const FRAGMENT = /* glsl */ `
       color = mix(color, mix(uZenith, uCloudLit, 0.75), wisp * clear);
       color = mix(color, cloud, cover * clear * 0.94);
     }
+    color += vec3(0.62, 0.70, 1.0) * uFlash * (0.25 + 0.75 * uClouds) * (0.35 + 0.9 * tFbm(dir.xz * 3.0 + 7.0));
     gl_FragColor = vec4(color, 1.0);
   }`;

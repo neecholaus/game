@@ -44,7 +44,8 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Hits to fell a tree and what it gives | `src/world/Woodcutting.ts` |
 | Fires: fuel, light, what frightens wolves | `fire` in `src/config.ts`, `src/world/Fires.ts` |
 | Trees catching fire | `wildfire` in `src/config.ts`, `src/world/Wildfire.ts` |
-| How flames look | `src/render/flame.ts` |
+| How flames and embers look | `src/render/flame.ts`, `src/render/embers.ts` |
+| Woodpiles at each stage of a fire | `buildCampfire` in `src/world/props/wood.ts` |
 | The torch | `src/items/Torch.ts` |
 | How wolves behave | `src/creatures/Wolves.ts` |
 | How wolves look and move | `src/creatures/wolfModel.ts`, `src/creatures/WolfAnimator.ts` |
@@ -54,7 +55,12 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | The backpack you find, where it lies | `src/items/Pickups.ts` |
 | Which swing suits which prop | `chop` in `src/world/props/catalog.ts` |
 | Movement rules and collisions | `src/player/Player.ts` |
-| Light, fog and weather moods | `src/render/Atmosphere.ts` |
+| Light, fog and colour of each mood | `src/render/Atmosphere.ts` |
+| Length of a day, sunrise, sun height | `time` in `src/config.ts` |
+| Which mood belongs to which hour | `src/render/DayCycle.ts` |
+| Storms: strength, wind, sight | `FRONTS` in `src/render/Weather.ts` |
+| How often storms come, lightning brightness | `weather` in `src/config.ts` |
+| Rain and lightning | `src/render/Rain.ts`, `src/render/Lightning.ts` |
 | Clouds, stars, aurora, sun and moon | `src/render/Sky.ts` |
 | Camera angle and following | `src/render/CameraRig.ts` |
 | Sound of each area | `src/audio/soundscapes.ts` |
@@ -64,8 +70,10 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Film grading | `src/render/Renderer.ts` |
 
 Trees fall into logs. Big logs are cut into rounds, thin ones and brush split into kindling, and so do rounds.
-Kindling gives a small fire a real boost and barely helps a big one; rounds are worth most once it is roaring. A fire
-within about three metres of a tree may set it alight, and that can spread to a tree touching it. `World` remembers every
+Kindling gives a small fire a real boost and barely helps a big one; rounds are worth most once it is roaring. The
+woodpile and flames show how much is left, and with enough logs a campfire grows into a bonfire that is brighter, warmer
+and lasts longer. A fire within about three metres of a tree may set it alight, further for a bonfire, and that can
+spread to a tree touching it. `World` remembers every
 change, so felled trees stay felled when you come back, until the page reloads.
 
 `WorldGen` is a pure function of seed and position and knows nothing about rendering. `World` streams chunks around
