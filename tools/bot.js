@@ -32,6 +32,10 @@ export class Bot {
     const door = S.near(this.at.x, this.at.z);
     if (door && !door.open && door.atDoor(this.at.x, this.at.z, h) && this.B.player.heading !== undefined && door.contains(this.at.x, this.at.z) !== door.contains(p.x, p.z)) { this.face(h); if (door.door.boards > 0) this.tap('KeyG'); else this.tap('KeyG'); }
     if ((this.stuck += DT) > 1) { const far = Math.hypot(this.at.x - this.last.x, this.at.z - this.last.z); this.last = { x: this.at.x, z: this.at.z }; this.stuck = 0; if (far < 0.35 && this.wait <= 0) this.dodge = 1.1 * (Math.random() < 0.5 ? -1 : 1); }
+    // Going to and fro without getting any nearer is being stuck too.
+    const left = Math.hypot(p.x - this.at.x, p.z - this.at.z);
+    if (!this.aim || Math.hypot(p.x - this.aim.x, p.z - this.aim.z) > 1.5 || left < this.aim.best - 0.4) this.aim = { x: p.x, z: p.z, best: left, since: this.t, tries: 0 };
+    else if (this.t - this.aim.since > 9) { this.aim.since = this.t; this.aim.best = left; this.dodge = Math.min(4.5, 1.8 + this.aim.tries++ * 0.9) * (Math.random() < 0.5 ? -1 : 1); }
     if (this.dodge) { this.dodge -= Math.sign(this.dodge) * DT; if (Math.abs(this.dodge) < 0.03) this.dodge = 0; }
     this.face(h + Math.sign(this.dodge) * 1.3 + (this.dodge ? 0 : this.skirt(h, p)));
     this.creep(run);
@@ -281,13 +285,19 @@ export class Bot {
     if (h < 0.5 && !B.bag.count('kit') && this.dist(home.plan) < 700 && G.stage === 'dead') this.ill = true;
     if (this.ill && h > 0.49 && (this.naps2 ?? 0) > 8) { this.ill = false; this.naps2 = 0; }
     if (h > 0.85 || G.stage !== 'dead') this.ill = false;
-    if (!this.ill) return false;
+    if (!this.ill) { this.ill0 = false; return false; }
     const stove = B.fires.list.find((f) => f.stove?.shelter === home), b = home.layout.bunk, by = home.toWorld(b.x1 + 0.35, (b.z0 + b.z1) / 2);
     this.goal('sleeping it off');
-    if (home.contains(this.at.x, this.at.z) || this.dist(home.plan) < 40) {
-      if (stove.fuel < 300) { if (B.bag.count('kindling')) { if (this.tend(300)) return true; } else if (this.chopWood(6)) return true; }
+    if (!this.ill0) { this.ill0 = true; this.stoked = 0; }
+    if ((home.contains(this.at.x, this.at.z) || this.dist(home.plan) < 40) && (this.stoked += DT) < 90) {
+      // An armful, then the stove, then bed.
+      const sticks = B.bag.count('kindling');
+      if (stove.fuel < 120 && sticks < 6) this.carting = true;
+      if (sticks >= 6 || B.cold.heat < 0.4) this.carting = false;
+      if (this.carting && this.chopWood(6)) return true;
+      if (stove.fuel < 300 && sticks && this.tend(300)) return true;
     }
-    if (this.walk(by, 0.5, this.dist(by) > 40)) { this.tap('KeyZ'); if (this.wait > 0.39) this.naps2 = (this.naps2 ?? 0) + 1; }
+    if (this.walk(by, 0.5, this.dist(by) > 40)) { this.tap('KeyZ'); if (this.wait > 0.39) { this.naps2 = (this.naps2 ?? 0) + 1; if (B.cold.heat < 0.42) this.stoked = 0; } }
     return true;
   }
   /** On the ice with everyone, and aboard. */

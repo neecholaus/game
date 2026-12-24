@@ -52,6 +52,9 @@ export class Condition {
   /** Proper treatment, which rest cannot match. */
   mend(amount: number): void { this.bind(); this.health = clamp(this.health + amount); this.setReach(); }
 
+  /** What sleep gives back. It does not open the next quarter to ordinary rest, as treatment does. */
+  knit(amount: number): void { this.health = clamp(this.health + amount); this.reach = Math.max(this.reach, this.health); }
+
   restore(health = 1): void { this.health = health; this.rest = 0; this.bleeding = false; this.setReach(); }
   save() { return { health: this.health, bleeding: this.bleeding, reach: this.reach }; }
   load(s: ReturnType<Condition['save']>): void { this.restore(num(s.health)); this.reach = num(s.reach); this.bleeding = s.bleeding === true; }

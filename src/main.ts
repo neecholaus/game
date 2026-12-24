@@ -740,7 +740,7 @@ homestead.onSleep = () => {
 rest.pass = (hours) => {
   const seconds = (hours / 24) * CONFIG.time.dayMinutes * 60;
   for (let left = seconds; left > 0; left -= 2) { const dt = Math.min(2, left); clock.update(dt); season(); weather.update(clock.update(0), dt); fires.update(player.position, puffs, wildfire.list, dt); feel(dt); }
-  condition.mend(CONFIG.health.sleepMends * hours);
+  condition.knit(CONFIG.health.sleepMends * hours);
   if (Math.random() < CONFIG.sleep.visitor * winter.from(1, CONFIG.winter.visitor) * hours) zombies.summon(1, player.position, 34, player.position);
 };
 rest.disturbed = () => {
