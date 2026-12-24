@@ -71,7 +71,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | The zoom, and the view along the gun | `camera` in `src/config.ts` (`aim...`, `sights`) |
 | Where the cabin's supplies and sled are, and where you start | `places` in `src/world/shelters/layout.ts` |
 | The sled: weight, glide, how many logs | `sled` in `src/config.ts`, `src/world/Sled.ts` |
-| The pointer back to the cabin | `src/ui/Homeward.ts` |
+| The compass, which points north | `src/ui/Compass.ts` |
 | Items, their weight, what can be stowed | `src/items/items.ts` |
 | Hits to fell a tree and what it gives | `src/world/Woodcutting.ts` |
 | Fires: fuel, light, what frightens wolves | `fire` in `src/config.ts`, `src/world/Fires.ts` |
@@ -116,7 +116,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | How guns are held lying down | `Lying` in `src/gear/holds.ts` |
 | Weapons list and key order | `src/ui/WeaponBar.ts`, `src/gear/Loadout.ts`; how long a gun stays out: `player.gunStaysUp`, `gunStaysOut` |
 | Rounds in the gun | `src/ui/ShellCount.ts` |
-| Health and warmth marks, and the compass home | `src/ui/Vitals.ts`, `src/ui/Homeward.ts`; sizes and colours in `src/ui/style.css` |
+| Health and warmth marks, and the compass | `src/ui/Vitals.ts`, `src/ui/Compass.ts`; sizes and colours in `src/ui/style.css` |
 | Birds: how many, how often they call | `birds` in `src/config.ts`, `src/creatures/Birds.ts`, `src/creatures/birdModel.ts` |
 | What lies in the cabin at the start | `SUPPLIES` in `src/items/Pickups.ts` |
 | What can be vaulted | `vault` in `src/world/props/catalog.ts` |
