@@ -482,3 +482,5 @@ every sound.
 - **Snowmobile check:** jumping off at speed used to be a calm step to the side, and open water stopped the machine like a wall. Both are fixed.
 - **Dodge and stamina (asked for by the user):** left Alt throws him a step aside, or rolls him at a run. About 24 seconds of running empties him; 7 standing still or 20 walking fill him again.
   Swings and vaults cost a little too, which was not asked for and is set in `stamina`.
+- **Where a frame goes (`tools/costs.js`, open ground by day, sharpest picture, about 21 ms):** thinking 0.4, drawing the rest. Trees and plants 7, ground 3, shadows 1 to 2, the parked car about 2 even 150 m off (400 pieces).
+  32 of the dead chasing add about 2 in all. Six elk add 5 close by and 1.5 at 80 m, because their fur is never simplified. Sharpness 1.75 to 1.4 saves 5; edge smoothing 4 to 2 saves about 2.
