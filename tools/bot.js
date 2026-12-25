@@ -82,9 +82,11 @@ export class Bot {
     const dead = all.filter((t) => t.f.stiff !== undefined && t.f.mood !== 'idle' && t.f.mood !== 'lured' && t.d < 26), under = B.world.shelters.at(this.at.x, this.at.z), roofed = under && !under.layout.doorless, others = all.some((t) => t.f.stiff === undefined && t.d < 26);
     // One or two that run will not be shaken off: turn round and use the axe while he still can.
     const chased = dead.filter((t) => t.d < 7), stand = chased.length > 0 && chased[0].f.fast && !chased[0].f.spent && chased[0].d < 5 && !chased.slice(1).some((t) => t.d < 3.5 && !t.f.fast) && chased.filter((t) => t.d < 3.5).length <= 2 && (loaded > 0 || own0.includes('axe'));
-    if (stand) this.flee = 0;
-    if (dead.length && !others && !roofed && !B.player.grabbed && !stand) {
-      const hard = dead.length >= 2 || B.condition.health < 0.5, close = dead[0].d;
+    // Something right on him and rounds in the gun: shoot it. Running only turns his back to it, unless they are all round him.
+    const shoot = loaded > 0 && dead.length > 0 && (dead[0].d < 4 || (dead[0].f.fast && !dead[0].f.spent && dead[0].d < 9)) && dead.filter((t) => t.d < 2.5).length < 3;
+    if (stand || shoot) this.flee = 0;
+    if (dead.length && !others && !roofed && !B.player.grabbed && !stand && !shoot) {
+      const close = dead[0].d, few = dead.filter((t) => t.d < 14).length <= 3 && B.condition.health > 0.06, hard = !few && (dead.length >= 2 || B.condition.health < 0.5);
       // A shot carries a long way and calls more. Most are left behind instead, unless they are fast, in the way or he is nearly there.
       const to = this.to, far = to ? this.dist(to) : 0, ahead = to ? Math.abs(wrap(Math.atan2(dead[0].f.position.x - this.at.x, dead[0].f.position.z - this.at.z) - Math.atan2(to.x - this.at.x, to.z - this.at.z))) : 0;
       if (far > 32 && (this.flee ?? 0) <= 0 && !this.freezing && !dead.some((t) => t.f.fast && t.d < 16) && (close > 6 || (ahead > 1.1 && close > 2.2))) { B.input.aiming = B.input.chopping = false; this.hurry = 2; return false; }
@@ -93,7 +95,7 @@ export class Bot {
       else if (hard && !loaded && close < 9) this.flee = Math.max(this.flee ?? 0, 1.5);
     }
     const crowd = all.filter((t) => t.f.stiff !== undefined && t.d < 5), indoors = B.world.shelters.at(this.at.x, this.at.z);
-    if (!indoors && (this.flee ?? 0) <= 0 && !stand && (crowd.length >= (B.condition.health < 0.5 ? 2 : 3) || B.player.grabbed) && crowd[0].d < 3) this.flee = 2.6;
+    if (!indoors && (this.flee ?? 0) <= 0 && !stand && !shoot && (crowd.length >= (B.condition.health < 0.35 ? 3 : 4) || B.player.grabbed) && crowd[0].d < 3) this.flee = 2.6;
     if (this.flee > 0 && !(indoors && !indoors.layout.doorless)) {
       this.flee -= DT;
       let x = 0, z = 0;
@@ -355,10 +357,12 @@ export class Bot {
     if (B.pickups.list.some((p) => p.what === 'backpack')) { this.goal('fetching the pack'); if (this.fetch((p) => p.what === 'backpack', 140)) return; }
     const home = B.home, stove = B.fires.list.find((f) => f.stove?.shelter === home);
     if (!this.did.has('slept')) {
+      // The people who took them sleep at night, so that is when to go. Bed can wait for the day.
       if (B.clock.hour > 7 && B.clock.hour < 15) { this.did.add('slept'); return; }
       if (B.bag.count('kindling') < 6 && !this.did.has('wood')) { this.goal('cutting wood'); if (this.chopWood(6)) return; }
       this.did.add('wood');
       if (stove.fuel < 500 && B.bag.count('kindling') > 0) { this.goal('tending the stove'); if (this.tend(500)) return; }
+      if (B.clock.hour < 22 && B.clock.hour > 15) { this.did.add('slept'); return; }
       this.goal('going to bed');
       const b = home.layout.bunk, by = home.toWorld(b.x1 + 0.35, (b.z0 + b.z1) / 2);
       if (this.walk(by, 0.5)) { if ((this.bed = (this.bed ?? 0) + DT) > 40 || (this.naps ?? 0) > 5) { this.did.add('slept'); return; } this.tap('KeyZ'); if (this.wait > 0.39) this.naps = (this.naps ?? 0) + 1; }
@@ -395,7 +399,21 @@ export class Bot {
       const need = G.missing.filter((p) => !B.bag.count(p));
       const holders = need.map((p) => S.find((s) => s.stock.part === p)).sort((a, b) => this.dist(a.plan) - this.dist(b.plan));
       if (holders[0]) {
-        const s = holders[0]; this.goal(`to ${s.layout.name} for the ${s.stock.part}`);
+        const hour = B.clock.hour, quiet = holders.find((q) => B.survivors.living(q) === 0), s = quiet ?? holders[0];
+        // By day they are up and armed. Go home, sleep, and come back after dark, unless he is as good as there.
+        if (!quiet && hour > 4.5 && hour < 18.5 && this.dist(s.plan) > 60) {
+          const b = home.layout.bunk, by = home.toWorld(b.x1 + 0.35, (b.z0 + b.z1) / 2);
+          this.goal('waiting for dark');
+          if (this.dist(home.plan) < 25) {
+            if (stove.fuel < 200 && B.bag.count('kindling') > 2 && this.tend(200)) return;
+            if (stove.fuel < 60 && (this.stokes = (this.stokes ?? 0) + DT) < 90 && this.chopWood(6)) return;
+          }
+          if (this.walk(by, 0.5, this.dist(by) > 40)) this.tap('KeyZ');
+          if (hour < 5) this.stokes = 0;
+          return;
+        }
+        if (hour >= 18.5) this.stokes = 0;
+        this.goal(`to ${s.layout.name} for the ${s.stock.part}`);
         if (this.dist(s.plan) < 12 && this.fetch((p) => p.what === s.stock.part, 14)) return;
         this.walk(s.toWorld(s.layout.door.along, s.layout.halfZ - 0.9), 0.6, this.dist(s.plan) > 60);
         return;
