@@ -24,6 +24,12 @@ export function cuts(body: Person, blow: Blow, side: number, low: boolean, head:
   const gone = new Set<Part>(body.lost), out: Part[] = [];
   const take = (p: Part | undefined) => { if (!p) return; out.push(p); for (const q of partsBelow(p)) gone.add(q); };
   const chance = (p: number) => Math.random() < p, either = () => (chance(0.5) ? 'L' : 'R');
+  if (t.strict) {
+    // By the middle of a load of shot, not the highest of it. A head stays on until it is finished.
+    const found = Flinch.nearest(body.bones, blow.centre ?? blow.at, blow.from, body.lost);
+    if (found !== 'chest' && found !== 'belly' && (found !== 'head' || head || down) && chance((found === 'head' ? t.head : t.limb) * t.each * (down ? c.whenDown : 1))) take(found);
+    return out;
+  }
   let tries: Part[], odds = head ? t.head : low ? t.limb : t.body;
   if (blow.by === 'axe') {
     const full = blow.power > 0.8;

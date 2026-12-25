@@ -123,6 +123,9 @@ export const weapons = {
     glancing: 0.3, // share of the chance that is left to a quick swing on the move
     legs: 0.36, // share of blows to the body that find a leg; looking down always goes for one
     wholeLegs: 0.5, // share of those off at the hip, not the knee
+    // Metres. Closer than the first, guns take off anything as below. Past the second, only the very limb or head that was hit: a body hit just knocks them back or down.
+    looseWithin: 6, strictBeyond: 9,
+    burstLimb: 0.3, whenDown: 0.25, // from past there: share of the chance each round of a burst has at a limb or head, and any shot at one already dead
     shotClose: 16, shotFar: 46, // metres; a load of shot is as likely as it gets, and never
     shotWhole: 0.3, // share of the pellets that is enough to do it as surely as all of them
     burstGap: 0.45, // seconds without a hit before everything may catch again

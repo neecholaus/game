@@ -373,7 +373,7 @@ export class Zombies implements FoeGroup {
     if (heavy > 0 && head && !low && Math.random() < blow.takes!.head) z.health = Math.min(z.health, 0);
     const parts = head && !low && z.health > 0.02 ? [] : cuts(z.rig, blow, way.side, low, head && !low), part = parts[0] ?? null;
     z.health -= CONFIG.gore.limbHarm * parts.filter((p) => p !== 'head').length;
-    if (z.health <= 0.02 && !z.rig.lost.has('head') && !parts.includes('head') && Math.random() < heavy) parts.push('head');
+    if (z.health <= 0.02 && !blow.takes?.strict && !z.rig.lost.has('head') && !parts.includes('head') && Math.random() < heavy) parts.push('head');
     mark(z.rig, blow, way.side, way.front, low || (part !== null && isLeg(part)), head && !low);
     z.animator.jolt.hit(way.side, way.front, Math.min(1, blow.power) * (blow.by === 'axe' ? 0.75 : 0.4));
     z.animator.given = -way.front;
