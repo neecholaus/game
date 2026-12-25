@@ -44,12 +44,12 @@ things out.
 | N | Sound on or off |
 | ` | Tuning panel |
 
-You wake in your own cabin with your family gone: a shotgun and a pistol with a few rounds each, an axe, a backpack, bandages, a
-little kindling and a sled outside. The rifle, the machine gun, flares, kits and most ammunition are out in the other shelters. The compass in the bottom right corner points north; the way back is
-on your map.
+You are at the wheel of your own car, an hour and a half of light left, on a highway nobody is driving out of. Everything you packed is in the trunk:
+four guns with a little ammunition, an axe, a backpack, bandages, a child's coat. The cabin is north, down an old track that starts at a
+leaning mailbox. The compass in the bottom right corner points north; the car and the cabin are on your map.
 
-**While the game is being built** all four guns are in the cabin and your pockets are full of ammunition. To turn that off and start as
-described above, set `start.armed` to `false` in `src/config/` and begin a new run; `?armed` in the address then turns it on for one run.
+**While the game is being built** the trunk holds big piles of ammunition. To turn that off, set `start.armed` to `false` in
+`src/config/him.ts` and begin a new run; `?armed` in the address then turns it on for one run.
 
 Plans and reminders are in [TASKS.md](TASKS.md).
 
@@ -68,6 +68,9 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | The coats, hats, boots and builds to choose from | `src/people/wardrobe.ts` |
 | The highway: its line, the bridge and the slide | `road` in `src/config/land.ts`, `src/world/Road.ts` |
 | The wrecks, rails, poles and signs along it | `src/world/wrecks.ts`, `src/world/props/{vehicles,roadside}.ts` |
+| The old track to the cabin and all that stands or lies along it | `src/world/Track.ts`, `track` in `src/config/land.ts` |
+| Who gets up on the road, and when; wolves heard; the getaway; old prints | `src/game/Outset.ts`, `strewn` in `src/world/wrecks.ts` |
+| The car alarm | `src/world/Alarm.ts` |
 | His car: how it looks, the seat, the lamps, the battery | `src/car/{carModel,Car}.ts`, `car` in `src/config/land.ts` |
 | What is in the trunk, and in what order it comes out | `PACKED` in `src/car/Trunk.ts`, `src/car/unpacking.ts` |
 | The blur over every face | `faceBlur` in `src/config/`, `src/render/faceBlur.ts` |

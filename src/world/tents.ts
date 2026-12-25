@@ -40,7 +40,7 @@ export function placeTents(gen: WorldGen): Tent[] {
     if (Math.abs(x) > edge || Math.abs(z) > edge) continue;
     if (out.some((t) => Math.hypot(t.x - x, t.z - z) < c.apart) || gen.shelters.some((s) => Math.hypot(s.x - x, s.z - z) < c.fromShelters)) continue;
     if (gen.tower && Math.hypot(gen.tower.x - x, gen.tower.z - z) < c.fromShelters) continue;
-    if (gen.clump(x, z) < 0.42 || gen.road?.near(x, z, 28)) continue;
+    if (gen.clump(x, z) < 0.42 || gen.road?.near(x, z, 28) || gen.track?.near(x, z, 12)) continue;
     const here = gen.sample(x, z);
     if (here.ice > 0 || here.iceBlend > 0 || here.waterDepth > 0) continue;
     const h = (dx: number, dz: number) => gen.sample(x + dx, z + dz).height, gx = (h(1.2, 0) - h(-1.2, 0)) / 2.4, gz = (h(0, 1.2) - h(0, -1.2)) / 2.4, slope = Math.hypot(gx, gz);

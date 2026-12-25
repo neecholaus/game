@@ -47,6 +47,10 @@ class Zombie extends Walker implements Foe {
   way: Barrier | null = null;
   shelter: Den | null = null;
   from = new Vector3();
+  /** Lies still, whatever the weather, until its time comes or something rouses it. */
+  waits = false;
+  /** Caught fast where it stands, by a wire or a rail. */
+  snagged = false;
   /** A leg gone: it comes on along the ground. */
   crawls = false;
   /** How long one that runs has been at it, in seconds, and whether it is spent and has to slow for a while. */
@@ -127,6 +131,7 @@ export class Zombies implements FoeGroup {
     this.world = world;
     this.gone.clear();
     this.moved.clear();
+    this.dozing.clear();
     const s = world.shelters.list[0]?.plan;
     this.home = s ? { x: s.x, z: s.z } : world.gen.findSpawn();
     this.cellAt = '';
@@ -148,7 +153,7 @@ export class Zombies implements FoeGroup {
   /** Who the seed puts in one square of land. */
   private dealt(cx: number, cz: number): { key: string; x: number; z: number; heading: number; look: number; lying: number; rng: () => number }[] {
     const c = CONFIG.zombies, rng = createRng(cellSeed(this.world.gen.seed, cx, cz, 77)), size = c.cell, mx = (cx + 0.5) * size, mz = (cz + 0.5) * size;
-    const w = Math.min(1, this.winter), far = Math.hypot(mx - this.home.x, mz - this.home.z), half = CONFIG.world.size / 2 - 20;
+    const w = Math.min(1, this.winter), far = Math.min(Math.hypot(mx - this.home.x, mz - this.home.z), Math.hypot(mx - this.world.gen.car.x, mz - this.world.gen.car.z), this.world.gen.track.near(mx, mz, 200)?.off ?? 999), half = CONFIG.world.size / 2 - 20;
     const by = this.world.shelters.list.slice(1).find((s) => Math.hypot(s.plan.x - mx, s.plan.z - mz) < size * 0.9);
     let wanted = lerp(lerp(c.nearHome, CONFIG.winter.nearHome, w), c.farOut, smoothstep(lerp(c.gentleTo, CONFIG.winter.gentleTo, w), c.farFrom, far)) + (by && !by.stock.people ? c.byShelters : 0);
     if (!by && this.world.shelters.list.some((s) => s.stock.people && Math.hypot(s.plan.x - mx, s.plan.z - mz) < size * 2.1)) wanted += c.roundPeople;
@@ -161,7 +166,7 @@ export class Zombies implements FoeGroup {
     for (let i = 0; i < n; i++) {
       const loose = n > 3 ? 0.3 : 1, x = (cx + clamp(hub.x + (rng() - 0.5) * loose, 0.02, 0.98)) * size, z = (cz + clamp(hub.z + (rng() - 0.5) * loose, 0.02, 0.98)) * size;
       const heading = rng() * 6.28, look = Math.floor(rng() * DEAD.length), lying = rng() < c.lying ? (rng() < 0.7 ? 1 : -1) : 0, own = createRng(Math.floor(rng() * 1e9));
-      if (Math.abs(x) > half || Math.abs(z) > half || Math.hypot(x - this.home.x, z - this.home.z) < 32) continue;
+      if (Math.abs(x) > half || Math.abs(z) > half || Math.hypot(x - this.home.x, z - this.home.z) < 32 || Math.hypot(x - this.world.gen.car.x, z - this.world.gen.car.z) < 45) continue;
       const s = this.world.gen.sample(x, z);
       if ((s.waterDepth > 0 && s.ice === 0) || this.world.shelters.near(x, z, 6)) continue;
       out.push({ key: `${cx},${cz},${i}`, x, z, heading, look, lying, rng: own });
@@ -239,6 +244,7 @@ export class Zombies implements FoeGroup {
       this.bring(d.key, x, z, was?.heading ?? d.heading, d.look, was ? 0 : d.lying, d.rng);
     }
     this.campers(at, here, first);
+    this.placed(at, here, first);
   }
 
   /** Those lying beside tents. Most are only bodies; the rest are frozen where they fell. */
@@ -252,6 +258,31 @@ export class Zombies implements FoeGroup {
       zed.time = 120;
       zed.rig.frost.value = 0.45;
     });
+  }
+
+  /** Those the seed has put at one spot, by the road or along the track. */
+  private placed(at: Vector3, here: Set<string>, first: boolean): void {
+    for (const f of this.world.gen.fallen) {
+      const was = f.stuck ? undefined : this.moved.get(f.key), x = was?.x ?? f.x, z = was?.z ?? f.z;
+      if (Math.hypot(x - at.x, z - at.z) > CONFIG.zombies.appear || here.has(f.key) || this.gone.has(f.key) || (was && !first && this.inView(x, z))) continue;
+      const zed = this.bring(f.key, x, z, was?.heading ?? f.heading, f.stirs ? f.look % DEAD.length : DEAD.length + (f.look % SURVIVORS.length), was && !this.dozing.has(f.key) ? 0 : f.lying, createRng(this.world.gen.seed + f.key.length * 31 + f.look));
+      if (!f.stirs) { zed.turnTo('dead'); zed.time = 120; zed.rig.frost.value = 0.45; continue; }
+      if (f.stuck) { zed.position.x = f.x; zed.position.z = f.z; zed.snagged = true; zed.fast = false; }
+      if (f.waits && (!was || this.dozing.has(f.key))) { zed.waits = true; zed.lying = f.lying; zed.thaw = 0; zed.roused = 0; this.dozing.add(f.key); }
+    }
+  }
+  /** Which of them have not been up yet. */
+  private dozing = new Set<string>();
+  /** One of those waiting on the road gets to its feet, and goes to see what is `there`. */
+  wake(key: string, there: Spot): boolean {
+    this.dozing.delete(key);
+    const z = this.list.find((o) => o.key === key);
+    if (!z?.alive || !z.waits) return false;
+    z.waits = false; z.roused = 90; z.fast = false;
+    z.goal = { x: there.x, z: there.z };
+    z.turnTo('check');
+    this.onSound('groan', z.position, 1.2);
+    return true;
   }
 
   private hear(n: Noise): void {
@@ -388,7 +419,8 @@ export class Zombies implements FoeGroup {
     let goal: Spot | null = null, pace = 0, agility = 2.2, face: number | null = null, reach = 0, grab = 0, beat = 0;
     if (z.alive) {
       // Cold stiffens them over a minute or so. Fire and blows loosen them fast.
-      const heat = this.fires.warmthAt(at.x, at.z), warm = z.roused > 0 || heat > 0.12 || this.mildness > z.hardy;
+      const heat = this.fires.warmthAt(at.x, at.z), warm = z.roused > 0 || heat > 0.12 || (!z.waits && this.mildness > z.hardy);
+      if (z.waits && z.roused > 0) z.waits = false;
       z.thaw = clamp(z.thaw + (warm ? dt / (z.roused > 0 || heat > 0.12 ? 3.2 : 25) : -dt / 45), 0, z.lying && !warm ? 0.02 : 1);
       if (heat > 0.75 && !world.shelters.at(at.x, at.z)) { z.health -= c.fireHurts * dt; if (z.health <= 0) { z.turnTo('dead'); z.lying = 1; this.forget(z); return; } }
       if (z.lying && z.thaw > 0.5 && !z.crawls) z.lying = 0;
@@ -478,6 +510,7 @@ export class Zombies implements FoeGroup {
       agility *= 1 - z.stiff * 0.98;
       if (z.crawls) { pace = Math.min(pace, CONFIG.gore.crawl); agility = Math.min(agility, 1.6); }
       else if (z.lying) pace = agility = 0;
+      if (z.snagged) pace = 0;
     } else if (z.falls !== null) z.heading = wrapAngle(z.heading + wrapAngle(z.falls - z.heading) * (1 - Math.exp(-7 * dt)));
     if (z.mood !== 'climb') z.slide(world, dt);
     if (z.mood === 'climb') { /* moved above */ }

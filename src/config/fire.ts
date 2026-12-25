@@ -11,7 +11,7 @@ export const fire = {
   snowmobile: {
     share: 0.34, // of the shelters beyond home that have one
     least: 3, // in every world
-    firstWithin: 500, // metres from the start, for the nearest
+    firstTank: 0.26, // share of a tank in the one beside the track
     topSpeed: 14, // metres a second
     reverse: 2.2,
     pull: 5.2, // how hard it gets going, metres a second gained each second

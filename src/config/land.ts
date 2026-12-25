@@ -59,7 +59,17 @@ export const land = {
     past: 130, // how far it goes on beyond the bridge and the slide before it is lost
     slideHigh: 6,
     groups: [5, 7], // knots of wrecks, besides the one he stops at
+    lying: 5, // of the dead between the cars, who get up one after another
+    stirAt: 60, stirEvery: 13, // seconds into a run, and between one and the next
+    alarmSeconds: 30, alarmLasts: 90, // one bout of the car alarm, and what its battery holds
     swept: 0.42, // share of the road the wind keeps bare
+  },
+  track: {
+    half: 1.7, // from the middle of the old track to the trees
+    marks: [20, 36], // metres between one post or blaze and the next
+    machineAt: 0.56, // share of the way at which the snowmobile stands
+    jumpAfter: 34, // metres beyond it to a bank to jump
+    jumpHigh: 1.05,
   },
   car: {
     aside: 5.6, // metres from the middle of the road to where it ran off

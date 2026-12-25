@@ -34,6 +34,7 @@ export function createBlows(g: Parts) {
     }
     severedNow = false;
     if (by === player) for (const h of hits) breach(h, from, impactOf(id).breaks);
+    for (const h of hits) if (h.what === 'prop') g.alarm.knock(h.at.x, h.at.z, 0.3);
     const wall = hits.find((h) => h.what === 'prop' || h.what === 'building');
     if (wall) playAt('chopWood', wall.at, 0.5, 10);
   };

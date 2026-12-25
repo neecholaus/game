@@ -6,7 +6,7 @@ import { lyingBottle, standingBottle } from '../../items/molotovModel';
 import { buildBandage, buildBattery, buildFuel, buildPlug, buildBelt, buildBullets, buildCartridges, buildCoat, buildFlare, buildFuse, buildHandset, buildKit, buildTin } from './goods';
 import { MeshBuilder } from './MeshBuilder';
 import { buildVehicle } from './vehicles';
-import { buildGuardrail, buildPole, buildSign, buildSpan } from './roadside';
+import { buildBlaze, buildBlind, buildFence, buildGuardrail, buildMailbox, buildPole, buildSign, buildSpan, buildTrailPost } from './roadside';
 import { buildTent } from './tent';
 import { buildGrass, buildRock, buildTwigs } from './ground';
 
@@ -15,7 +15,7 @@ export type PropKind =
   | 'boulder' | 'stone' | 'twigs' | 'grass'
   | 'timber' | 'pole' | 'poleBirch' | 'stump' | 'stumpBirch' | 'round' | 'kindling' | 'shells' | 'bullets' | 'cartridges' | 'belt' | 'kit' | 'bandage' | 'tin' | 'flare' | 'molotov' | 'bottle' | 'fuel' | 'plug' | 'battery' | 'fuse' | 'handset'
   | 'charred' | 'charcoal' | 'campfireLow' | 'campfire' | 'campfireFull' | 'campfire1' | 'campfire2' | 'campfire3' | 'campfire4' | 'campfire5' | 'campfire6' | 'campfire7' | 'campfire8' | 'ashes' | 'tent' | 'tentDown'
-  | 'sedan' | 'pickup' | 'van' | 'burnt' | 'bus' | 'guardrail' | 'powerPole' | 'poleDown' | 'signDiamond' | 'signGreen' | 'brokenSpan' | 'ownCar' | 'coat';
+  | 'sedan' | 'pickup' | 'van' | 'burnt' | 'bus' | 'guardrail' | 'powerPole' | 'poleDown' | 'signDiamond' | 'signGreen' | 'brokenSpan' | 'ownCar' | 'coat' | 'mailbox' | 'trailPost' | 'postMitten' | 'blaze' | 'fence' | 'blind';
 
 export interface PropDef {
   layer: 'large' | 'cover';
@@ -134,5 +134,12 @@ export const PROPS: Record<PropKind, PropDef> = {
   poleDown: { ...MADE, layer: 'large', variants: 2, radius: 0.18, height: 0.7, build: (r, far) => buildPole(r, far, true) },
   signDiamond: { ...WRECK, low: true, variants: 1, radius: 0.08, height: 0.1, canopy: 0, build: (r) => buildSign(r, true) },
   signGreen: { ...WRECK, low: true, variants: 1, radius: 0.1, height: 0.1, canopy: 0, build: (r) => buildSign(r, false) },
+  // Along the old track to the cabin. See Track.ts.
+  mailbox: { ...WRECK, low: true, variants: 1, radius: 0.12, height: 1, canopy: 0, build: buildMailbox },
+  trailPost: { ...WRECK, low: true, variants: 2, radius: 0.08, height: 0.9, canopy: 0, build: (r) => buildTrailPost(r) },
+  postMitten: { ...WRECK, low: true, variants: 1, radius: 0.08, height: 0.9, canopy: 0, build: (r) => buildTrailPost(r, true) },
+  blaze: { ...WRECK, variants: 2, radius: 0.17, height: 2.6, canopy: 0, build: buildBlaze },
+  fence: { ...WRECK, low: true, variants: 2, radius: 0.1, half: 1.15, vault: 0.9, canopy: 0, build: buildFence },
+  blind: { ...WRECK, low: true, variants: 1, radius: 0, canopy: 0, build: buildBlind },
   brokenSpan: { ...WRECK, low: true, variants: 1, radius: 0, canopy: 0, build: buildSpan },
 };

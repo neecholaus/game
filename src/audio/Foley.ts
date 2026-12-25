@@ -4,7 +4,7 @@ import { growl, roar, shriek } from './throat';
 
 export type FoleySound = 'whoosh' | 'chopWood' | 'chopStone' | 'chopSnow' | 'cloth' | 'creak' | 'crash' | 'thud' | 'thump' | 'clunk' | 'door'
   | 'thunder' | 'thunderClose' | 'crackle' | 'pop' | 'flare' | 'fizz' | 'hiss' | 'howl' | 'growl' | 'snarl' | 'yelp' | 'bite'
-  | 'groan' | 'rasp' | 'pained' | 'dying' | 'scream' | 'beat' | 'glass' | 'ice' | 'splat' | 'chirp' | 'croak' | 'flutter' | 'shot' | 'hushedShot' | 'rifleShot' | 'bolt' | 'knock' | 'chug' | 'static' | 'voice' | 'engine' | 'mutter' | 'shout' | 'hurt' | 'pump' | 'pistolShot' | 'machineShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled' | 'cord' | 'cough' | 'smash' | 'pour' | 'crank';
+  | 'groan' | 'rasp' | 'pained' | 'dying' | 'scream' | 'beat' | 'glass' | 'ice' | 'splat' | 'chirp' | 'croak' | 'flutter' | 'shot' | 'hushedShot' | 'rifleShot' | 'bolt' | 'knock' | 'chug' | 'alarm' | 'static' | 'voice' | 'engine' | 'mutter' | 'shout' | 'hurt' | 'pump' | 'pistolShot' | 'machineShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled' | 'cord' | 'cough' | 'smash' | 'pour' | 'crank';
 
 const lerpTo = (a: number, b: number, t: number) => a + (b - a) * Math.min(1, Math.max(0, t));
 type Synth = (t: number, noise: () => number) => number;
@@ -174,6 +174,8 @@ export const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: 
   cough: { seconds: 0.95, level: 0.6, make: () => { const low = smoother(), gaps = 8 + Math.random() * 3; return (t, n) => { const p = (t * gaps * (1 - t * 0.35)) % 1, e = Math.exp(-p * 7) * Math.exp(-t * 2.8); return (Math.sin(2 * Math.PI * 62 * t) * 0.9 + low(n(), 0.16) * 2) * e; }; } },
   // A starter turning over on a cold battery: a labouring whine, a knock with every stroke.
   crank: { seconds: 1.6, level: 0.5, make: () => { const low = smoother(), grit = band(1150, 5); let turn = 0, hum = 0; return (t, n) => { const pace = 7.5 - 3.4 * t, w = n(); turn += pace / 44100; hum += (62 + 58 * (1 - Math.abs((turn % 1) * 2 - 1)) * (1 - 0.3 * t)) / 44100; const stroke = Math.exp(-(turn % 1) * 6), e = Math.min(1, t * 30) * Math.min(1, (1.55 - t) * 6); return (Math.sin(hum * 6.283) * 0.34 + Math.sin(hum * 12.566) * 0.16 + low(w, 0.09) * stroke * 2.2 + grit(w) * (0.25 + 0.5 * stroke)) * Math.max(0, e); }; } },
+  // A cheap car alarm, two horns a sour third apart, on a battery that is nearly done.
+  alarm: { seconds: 0.62, level: 0.5, make: () => { const low = smoother(); return (t, n) => { const e = Math.min(1, t * 60) * Math.min(1, (0.5 - t) * 40), f = 1 - 0.03 * t, saw = (h: number) => ((t * h * f) % 1) * 2 - 1; return e <= 0 ? 0 : low(Math.tanh((saw(412) + saw(498) + 0.5 * saw(206)) * 1.6) + n() * 0.04, 0.42) * e * 0.6; }; } },
   smash: { seconds: 1.1, level: 0.95, make: () => { const low = smoother(), a = band(820, 14), b = band(2350, 18), rattle = band(1500, 3); return (t, n) => { const w = n(); return low(w, 0.07) * 3 * Math.exp(-t * 12) + (a(w) * 1.6 + b(w)) * Math.exp(-t * 6) + rattle(w) * 0.7 * Math.exp(-t * 4) * (Math.sin(t * 95) > 0.5 ? 1 : 0.1); }; } },
   pour: { seconds: 1.7, level: 0.35, make: () => { const a = band(520, 5), b = band(980, 7); return (t, n) => { const w = n(), glug = 0.5 + 0.5 * Math.sin(t * 27 + Math.sin(t * 9)); return (a(w) * glug + b(w) * (1 - glug) * 0.8) * Math.min(1, t * 8) * Math.min(1, (1.7 - t) * 4); }; } },
   // People, muffled by a scarf: a low "hm?", a shout, a cry of pain. No words.

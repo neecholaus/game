@@ -15,6 +15,8 @@ import { Snowmobile, RIDE, type Drive } from './Snowmobile';
 import { PAINTS } from './snowmobileModel';
 
 const C = CONFIG.snowmobile;
+/** The number of the one by the track. The others go by their shelter's. */
+const FIRST = -1;
 export interface Does { key: string; code: string; hint: string; distance: number; run: () => void }
 export type EngineSound = 'cord' | 'cough' | 'crash' | 'land' | 'pour' | 'fit' | 'stall';
 
@@ -63,16 +65,15 @@ export class Garage {
     this.tracks.clear();
     const homes = CONFIG.shelters.nearSpawn > 0 ? 1 : 0, rng = createRng(world.gen.seed ^ 0x51ed), start = world.gen.findSpawn();
     const places = world.shelters.list.slice(homes).map((s, i) => ({ s, n: i + homes, far: Math.hypot(s.plan.x - start.x, s.plan.z - start.z), luck: rng(), paint: PAINTS[Math.floor(rng() * PAINTS.length)], tank: rng(), full: rng(), plug: rng(), turn: rng() }));
-    if (!places.length) return;
-    const byFar = [...places].sort((a, b) => a.far - b.far), near = byFar.filter((p) => p.far < C.firstWithin);
-    // One not too far off that will go, for a while.
-    const first = (near.length ? near : byFar.slice(0, 1)).sort((a, b) => a.luck - b.luck)[0];
-    const rest = places.filter((p) => p !== first).sort((a, b) => a.luck - b.luck).slice(0, Math.max(C.least, Math.round(places.length * C.share)) - 1);
-    for (const p of [first, ...rest]) {
+    const t = world.gen.track.machine;
+    // One beside the old track that will go, for a while. The rest stand by shelters.
+    this.stand(new Snowmobile(FIRST, world, { x: t.x, z: t.z, heading: t.heading, paint: PAINTS[0], fuel: C.firstTank, plug: true }));
+    const rest = [...places].sort((a, b) => a.luck - b.luck).slice(0, Math.max(C.least, Math.round(places.length * C.share)) - 1);
+    for (const p of rest) {
       const l = p.s.layout, side = p.turn < 0.5 ? -1 : 1, spot = p.s.toWorld(side * (l.halfX + 1.9), l.halfZ * 0.4);
       this.stand(new Snowmobile(p.n, world, {
         ...spot, heading: p.s.plan.rotation + (p.turn - 0.5) * 0.7, paint: p.paint,
-        fuel: p === first ? 0.28 : p.tank < C.startsEmpty ? 0 : 0.15 + 0.5 * p.full, plug: p === first || p.plug > C.startsDead,
+        fuel: p.tank < C.startsEmpty ? 0 : 0.15 + 0.5 * p.full, plug: p.plug > C.startsDead,
       }));
     }
   }
@@ -119,6 +120,7 @@ export class Garage {
     m.found = true;
     this.pulls = 0;
     this.needs = 1 + Math.floor(Math.random() * (1.7 + 1.3 * this.chill));
+    if (m.n === FIRST) this.needs = Math.min(2, this.needs);
     this.pulling = null;
     this.player.getOn(m);
     this.onSound('fit', m.position, 0.5);

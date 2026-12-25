@@ -3,8 +3,9 @@ import { clamp, lerp, smoothstep } from '../core/math';
 import { Noise } from '../core/noise';
 import { createRng, hashString } from '../core/random';
 import { Road } from './Road';
-import { lineRoad, strand, type Roadside } from './wrecks';
+import { lineRoad, strand, type Roadside, strewn, wired } from './wrecks';
 import { placeTents, type Tent } from './tents';
+import { Track, type Fallen } from './Track';
 import type { ShelterKind, ShelterPlan } from './shelters/layout';
 
 export interface Sample {
@@ -45,6 +46,12 @@ export class WorldGen {
   car = { x: 1e9, z: 0, heading: 0, level: 0 };
   /** Little camps in the woods. */
   readonly tents: Tent[] = [];
+  /** The way from the road to the cabin. */
+  track!: Track;
+  /** Everyone lying at a particular place by the road and the track. */
+  readonly fallen: Fallen[] = [];
+  /** The wreck whose alarm still works. */
+  alarm: Roadside | null = null;
   /** The radio tower, on high ground. */
   tower?: { x: number; z: number; level: number; rotation: number };
   /** The frozen lake they will land on. */
@@ -68,6 +75,12 @@ export class WorldGen {
     const spot = strand(this.road, this.spawn);
     this.car = { ...spot, level: this.road.near(spot.x, spot.z)!.level - 0.3 };
     this.roadside.push(...lineRoad(this.seed, this.road, this.spawn, this.car));
+    this.alarm = wired(this.roadside, this.car);
+    const gap = this.road.place(this.spawn.x + 1, -CONFIG.road.half - 2.5), door = this.shelters[0], home = CONFIG.shelters.nearSpawn > 0 && door ? { x: door.x + Math.sin(door.rotation) * 5, z: door.z + Math.cos(door.rotation) * 5 } : this.spawn;
+    const track = new Track(this, gap, home);
+    this.track = track;
+    this.roadside.push(...track.props);
+    this.fallen.push(...strewn(this.seed, this.road, this.roadside, this.spawn, this.car), ...track.fallen);
     this.tents.push(...placeTents(this));
   }
 
@@ -80,6 +93,7 @@ export class WorldGen {
     this.freezeSea(s, x, z);
     this.levelForShelters(s, x, z);
     this.road?.shape(s, x, z);
+    if (this.track && s.ice === 0) s.height += this.track.raise(x, z);
     // Level enough where the car stands to sit in it, with its nose a little down in the drift.
     const d = Math.hypot(x - this.car.x, z - this.car.z);
     if (this.road && d < 9) s.height = lerp(this.car.level - 0.045 * ((x - this.car.x) * Math.sin(this.car.heading) + (z - this.car.z) * Math.cos(this.car.heading)), s.height, smoothstep(3, 9, d));
@@ -105,6 +119,7 @@ export class WorldGen {
     }
     const r = this.road?.near(x, z, 14);
     if (r && Math.abs(r.across) < (tall ? 10 + 3 * this.detail.get(x / 9, z / 9) : 5)) return true;
+    if (this.track?.clears(x, z, tall)) return true;
     // Room for a tent, and for what lies in front of it.
     for (const t of this.tents) if (Math.abs(t.x - x) < 5 && Math.hypot(t.x + Math.cos(t.rotation) * 1.2 - x, t.z - Math.sin(t.rotation) * 1.2 - z) < (tall ? 3.6 : 2.2)) return true;
     const s = this.shelters[0];

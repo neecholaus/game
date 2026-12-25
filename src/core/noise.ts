@@ -72,3 +72,11 @@ function corner(hash: number, x: number, y: number): number {
   const g = hash % 12;
   return t * t * t * t * (GX[g] * x + GY[g] * y);
 }
+
+const lines = new Map<number, Noise>();
+/** Smooth seeded wandering between 0 and 1 along a line. */
+export function noiseAt(seed: number, x: number): number {
+  let n = lines.get(seed);
+  if (!n) { if (lines.size > 4) lines.clear(); lines.set(seed, (n = new Noise(seed))); }
+  return 0.5 + 0.5 * n.get(x, 3.7);
+}

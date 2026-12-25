@@ -77,6 +77,8 @@ export class Wolves {
   quarryHealth = 1;
   private rival = { position: new Vector3(), velocity: new Vector3(), heading: 0, down: false };
   private untilVisit = CONFIG.wolves.firstVisit;
+  /** Too early in the story for them to come. */
+  held = false;
   /** He has nothing to shoot with yet. Set each frame. */
   unarmed = false;
   private spared = 0;
@@ -175,7 +177,7 @@ export class Wolves {
   update(prey: Prey, dt: number): void {
     const hunting = this.list.filter((w) => w.mood !== 'dead' && w.mood !== 'flee');
     if (!hunting.length && CONFIG.wolves.enabled && !prey.down) {
-      this.untilVisit -= dt;
+      if (!this.held) this.untilVisit -= dt;
       if (this.quarryHealth < CONFIG.wolves.sparesHurt) this.untilVisit = Math.max(this.untilVisit, 60);
       if (this.unarmed && (this.spared += dt) < CONFIG.wolves.sparesUnarmed) this.untilVisit = Math.max(this.untilVisit, CONFIG.wolves.afterGun);
       if (this.untilVisit <= 0) { this.untilVisit = this.gap(); this.spawn(prey, this.visits++ ? CONFIG.wolves.pack : CONFIG.wolves.firstPack); }

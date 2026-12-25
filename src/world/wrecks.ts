@@ -1,6 +1,7 @@
 import { CONFIG } from '../config';
 import { createRng } from '../core/random';
 import type { Road } from './Road';
+import type { Fallen } from './Track';
 import { makeProp, type PropInstance } from './scatter';
 import type { PropKind } from './props/catalog';
 
@@ -66,6 +67,24 @@ export function lineRoad(seed: number, road: Road, spawn: { x: number }, car: { 
   for (let i = 0; i < 18; i++) {
     const p = road.place(slide.x + (rng() - 0.5) * 42, (rng() - 0.6) * 30), kind = (['log', 'boulder', 'boulder', 'snag', 'log'] as const)[i % 5];
     out.push({ kind, x: p.x, z: p.z, rotation: rng() * 6.28, variant: 0, scale: kind === 'boulder' ? 0.7 + rng() * 0.8 : 1 + rng() * 0.4, pitch: kind === 'log' ? (rng() - 0.5) * 0.7 : undefined, lift: kind === 'boulder' ? -0.3 : 0.1 });
+  }
+  return out;
+}
+
+/** The wreck with some charge left in it: a sedan close to where he stops, though not at his bumper. */
+export function wired(list: Roadside[], car: { x: number; z: number }): Roadside | null {
+  const far = (p: Roadside) => Math.hypot(p.x - car.x, p.z - car.z);
+  return list.filter((p) => p.kind === 'sedan' && far(p) > 11).sort((a, b) => far(a) - far(b))[0] ?? null;
+}
+
+/** Those who lie on the road between the cars, some way off to either side of his. They get up when their time comes. */
+export function strewn(seed: number, road: Road, list: Roadside[], spawn: { x: number }, car: { x: number; z: number }): Fallen[] {
+  const rng = createRng(seed ^ 0x3bd7), out: Fallen[] = [];
+  for (let tries = 0; tries < 200 && out.length < CONFIG.road.lying; tries++) {
+    // The nearest is up first.
+    const off = 24 + out.length * 9 + rng() * 9, p = road.place(spawn.x + 11 + (rng() < 0.5 ? -1 : 1) * off, (rng() - 0.5) * 7);
+    if (Math.hypot(p.x - car.x, p.z - car.z) < 20 || list.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < 3.4) || out.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < 4)) continue;
+    out.push({ key: `road${out.length}`, x: p.x, z: p.z, heading: rng() * 6.28, look: Math.floor(rng() * 8), lying: rng() < 0.6 ? 1 : -1, stirs: true, waits: true });
   }
   return out;
 }

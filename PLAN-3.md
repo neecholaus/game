@@ -242,8 +242,8 @@ Driving the car, other cars that run, towns along the road, a second road, looti
 - [x] 1. The road
 - [x] 2. The car
 - [x] 3. The trunk
-- [ ] 4. Getting off the road
-- [ ] 5. The cabin, and what follows
+- [x] 4. Getting off the road
+- [x] 5. The cabin, and what follows
 - [ ] 6. Touches
 - [ ] 7. Surprises
 - [ ] 8. Check and report
@@ -290,3 +290,17 @@ Choices made along the way, newest last: what, why, and where to change it.
 - **The trunk** has 16 things in it. Holding G empties it in 6.0 seconds, into 8.6 of the 20 kg the pack holds. The camera leans in over his shoulder while it is open. Empty, it holds things like the chest at home.
 - **The start** is half past five, an hour and a half before dark. The words about the stove and the empty cabin now wait until he first walks in, and so does the visitor at the door.
 - **Saves from before the car** still load. The car stands on the road with its trunk full, since the guns used to be in the cabin.
+- **The first minutes:** five of the dead lie on the road 24 to 70 m from the car. The first gets up after 60 seconds and one more every 13. A shot or the
+  alarm wakes them sooner. Someone who stands about on the road for a minute and a half without fighting is caught; going early or late both work.
+- **The alarm** is in the nearest whole sedan. A shot, or running into it, sets it off for 30 seconds, and it has three bouts in it. A red light winks on its
+  dashboard beforehand.
+- **The old track** runs 200 to 410 m, found as the easiest way on foot, so it goes round water and steep ground. Posts, blazed trunks and one with a child's
+  red mitten stand every 20 to 36 m, and between them the family's half-filled prints come and go.
+- **The first snowmobile** stands beside it, 140 to 220 m from the car, with a quarter of a tank. It starts within two pulls. Four of the dead come up behind,
+  three stand in the way, and there is a bank to jump 34 m on. On foot, quietly, none of that happens.
+- **Checked:** a scripted walk from the car to the cabin in 20 worlds. All were alive. Three stopped short because the track ran into the cabin wall, which is
+  fixed. One ride took 18 seconds. He ran all the way with nothing to fight, so a slower player will have a harder time than this shows.
+- **From the cabin on:** the visitor at the door and the first wolf pack are timed from the first time he steps inside. The rifle and the machine gun no longer lie in
+  shelters: a kit and fuel are there instead, with one or two boxes for the machine gun in a world. A lookout still has his own rifle.
+- **The save version was not raised.** Raising it would delete the run the user has saved now, and older saves load without trouble.
+- **The child's coat** goes on Ada or Tom, whichever he reaches first, and keeps out more than half the cold.

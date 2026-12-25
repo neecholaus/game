@@ -34,6 +34,8 @@ class Member extends Walker implements Foe {
   pushed = false;
   /** How warm, 0 to 1. */
   heat = 1;
+  /** Has the coat from the trunk on. */
+  coated = false;
   health = 1;
   /** The last of his steps this one has reached. */
   crumb = -1;
@@ -197,6 +199,8 @@ export class Family implements FoeGroup {
     this.notify(`X puts ${m.kin.name} down`);
   }
   /** Set down whoever is in his arms. */
+  /** Takes the child's coat out of his pack, if it is there. */
+  takeCoat: () => boolean = () => false;
   putDown(): void {
     const m = this.inArms;
     if (!m) return;
@@ -340,8 +344,13 @@ export class Family implements FoeGroup {
   /** The cold gets into them faster than into him. */
   private feel(m: Member, dt: number): void {
     if (m.where === 'held' || m.where === 'home') { m.heat = Math.min(1, m.heat + dt / 60); return; }
+    if (m.kin.child && !m.coated && (m.where === 'arms' || (m.where === 'follow' && m.position.distanceTo(this.player.position) < 3)) && this.takeCoat()) {
+      m.coated = true;
+      m.heat = Math.max(m.heat, 0.8);
+      this.say(`You do up every button. ${m.kin.name} had forgotten about that coat.`);
+    }
     const { x, z } = m.position, room = this.world.shelters.at(x, z), warm = Math.max(this.fires.warmthAt(x, z), room ? room.warmth : 0);
-    const loses = (1 + 0.6 * this.senses.night + 0.8 * this.senses.storm) * (room ? 0.35 : 1) * (m.where === 'arms' ? 0.4 : m.where === 'ride' ? 1.25 : 1);
+    const loses = (1 + 0.6 * this.senses.night + 0.8 * this.senses.storm) * (room ? 0.35 : 1) * (m.where === 'arms' ? 0.4 : m.where === 'ride' ? 1.25 : 1) * (m.coated ? C.coatKeeps : 1);
     m.heat = clamp(m.heat + dt * (warm > 0.2 ? warm / C.warmsSeconds : -loses / (C.coldMinutes * 60)));
     if (m.health < 1 && m.where !== 'down') m.health = Math.min(1, m.health + dt / 90);
     const { name, child } = m.kin;
@@ -625,7 +634,7 @@ export class Family implements FoeGroup {
   save() {
     return { found: [...this.found], barred: this.barred, members: this.members.map((m) => {
       const with_ = m.where === 'arms' || m.where === 'ride', hold = m.holder ? this.world.shelters.list.indexOf(m.holder) : -1, p = with_ ? this.player.position : m.position;
-      return { id: m.kin.id, holder: hold, where: with_ ? 'follow' : m.where === 'led' ? 'home' : m.where, x: p.x, z: p.z, heat: m.heat, health: Math.max(0, m.health), heard: m.heard, leaving: m.leaving };
+      return { id: m.kin.id, holder: hold, where: with_ ? 'follow' : m.where === 'led' ? 'home' : m.where, x: p.x, z: p.z, heat: m.heat, health: Math.max(0, m.health), heard: m.heard, leaving: m.leaving, coated: m.coated };
     }) };
   }
   load(s: ReturnType<Family['save']> | null): void {
@@ -638,7 +647,7 @@ export class Family implements FoeGroup {
       m.where = d.where as Whereabouts;
       const holder = this.world.shelters.list[d.holder];
       if (m.where === 'held' && holder && holder !== m.holder) this.take(m, holder);
-      m.heat = num(d.heat); m.health = num(d.health); m.heard = d.heard === true; m.leaving = d.leaving === true;
+      m.heat = num(d.heat); m.health = num(d.health); m.heard = d.heard === true; m.leaving = d.leaving === true; m.coated = d.coated === true;
       if (m.where !== 'held') { const spot = this.world.freeSpot(num(d.x), num(d.z), m.radius); m.place(this.world, spot.x, spot.z, 0); }
       if (m.where === 'home' && m.kin.id === 'elder') this.pin();
     }

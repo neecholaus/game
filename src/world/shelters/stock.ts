@@ -37,23 +37,23 @@ export function stockShelters(gen: WorldGen): Stock[] {
   PARTS.forEach((part, i) => { if (holders[i]) holders[i].part = part; });
   shuffle([...lived]).slice(0, Math.max(2, Math.round(lived.length / 2))).forEach((s) => s.goods.push({ what: 'kit', count: 1 }));
   const some = (low: number, high: number) => low + Math.floor(rng() * (high - low + 1));
-  // The shotgun and the pistol are at home. The nearest empty place always has a kit and rounds, so the first walk is worth it.
+  // Every gun is in the trunk of his car. The nearest empty place always has a kit and rounds, so the first walk is worth it.
   const empty = others.filter((s) => !s.people), first = empty[0] ?? others[0];
   first?.goods.unshift({ what: 'kit', count: 1 }, { what: 'bullets', count: CONFIG.pistol.holds * 2 });
   // A little further there is a second kit, in an empty place if one is near enough.
   const near = (list: typeof others) => list.find((s) => s !== first && s.far < c.suppliesWithin), second = near(empty) ?? near(others) ?? first;
   second?.goods.unshift({ what: 'kit', count: 1 }, { what: 'shells', count: some(6, 8) });
-  // The rifle is furthest off, carried by a lookout or left standing in the corner.
+  // Rifle rounds are furthest off, and sometimes a lookout with a rifle of their own.
   const watch = [...lived].reverse().find((s) => s !== second);
   if (watch) {
-    if (rng() < 0.55) { watch.lookout = true; watch.people = Math.max(2, watch.people); } else watch.goods.unshift({ what: 'rifle', count: 1 });
-    watch.goods.push({ what: 'cartridges', count: 4 });
+    if (rng() < 0.55) { watch.lookout = true; watch.people = Math.max(2, watch.people); } else watch.goods.unshift({ what: 'kit', count: 1 });
+    watch.goods.push({ what: 'cartridges', count: some(6, 9) });
   }
-  // The machine gun is where the most people are, well away from home.
+  // The boxes for the machine gun are where the most people are, well away from home: one or two in a world.
   const heavy = lived.filter((s) => s !== watch && s !== second).sort((a, b) => b.people - a.people || b.far - a.far)[0];
   if (heavy) {
     heavy.people = Math.max(2, heavy.people);
-    heavy.goods.unshift({ what: 'machinegun', count: 1 });
+    heavy.goods.unshift({ what: 'fuel', count: 1 });
     for (let i = some(1, 2); i > 0; i--) heavy.goods.push({ what: 'belt', count: CONFIG.machinegun.found });
   }
   for (const s of others) {

@@ -15,6 +15,7 @@ export const creatures = {
     childWeight: 30, // of a load, against a log's
     pushedWithin: 60, // metres from where they are held that gunfire has them shoved into the back
     boardsWithin: 9, // metres from the snowmobile they get on from
+    coatKeeps: 0.45, // share of the usual cold that gets to a child in the coat from the trunk
     coldMinutes: 9, warmsSeconds: 35, // from warm to frozen on a calm day, and back by a fire
     harm: 0.9, // share of a blow his partner feels
     shove: 0.03, shoveEvery: 4.5, // strength of a shove, and seconds between them
@@ -104,7 +105,7 @@ export const creatures = {
     enabled: true,
     pack: 3,
     firstPack: 2, // in the first to find him
-    firstVisit: 420, // seconds into a run before the first pack finds you
+    firstVisit: 420, // seconds after he first reaches the cabin before the first pack finds him
     sparesUnarmed: 1200, // but none comes before he has found a gun, for this many seconds at most
     afterGun: 150, // and never sooner than this once he has
     sparesHurt: 0.4, // no new pack comes for someone with less health than this
@@ -118,7 +119,7 @@ export const creatures = {
   },
   /** What hunters can hear, see and follow. Distances are metres on a calm day. */
   senses: {
-    noise: { crawl: 1.1, sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, pistol: 18, pistolBare: 130, rifle: 320, machinegun: 290, cry: 26, beat: 24, radio: 150, flare: 24, bottle: 26, motor: 240, crank: 34, lid: 12 },
+    noise: { crawl: 1.1, sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, pistol: 18, pistolBare: 130, rifle: 320, machinegun: 290, cry: 26, beat: 24, radio: 150, flare: 24, bottle: 26, motor: 240, crank: 34, lid: 12, alarm: 118 },
     stormCovers: 0.7, // share of a noise lost in the worst storm
     wallsMuffle: 0.45, // share that gets out of a shut building
     seeByDay: 48,

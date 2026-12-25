@@ -52,3 +52,46 @@ export function buildSpan(rng: Rng): BufferGeometry {
   for (let i = 0; i < 4; i++) { const x0 = i * 1.6, x1 = x0 + 1.55, w = 4 - i * 0.2 - rng() * 0.6, d = new Color(tar), g = new Color(old); quad(p(x0, 0, w), p(x1, 0, w - 0.2), p(x1, 0, -w), p(x0, 0, -w), d); quad(p(x0, -0.5, w), p(x0, 0, w), p(x0, 0, -w), p(x0, -0.5, -w), g); quad(p(x0, -0.5, w), p(x1, -0.5, w - 0.2), p(x1, 0, w - 0.2), p(x0, 0, w), g); quad(p(x1, -0.5, -w), p(x0, -0.5, -w), p(x0, 0, -w), p(x1, 0, -w), g); quad(p(x1, -0.5, w - 0.2), p(x1, -0.5, -w), p(x1, 0, -w), p(x1, 0, w - 0.2), g); }
   return m.build();
 }
+/** A rural mailbox, its flag up and its door hanging. */
+export function buildMailbox(_: Rng): BufferGeometry {
+  const m = new MeshBuilder(), tin = new Color(0x8d9396), dark = new Color(0x1a1b1c);
+  box(m, [0, 0.5, 0], [0.1, 1.3, 0.1], 0x5a4a3a); box(m, [0, 1.12, 0.06], [0.12, 0.04, 0.4], 0x5a4a3a);
+  m.tube(new Vector3(0, 1.26, -0.2), new Vector3(0, 1.26, 0.3), 0.115, 0.115, 12, tin); box(m, [0, 1.19, 0.05], [0.23, 0.12, 0.5], tin);
+  m.tube(new Vector3(0, 1.26, 0.3), new Vector3(0, 1.26, 0.301), 0.115, 0.001, 12, dark); m.tube(new Vector3(0, 1.26, -0.201), new Vector3(0, 1.26, -0.2), 0.001, 0.115, 12, tin);
+  box(m, [0.01, 1.1, 0.36], [0.2, 0.012, 0.15], tin, 0.1); box(m, [0.125, 1.38, 0.05], [0.012, 0.2, 0.02], 0xa32a1c); box(m, [0.125, 1.46, 0.09], [0.012, 0.06, 0.1], 0xa32a1c);
+  return m.build();
+}
+/** An old fence post marking the way, with a twist of wire. `mitten` puts a child's red one on top. */
+export function buildTrailPost(rng: Rng, mitten = false): BufferGeometry {
+  const m = new MeshBuilder(), wood = new Color(0x5d5044), h = mitten ? 1.05 : 1 + rng() * 0.25;
+  m.tube(new Vector3(0, -0.3, 0), new Vector3(0.02, h, 0.01), 0.075, 0.062, 7, wood); m.tube(new Vector3(0.02, h, 0.01), new Vector3(0.02, h + 0.02, 0.01), 0.062, 0.001, 7, new Color(0x8c7d6c));
+  let p = new Vector3(0.07, h * 0.7, 0); for (let i = 1; i < 9; i++) { const a = i * 1.1, q = new Vector3(Math.cos(a) * (0.075 + i * 0.012), h * 0.7 - i * 0.03, Math.sin(a) * (0.075 + i * 0.012)); m.tube(p, q, 0.005, 0.005, 3, new Color(0x3d3a38)); p = q; }
+  if (mitten) { const red = new Color(0xb8291c); m.tube(new Vector3(0.02, h - 0.1, 0.01), new Vector3(0.02, h + 0.1, 0.01), 0.078, 0.06, 9, red); m.tube(new Vector3(0.02, h + 0.1, 0.01), new Vector3(0.02, h + 0.135, 0.01), 0.06, 0.02, 9, red); m.tube(new Vector3(0.07, h - 0.02, 0.01), new Vector3(0.13, h + 0.06, 0.01), 0.026, 0.02, 7, red); m.tube(new Vector3(0.02, h - 0.12, 0.01), new Vector3(0.02, h - 0.08, 0.01), 0.083, 0.083, 9, new Color(0xe0d6c4)); }
+  return m.build();
+}
+/** A dead trunk with a pale mark cut into it at head height. */
+export function buildBlaze(rng: Rng): BufferGeometry {
+  const m = new MeshBuilder(), bark = new Color(0x3f352c), pale = new Color(0xd9b98a), h = 2.7 + rng() * 0.8, cut = new Color(0xa9835a);
+  m.tube(new Vector3(0, -0.3, 0), new Vector3(0.05, h, 0.03), 0.17, 0.12, 9, bark); for (let i = 0; i < 5; i++) { const a = rng() * 6.28, y = h * (0.5 + rng() * 0.45); m.tube(new Vector3(0, y, 0), new Vector3(Math.cos(a) * 0.5, y + 0.12, Math.sin(a) * 0.5), 0.025, 0.008, 4, bark); }
+  for (const s of [-1, 1]) { box(m, [0.02, 1.58, s * 0.142], [0.12, 0.3, 0.03], pale); box(m, [0.02, 1.76, s * 0.142], [0.11, 0.04, 0.032], cut); }
+  m.tube(new Vector3(0.05, h, 0.03), new Vector3(0.05, h + 0.14, 0.03), 0.12, 0.02, 8, cut);
+  return m.build();
+}
+/** Two and a half metres of rail fence. In the broken one a rail hangs down. */
+export function buildFence(rng: Rng, _far: boolean, variant = 0): BufferGeometry {
+  const m = new MeshBuilder(), wood = new Color(0x574a3e);
+  for (const x of [-1.2, 1.2]) m.tube(new Vector3(x, -0.3, 0), new Vector3(x + (rng() - 0.5) * 0.1, 1.15, 0), 0.07, 0.06, 7, wood);
+  for (const y of [0.45, 0.92]) { const low = variant && y > 0.6 ? 0.55 : 0; m.tube(new Vector3(-1.25, y, 0.05), new Vector3(1.25, y - low + (rng() - 0.5) * 0.08, 0.05), 0.045, 0.045, 6, wood); }
+  return m.build();
+}
+/** A hunter's hide: poles, a sheet of old canvas on three sides, a bench. The open side looks along +Z. */
+export function buildBlind(rng: Rng, far: boolean): BufferGeometry {
+  const m = new MeshBuilder(), pole = new Color(0x5a4c3d), canvas = new Color(0x59604a), inner = new Color(0x3c4133), snow = new Color(0xd4deea), c = (x: number, z: number, y: number) => new Vector3(x, y, z);
+  for (const [x, z] of [[-1.1, -0.8], [1.1, -0.8], [-1.1, 0.8], [1.1, 0.8]]) m.tube(c(x, z, -0.3), c(x * 1.02, z, z > 0 ? 1.95 : 1.6), 0.05, 0.04, 6, pole);
+  const wall = (a: Vector3, b: Vector3, h0: number, h1: number) => { const n = far ? 1 : 6; for (let i = 0; i < n; i++) { const at = (t: number, up: boolean) => { const p = a.clone().lerp(b, t), sag = Math.sin(t * Math.PI) * 0.1; p.y = up ? h0 + (h1 - h0) * t - sag : 0.05 + 0.03 * Math.sin(t * 9); return p; }, p0 = at(i / n, false), p1 = at((i + 1) / n, false), p2 = at((i + 1) / n, true), p3 = at(i / n, true), k = canvas.clone().multiplyScalar(0.85 + rng() * 0.3); m.tri([p0, p1, p2], [k, k, k]); m.tri([p0, p2, p3], [k, k, k]); m.tri([p0, p2, p1], [inner, inner, inner]); m.tri([p0, p3, p2], [inner, inner, inner]); } };
+  wall(c(-1.1, 0.8, 0), c(-1.1, -0.8, 0), 1.5, 1.5); wall(c(-1.1, -0.8, 0), c(1.1, -0.8, 0), 1.5, 1.5); wall(c(1.1, -0.8, 0), c(1.1, 0.8, 0), 1.5, 1.5); wall(c(1.1, 0.8, 0), c(-1.1, 0.8, 0), 0.75, 0.75);
+  const r = [c(-1.35, -1, 1.55), c(1.35, -1, 1.55), c(1.35, 1.1, 2), c(-1.35, 1.1, 2)], q = r.map((p) => p.clone().setY(p.y + 0.09)); m.tri([r[0], r[1], r[2]], [inner, inner, inner]); m.tri([r[0], r[2], r[3]], [inner, inner, inner]); m.tri([q[0], q[2], q[1]], [snow, snow, snow]); m.tri([q[0], q[3], q[2]], [snow, snow, snow]);
+  for (let i = 0; i < 4; i++) { const a = r[i], b = r[(i + 1) % 4], d = q[(i + 1) % 4], e = q[i]; m.tri([a, b, d], [snow, snow, snow]); m.tri([a, d, e], [snow, snow, snow]); m.tri([a, d, b], [snow, snow, snow]); m.tri([a, e, d], [snow, snow, snow]); }
+  box(m, [0, 0.42, -0.45], [1.7, 0.05, 0.3], 0x6a5846); for (const x of [-0.7, 0.7]) box(m, [x, 0.2, -0.45], [0.06, 0.4, 0.24], 0x5a4a3a);
+  return m.build();
+}

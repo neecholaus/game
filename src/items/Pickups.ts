@@ -121,6 +121,7 @@ export class Pickups {
       });
     });
     world.gen.tents.forEach((t, n) => t.goods.forEach((g, i) => this.strew(world, `tent${n}:${i}`, g.x, g.z, g.what, g.count, t.rotation + i * 2.1)));
+    for (const g of world.gen.track.goods) this.strew(world, `track:${g.key}`, g.x, g.z, g.what, g.count, g.turn);
     this.laid = this.items.map((i) => i.key);
   }
 
