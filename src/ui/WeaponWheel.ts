@@ -5,15 +5,17 @@ import { SHAPES } from './WeaponBar';
 /** Something on the wheel. `rounds` is what is loaded and spare, or how many there are, to show in the middle. */
 export interface Choice { id: Keyed | 'nothing'; rounds: string; held: boolean }
 
-/** In pixels: the inside and outside of the ring, and how far the mouse goes before it counts. */
-const RING = { inner: 104, outer: 208, gap: 2.5, slack: 26, reach: 90 };
+/** In pixels: the inside and outside of the ring, how far behind the mouse its middle trails, and how far the mouse goes before it counts. */
+const RING = { inner: 104, outer: 208, gap: 2.5, leash: 38, turns: 9 };
 const EMPTY = { path: 'M24 9A8 8 0 1 0 40 9A8 8 0 1 0 24 9ZM26 9A6 6 0 0 1 35.6 4.2L27.2 12.6A6 6 0 0 1 26 9ZM28.6 14A6 6 0 0 0 37 5.6Z', from: 20, wide: 24 };
 
 /** Everything he carries in a ring about the middle of the screen, open for as long as its key is held. Letting go takes what the mouse has moved towards. */
 export class WeaponWheel {
   private root = document.createElement('div');
   private list: Choice[] = [];
+  /** Where the mouse is from a middle that follows it, and how far it has come back the other way. */
   private at = { x: 0, y: 0 };
+  private back = { x: 0, y: 0 };
   /** The one lit up. There always is one: it stays where it was while the mouse is near the middle. */
   private over = 0;
   open = false;
@@ -27,6 +29,7 @@ export class WeaponWheel {
   begin(list: Choice[]): void {
     this.list = list;
     this.at = { x: 0, y: 0 };
+    this.back = { x: 0, y: 0 };
     this.open = true;
     this.draw();
     // It starts on what is in his hands, so letting go at once changes nothing.
@@ -42,16 +45,23 @@ export class WeaponWheel {
     const { at } = this, n = this.list.length;
     if (steps) {
       const next = (this.over + steps + n) % n, a = this.middle(next);
-      at.x = Math.sin(a) * RING.reach; at.y = -Math.cos(a) * RING.reach;
+      at.x = Math.sin(a) * RING.leash; at.y = -Math.cos(a) * RING.leash;
       return this.show(next);
     }
-    if (!dx && !dy) return;
-    at.x += dx; at.y += dy;
-    // Never far out, so turning back is as quick as setting off.
-    const d = Math.hypot(at.x, at.y);
-    if (d > RING.reach) { at.x *= RING.reach / d; at.y *= RING.reach / d; }
-    const turn = (Math.atan2(at.x, -at.y) / (Math.PI * 2) + 1) % 1;
-    if (d >= RING.slack) this.show(Math.round(turn * n) % n);
+    const moved = Math.hypot(dx, dy);
+    if (!moved) return;
+    // Turned back on himself: the middle comes to where the mouse is, so the far side is only a flick away.
+    if (at.x * dx + at.y * dy < -0.25 * moved * Math.hypot(at.x, at.y)) {
+      this.back.x += dx; this.back.y += dy;
+      if (Math.hypot(this.back.x, this.back.y) < RING.turns) return;
+      this.at = { ...this.back };
+    } else { at.x += dx + this.back.x; at.y += dy + this.back.y; }
+    this.back = { x: 0, y: 0 };
+    // The middle is dragged along behind the mouse, never further off than this.
+    const p = this.at, d = Math.hypot(p.x, p.y);
+    if (d > RING.leash) { p.x *= RING.leash / d; p.y *= RING.leash / d; }
+    const turn = (Math.atan2(p.x, -p.y) / (Math.PI * 2) + 1) % 1;
+    if (d >= RING.turns) this.show(Math.round(turn * n) % n);
   }
 
   private middle(i: number): number { return (i / this.list.length) * Math.PI * 2; }
@@ -80,21 +90,21 @@ export class WeaponWheel {
     const pale = [214, 210, 200] as const, red = [205, 44, 36] as const, off = half - gap / ((inner + outer) / 2);
     c.setTransform(2, 0, 0, 2, SIZE * 2, SIZE * 2);
     c.clearRect(-SIZE, -SIZE, SIZE * 2, SIZE * 2);
-    washRound(c, { inner, outer, from: 0, to: Math.PI * 2 + 0.001, fill: 'rgb(13 14 13 / 0.52)', rough: 3.4, seed: 3 });
+    washRound(c, { inner, outer, from: 0, to: Math.PI * 2 + 0.001, fill: 'rgb(13 14 13 / 0.27)', rough: 3.4, seed: 3 });
     // Where the brush ran out, at the rim.
-    for (const [i, o] of [[outer - 9, outer + 0.5], [inner - 1, inner + 7]]) brushRound(c, { inner: i, outer: o, from: 0, to: Math.PI * 2, color: [13, 14, 13], cover: 0.4, ragged: 0, bare: 0.5, seed: 8 });
-    stain(c, outer, 70, [0, 0, 0], [150, 148, 138], 0.23, 12);
+    for (const [i, o] of [[outer - 9, outer + 0.5], [inner - 1, inner + 7]]) brushRound(c, { inner: i, outer: o, from: 0, to: Math.PI * 2, color: [13, 14, 13], cover: 0.3, ragged: 0, bare: 0.5, seed: 8 });
+    stain(c, outer, 70, [0, 0, 0], [150, 148, 138], 0.15, 12);
 
     const a = this.middle(this.over), from = a - off, to = a + off, seed = 31 + this.over * 17;
     const heat = c.createRadialGradient(0, 0, inner, 0, 0, outer);
-    heat.addColorStop(0, 'rgb(44 9 8 / 0.8)'); heat.addColorStop(1, 'rgb(98 19 15 / 0.86)');
+    heat.addColorStop(0, 'rgb(60 11 9 / 0.55)'); heat.addColorStop(1, 'rgb(112 21 17 / 0.68)');
     c.save();
     // Its stains stay its own.
     const wedge = document.createElement('canvas'), w = wedge.getContext('2d')!;
     wedge.width = wedge.height = SIZE * 4;
     w.setTransform(2, 0, 0, 2, SIZE * 2, SIZE * 2);
     washRound(w, { inner, outer, from, to, fill: heat, rough: 1.8, seed });
-    brushRound(w, { inner: inner + 2, outer: outer - 2, from, to, color: [104, 20, 16], cover: 0.4, ragged: 9, bare: 0.6, seed });
+    brushRound(w, { inner: inner + 2, outer: outer - 2, from, to, color: [104, 20, 16], cover: 0.28, ragged: 9, bare: 0.6, seed });
     stain(w, outer, 60, [24, 3, 2], [190, 52, 40], 0.24, seed);
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.drawImage(wedge, 0, 0);
