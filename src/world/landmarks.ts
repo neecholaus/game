@@ -2,19 +2,24 @@ import { createRng } from '../core/random';
 import type { FindId } from '../items/Pickups';
 import type { Fallen } from './Track';
 import type { Roadside } from './wrecks';
+import type { ShelterPlan } from './shelters/layout';
 import type { WorldGen } from './WorldGen';
 
 interface Spot { x: number; z: number }
 /** A place worth the walk. Its props, finds and bodies are laid out once, from the seed. */
 export interface Landmark extends Spot {
-  id: 'plane'; name: string; rotation: number;
+  id: 'plane' | 'village'; name: string; rotation: number;
   props: Roadside[];
   goods: (Spot & { what: FindId; count: number; turn: number })[];
   bodies: Fallen[];
   /** Kept clear of trees: the way it came in. */
-  scar: { from: Spot; to: Spot; wide: number };
+  scar?: { from: Spot; to: Spot; wide: number };
   /** The light on its tail that still works, metres above the ground. */
-  light: Spot & { up: number };
+  light?: Spot & { up: number };
+  /** A bell that can be rung. */
+  bell?: Spot & { rotation: number };
+  /** Huts that belong to it. */
+  huts?: ShelterPlan[];
 }
 
 /** Point (along, across) of something turned by `rotation`, in the world. */
@@ -52,6 +57,41 @@ export function placePlane(gen: WorldGen): Landmark | null {
 }
 /** Whether something growing here would be standing where it went through. */
 export function scarred(l: Landmark, x: number, z: number, tall: boolean): boolean {
+  if (!l.scar) return tall && Math.hypot(l.x - x, (l.z - z) * 1.3) < 44;
   const { from: a, to: b, wide } = l.scar, dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)));
   return Math.hypot(x - a.x - dx * t, z - a.z - dz * t) < (tall ? wide + 1.5 : wide * 0.75);
+}
+
+/** Six huts on the southern shore, a jetty and a trawler the ice closed round. Whoever lived here is still here, standing where the cold caught them. */
+export function placeVillage(gen: WorldGen): Landmark | null {
+  const rng = createRng(gen.seed ^ 0x5ea5), start = gen.findSpawn(), kinds = ['fishingHutRed', 'fishingHutOchre', 'fishingHutBlue'] as const;
+  const plots: [x: number, z: number, faces: number][] = [[-29, -15, 0.15], [-10, -13, -0.1], [10, -14, 0.1], [29, -16, -0.2], [-19, -35, 0.1], [4, -36, -0.12]];
+  let best: (Spot & { cost: number }) | null = null;
+  for (let i = 0; i < 160; i++) {
+    const x = start.x + (rng() * 2 - 1) * 520;
+    if (Math.abs(x) > gen.half * 0.72) continue;
+    // Down to where the land gives out.
+    let z = gen.half * 0.45;
+    while (z < gen.half * 0.95 && gen.sample(x, z).height > 0.35) z += 4;
+    if (z >= gen.half * 0.95 || gen.sample(x, z + 26).ice < 1 || gen.riverX(z).some((r) => Math.abs(r - x) < 95) || gen.shelters.some((s) => Math.hypot(s.x - x, s.z - z) < 90)) continue;
+    let cost = Math.hypot(x - start.x, z - start.z) * 0.004, dry = true;
+    for (const [a, b] of plots) {
+      const hs = [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]].map(([u, v]) => gen.sample(x + a + u, z + b + v));
+      if (hs.some((s) => s.ice > 0 || s.waterDepth > 0)) { dry = false; break; }
+      cost += Math.max(...hs.map((s) => s.height)) - Math.min(...hs.map((s) => s.height));
+    }
+    if (dry && (!best || cost < best.cost)) best = { x, z, cost };
+  }
+  if (!best) return null;
+  const at = (a: number, b: number): Spot => ({ x: best!.x + a, z: best!.z + b });
+  const put = (kind: Roadside['kind'], a: number, b: number, rotation = 0, lift = -0.05, variant = 0): Roadside => ({ kind, ...at(a, b), rotation, variant, lift });
+  const huts = plots.map(([a, b, faces], i): ShelterPlan => { const p = at(a, b); return { kind: kinds[i % 3], ...p, rotation: faces + (i > 3 ? 0 : i % 2 ? Math.PI : 0), level: gen.sample(p.x, p.z).height, village: true }; });
+  const props = [put('jetty', 0, 7, -Math.PI / 2), put('trawler', 8.5, 14, -Math.PI / 2 + 0.22, -0.35), put('bell', -1, -24, 0.3),
+    put('dinghy', -17, 1, 0.7), put('dinghy', 19, -3, 2.3), put('fishRack', -20, -22, 0.15), put('fishRack', 16, -26, -0.2), put('fishRack', 12, -29.5, -0.2), put('creels', -4.5, -3, 0.5), put('creels', 22.5, -11, 1.9), put('creels', -14, -29, 3), put('icehole', -13, 27, 0.4), put('icehole', 21, 31, 2)];
+  // Outside, some on their feet and some down; and one behind the door in four of the huts.
+  const out: [a: number, b: number, lying: number][] = [[-13, 25.4, 0], [3.6, 12, 1], [-6, -8, 0], [-22, -24, 0], [15, -23.5, 0], [17, -8, -1], [-2.5, -26, 0], [24, -24, 0], [-24, -7, 1], [6, -22, 0], [20.4, 29.6, 0], [-9, -30, -1]];
+  const bodies: Fallen[] = out.map(([a, b, lying], i) => ({ key: `village:${i}`, ...at(a + rng() - 0.5, b + rng() - 0.5), heading: rng() * 6.28, look: Math.floor(rng() * 100), lying, stirs: true, waits: true }));
+  huts.forEach((h, i) => { if (i % 3 !== 1) bodies.push({ key: `hut:${i}`, x: h.x + 0.5 * Math.cos(h.rotation), z: h.z - 0.5 * Math.sin(h.rotation), heading: rng() * 6.28, look: Math.floor(rng() * 100), lying: 0, stirs: true, waits: true }); });
+  const goods = ([['belt', 80, 5.4, 13.5], ['bottle', 2, -4, -1.6], ['tin', 3, -12.2, 26], ['kindling', 4, 22, -9.4]] as const).map(([what, count, a, b], i) => ({ what: what as FindId, count, turn: i * 2.1, ...at(a, b) }));
+  return { id: 'village', name: 'A fishing village', ...at(0, -14), rotation: 0, props, goods, bodies, huts, bell: { ...at(-1, -24), rotation: 0.3 } };
 }

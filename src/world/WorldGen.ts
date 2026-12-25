@@ -5,7 +5,7 @@ import { createRng, hashString } from '../core/random';
 import { Road } from './Road';
 import { lineRoad, strand, type Roadside, jackknife, scenes, strewn, wired } from './wrecks';
 import { placeTents, type Tent } from './tents';
-import { placePlane, scarred, type Landmark } from './landmarks';
+import { placePlane, placeVillage, scarred, type Landmark } from './landmarks';
 import { Track, type Fallen } from './Track';
 import type { ShelterKind, ShelterPlan } from './shelters/layout';
 
@@ -93,8 +93,10 @@ export class WorldGen {
     this.fallen.push({ key: 'trailer', ...deep(3.2, -0.3), heading: t.rotation - Math.PI / 2, look: this.seed & 7, lying: 1, stirs: true, waits: true });
     ([['fuel', 1, 4.3, 0.7], ['kit', 1, 4.4, 0.1], ['shells', 8, 4.2, -0.6], ['belt', CONFIG.machinegun.found, 3.6, 0.85]] as const).forEach(([what, count, a, b], i) => track.goods.push({ key: `trailer:${i}`, ...deep(a, b), what, count, turn: i * 1.3 }));
     this.tents.push(...placeTents(this));
-    const plane = placePlane(this);
-    for (const l of plane ? [plane] : []) { this.landmarks.push(l); this.roadside.push(...l.props); this.fallen.push(...l.bodies); }
+    for (const l of [placePlane(this), placeVillage(this)]) {
+      if (!l) continue;
+      if (l.huts) this.shelters.push(...l.huts);
+      this.landmarks.push(l); this.roadside.push(...l.props); this.fallen.push(...l.bodies); }
   }
 
   sample(x: number, z: number): Sample {

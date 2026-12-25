@@ -34,7 +34,7 @@ export class Notes {
       key: 'note:home', shelter: home, place: { x: 2.72, y: 0.79, z: 0.04, turn: [0, 0.5, 0] },
       text: `Somebody answered the hand radio at last. A kind voice. They asked how many of us there are, and I told them: four, and two of them small. They are sending someone before the weather turns. You had been up two nights, so I let you sleep. ${CONFIG.family.partner}`,
     });
-    const empty = world.shelters.list.filter((s) => s !== home && !s.stock.people).sort((a, b) => away(a) - away(b));
+    const empty = world.shelters.list.filter((s) => s !== home && !s.stock.people && !s.plan.village).sort((a, b) => away(a) - away(b));
     empty.forEach((shelter, n) => {
       // The first says what the tower is. The next ones, who has its parts.
       const i = n - 1, part = PARTS[i], holder = part && world.shelters.list.find((s) => s.stock.part === part), last = LAST[i - PARTS.length], spot = shelter.layout.spots[shelter.layout.spots.length - 1];

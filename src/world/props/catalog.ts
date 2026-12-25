@@ -1,3 +1,4 @@
+import { buildBell, buildCreels, buildDinghy, buildFishRack, buildIcehole, buildJetty, buildTrawler } from './harbour';
 import { buildLuggage, buildPlaneEngine, buildPlaneNose, buildPlaneTail, buildPlaneWing } from './aircraft';
 import type { BufferGeometry } from 'three';
 import type { Rng } from '../../core/random';
@@ -16,7 +17,7 @@ export type PropKind =
   | 'boulder' | 'stone' | 'twigs' | 'grass'
   | 'timber' | 'pole' | 'poleBirch' | 'stump' | 'stumpBirch' | 'round' | 'kindling' | 'shells' | 'bullets' | 'cartridges' | 'belt' | 'kit' | 'bandage' | 'tin' | 'flare' | 'molotov' | 'bottle' | 'fuel' | 'plug' | 'battery' | 'fuse' | 'handset'
   | 'charred' | 'charcoal' | 'campfireLow' | 'campfire' | 'campfireFull' | 'campfire1' | 'campfire2' | 'campfire3' | 'campfire4' | 'campfire5' | 'campfire6' | 'campfire7' | 'campfire8' | 'ashes' | 'tent' | 'tentDown'
-  | 'sedan' | 'pickup' | 'van' | 'burnt' | 'bus' | 'planeNose' | 'planeTail' | 'planeWing' | 'planeEngine' | 'luggage' | 'guardrail' | 'powerPole' | 'poleDown' | 'signDiamond' | 'signGreen' | 'brokenSpan' | 'ownCar' | 'coat' | 'mailbox' | 'trailPost' | 'postMitten' | 'blaze' | 'fence' | 'blind' | 'trailer' | 'trailerInside' | 'trailerSide' | 'trailerEnd' | 'trailerDoor' | 'tractor' | 'cases' | 'leash' | 'wedding';
+  | 'sedan' | 'pickup' | 'van' | 'burnt' | 'bus' | 'planeNose' | 'planeTail' | 'planeWing' | 'planeEngine' | 'luggage' | 'jetty' | 'trawler' | 'dinghy' | 'fishRack' | 'creels' | 'icehole' | 'bell' | 'guardrail' | 'powerPole' | 'poleDown' | 'signDiamond' | 'signGreen' | 'brokenSpan' | 'ownCar' | 'coat' | 'mailbox' | 'trailPost' | 'postMitten' | 'blaze' | 'fence' | 'blind' | 'trailer' | 'trailerInside' | 'trailerSide' | 'trailerEnd' | 'trailerDoor' | 'tractor' | 'cases' | 'leash' | 'wedding';
 
 export interface PropDef {
   layer: 'large' | 'cover';
@@ -134,6 +135,14 @@ export const PROPS: Record<PropKind, PropDef> = {
   planeWing: { ...WRECK, variants: 1, radius: 0.8, half: 3.2, height: 0.35, canopy: 0, build: buildPlaneWing },
   planeEngine: { ...WRECK, variants: 1, radius: 0.7, half: 0.4, height: 1.25, canopy: 0, build: buildPlaneEngine },
   luggage: { ...WRECK, low: true, variants: 4, radius: 0, canopy: 0, build: buildLuggage },
+  // The fishing village.
+  jetty: { ...WRECK, low: true, variants: 1, radius: 0.95, half: 7, height: 0.8, vault: 0.8, canopy: 0, build: buildJetty },
+  trawler: { ...WRECK, variants: 1, radius: 1.7, half: 3.4, height: 2.2, build: buildTrawler },
+  dinghy: { ...WRECK, low: true, variants: 1, radius: 0.62, half: 1.2, height: 0.7, vault: 0.7, canopy: 0, build: buildDinghy },
+  fishRack: { ...WRECK, low: true, variants: 1, radius: 0.25, half: 1.7, height: 0.1, canopy: 0, build: buildFishRack },
+  creels: { ...WRECK, low: true, variants: 1, radius: 0.75, height: 0.9, canopy: 0, build: buildCreels },
+  icehole: { ...WRECK, low: true, variants: 1, radius: 0, canopy: 0, build: buildIcehole },
+  bell: { ...WRECK, low: true, variants: 1, radius: 0.16, height: 2.6, canopy: 0, build: buildBell },
   /** His car draws itself, so this is only what bullets and shoulders meet. */
   ownCar: { ...WRECK, variants: 1, radius: 0.92, half: 1.45, height: 1.45, castShadow: false, build: () => new MeshBuilder().build() },
   coat: { ...MADE, variants: 1, radius: 0, build: buildCoat },

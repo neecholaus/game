@@ -64,7 +64,7 @@ export class Garage {
     this.pulling = null;
     this.tracks.clear();
     const homes = CONFIG.shelters.nearSpawn > 0 ? 1 : 0, rng = createRng(world.gen.seed ^ 0x51ed), start = world.gen.findSpawn();
-    const places = world.shelters.list.slice(homes).map((s, i) => ({ s, n: i + homes, far: Math.hypot(s.plan.x - start.x, s.plan.z - start.z), luck: rng(), paint: PAINTS[Math.floor(rng() * PAINTS.length)], tank: rng(), full: rng(), plug: rng(), turn: rng() }));
+    const places = world.shelters.list.slice(homes).filter((s) => !s.plan.village).map((s, i) => ({ s, n: i + homes, far: Math.hypot(s.plan.x - start.x, s.plan.z - start.z), luck: rng(), paint: PAINTS[Math.floor(rng() * PAINTS.length)], tank: rng(), full: rng(), plug: rng(), turn: rng() }));
     const t = world.gen.track.machine;
     // One beside the old track that will go, for a while. The rest stand by shelters.
     this.stand(new Snowmobile(FIRST, world, { x: t.x, z: t.z, heading: t.heading, paint: PAINTS[0], fuel: C.firstTank, plug: true }));

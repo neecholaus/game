@@ -68,6 +68,7 @@ export const land = {
     seenFrom: 95, // metres at which one goes on his map
     blink: 2.4, // seconds between winks of the light on the crashed plane
     wolves: 3, // that have found it first
+    tolls: 9, tollEvery: 2.3, // how long the village bell goes on swinging by itself, and seconds from one stroke to the next
   },
   surprises: {
     each: 4, // dealt to a run, out of those in src/surprises

@@ -24,7 +24,7 @@ export interface Stock {
 /** One for each shelter in `gen.shelters`, in the same order. The first is home if there is one. */
 export function stockShelters(gen: WorldGen): Stock[] {
   const rng = createRng(gen.seed ^ 0x3c91), c = CONFIG.stock, homes = CONFIG.shelters.nearSpawn > 0 ? 1 : 0;
-  const all = gen.shelters.map((p): Stock & { far: number; livable: boolean } => ({
+  const single = gen.shelters.filter((p) => !p.village), all = single.map((p): Stock & { far: number; livable: boolean } => ({
     people: 0, goods: [], part: null, lookout: false, broken: [], ajar: false, far: Math.hypot(p.x - gen.findSpawn().x, p.z - gen.findSpawn().z), livable: LIVABLE.includes(p.kind),
   }));
   const shuffle = <T>(list: T[]): T[] => { for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; };
@@ -78,11 +78,19 @@ export function stockShelters(gen: WorldGen): Stock[] {
     if (cellar() < inShelters + (s.people ? 0.12 : 0)) s.goods.push({ what: 'molotov', count: 1 });
     if (cellar() < bottles) s.goods.push({ what: 'bottle', count: cellar() < 0.4 ? 2 : 1 });
   });
-  gen.shelters.forEach((p, i) => {
+  single.forEach((p, i) => {
     const s = all[i];
     if (i < homes || s.people) return;
     LAYOUTS[p.kind].windows.forEach((_, k) => { if (rng() < 0.3) s.broken.push(k); });
     s.ajar = rng() < 0.4;
   });
-  return all;
+  return [...all, ...stockVillage(gen, gen.shelters.length - single.length)];
+}
+
+/** The best place for food and rounds. Nobody lives there, and nothing the story needs is there. */
+function stockVillage(gen: WorldGen, huts: number): Stock[] {
+  const rng = createRng(gen.seed ^ 0x1f15), some = (low: number, high: number) => low + Math.floor(rng() * (high - low + 1));
+  const best: Stock['goods'][] = [[{ what: 'shells', count: some(6, 9) }], [{ what: 'bullets', count: some(12, 18) }, { what: 'bandage', count: 1 }], [{ what: 'kit', count: 1 }], [{ what: 'cartridges', count: some(5, 8) }], [{ what: 'fuel', count: 1 }, { what: 'molotov', count: 1 }], [{ what: 'flare', count: 3 }]];
+  const turn = Math.floor(rng() * best.length);
+  return Array.from({ length: huts }, (_, i) => ({ people: 0, goods: [...best[(i + turn) % best.length], { what: 'tin' as FindId, count: some(1, 3) }], part: null, lookout: false, broken: [0, 1, 2].filter(() => rng() < 0.35), ajar: rng() < 0.5 }));
 }

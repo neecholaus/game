@@ -15,7 +15,7 @@ export class Charted {
 
   update(world: World, x: number, z: number): void {
     world.shelters.list.forEach((s, i) => {
-      if (this.seen.has(i) || Math.hypot(s.plan.x - x, s.plan.z - z) > CONFIG.shelters.chartedFrom) return;
+      if (s.plan.village || this.seen.has(i) || Math.hypot(s.plan.x - x, s.plan.z - z) > CONFIG.shelters.chartedFrom) return;
       this.seen.add(i);
       this.onFind(s.layout.name);
     });

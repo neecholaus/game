@@ -211,14 +211,14 @@ const map = new MapView(hudRoot, world.gen);
 zombies.cab = car;
 const alarm = new Alarm(), outset = new Outset(), dash = new Dashboard(car), trailer = new Trailer(), aloft = new Aloft();
 const parts: Parts = {
-  surprises: null!,
+  surprises: null!, landmarks: null!,
   alarm, dash, car, boot,
   get world() { return world; },
   player, rig, input, sound, hud, prompt, playAt, robbed, self, foes, zombies, survivors, birds, senses, gunfire, puffs, blood, limbs, wood, fires, wildfire, torch, flares, molotovs, sled, garage, family,
   bag, bagView, gather, pickups, chest, food, cold, loadout, guns, homestead, signal, leaving, notes, reading, shellCount, weaponBar,
   hear, condition, weather, wolves, spills, alight, rolling, footprints, lightning,
 };
-const landmarks = new Landmarks(parts);
+const landmarks = (parts.landmarks = new Landmarks(parts));
 const surprises = (parts.surprises = new Surprises(parts));
 scene.add(landmarks.group, surprises.group, alarm.group, outset.prints.mesh, car.model.object, world.group, player.rig.object, snowfall.points, rain.lines, lightning.bolt, footprints.mesh, trail.prints.mesh, furrow.mesh, puffs.points, pickups.group, wood.group, fires.group, wildfire.group, torch.group, flares.group, molotovs.group, spills.group, alight.group, rolling.group, headlamp.group, wolves.group, zombies.group, survivors.group, birds.group, sensesView.group, sled.group, garage.group, family.group, gunfire.group, blood.mesh, limbs.group, leaving.model.object);
 

@@ -330,7 +330,7 @@ export function createHands(g: Parts) {
     const kin = player.busy ? undefined : family.actions()[0];
     if (kin?.urgent) { prompt.show([kin.key, kin.hint]); if (take) kin.run(); return; }
     // Fires have a key to themselves, so nothing else about can get in its way.
-    const rides = [...garage.actions(), ...car.actions(), ...g.surprises.actions()], tend = player.busy ? undefined : rides.find((r) => r.key === 'E');
+    const rides = [...garage.actions(), ...car.actions(), ...g.surprises.actions(), ...g.landmarks.actions()], tend = player.busy ? undefined : rides.find((r) => r.key === 'E');
     const burn = tend ?? fireAction(), fireHint: [string, string][] = burn?.hint ? [['E', burn.hint]] : [];
     if (input.wasPressed('KeyE') && !player.busy && burn) return burn.run();
     const special = pickups.nearest(player.position.x, player.position.z, player.heading);

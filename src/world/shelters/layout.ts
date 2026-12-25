@@ -159,16 +159,30 @@ const FALLEN_CABIN: Layout = {
   posts: [{ x: -0.5, z: 0 }],
 };
 
+/** One room by the sea, boards painted against the salt. */
+const FISHING_HUT: Layout = {
+  name: 'A fishing hut',
+  halfX: 2.5, halfZ: 2, wallThick: 0.14, wallTop: 2.15, rise: 1.5, eaves: 0.35, step: 0.18, walls: 'boards', paint: 0x7a2c22,
+  door: front(-0.9, 1.05, 1.98),
+  windows: [pane('front', 1, 0.9), pane('back', 0.6, 0.9), pane('right', 0, 0.8)],
+  stove: null, bunk: { x0: -2.38, x1: -1.45, z0: -1.85, z1: 0.05 }, table: { x0: 1.65, x1: 2.38, z0: -1.1, z1: 0.2 },
+  furniture: [{ x0: -2.38, x1: -1.45, z0: -1.85, z1: 0.05 }, { x0: 1.65, x1: 2.38, z0: -1.1, z1: 0.2 }],
+  places: {},
+  rack: { x: 1.95, y: 0.785, z: -0.45, turn: [0, 0.05, 0] },
+  spots: [{ x: 1.95, y: 0.785, z: -0.1, turn: [0, 0.3, 0] }, { x: 2, y: 0.785, z: -0.8, turn: [0, -0.4, 0] }, { x: -1.9, y: 0.6, z: -0.5, turn: [0, 0.5, 0] }, { x: 0.4, y: 0.02, z: -1.6, turn: [0, 0.8, 0] }],
+  posts: [{ x: 0.2, z: -0.3 }],
+};
+
 /** The cabin he wakes in. */
 export const HOME: Layout = { ...TRAPPER_CABIN, name: 'Home', upset: true };
 
-export const LAYOUTS = { trapperCabin: TRAPPER_CABIN, rangerHut: RANGER_HUT, huntingBlind: HUNTING_BLIND, leanTo: LEAN_TO, fallenCabin: FALLEN_CABIN };
+export const LAYOUTS = { trapperCabin: TRAPPER_CABIN, rangerHut: RANGER_HUT, huntingBlind: HUNTING_BLIND, leanTo: LEAN_TO, fallenCabin: FALLEN_CABIN, fishingHutRed: FISHING_HUT, fishingHutBlue: { ...FISHING_HUT, paint: 0x35566e }, fishingHutOchre: { ...FISHING_HUT, paint: 0x9a7430 } };
 export type ShelterKind = keyof typeof LAYOUTS;
 /** The ones someone could spend a winter in. */
 export const LIVABLE: ShelterKind[] = ['trapperCabin', 'rangerHut'];
 
 /** Where one stands. Decided by the map generator. */
-export interface ShelterPlan { kind: ShelterKind; x: number; z: number; rotation: number; /** Height of the levelled ground. */ level: number }
+export interface ShelterPlan { kind: ShelterKind; x: number; z: number; rotation: number; /** Height of the levelled ground. */ level: number; /** One of the huts of the fishing village, which has rules of its own. */ village?: true }
 
 /** Underside of the roof. */
 export const ceilingAt = (l: Layout, z: number) => l.wallTop + l.rise * (1 - Math.abs(z) / l.halfZ);

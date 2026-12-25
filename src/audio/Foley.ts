@@ -4,7 +4,7 @@ import { growl, roar, shriek } from './throat';
 
 export type FoleySound = 'whoosh' | 'chopWood' | 'chopStone' | 'chopSnow' | 'cloth' | 'creak' | 'crash' | 'thud' | 'thump' | 'clunk' | 'door'
   | 'thunder' | 'thunderClose' | 'crackle' | 'pop' | 'flare' | 'fizz' | 'hiss' | 'howl' | 'growl' | 'snarl' | 'yelp' | 'bite'
-  | 'groan' | 'rasp' | 'pained' | 'dying' | 'scream' | 'beat' | 'glass' | 'ice' | 'splat' | 'chirp' | 'croak' | 'flutter' | 'shot' | 'hushedShot' | 'rifleShot' | 'bolt' | 'knock' | 'chug' | 'alarm' | 'beacon' | 'tune' | 'horn' | 'static' | 'voice' | 'engine' | 'mutter' | 'shout' | 'hurt' | 'pump' | 'pistolShot' | 'machineShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled' | 'cord' | 'cough' | 'smash' | 'pour' | 'crank';
+  | 'groan' | 'rasp' | 'pained' | 'dying' | 'scream' | 'beat' | 'glass' | 'ice' | 'splat' | 'chirp' | 'croak' | 'flutter' | 'shot' | 'hushedShot' | 'rifleShot' | 'bolt' | 'knock' | 'chug' | 'alarm' | 'beacon' | 'bell' | 'tune' | 'horn' | 'static' | 'voice' | 'engine' | 'mutter' | 'shout' | 'hurt' | 'pump' | 'pistolShot' | 'machineShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled' | 'cord' | 'cough' | 'smash' | 'pour' | 'crank';
 
 const lerpTo = (a: number, b: number, t: number) => a + (b - a) * Math.min(1, Math.max(0, t));
 type Synth = (t: number, noise: () => number) => number;
@@ -179,6 +179,8 @@ export const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: 
   // Three bars of an old waltz, from very far off, through a small speaker.
   /** An emergency transmitter with not much left in it: two thin falling chirps. */
   beacon: { seconds: 0.5, level: 0.16, make: () => (t) => { const u = t % 0.22; return t > 0.44 ? 0 : Math.sin(6.283 * (1900 - 2600 * u) * u) * Math.min(1, u * 200) * Math.exp(-u * 13); } },
+  /** A ship's bell, cracked a little by the frost. */
+  bell: { seconds: 3.2, level: 0.5, make: () => (t, n) => { let s = n() * Math.exp(-t * 160) * 0.5; for (const [f, a, d] of [[392, 0.5, 1.1], [786, 0.7, 1.5], [942, 0.45, 2.1], [1182, 0.4, 2.8], [1571, 0.3, 3.8], [2110, 0.2, 6]]) s += Math.sin(6.283 * f * t) * a * Math.exp(-t * d) * (1 + 0.12 * Math.sin(17 * t)); return s * 0.45 * Math.min(1, (3.2 - t) * 4); } },
   tune: { seconds: 8.4, level: 0.34, make: () => {
     const notes = [[0, 440], [0.6, 523.25], [1.2, 659.25], [2.1, 587.33], [2.7, 523.25], [3.3, 493.88], [4.2, 440], [4.8, 415.3], [5.4, 440], [6.3, 329.63]], bass = [220, 164.81, 146.83, 207.65], tin = band(1050, 1.1), hiss = band(2100, 0.7);
     return (t, n) => {
