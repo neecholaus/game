@@ -202,8 +202,10 @@ export class CameraRig {
 
     this.distance = damp(this.distance, this.distanceTarget, 7, dt);
     this.zoom = damp(this.zoom, this.zooming ? 1 : 0, 9, dt);
-    this.sights = damp(this.sights, this.sighting, cfg.sights.ease, dt);
-    this.room = damp(this.room, this.walls || this.sighting || this.peer ? 1 : this.squeezed(), this.sighting ? cfg.sights.ease : cfg.indoors.ease, dt);
+    // Up to the gun it goes fast and stops short, by heading for somewhere a little past it. Back out is gentler.
+    const comeIn = (from: number) => Math.min(1, damp(from, 1 + cfg.sights.firm, cfg.sights.comesIn, dt));
+    this.sights = this.sighting ? comeIn(this.sights) : damp(this.sights, 0, cfg.sights.ease, dt);
+    this.room = this.sighting ? comeIn(this.room) : damp(this.room, this.walls || this.peer ? 1 : this.squeezed(), cfg.indoors.ease, dt);
     if (this.room < 0.002) this.room = 0;
     const { room } = this;
     const close = this.close, fov = lerp(lerp(cfg.fov, cfg.aimFov, this.zoom), lerp(close.fov, close.fov * 0.62, this.zoom * (1 - this.sights)), room);
