@@ -168,6 +168,9 @@ export class AxeSwing {
   /** The player set off mid-swing: let the blow go through without the body behind it. */
   loosen(): void { if (this.windingUp) this.run.bites = false; }
 
+  /** He has been knocked off his feet. */
+  cancel(): void { this.active = false; this.weight = 0; this.last = null; }
+
   /** It struck a body and stuck: wrench it free rather than carry on through. Call as it lands. */
   lodge(): void { if (!this.run.light) this.run.bites = true; }
 

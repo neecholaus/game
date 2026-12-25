@@ -1,5 +1,19 @@
 /** Him: moving, wounds, cold, food and sleep. Units are metres, seconds and degrees. */
 export const him = {
+  /** Bodies let go of, his and theirs. */
+  falls: {
+    slides: 0.94, // share of its speed left each 120th of a second where it touches the snow
+    limp: 0.9992, // the same, in the air
+    most: 6, // bodies falling at once; past that the dead go down the plain way
+    axe: 0.45, light: 0.18, // chance that a full or a hurried swing puts one of the dead on its back
+    running: 0.25, legs: 0.3, // added if it was coming at a run, or was struck low
+    guns: 0.55, // times how hard a gun drives them, past a pistol's
+    shaken: 0.35, // chance one he breaks free of goes down
+    theirTrips: 0.1, // chance that a stumble at a run brings one down by itself
+    lieFor: [0.5, 1.6], // seconds before one starts to get up
+    // Him: running into something knee-high without vaulting it, and running down something steep.
+    trips: true, overThings: 0.65, tripsAbove: 3, steep: 0.42, steepChance: 0.3, falls: 0.3,
+  },
   player: {
     walkSpeed: 1.9,
     runSpeed: 4.7,

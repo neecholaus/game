@@ -142,8 +142,8 @@ export class Garage {
     player.mount = null;
     // Off the side of it while it is moving, he lands rolling.
     const pace = Math.hypot(m.velocity.x, m.velocity.z);
-    if (!thrown && pace > C.rollsFrom && !player.down) { this.onJump(pace); return player.fling(Math.atan2(m.velocity.x, m.velocity.z) + 0.75, 1.4 + pace * 0.18); }
-    if (thrown > 0) return player.fling(m.heading + (Math.random() - 0.5) * 0.5, 1.6 + thrown * 0.28);
+    if (!thrown && pace > C.rollsFrom && !player.down) { this.onJump(pace); const out = 3.4, vx = m.velocity.x * 0.85 + cos * out, vz = m.velocity.z * 0.85 - sin * out; return player.fling(Math.atan2(vx, vz), Math.hypot(vx, vz), 2.3); }
+    if (thrown > 0) return player.fling(m.heading + (Math.random() - 0.5) * 0.5, thrown * 0.56, 2.4);
     // To whichever side has room, left first.
     for (const [aside, along] of [[1.05, -0.3], [-1.05, -0.3], [0, -1.8], [0, 2.1]]) {
       const x = m.position.x + cos * aside + sin * along, z = m.position.z - sin * aside + cos * along, free = this.world.freeSpot(x, z, CONFIG.player.radius), s = this.world.gen.sample(free.x, free.z);

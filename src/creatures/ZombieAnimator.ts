@@ -64,6 +64,8 @@ export class ZombieAnimator {
   /** Seconds to its next stumble, and how far into one it is. */
   private untilTrip = 1 + Math.random() * 3;
   private trip = 1;
+  /** It has just caught a foot. Whoever reads this clears it. */
+  tripped = false;
   private cry = 9;
 
   /** Throw its head back and let go. */
@@ -105,7 +107,7 @@ export class ZombieAnimator {
     const turned = this.lastHeading === null ? 0 : Math.atan2(Math.sin(s.heading - this.lastHeading), Math.cos(s.heading - this.lastHeading));
     this.lastHeading = s.heading;
     this.bank = damp(this.bank, clamp(turned / Math.max(dt, 1e-3) * 0.13, -0.32, 0.32) * haste, 6, dt);
-    if (haste > 0.6 && (this.untilTrip -= awake) <= 0) { this.trip = 0; this.untilTrip = 1.6 + Math.random() * 3.4; }
+    if (haste > 0.6 && (this.untilTrip -= awake) <= 0) { this.trip = 0; this.tripped = true; this.untilTrip = 1.6 + Math.random() * 3.4; }
     this.trip = Math.min(1, this.trip + awake / 0.55);
     const trip = Math.sin(Math.PI * this.trip ** 0.7) * haste;
     this.cry += dt;
@@ -149,6 +151,15 @@ export class ZombieAnimator {
     bones.chest.rotation.y += crawl * sway * 0.16;
     bones.hips.rotation.z += crawl * sway * 0.1;
     bones.head.rotation.x = lerp(bones.head.rotation.x, -0.75, crawl);
+    // Getting up, it doubles over its knees: hauled up by the chest off its back, or pushed up off its hands.
+    const heave = s.lying === 0 ? Math.sin(Math.PI * down) ** 0.8 : 0;
+    if (heave > 0.01) {
+      const back = this.lie < 0;
+      bones.hips.position.y -= heave * 0.34; bones.hips.position.z += heave * (back ? 0.12 : -0.16);
+      bones.hips.rotation.x += heave * (back ? 0.75 : 0.35);
+      bones.spine.rotation.x += heave * (back ? 0.4 : -0.1); bones.chest.rotation.x += heave * (back ? 0.35 : -0.15); bones.chest.rotation.y += heave * 0.35 * bad;
+      bones.head.rotation.x += heave * (back ? 0.35 : -0.5);
+    }
     this.jolt.body(bones);
     this.flinch.body(bones);
     poseLeg(bones, 'L', feet[0], bad > 0 ? 0.5 : 0.1);
@@ -179,6 +190,7 @@ export class ZombieAnimator {
       const leg = bones[`thigh${side}`].rotation;
       bones[`skirt${side}`].rotation.set(leg.x * (leg.x < 0 ? 0.62 : 0.5), 0, leg.z * 0.6);
     });
+    if (heave > 0.01) for (const [side, sign] of [['L', 1], ['R', -1]] as const) { const arm = bones[`arm${side}`].rotation; arm.x -= heave * (this.lie < 0 ? (sign === bad ? -0.7 : 0.9) : 1.1); bones[`fore${side}`].rotation.x -= heave * 0.5; }
     this.jolt.arms(bones);
     this.flinch.limbs(bones);
   }

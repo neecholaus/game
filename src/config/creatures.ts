@@ -133,7 +133,7 @@ export const creatures = {
     enabled: true, cell: 170, share: 0.42, elkShare: 0.38, // one square of country in so many has a band, and how many of those are elk
     appear: 150, most: 18,
     deer: { band: [2, 5], size: [0.86, 1.02], speed: 9.6, toughness: 0.8, bulk: 1.3 }, // toughness in full axe blows, bulk against a person's
-    elk: { band: [5, 8], size: [1.3, 1.5], speed: 8.6, toughness: 2, bulk: 4 },
+    elk: { band: [5, 8], size: [1.3, 1.5], speed: 8.6, toughness: 1.7, bulk: 4 },
     eyes: 1.15, alarm: 0.9, // how far they see against the dead, and how fast being seen frightens them
     ears: 1.1, // share of a noise's reach at which they mind it
     runs: [70, 150], // metres before they stop and look back

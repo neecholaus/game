@@ -474,3 +474,9 @@ every sound.
   The two new kinds (one that calls others, one frozen hard) are left out until the user has met the herd: 28 at once is a lot already.
 - **Speed (24 December 2026, at the sharpest picture, 2646 by 1505):** road by day 18 ms a frame, road with 20 dead at dusk 22, plane at dusk 18, village with 20 dead at dusk 21, mine 10, home at night with
   28 dead right in front of him 27. Over about 17 ms the game lowers the sharpness a little by itself.
+- **Stage 12, ice:** put off at the user's wish.
+- **Stage 13, deer and elk (asked for by the user ahead of the rest of hunting):** bands dealt by the seed, one always within a short walk of home. They bolt at about 36 m from someone walking up and 12 m from
+  someone sneaking, and run about 135 m. They can be shot, and wolves and the dead go for them. Meat, the bow and hares are not done.
+- **Falls (asked for by the user):** one ragdoll shared by him and the dead. He tumbles when he jumps off a moving snowmobile, is thrown in a crash, or runs into a log without vaulting. A full axe blow the
+  dead live through has a 45% chance of putting them down, a hurried one 18%, and more if they were running or struck low. Survivors and wolves still fall the old way.
+- **Snowmobile check:** jumping off at speed used to be a calm step to the side, and open water stopped the machine like a wall. Both are fixed.

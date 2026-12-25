@@ -5,6 +5,7 @@ import { clamp, damp, lerp, smoothstep, wrapAngle } from '../core/math';
 import { PROPS } from '../world/props/catalog';
 import { closestOn, type PropInstance } from '../world/scatter';
 import type { Mount } from './mount';
+import { Ragdoll } from '../people/Ragdoll';
 import type { World } from '../world/World';
 import { AXE_LENGTH } from '../gear/axe';
 import { GEAR } from '../gear/gear';
@@ -79,7 +80,6 @@ export class Player {
   /** Going too fast to be taken hold of. */
   get hurtles(): boolean { return this.mount !== null && Math.hypot(this.velocity.x, this.velocity.z) > 3.2; }
   /** Thrown, and will land on his front. */
-  private tumbling = false;
   /** Tried to swing with full arms. */
   onHandsFull: () => void = () => {};
   private load: InstancedMesh | null = null;
@@ -179,27 +179,80 @@ export class Player {
     this.position.set(x, this.world.heightAt(x, z), z);
     this.velocity.set(0, 0, 0);
   }
-  /** Thrown through the air that way, to land flat. */
-  fling(way: number, metres: number): void {
-    const from = this.position.clone(), to = from.clone(), sin = Math.sin(way), cos = Math.cos(way);
-    for (let d = 0.6; d <= metres; d += 0.3) {
-      const p = this.probe.set(from.x + sin * d, 0, from.z + cos * d), x = p.x, z = p.z, s = this.world.gen.sample(x, z);
-      this.world.resolveCollisions(p, CONFIG.player.radius);
-      if (s.waterDepth > 0 && s.ice === 0) break;
-      // Over whatever it hit, but not into the next thing.
-      if (Math.hypot(p.x - x, p.z - z) > 0.01) { if (d > 2.4) break; continue; }
-      to.set(x, this.world.heightAt(x, z), z);
+  /** Off his feet, at `speed` metres a second that way. He gathers himself into a roll, and gets up when it is over. */
+  fling(way: number, speed: number, lift = 2): void {
+    if (this.tumble) return;
+    const sin = Math.sin(way), cos = Math.cos(way), v = new Vector3(sin * speed, lift, cos * speed);
+    // His feet are caught first and the rest of him goes on over them.
+    const rag = new Ragdoll(this.rig.object, this.rig.bones, v, new Vector3(cos, 0, -sin).multiplyScalar(1 + speed * 0.32));
+    rag.tuck = clamp(speed / 6, 0.25, 1);
+    rag.onThump = (hard) => this.onThump(hard);
+    this.tumble = { rag, rising: 0 };
+    this.leap = null; this.task = null; this.stumbling = 0; this.untilTrip = 4;
+    this.animator.swing.cancel();
+  }
+  /** Down and rolling, or getting up from it. */
+  private tumble: { rag: Ragdoll; rising: number } | null = null;
+  get fallen(): boolean { return this.tumble !== null && this.tumble.rising === 0; }
+  /** Came down on something, metres a second. */
+  onThump: (hard: number) => void = () => {};
+  /** Caught his foot: `fell` if he went down. */
+  onTrip: (fell: boolean) => void = () => {};
+  /** Seconds left of being off balance, and before he can trip again. */
+  private stumbling = 0;
+  private untilTrip = 0;
+  /** How fast he was going until just now, whatever has stopped him since. */
+  private stride = 0;
+
+  private roll(dt: number): void {
+    const { rag } = this.tumble!, { position: at } = this;
+    rag.update(dt, this.world);
+    rag.middle(at); at.y = this.world.heightAt(at.x, at.z);
+    rag.velocity(this.velocity).setY(0);
+    const { heading } = rag.lies();
+    this.heading = heading; this.running = false; this.raise = 0;
+    this.loadout.update(true, dt);
+    for (const id of FIREARM_IDS) this.guns[id].update(dt);
+    this.rig.object.position.copy(at);
+    rag.apply(this.rig.object, this.rig.bones);
+    if (this.down || rag.age < 0.6 || (rag.still < 0.12 && rag.age < 3.5)) return;
+    this.velocity.set(0, 0, 0);
+    this.prone = this.sneaking = true; this.low = 1;
+    this.animator.rootY = at.y;
+    this.tumble!.rising = 0.001;
+  }
+  /** Something underfoot. He may save himself, or go over it. */
+  private trip(falls: number): void {
+    this.untilTrip = 2.5;
+    const speed = Math.hypot(this.velocity.x, this.velocity.z), way = Math.atan2(this.velocity.x, this.velocity.z), fell = Math.random() < falls;
+    this.onTrip(fell);
+    if (fell) return this.fling(way, Math.max(3, speed * 0.85), 0.9);
+    const off = wrapAngle(way - this.heading);
+    this.animator.jolt.hit(Math.sin(off), Math.cos(off), 0.85);
+    this.stumbling = 0.6;
+  }
+  /** Running, is there anything to catch his foot on? */
+  private watchStep(wasX: number, wasZ: number, asked: number, dt: number): void {
+    const c = CONFIG.falls;
+    this.stumbling = Math.max(0, this.stumbling - dt); this.untilTrip -= dt;
+    asked = this.stride = this.running ? Math.max(asked, this.stride - 9 * dt) : 0;
+    if (!c.trips || !this.running || this.leap || this.prone || this.carrying || this.untilTrip > 0 || asked < c.tripsAbove || dt <= 0) return;
+    const got = Math.hypot(this.position.x - wasX, this.position.z - wasZ) / dt, { x, z } = this.wish;
+    if (got < asked * 0.45) {
+      const p = this.world.propsNear(this.position.x + x * 0.5, this.position.z + z * 0.5, 2.5).find((o) => { const v = PROPS[o.kind].vault, n = closestOn(o, this.position.x, this.position.z); return o.radius > 0 && v !== undefined && v * o.scale < 0.95 && Math.hypot(n.x - this.position.x, n.z - this.position.z) < o.radius + CONFIG.player.radius + 0.12; });
+      if (p) { this.velocity.set(x * asked, 0, z * asked); this.trip(c.overThings); }
+      return;
     }
-    if (to.distanceTo(from) < 0.5) { this.world.resolveCollisions(to, CONFIG.player.radius); to.y = this.world.heightAt(to.x, to.z); }
-    this.heading = way;
-    this.tumbling = true;
-    this.leap = { t: 0, seconds: clamp(0.45 + metres * 0.06, 0.5, 0.9), lift: 0.55 + metres * 0.06, crest: 0.35, over: { from, to } };
+    const drop = -this.gradient(x, z);
+    if (drop > c.steep && Math.random() < c.steepChance * (drop / c.steep) * dt) this.trip(c.falls);
+    else if (Math.max(this.frail, this.shiver) > 0.65 && Math.random() < 0.07 * dt) this.trip(c.falls);
   }
 
   /** Swap in a new world without rebuilding the character. */
   enter(world: World, x: number, z: number): void {
     this.world = world;
     this.mount = null;
+    this.tumble = null;
     this.position.set(x, world.heightAt(x, z), z);
     this.animator.rootY = this.position.y;
     this.prone = this.sneaking = false;
@@ -209,6 +262,7 @@ export class Player {
 
   update(intent: MoveIntent, dt: number): void {
     const cfg = CONFIG.player;
+    if (this.fallen) return this.roll(dt);
     if (this.down) intent = { x: 0, z: 0, run: false, swing: false, aim: null, raise: false };
     const ready = this.loadout.ready, trigger = intent.swing && ready !== null && GEAR[ready].use === 'shoot';
     this.shoulder(intent.raise || trigger, trigger, isFirearm(ready), trigger && intent.press === true, dt);
@@ -260,6 +314,7 @@ export class Player {
     if (moving && intent.aim !== null) speed *= this.strafeSpeed(intent.x, intent.z);
     // Rolled over to look behind, he has to come back round before he gets anywhere.
     if (this.prone && moving && intent.aim !== null) speed *= smoothstep(1.7, 0.9, Math.abs(wrapAngle(intent.aim.heading - this.heading)));
+    if (this.stumbling > 0) speed *= 0.45;
     if (swing.active) speed *= swing.light ? cfg.lightSwingSpeed : cfg.swingMoveSpeed;
     if (moving) speed *= 1 - clamp(this.gradient(intent.x, intent.z), -0.15, 1) * cfg.slopeDrag;
     const pickup = cfg.acceleration * heavy(CONFIG.inventory.carryPickup);
@@ -268,12 +323,14 @@ export class Player {
 
     if (swing.windingUp && this.target && !this.weak) this.squareUp(this.target);
 
+    const { x: wasX, z: wasZ } = this.position, asked = Math.hypot(this.velocity.x, this.velocity.z);
     if (this.leap?.over) this.crossOver(dt); else this.step(dt);
+    this.watchStep(wasX, wasZ, asked, dt);
+    if (this.fallen) return;
     const leap = this.leap;
     if (leap && (leap.t += dt / leap.seconds) >= 1) {
       this.leap = null;
       this.onLand(leap.over ? 1 : 0.7);
-      if (this.tumbling) { this.tumbling = false; this.prone = this.sneaking = true; this.low = 0.7; }
     }
 
     let turnRate = 0;
@@ -312,6 +369,14 @@ export class Player {
       leap: this.leap && { t: this.leap.t, lift: this.leap.lift * Math.sin(Math.PI * this.arc(this.leap)), over: this.leap.over !== null },
       heightAt: (x, z) => this.world.heightAt(x, z),
     }, dt);
+    if (this.tumble) {
+      // Out of however he landed, on to his hands and knees, and up.
+      const t = this.tumble, was = t.rising;
+      t.rising += dt / 0.7;
+      t.rag.apply(this.rig.object, this.rig.bones, 1 - smoothstep(0, 1, t.rising));
+      if (was < 0.45 && t.rising >= 0.45 && this.prone && !this.down) this.getUp(true);
+      if (t.rising >= 1) this.tumble = null;
+    }
     // As the arm comes over.
     if (this.toss?.release && this.toss.t > 0.47) { this.toss.release(); this.toss.release = null; }
     if (event === 'whoosh') this.onWhoosh();
@@ -393,7 +458,7 @@ export class Player {
 
   /** Vault whatever is just ahead, or hop if the way is clear. */
   jump(): void {
-    if (this.mount || this.leap || this.down || this.grabbed || this.animator.swing.active) return;
+    if (this.mount || this.leap || this.fallen || this.down || this.grabbed || this.animator.swing.active) return;
     if (this.carrying) return this.onHandsFull();
     if (this.prone) return this.getUp(true);
     this.task = null;
@@ -465,7 +530,7 @@ export class Player {
   }
 
   get carrying(): boolean { return this.load !== null || this.cradling; }
-  get airborne(): boolean { return this.leap !== null; }
+  get airborne(): boolean { return this.leap !== null || this.fallen; }
   get canPush(): boolean { return !this.mount && !this.towing && !this.prone && this.raise < 0.3 && !this.leap && !this.down && !this.task && !this.animator.swing.active; }
 
   /** Move him bodily, when something solid needs the room. */

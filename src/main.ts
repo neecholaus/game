@@ -479,6 +479,8 @@ player.onLand = (hard) => {
   rig.kick(0.35 * hard);
   senses.make('vault', x, z, 0.6 + 0.4 * hard);
 };
+player.onThump = (hard) => { playAt('thud', player.position, Math.min(1, 0.25 + hard * 0.12), 16); rig.kick(Math.min(1.6, hard * 0.28)); for (let i = 0; i < 10; i++) puffs.emit(at.copy(player.position).setY(player.position.y + 0.15).clone(), new Vector3((Math.random() - 0.5) * 2.4, 0.6 + Math.random() * 1.2, (Math.random() - 0.5) * 2.4), 0.9, 0.4, 0.35, undefined, 2.2); senses.make('vault', player.position.x, player.position.z, 0.8); };
+player.onTrip = (fell) => { sound.play('cloth'); if (!fell) sound.play('thump', 0.4); };
 player.onWhoosh = () => { sound.play('whoosh'); senses.make('swing', player.position.x, player.position.z); };
 loadout.onSwap = (_, out) => sound.play('cloth', out ? 0.8 : 0.6);
 loadout.onChange = () => bagView.render();

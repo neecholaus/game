@@ -185,6 +185,19 @@ export class World {
     this.tower.resolve(pos, radius);
   }
 
+  /** As `resolveCollisions`, for part of a falling body: it goes over low things, and can lie on them. */
+  resolveBody(p: Vector3, radius: number): void {
+    for (const chunk of this.chunksNear(p.x, p.z, 2)) for (const s of chunk.solids) {
+      const c = closestOn(s, p.x, p.z), dx = p.x - c.x, dz = p.z - c.z, min = s.radius + radius, d = Math.hypot(dx, dz);
+      if (d >= min || d === 0) continue;
+      const low = PROPS[s.kind].vault, top = low === undefined ? Infinity : this.heightAt(s.x, s.z) + low * s.scale * (s.stretch?.[1] ?? 1) + radius;
+      if (p.y >= top) continue;
+      if (top - p.y < 0.22) p.y = top; else { p.x = c.x + (dx / d) * min; p.z = c.z + (dz / d) * min; }
+    }
+    this.shelters.near(p.x, p.z)?.resolve(p, radius);
+    this.tower.resolve(p, radius);
+  }
+
   /** Every prop whose centre lies within `reach`. */
   propsNear(x: number, z: number, reach: number): PropInstance[] {
     const out: PropInstance[] = [];

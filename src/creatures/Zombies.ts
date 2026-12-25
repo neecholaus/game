@@ -1,3 +1,4 @@
+import { Ragdoll } from '../people/Ragdoll';
 import { Group, Vector3 } from 'three';
 import { CONFIG } from '../config';
 import type { Blow, Foe, FoeGroup } from '../combat/Foes';
@@ -15,7 +16,7 @@ import type { World } from '../world/World';
 import { Walker, type Spot } from './Walker';
 import { ZombieAnimator } from './ZombieAnimator';
 
-export type ZombieSound = 'groan' | 'rasp' | 'pained' | 'dying' | 'scream' | 'bite' | 'beat' | 'glass' | 'ice' | 'splat';
+export type ZombieSound = 'groan' | 'rasp' | 'pained' | 'dying' | 'scream' | 'bite' | 'beat' | 'glass' | 'ice' | 'splat' | 'thud';
 type Mood = 'idle' | 'check' | 'lured' | 'chase' | 'search' | 'grab' | 'beat' | 'climb' | 'reel' | 'dead';
 
 /** What they need from whoever they are after. */
@@ -73,6 +74,11 @@ class Zombie extends Walker implements Foe {
   falls: number | null = null;
   get wound(): { x: number; z: number } { const a = this.falls ?? this.heading; return { x: this.position.x + Math.sin(a) * this.lying * 0.35, z: this.position.z + Math.cos(a) * this.lying * 0.35 }; }
   get girth(): number { return 0.25; }
+  /** Off its feet and falling, or getting up again. */
+  rag: Ragdoll | null = null;
+  /** Seconds it will lie there, and then how far it has got up, 0 to 1. */
+  lieFor = 0;
+  rising = 0;
   /** Shot to pieces: nothing left worth hitting. */
   wrecked = false;
   get remains(): boolean { return !this.alive && !this.wrecked; }
@@ -338,7 +344,7 @@ export class Zombies implements FoeGroup {
     const parts = cuts(z.rig, blow, i, false, false, true);
     z.animator.flinch.hit(z.rig.object, z.rig.bones, struck(z.rig, blow, i, false, false, parts[0] ?? null), way, blow.centre ?? blow.at, blow.power);
     this.takeOff(z, blow, parts, way);
-    z.knock(way.x, way.z, (blow.drives ?? 0.3) * 0.5);
+    if (z.rag) this.shove(z, blow, way); else z.knock(way.x, way.z, (blow.drives ?? 0.3) * 0.5);
     this.onSound('splat', z.position, Math.min(1, 0.4 + blow.power * 0.5));
   }
 
@@ -380,15 +386,64 @@ export class Zombies implements FoeGroup {
       z.speed = 0;
     }
     this.onSound('splat', z.position, Math.min(1, 0.4 + blow.power * 0.5));
+    const down = z.rag !== null && z.rising === 0;
     if (z.health <= 0.02) {
       const was = z.lying;
       z.turnTo('dead');
       z.lying = was || (way.front > 0 ? 1 : -1);
       if (!was) z.falls = Math.atan2(way.x, way.z) + (z.lying > 0 ? 0 : Math.PI);
+      if (down) this.shove(z, blow, way); else if (!was) this.fell(z, blow, way);
       this.forget(z);
       this.moved.delete(z.key);
       if (!z.rig.lost.has('head') && !blow.quiet) this.onSound('dying', z.position, 1);
-    } else { z.turnTo('reel'); z.lying = z.crawls ? 1 : 0; if (piece) this.cry(z, 0.7); else if (!again) this.onSound('pained', z.position, 1); }
+    } else { z.turnTo('reel'); if (down) this.shove(z, blow, way); else { z.lying = z.crawls ? 1 : 0; if (Math.random() < this.topples(z, blow, low)) this.fell(z, blow, way); } if (piece) this.cry(z, 0.7); else if (!again) this.onSound('pained', z.position, 1); }
+  }
+
+  /** How likely a blow it lives through is to put it on the ground. */
+  private topples(z: Zombie, blow: Blow, low: boolean): number {
+    const c = CONFIG.falls;
+    if (z.lying || z.crawls || z.stiff > 0.5 || z.snagged || z.mood === 'climb') return 0;
+    const plain = blow.by === 'axe' ? ((blow.drives ?? 0) > 1.4 ? 1 : blow.power > 0.8 ? c.axe : c.light) : blow.by === 'shot' ? Math.max(0, (blow.drives ?? 0) - 0.5) * c.guns : 0;
+    return plain && plain + ((this.pace.get(z) ?? 0) > 2 ? c.running : 0) + (low ? c.legs : 0);
+  }
+  /** How fast each was going before it was struck. */
+  private pace = new WeakMap<Zombie, number>();
+  private struckAt = new Vector3();
+  /** Let go of it, the way it was going and the way it was struck. */
+  private fell(z: Zombie, blow: Blow | null, way: { x: number; z: number }): void {
+    if (z.rag || z.snagged || this.list.filter((o) => o.rag && o.rag.still < 0.6).length >= CONFIG.falls.most) return;
+    const v = this.pace.get(z) ?? 0, going = new Vector3(Math.sin(z.heading) * v, 0.4, Math.cos(z.heading) * v), hard = blow ? Math.min(3.2, 0.7 + (blow.drives ?? 0.3 + blow.power * 0.6)) : 0.5;
+    z.rag = new Ragdoll(z.rig.object, z.rig.bones, going.add(new Vector3(way.x, 0, way.z).multiplyScalar(hard * 0.9)), new Vector3(way.z, 0, -way.x).multiplyScalar(hard * 0.9));
+    z.rag.onThump = (n) => this.onSound('thud', z.position, Math.min(1, n / 5));
+    z.rising = 0; z.speed = 0; z.lieFor = lerp(CONFIG.falls.lieFor[0], CONFIG.falls.lieFor[1], Math.random());
+    if (z.alive) z.lying = 1;
+    if (blow) this.shove(z, blow, way);
+  }
+  private shove(z: Zombie, blow: Blow, way: { x: number; z: number }): void {
+    const low = z.rising === 0 && z.rag!.age > 0.4;
+    z.rag!.shove(this.struckAt.copy(blow.centre ?? blow.at), new Vector3(way.x, low ? 0.7 : 0.15, way.z).multiplyScalar(Math.min(6, (blow.by === 'axe' ? 2.6 : 1.8) * (0.5 + (blow.drives ?? blow.power)))));
+  }
+  /** One that is down: it falls, lies there a moment, and if it is able starts to get up. */
+  private sprawl(z: Zombie, victim: Victim, dt: number): void {
+    const rag = z.rag!, { object, bones } = z.rig;
+    if (z.alive || rag.still < 1.2) {
+      rag.update(dt, this.world);
+      rag.middle(z.position);
+      z.position.y = this.world.heightAt(z.position.x, z.position.z);
+      const how = rag.lies();
+      z.lying = how.front; z.heading = how.front > 0 ? how.heading : wrapAngle(how.heading + Math.PI); z.falls = null;
+      object.position.copy(z.position);
+      rag.apply(object, bones);
+    }
+    z.rig.detail(object.position.distanceTo(this.eye));
+    z.rig.frost.value = damp(z.rig.frost.value, z.alive ? 0 : Math.min(0.45, z.time * 0.004), 1.4, dt);
+    if (!z.alive || rag.age < 0.7 || (rag.still < 0.2 && rag.age < 4) || (z.lieFor -= dt) > 0) return;
+    // Up it comes, from however it landed.
+    z.animator.settle(z.lying);
+    z.rising = 0.001;
+    z.thaw = Math.max(z.thaw, 0.7); z.roused = Math.max(z.roused, 20);
+    z.goal = { x: victim.position.x, z: victim.position.z };
+    z.turnTo('reel');
   }
 
   /** It takes no notice, and comes on until it drops. */
@@ -428,6 +483,8 @@ export class Zombies implements FoeGroup {
   }
 
   private act(z: Zombie, victim: Victim, living: Zombie[], dt: number): void {
+    if (z.rag && z.rising === 0) { z.time += dt; z.roused = Math.max(0, z.roused - dt); return this.sprawl(z, victim, dt); }
+    this.pace.set(z, z.speed);
     const c = CONFIG.zombies, { world } = this, at = z.position, dx = victim.position.x - at.x, dz = victim.position.z - at.z, d = Math.hypot(dx, dz), toHim = Math.atan2(dx, dz);
     z.time += dt;
     z.roused = Math.max(0, z.roused - dt);
@@ -539,6 +596,8 @@ export class Zombies implements FoeGroup {
       x: at.x, y: at.y, z: at.z, heading: z.heading, speed: z.alive ? z.speed : 0, stagger: z.alive && !z.lying ? z.stagger : 0, reach, grab, beat, reel: z.mood === 'reel' ? 1 - z.time / 1.1 : 0,
       stiff: z.alive ? z.stiff : 0, lying: z.lying, crawl: z.alive && z.crawls ? 1 : 0, heightAt: (x, y) => z.mood === 'climb' ? at.y : world.heightAt(x, y),
     }, dt);
+    if (z.rag && z.alive) { z.rising += dt / 0.75; if (z.rising >= 1) { z.rag = null; z.rising = 0; } else z.rag.apply(z.rig.object, z.rig.bones, 1 - smoothstep(0, 1, z.rising)); }
+    if (z.animator.tripped) { z.animator.tripped = false; if (z.alive && !z.lying && z.speed > 2.2 && Math.random() < CONFIG.falls.theirTrips) { this.fell(z, null, { x: Math.sin(z.heading), z: Math.cos(z.heading) }); } }
   }
   /** Where the camera is, for how much detail to draw. */
   readonly eye = new Vector3();
@@ -602,5 +661,6 @@ export class Zombies implements FoeGroup {
   private shake(z: Zombie, victim: Victim): void {
     z.push(this.world, victim.position, 0.7);
     z.turnTo('reel');
+    if (!z.crawls && Math.random() < CONFIG.falls.shaken) { const dx = z.position.x - victim.position.x, dz = z.position.z - victim.position.z, d = Math.hypot(dx, dz) || 1; this.fell(z, null, { x: (dx / d) * 2.5, z: (dz / d) * 2.5 }); }
   }
 }
