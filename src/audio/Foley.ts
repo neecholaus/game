@@ -4,7 +4,7 @@ import { growl, roar, shriek } from './throat';
 
 export type FoleySound = 'whoosh' | 'chopWood' | 'chopStone' | 'chopSnow' | 'cloth' | 'creak' | 'crash' | 'thud' | 'thump' | 'clunk' | 'door'
   | 'thunder' | 'thunderClose' | 'crackle' | 'pop' | 'flare' | 'fizz' | 'hiss' | 'howl' | 'growl' | 'snarl' | 'yelp' | 'bite' | 'snort' | 'bleat' | 'bugle'
-  | 'groan' | 'rasp' | 'pained' | 'dying' | 'scream' | 'beat' | 'glass' | 'ice' | 'splat' | 'chirp' | 'croak' | 'flutter' | 'shot' | 'hushedShot' | 'twang' | 'bend' | 'nock' | 'rifleShot' | 'bolt' | 'knock' | 'chug' | 'alarm' | 'beacon' | 'bell' | 'tune' | 'horn' | 'static' | 'voice' | 'engine' | 'mutter' | 'shout' | 'hurt' | 'pump' | 'pistolShot' | 'machineShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled' | 'cord' | 'cough' | 'smash' | 'pour' | 'crank';
+  | 'groan' | 'rasp' | 'pained' | 'dying' | 'scream' | 'beat' | 'glass' | 'ice' | 'splat' | 'chirp' | 'croak' | 'flutter' | 'shot' | 'hushedShot' | 'twang' | 'bend' | 'nock' | 'rifleShot' | 'bolt' | 'knock' | 'chug' | 'alarm' | 'beacon' | 'bell' | 'tune' | 'horn' | 'static' | 'voice' | 'engine' | 'mutter' | 'shout' | 'hurt' | 'heave' | 'effort' | 'pump' | 'pistolShot' | 'machineShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled' | 'cord' | 'cough' | 'smash' | 'pour' | 'crank';
 
 const lerpTo = (a: number, b: number, t: number) => a + (b - a) * Math.min(1, Math.max(0, t));
 type Synth = (t: number, noise: () => number) => number;
@@ -202,6 +202,9 @@ export const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: 
   // People, muffled by a scarf: a low "hm?", a shout, a cry of pain. No words.
   mutter: { seconds: 0.6, level: 0.15, make: () => { const f = 98 + Math.random() * 34; return voiced(0.5, (t) => f * (1 + 0.28 * smooth(t / 0.4)), [320, 900, 2300], 0.1); } },
   shout: { seconds: 0.85, level: 0.33, make: () => { const f = 165 + Math.random() * 50; return voiced(0.7, (t) => f * (1 + 0.5 * Math.sin(Math.min(1, t / 0.45) * 2.4)), [620, 1250, 2600], 0.5); } },
+  // His own, through his teeth: a full swing, and anything quicker.
+  heave: { seconds: 0.5, level: 0.17, make: () => { const f = 118 + Math.random() * 20; return voiced(0.36, (t) => f * (1.2 - 0.9 * t), [480, 1020, 2400], 0.7); } },
+  effort: { seconds: 0.35, level: 0.13, make: () => { const f = 125 + Math.random() * 20; return voiced(0.2, (t) => f * (1.15 - t), [450, 1000, 2350], 0.8); } },
   hurt: { seconds: 0.5, level: 0.28, make: () => { const f = 190 + Math.random() * 50; return voiced(0.38, (t) => f * (1.25 - 1.1 * t), [560, 1080, 2500], 0.6); } },
   // The dead still have human throats: see throat.ts.
   groan: { seconds: 2.4, level: 0.5, make: () => growl(2.3) },

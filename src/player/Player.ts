@@ -57,7 +57,8 @@ export class Player {
   heading = 0;
   snowDepth = 0;
   /** Called as a swing begins to whistle, and when it lands. */
-  onWhoosh: () => void = () => {};
+  /** An axe coming round: a quick one or a full one, at someone or at wood. */
+  onWhoosh: (light: boolean, foe: boolean) => void = () => {};
   onImpact: (hit: SwingImpact) => void = () => {};
   private swingHeading = 0;
   /** Stepping round on the spot to catch up with where the head is looking. */
@@ -416,7 +417,7 @@ export class Player {
     }
     // As the arm comes over.
     if (this.toss?.release && this.toss.t > 0.47) { this.toss.release(); this.toss.release = null; }
-    if (event === 'whoosh') this.onWhoosh();
+    if (event === 'whoosh') this.onWhoosh(swing.light, this.facingFoe);
     if (event === 'land') this.land(intent.aim?.heading ?? this.heading);
   }
 

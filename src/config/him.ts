@@ -14,6 +14,8 @@ export const him = {
     // Him: running into something knee-high without vaulting it, and running down something steep.
     trips: true, overThings: 0.65, tripsAbove: 3, steep: 0.42, steepChance: 0.3, falls: 0.3,
   },
+  /** The noise he makes with an effort. `loud` turns it all up or down, 0 is off; the rest are chances of one each time, and `tired` is added as he runs out of breath. */
+  grunts: { loud: 1, foe: 0.95, wood: 0.6, quick: 0.6, dodge: 0.85, tired: 0.4 },
   /** Left Alt. At a run he rolls; otherwise he throws himself a step to that side, or back if he is going nowhere. */
   dodge: {
     stepMetres: 2.1, stepSeconds: 0.42,
