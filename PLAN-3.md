@@ -226,7 +226,7 @@ Make the first five, see how they play, then the rest.
 
 ### 8. Check and report
 
-- Teach `tools/bot.js` the new beginning, and play at least 16 seeds.
+- **Testing, settled by the user (24 December 2026):** test only the new part, and a little just before and after it. No whole-game runs with the scripted player. `tools/bot.js` knows the new beginning; five short runs were played before this was settled.
 - Set the ammunition so that all four guns matter but none can be fired freely: the scripted player should run short of something in most runs.
 - Measure the speed on the road with everything in view, and in the woods at dusk.
 - Update README.md, TASKS.md and the opening lines of PLAN-2.md. In PLAN-2.md, the stage "No two runs alike" now varies the road, not the cabin.

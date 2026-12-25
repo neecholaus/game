@@ -42,7 +42,7 @@ your own files, check in the browser, report only what was checked. Also:
 2. New saved things use `addLater` in `src/game/Save.ts` where that is enough. Where the story changes too much for an old save,
    raise its version, so the old one is dropped cleanly.
 3. New places, people and machines are chosen from the seed. Check with at least 20 seeds that they can be reached on foot.
-4. After each stage, run `tools/speed.js` and a few whole runs with `tools/bot.js`. Note anything that got slower or deadlier.
+4. **Testing, settled by the user (24 December 2026):** test only the new part, and a little just before and after it. No whole-game runs with the scripted player. This wins over any step below that asks for them.
 5. Tick "Progress", add to "Decisions", and update README.md and TASKS.md in the same commit.
 
 # Part one: the rescue
