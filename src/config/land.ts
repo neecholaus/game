@@ -74,6 +74,8 @@ export const land = {
   },
   scatter: {
     treeCell: 3.6, // at most one large prop per cell of this size
+    /** Open ground the wind and sun have cleared down to the grass: how far across it runs, in metres, and how much of the land it takes, roughly. */
+    bare: { across: 190, share: 0.2 },
     coverCell: 1.7, // same for grass, twigs and small stones
     treeDensity: 0.72,
     coverDensity: 1,

@@ -21,6 +21,7 @@ export const fire = {
     reverse: 2.2,
     brakes: 9,
     coasts: 1.1, // lost each second with the throttle shut
+    grassDrags: 0.35, // and by the grass, with no snow to run on
     snowDrags: 0.32, // share of its speed deep snow takes
     turns: 1.55, // radians a second, at best
     grip: 3.4, // how fast a sideways slide is caught

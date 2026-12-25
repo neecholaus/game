@@ -71,6 +71,7 @@ export class Wildfire {
     if (this.list.length >= CONFIG.wildfire.mostAtOnce) return;
     const shape = TREES[tree.kind]!, height = shape.height * tree.scale;
     const mover = this.world.mover(tree.kind, tree.variant);
+    mover.thaw.value = tree.bare ?? 0;
     mover.mesh.setMatrixAt(0, new Matrix4().compose(this.at.set(tree.x, tree.y, tree.z), new Quaternion().setFromAxisAngle(UP, tree.rotation), this.drift.setScalar(tree.scale)));
     this.group.add(mover.mesh);
     // The charred trunk waits inside the tree, and shows as the rest burns away.

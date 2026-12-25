@@ -65,12 +65,22 @@ export const BIOMES: Biome[] = [
     snow: 0.5,
     mapColor: [240, 244, 250],
   },
+  {
+    // Blown and thawed clear. It outweighs whatever country it lies in, which keeps the odd tree.
+    name: 'Bare meadow',
+    weight: (s) => s.bare * 4,
+    props: { meadow: 1.7, grass: 0.35, twigs: 0.05, stone: 0.05, boulder: 0.02 },
+    snow: 0,
+    mapColor: [138, 134, 92],
+  },
 ];
 
 export interface Ground {
   biome: Biome;
   snowDepth: number;
   rock: number;
+  /** 1 on open grass with no snow. */
+  bare: number;
   props: Partial<Record<PropKind, number>>;
 }
 
@@ -90,6 +100,6 @@ export function describeGround(site: Site): Ground {
   total = total || 1;
   for (const k in props) props[k as PropKind]! /= total;
   const rock = smoothstep(0.72, 1.15, site.slope);
-  const snowDepth = site.ice > 0 ? 0.02 : (1 - 0.8 * site.road * (1 - smoothstep(4, 6, Math.abs(site.across)))) * (snow / total) * clamp(1.15 - site.slope) * (1 - rock);
-  return { biome, snowDepth, rock, props };
+  const snowDepth = site.ice > 0 ? 0.02 : (1 - 0.8 * site.road * (1 - smoothstep(4, 6, Math.abs(site.across)))) * (snow / total) * clamp(1.15 - site.slope) * (1 - rock) * (1 - site.bare);
+  return { biome, snowDepth, rock, bare: site.bare, props };
 }

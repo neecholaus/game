@@ -491,6 +491,7 @@ every sound.
   He stops at an edge when walking, and goes over it running, rolling or hopping. The dead walk straight off after him; wolves, deer and people go round.
 - **Pause (asked for by the user):** Escape stops time and sound and frees the mouse; Resume takes it back. Two sliders, sound and mouse speed, are kept between runs. Not yet checked with a real captured mouse.
 - **Vaulting (asked for by the user):** four ways over, chosen by height, width and pace, and his speed carries through. Hands and feet meet the real surface.
+- **Bare meadows (asked for by the user):** about a fifth of the land has no snow, only grass: `scatter.bare` in `src/config/land.ts`. No prints show there, for him or for whoever is tracking him.
 - **Models (asked for by the user):** he can be any of `MODELS` in `src/people/looks.ts`, picked in the pause menu. The work coat is the one a new player gets.
 - **Speed (asked for by the user):** running and riding bring the camera lower and closer, never over his head.
 - **One camera (asked for by the user):** the follow camera is gone, and F is free.

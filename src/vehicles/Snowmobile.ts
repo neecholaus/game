@@ -86,9 +86,9 @@ export class Snowmobile implements Mount {
     const { world, position: at, velocity: v } = this, sin = Math.sin(this.heading), cos = Math.cos(this.heading);
     this.settle();
     let ahead = v.x * sin + v.z * cos, aside = v.x * cos - v.z * sin;
-    const deep = clamp(world.siteAt(at.x, at.z).snowDepth / 0.6), ice = world.gen.sample(at.x, at.z).ice > 0;
+    const under = world.siteAt(at.x, at.z), deep = clamp(under.snowDepth / 0.6), ice = world.gen.sample(at.x, at.z).ice > 0;
     const e = 0.9, fall = (world.heightAt(at.x - sin * e, at.z - cos * e) - world.heightAt(at.x + sin * e, at.z + cos * e)) / (2 * e);
-    const gas = this.running && drive ? drive.throttle : 0, gear = C.gears[this.gear], top = gear.top * (1 - C.snowDrags * deep) * (1 - 0.45 * this.load) * (0.75 + 0.25 * this.life);
+    const gas = this.running && drive ? drive.throttle : 0, gear = C.gears[this.gear], top = gear.top * (1 - C.snowDrags * deep) * (1 - C.grassDrags * under.bare) * (1 - 0.45 * this.load) * (0.75 + 0.25 * this.life);
     const lugs = this.gear ? lerp(C.lugs, 1, smoothstep(0, C.gears[this.gear - 1].top * (top / gear.top) * 0.8, ahead)) : 1;
     this.clutch = Math.max(0, this.clutch - dt);
     if (!this.airborne) {

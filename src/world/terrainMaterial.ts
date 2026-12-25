@@ -88,17 +88,34 @@ export function createTerrainMaterial(): MeshStandardMaterial {
         gBend = tNoise(wp * 0.21) * 2.4;
         gPatchy = smoothstep(0.35, 0.7, tNoise(wp * 0.12 + 5.0)) * (1.0 - gShelter);
 
-        float broad = tFbm(wp * 0.035);
+        bool under = vSurface.z < -0.9 && gIce == 0.0;
+        float broad = under ? 0.5 : tFbm(wp * 0.035);
         vec3 snow = mix(vec3(0.70, 0.78, 0.88), vec3(0.90, 0.915, 0.935), smoothstep(0.25, 0.75, broad));
-        snow *= gPixel < 0.3 ? 0.95 + 0.08 * mix(tFbm(wp * 2.3), 0.5, smoothstep(0.15, 0.3, gPixel)) : 0.99;
+        snow *= gPixel < 0.3 && !under ? 0.95 + 0.08 * mix(tFbm(wp * 2.3), 0.5, smoothstep(0.15, 0.3, gPixel)) : 0.99;
 
         // Thin snow lets frozen earth and flattened grass through, with a crisp melted edge.
         float thin = 1.0 - smoothstep(0.12, 0.36, vSurface.z);
         gBare = 0.0;
-        if (thin > 0.0) gBare = smoothstep(0.75, 0.8, tFbm(wp * 0.7 + 60.0) + 0.14 * thin + (fine - 0.5) * 0.24 + (tNoise(wp * 17.0) - 0.5) * 0.12) * thin * (1.0 - gIce);
+        // Well inside a meadow the grass hides all of this.
+        if (thin > 0.0 && !under) gBare = smoothstep(0.75, 0.8, tFbm(wp * 0.7 + 60.0) + 0.14 * thin + (fine - 0.5) * 0.24 + (tNoise(wp * 17.0) - 0.5) * 0.12) * thin * (1.0 - gIce);
         if (gBare > 0.0) {
           float straw = tNoise(vec2(wp.x * 7.0 + wp.y * 24.0, wp.y * 5.0 - wp.x * 11.0));
           snow = mix(snow, mix(vec3(0.15, 0.115, 0.08), vec3(0.42, 0.34, 0.21), straw), gBare * 0.85);
+        }
+
+        // Open grass, with the snow lying on in rags along its edge.
+        if (vSurface.z < 0.1) {
+          float grass = smoothstep(0.0, 0.07, -vSurface.z - 0.42 + (rough - 0.5) * 0.9 + (fine - 0.5) * 0.16) * (1.0 - gIce);
+          if (grass > 0.0) {
+            float blade = gPixel < 0.1 ? tNoise(vec2(wp.x * 9.0 + wp.y * 31.0, wp.y * 7.0 - wp.x * 14.0)) : 0.5;
+            float dry = clamp(tNoise(wp * 0.2 + 20.0) * 1.1 - 0.1 + (rough - 0.5) * 0.5, 0.0, 1.0);
+            vec3 turf = mix(vec3(0.085, 0.105, 0.04), vec3(0.27, 0.225, 0.115), dry) * (0.7 + 0.6 * blade);
+            turf = mix(turf, vec3(0.1, 0.075, 0.05), smoothstep(0.8, 0.9, tNoise(wp * 0.55 + 7.0) + (rough - 0.5) * 0.4) * 0.45);
+            snow = mix(snow, turf, grass);
+            gBare = max(gBare, grass);
+            // No drifts to shape.
+            gPatchy *= 1.0 - grass;
+          }
         }
 
         gTar = gPacked = 0.0;

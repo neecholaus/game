@@ -11,11 +11,11 @@ import { buildVehicle } from './vehicles';
 import { buildBlaze, buildBlind, buildCases, buildFence, buildLeash, buildTractor, buildTrailer, buildWedding, buildGuardrail, buildMailbox, buildPole, buildSign, buildSpan, buildTrailPost } from './roadside';
 import { buildTent } from './tent';
 import { ARROW, buildArrow } from './arrow';
-import { buildGrass, buildCrag, buildGiant, buildRock, buildTwigs } from './ground';
+import { buildGrass, buildMeadow, buildCrag, buildGiant, buildRock, buildTwigs } from './ground';
 
 export type PropKind =
   | 'spruceTall' | 'spruce' | 'spruceYoung' | 'birch' | 'snag' | 'log' | 'driftwood'
-  | 'boulder' | 'giant' | 'crag' | 'stone' | 'twigs' | 'grass'
+  | 'boulder' | 'giant' | 'crag' | 'stone' | 'twigs' | 'grass' | 'meadow'
   | 'timber' | 'pole' | 'poleBirch' | 'stump' | 'stumpBirch' | 'round' | 'kindling' | 'shells' | 'bullets' | 'cartridges' | 'belt' | 'arrow' | 'kit' | 'bandage' | 'tin' | 'flare' | 'molotov' | 'bottle' | 'fuel' | 'plug' | 'battery' | 'fuse' | 'handset'
   | 'charred' | 'charcoal' | 'campfireLow' | 'campfire' | 'campfireFull' | 'campfire1' | 'campfire2' | 'campfire3' | 'campfire4' | 'campfire5' | 'campfire6' | 'campfire7' | 'campfire8' | 'ashes' | 'tent' | 'tentDown'
   | 'sedan' | 'pickup' | 'van' | 'burnt' | 'bus' | 'planeNose' | 'planeTail' | 'planeWing' | 'planeEngine' | 'luggage' | 'jetty' | 'trawler' | 'dinghy' | 'fishRack' | 'creels' | 'icehole' | 'bell' | 'guardrail' | 'powerPole' | 'poleDown' | 'signDiamond' | 'signGreen' | 'brokenSpan' | 'ownCar' | 'coat' | 'mailbox' | 'trailPost' | 'postMitten' | 'blaze' | 'fence' | 'blind' | 'trailer' | 'trailerInside' | 'trailerSide' | 'trailerEnd' | 'trailerDoor' | 'tractor' | 'cases' | 'leash' | 'wedding';
@@ -86,6 +86,7 @@ export const PROPS: Record<PropKind, PropDef> = {
   stone: { layer: 'cover', variants: 3, scale: [0.14, 0.36], radius: 0, sink: 0.3, maxSlope: 1.6, sway: 0, castShadow: false, surface: 'rock', build: (r, far) => buildRock(r, far ? 1 : 2) },
   twigs: { layer: 'cover', chop: { style: 'down', material: 'wood', stand: 0.6, dip: 0.1 }, variants: 3, scale: [0.7, 1.5], radius: 0, sink: 0.05, maxSlope: 0.8, sway: 1.5, castShadow: true, build: buildTwigs },
   grass: { layer: 'cover', variants: 3, scale: [0.7, 1.4], radius: 0, sink: 0.05, maxSlope: 0.8, sway: 2.5, castShadow: false, thin: true, build: buildGrass },
+  meadow: { layer: 'cover', variants: 4, scale: [0.8, 1.35], radius: 0, sink: 0.03, maxSlope: 0.8, sway: 1.6, castShadow: false, thin: true, build: buildMeadow },
 
   // Made by the axe, never scattered. See Woodcutting.ts.
   timber: { ...LYING, vault: 0.36, variants: 2, radius: 0.19, half: 1.3, lift: 0.17, build: (r) => buildTimber(r, 1.3, 0.19, 0x4a3b30, 6) },

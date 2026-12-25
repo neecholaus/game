@@ -108,7 +108,8 @@ export class Woodcutting {
 
   private fell(tree: PropInstance, yields: Yield, heading: number): void {
     const cut = yields.cut * tree.scale;
-    const { mesh, wither } = this.world.mover(tree.kind, tree.variant, yields.cut);
+    const { mesh, wither, thaw } = this.world.mover(tree.kind, tree.variant, yields.cut);
+    thaw.value = tree.bare ?? 0;
     this.group.add(mesh);
     this.world.remove(tree);
     const thick = (yields.trunk / 0.2) * tree.scale;

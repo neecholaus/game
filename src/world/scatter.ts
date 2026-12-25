@@ -23,6 +23,8 @@ export interface PropInstance {
   roll?: number;
   /** How far over it has fallen, from 0 on end to 1 flat. */
   tip?: number;
+  /** 1 where it stands on open grass, so that no snow lies on it. */
+  bare?: number;
 }
 
 type Extras = Partial<Pick<PropInstance, 'scale' | 'rotation' | 'variant' | 'stretch' | 'pitch' | 'radius'>>;
@@ -106,6 +108,7 @@ function* fillLayer(
           rotation: rng() * Math.PI * 2,
           radius: def.radius * scale,
           half: (def.half ?? 0) * scale,
+          ...(site.bare > 0 && { bare: site.bare }),
         });
         break;
       }

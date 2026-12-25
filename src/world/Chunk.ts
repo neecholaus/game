@@ -97,7 +97,8 @@ export class Chunk {
         this.heights[v] = s.height;
         position.set([x0 + i * STEP, s.height, z0 + j * STEP], v * 3);
         normal.set([-gx * inv, inv, -gz * inv], v * 3);
-        surface.set([s.iceBlend, ground.rock, ground.snowDepth, 0], v * 4);
+        // Below nothing is grass, so one number says both.
+        surface.set([s.iceBlend, ground.rock, ground.snowDepth - ground.bare, 0], v * 4);
         // Far from it the first number only has to be large.
         road.set([s.road || s.along ? s.across : 99, s.along, s.road], v * 3);
       }
@@ -125,9 +126,11 @@ export class Chunk {
       const slope = Math.hypot(this.heightAt(x + 0.8, z) - this.heightAt(x - 0.8, z), this.heightAt(x, z + 0.8) - this.heightAt(x, z - 0.8)) / 1.6;
       return { ...gen.sample(x, z), height: this.heightAt(x, z), slope };
     });
+    const grown = nearby.length;
     nearby.push(...roadProps(gen.roadside, x0, z0, SIZE, (x, z) => this.heightAt(x, z)));
     if (gen.crags) nearby.push(...gen.crags.props(x0, z0, SIZE, (x, z) => this.heightAt(x, z)));
     nearby.push(...tentProps(gen, x0, z0, SIZE, (x, z) => this.heightAt(x, z)));
+    for (let i = grown; i < nearby.length; i++) { const { bare } = gen.sample(nearby[i].x, nearby[i].z); if (bare > 0) nearby[i].bare = bare; }
     for (const p of nearby) {
       if (p.x < x0 || p.z < z0 || p.x >= x0 + SIZE || p.z >= z0 + SIZE) continue;
       this.props.push(p);

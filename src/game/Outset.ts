@@ -24,7 +24,7 @@ export class Outset {
   private lay(world: World): void {
     const { track } = world.gen, ground = (x: number, z: number) => world.gen.sample(x, z).height;
     this.prints.clear();
-    const press = (x: number, z: number, heading: number, size: number, age: number) => { const s = world.gen.sample(x, z); if (s.ice > 0 || s.road > 0.3) return; this.prints.add(x, z, heading, size, ground, age); };
+    const press = (x: number, z: number, heading: number, size: number, age: number) => { const s = world.gen.sample(x, z); if (s.ice > 0 || s.road > 0.3 || s.bare > 0.3) return; this.prints.add(x, z, heading, size, ground, age); };
     const old = CONFIG.senses.trackLasts;
     for (const [stride, size, side] of [[0.7, 0.35, -0.45], [0.46, 0.23, 0.4]] as const) {
       for (let d = 3, foot = 1; d < track.length - 4; d += stride, foot = -foot) {

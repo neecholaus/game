@@ -122,3 +122,16 @@ export function buildGrass(rng: Rng, far: boolean): BufferGeometry {
   }
   return m.build();
 }
+
+/** A patch of short winter grass, green at the root and straw at the tip, wide enough to run into the next. */
+export function buildMeadow(rng: Rng, far: boolean): BufferGeometry {
+  const m = new MeshBuilder(), up = new Vector3(0, 1, 0), blades = far ? 16 : 56;
+  for (let i = 0; i < blades; i++) {
+    const a = rng() * Math.PI * 2, r = 0.95 * Math.sqrt(rng()), lean = rng() * Math.PI * 2, dry = rng();
+    const h = (0.16 + rng() * 0.28) * (1.15 - 0.45 * r), bend = 0.05 + rng() * 0.16, wide = far ? 0.05 : 0.02;
+    const root = new Color(0x4a5128).lerp(new Color(0x6b6038), dry), tip = new Color(0x8f9552).lerp(new Color(0xc9b577), dry);
+    const o = new Vector3(Math.cos(a) * r, -0.05, Math.sin(a) * r), w = new Vector3(-Math.sin(lean), 0, Math.cos(lean)).multiplyScalar(wide);
+    m.tri([o.clone().sub(w), o.clone().add(new Vector3(Math.cos(lean) * bend, h + 0.05, Math.sin(lean) * bend)), o.clone().add(w)], [root, tip, root], [up, up, up]);
+  }
+  return m.build();
+}

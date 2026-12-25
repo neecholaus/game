@@ -28,6 +28,7 @@ const AREAS: Record<string, Partial<Soundscape>> = {
   'Spruce forest': { wind: 0.6, rumble: 0.7, whistle: 0.05, trees: 1.2, brightness: 0.7, gusts: 0.7, echo: 0.02 },
   'Open muskeg': { wind: 0.95, whistle: 0.35, trees: 0.15 },
   'River valley': { wind: 0.8, rumble: 0.9, whistle: 0.2, trees: 0.5, echo: 0.1 },
+  'Bare meadow': { wind: 1, whistle: 0.3, trees: 0.35 },
   Tundra: { wind: 1.3, rumble: 1.1, whistle: 0.9, trees: 0, brightness: 1.15, gusts: 1.3 },
   'High mountains': { wind: 1.5, rumble: 1.5, whistle: 1.2, trees: 0, brightness: 1.2, gusts: 1.5, echo: 0.22 },
 };

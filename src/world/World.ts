@@ -163,7 +163,7 @@ export class World {
     const ground = describeGround(site);
     // Swept boards.
     const indoors = this.shelters.near(x, z)?.floorAt(x, z) != null;
-    if (indoors) Object.assign(ground, { snowDepth: 0, rock: 0 });
+    if (indoors) Object.assign(ground, { snowDepth: 0, rock: 0, bare: 0 });
     return { ...site, ...ground, indoors };
   }
 

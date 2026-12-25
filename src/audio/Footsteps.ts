@@ -1,6 +1,6 @@
 import type { Space, Spot } from './Space';
 
-export type Surface = 'snow' | 'deepSnow' | 'ice' | 'rock' | 'boards';
+export type Surface = 'snow' | 'deepSnow' | 'ice' | 'rock' | 'grass' | 'boards';
 
 interface Recipe {
   seconds: number;
@@ -25,15 +25,17 @@ const RECIPES: Record<Surface, Recipe> = {
   deepSnow: { seconds: 0.56, grains: 230, grainMs: [8, 26], crisp: 0.2, thump: 0.17, thumpHz: 60, scrape: 0.18, soften: 2000, level: 0.44 },
   ice: { seconds: 0.24, grains: 14, grainMs: [1, 4], crisp: 0.9, thump: 0.55, thumpHz: 150, scrape: 0.05, soften: 6000, level: 0.5 },
   rock: { seconds: 0.22, grains: 34, grainMs: [1, 5], crisp: 0.75, thump: 0.5, thumpHz: 115, scrape: 0.08, soften: 5000, level: 0.55 },
+  grass: { seconds: 0.3, grains: 70, grainMs: [3, 12], crisp: 0.3, thump: 0.3, thumpHz: 82, scrape: 0.16, soften: 2300, level: 0.3 },
   boards: { seconds: 0.26, grains: 10, grainMs: [2, 7], crisp: 0.45, thump: 0.9, thumpHz: 92, scrape: 0.05, soften: 2600, level: 0.5 },
 };
 const VARIANTS = 6;
 
 /** Which sound a patch of ground makes. */
-export function surfaceOf(ground: { ice: number; rock: number; snowDepth: number; indoors?: boolean }): Surface {
+export function surfaceOf(ground: { ice: number; rock: number; snowDepth: number; bare?: number; indoors?: boolean }): Surface {
   if (ground.indoors) return 'boards';
   if (ground.ice > 0) return 'ice';
   if (ground.rock > 0.5) return 'rock';
+  if ((ground.bare ?? 0) > 0.5) return 'grass';
   return ground.snowDepth > 0.33 ? 'deepSnow' : 'snow';
 }
 

@@ -26,6 +26,8 @@ export interface Sample {
   shore: number;
   /** 1 on the highway, and then how far from its middle and how far along it. */
   road: number; across: number; along: number;
+  /** 1 where there is no snow, only grass. */
+  bare: number;
 }
 
 export interface Lake { x: number; z: number; radius: number; level: number; id: number }
@@ -113,7 +115,7 @@ export class WorldGen {
   sample(x: number, z: number): Sample {
     const north = this.northness(x, z);
     const moisture = clamp(0.5 + 0.6 * this.noise.fbm(x / 310 + 40, z / 310 - 70, 2));
-    const s: Sample = { height: this.land(x, z, north), north, moisture, ice: 0, iceBlend: 0, waterDepth: 0, shore: 0, road: 0, across: 0, along: 0 };
+    const s: Sample = { height: this.land(x, z, north), north, moisture, ice: 0, iceBlend: 0, waterDepth: 0, shore: 0, road: 0, across: 0, along: 0, bare: 0 };
     this.carveRivers(s, x, z);
     this.carveLakes(s, x, z);
     this.freezeSea(s, x, z);
@@ -126,7 +128,16 @@ export class WorldGen {
     // Level enough where the car stands to sit in it, with its nose a little down in the drift.
     const d = Math.hypot(x - this.car.x, z - this.car.z);
     if (this.road && d < 9) s.height = lerp(this.car.level - 0.045 * ((x - this.car.x) * Math.sin(this.car.heading) + (z - this.car.z) * Math.cos(this.car.heading)), s.height, smoothstep(3, 9, d));
+    if (s.iceBlend < 0.5) s.bare = this.bareAt(x, z) * (1 - smoothstep(0.7, 0.8, north)) * (1 - smoothstep(60, 85, s.height)) * (1 - smoothstep(0.05, 0.5, s.road)) * (1 - smoothstep(0.1, 0.4, s.iceBlend));
     return s;
+  }
+
+  private bareAt(x: number, z: number): number {
+    const { across, share } = CONFIG.scatter.bare;
+    if (share <= 0) return 0;
+    // The noise is bell-shaped round 0, so this line leaves about the share asked for above it.
+    const line = 0.62 * (0.5 - share), n = this.noise.fbm(x / across + 210, z / across + 95, 2);
+    return smoothstep(line - 0.035, line + 0.035, n);
   }
 
   /** Clumping used by scatter to make groves and clearings, 0..1. */

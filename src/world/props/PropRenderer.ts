@@ -1,5 +1,5 @@
 import { topAt } from './shape';
-import { DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Matrix4, MeshStandardMaterial, type BufferGeometry } from 'three';
+import { DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshStandardMaterial, type BufferGeometry } from 'three';
 import { CONFIG } from '../../config';
 import { cellSeed, createRng } from '../../core/random';
 import { CLOUD_LIGHT_GLSL, NOISE_GLSL } from '../../render/glsl';
@@ -13,9 +13,11 @@ type Tier = 'near' | 'mid' | 'far';
 interface Batch { mesh: InstancedMesh | null; geometry: BufferGeometry; kind: PropKind; tier: Tier }
 interface Source { props: PropInstance[]; cx: number; cz: number; version: number }
 /** Everything of each model on one small square of ground. */
-interface Block { x: number; z: number; lists: Map<string, Float32Array> }
+interface Block { x: number; z: number; lists: Map<string, Lot> }
+/** Where each one stands, and how free of snow it is. */
+interface Lot { matrices: Float32Array; thaw: Float32Array }
 /** One free-moving model. Raise `wither` from 0 to 1 to make it break up and vanish. */
-export interface Mover { mesh: InstancedMesh; wither: { value: number }; /** Raise from 0 to 1 to blacken it. */ char: { value: number } }
+export interface Mover { mesh: InstancedMesh; wither: { value: number }; /** Raise from 0 to 1 to blacken it. */ char: { value: number }; /** 1 for one that stood on open grass, with no snow on it. */ thaw: { value: number } }
 
 /** Detail is chosen for squares of ground this many metres across. */
 const BLOCK = 16, CHUNK = CONFIG.world.chunkSize, ACROSS = CHUNK / BLOCK;
@@ -51,15 +53,15 @@ export class PropRenderer {
 
   /** Refill every batch for someone at `x`, `z`. `closer` makes everything count as that many times nearer, for looking through a scope. */
   rebuild(chunks: Source[], x: number, z: number, closer = 1): void {
-    const parts = new Map<string, Float32Array[]>();
+    const parts = new Map<string, Lot[]>();
     for (const chunk of chunks) {
       for (const block of this.pack(chunk)) {
         const d = Math.hypot(block.x - x, block.z - z) / closer;
-        for (const [key, matrices] of block.lists) {
+        for (const [key, set] of block.lists) {
           const tier = this.tier(key.slice(0, key.indexOf(':')) as PropKind, d);
           if (!tier) continue;
           const full = `${key}:${tier}`, list = parts.get(full);
-          if (list) list.push(matrices); else parts.set(full, [matrices]);
+          if (list) list.push(set); else parts.set(full, [set]);
         }
       }
     }
@@ -75,7 +77,7 @@ export class PropRenderer {
   }
 
   mover(kind: PropKind, variant: number, cut: number): Mover {
-    const wither = { value: 0 }, char = { value: 0 };
+    const wither = { value: 0 }, char = { value: 0 }, thaw = { value: 0 };
     let geometry = this.batches.get(`${kind}:${variant}:near`)!.geometry;
     if (cut > 0) {
       // Squash everything below the cut onto it, and make that the origin.
@@ -83,12 +85,12 @@ export class PropRenderer {
       const p = geometry.getAttribute('position');
       for (let i = 0; i < p.count; i++) p.setY(i, Math.max(0, p.getY(i) - cut));
     }
-    const material = createPropMaterial(PROPS[kind], wither, char);
+    const material = createPropMaterial(PROPS[kind], wither, char, thaw);
     const mesh = new InstancedMesh(geometry, material, 1);
     mesh.frustumCulled = false;
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.addEventListener('dispose', () => { material.dispose(); if (cut > 0) geometry.dispose(); });
-    return { mesh, wither, char };
+    return { mesh, wither, char, thaw };
   }
 
   private pack(chunk: Source): Block[] {
@@ -105,41 +107,46 @@ export class PropRenderer {
     const m = new Matrix4();
     const blocks: Block[] = [];
     for (const [square, groups] of squares) {
-      const lists = new Map<string, Float32Array>(), i0 = square % ACROSS;
+      const lists = new Map<string, Lot>(), i0 = square % ACROSS;
       blocks.push({ x: x0 + (i0 + 0.5) * BLOCK, z: z0 + ((square - i0) / ACROSS + 0.5) * BLOCK, lists });
       for (const [key, group] of groups) {
-      const out = new Float32Array(group.length * 16);
+      const out = new Float32Array(group.length * 16), thaw = new Float32Array(group.length);
       group.forEach((p, i) => {
         matrixOf(p, m).toArray(out, i * 16);
+        thaw[i] = p.bare ?? 0;
       });
-      lists.set(key, out);
+      lists.set(key, { matrices: out, thaw });
       }
     }
     this.packed.set(chunk, { version: chunk.version, blocks });
     return blocks;
   }
 
-  private fill(batch: Batch, parts: Float32Array[]): void {
-    const count = parts.reduce((n, p) => n + p.length, 0) / 16;
+  private fill(batch: Batch, parts: Lot[]): void {
+    const count = parts.reduce((n, p) => n + p.thaw.length, 0);
     if (count === 0) { if (batch.mesh) batch.mesh.visible = false; return; }
     if (!batch.mesh || batch.mesh.instanceMatrix.count < count) {
       if (batch.mesh) { this.group.remove(batch.mesh); batch.mesh.dispose(); }
       const mesh = new InstancedMesh(batch.geometry, this.materials.get(batch.kind)!, Math.ceil(count * 1.4) + 8);
       mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+      batch.geometry.setAttribute('thaw', new InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count), 1).setUsage(DynamicDrawUsage));
       mesh.frustumCulled = false;
       mesh.castShadow = PROPS[batch.kind].castShadow && batch.tier !== 'far';
       mesh.receiveShadow = true;
       this.group.add(mesh);
       batch.mesh = mesh;
     }
-    const { instanceMatrix } = batch.mesh;
+    const { instanceMatrix } = batch.mesh, thaw = batch.geometry.getAttribute('thaw') as InstancedBufferAttribute;
     let at = 0;
-    for (const p of parts) { instanceMatrix.array.set(p, at); at += p.length; }
+    for (const p of parts) { instanceMatrix.array.set(p.matrices, at * 16); thaw.array.set(p.thaw, at); at += p.thaw.length; }
     batch.mesh.count = count;
     batch.mesh.visible = true;
     instanceMatrix.clearUpdateRanges();
-    instanceMatrix.addUpdateRange(0, at);
+    instanceMatrix.addUpdateRange(0, at * 16);
     instanceMatrix.needsUpdate = true;
+    thaw.clearUpdateRanges();
+    thaw.addUpdateRange(0, at);
+    thaw.needsUpdate = true;
   }
 
   dispose(): void {
@@ -151,19 +158,19 @@ export class PropRenderer {
 const SURFACE = { bark: 0, birch: 1, rock: 2, cut: 3, cloth: 4, metal: 5 };
 
 /** Matte surface that sways in the wind, collects snow, and fades where it hides the player. */
-function createPropMaterial(def: PropDef, wither?: { value: number }, char = { value: 0 }): MeshStandardMaterial {
+function createPropMaterial(def: PropDef, wither?: { value: number }, char = { value: 0 }, thaw = { value: 0 }): MeshStandardMaterial {
   const surface = SURFACE[def.surface ?? 'bark'];
   const fades = def.layer === 'large' && !def.low; // ground cover is too small to hide anyone
   const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, side: DoubleSide });
   mat.customProgramCacheKey = () => `prop:${def.thin ?? false}:${surface}:${fades}:${!!wither}`;
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, shared, { uSway: { value: def.sway }, uWither: wither ?? { value: 0 }, uChar: char });
+    Object.assign(shader.uniforms, shared, { uSway: { value: def.sway }, uWither: wither ?? { value: 0 }, uChar: char, uThaw: thaw });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec3 frond; varying vec3 vFrond; varying vec3 vWPos; varying vec3 vLocal; varying float vUp;
-        uniform float uTime, uWind, uSway; uniform vec4 uHit, uMark; varying float vTint, vMark;`)
+        uniform float uTime, uWind, uSway; uniform vec4 uHit, uMark; varying float vTint, vMark, vThaw; ${wither ? 'uniform float uThaw;' : 'attribute float thaw;'}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vFrond = frond; vLocal = position; vUp = normal.y;
+        vFrond = frond; vLocal = position; vUp = normal.y; vThaw = ${wither ? 'uThaw' : 'thaw'};
         #ifdef USE_INSTANCING
           vec2 origin = instanceMatrix[3].xz;
           vTint = fract(sin(dot(origin, vec2(12.9898, 78.233))) * 43758.5453);
@@ -181,7 +188,7 @@ function createPropMaterial(def: PropDef, wither?: { value: number }, char = { v
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform vec3 uPlayerView; uniform vec2 uWindow; uniform float uTime, uWither, uChar;
-        varying float vTint, vMark; varying vec3 vFrond; varying vec3 vWPos; varying vec3 vLocal; varying float vUp;
+        varying float vTint, vMark, vThaw; varying vec3 vFrond; varying vec3 vWPos; varying vec3 vLocal; varying float vUp;
         ${NOISE_GLSL} ${PAINT_WORLD_GLSL}
         float gOutline, gNeedle;`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
@@ -214,7 +221,7 @@ function createPropMaterial(def: PropDef, wither?: { value: number }, char = { v
           diffuseColor.rgb *= 0.7 + 0.5 * gNeedle;
           // Snow lies in pads along the middle of each bough and breaks up towards the needles.
           float lump = tNoise(vec2(vFrond.x * 5.0, vFrond.y * 7.0) + vFrond.z * 91.0 + vTint * 37.0);
-          float pad = vFrond.z * 0.95 - gOutline * 0.7 - lump * 0.75 + vFrond.y * 0.1;
+          float pad = vFrond.z * 0.95 - gOutline * 0.7 - lump * 0.75 + vFrond.y * 0.1 - vThaw * 0.9;
           diffuseColor.rgb = mix(diffuseColor.rgb, SNOW * (0.86 + 0.16 * lump), smoothstep(-0.02, 0.2, pad) * (gl_FrontFacing ? 0.95 : 0.1));
         }
         ${SURFACE_GLSL[surface]}
@@ -259,7 +266,7 @@ const SURFACE_GLSL = [
       diffuseColor.rgb *= 0.6 + 0.8 * grain;
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.29, 0.17), smoothstep(0.6, 0.72, tFbm(q * 1.3 + 9.0)) * 0.4);
       float cap = smoothstep(0.5, 0.68, vUp + (grain - 0.5) * 0.55);
-      diffuseColor.rgb = mix(diffuseColor.rgb, SNOW, cap);
+      diffuseColor.rgb = mix(diffuseColor.rgb, SNOW, cap * (1.0 - vThaw));
     }`,
   /* cut: rings on the sawn faces, bark round the side */ `
     if (abs(vUp) > 0.7) {
@@ -275,7 +282,7 @@ const SURFACE_GLSL = [
       diffuseColor.rgb *= 0.7 + 0.5 * worn;
       float lies = smoothstep(0.28, 0.5, vUp * 0.62 + (worn - 0.5) * 1.1 - 0.12) * step(0.16, vLocal.y);
       float foot = 1.0 - smoothstep(0.03, 0.16 + worn * 0.12, vLocal.y);
-      diffuseColor.rgb = mix(diffuseColor.rgb, SNOW, max(lies * 0.92, foot * step(0.62, abs(vLocal.z)) * 0.95) * (gl_FrontFacing ? 1.0 : 0.0));
+      diffuseColor.rgb = mix(diffuseColor.rgb, SNOW, max(lies * 0.92, foot * step(0.62, abs(vLocal.z)) * 0.95) * (gl_FrontFacing ? 1.0 : 0.0) * (1.0 - vThaw));
     }`,
   /* metal: dull paint, rust creeping up from below, and a winter's snow on everything flat */ `
     {
@@ -285,6 +292,6 @@ const SURFACE_GLSL = [
       float lies = smoothstep(0.32, 0.5, vUp * (gl_FrontFacing ? 1.0 : -1.0) * 0.8 + (worn - 0.5) * 0.7 - 0.1);
       // Blown against the glass and the sides as well, thinly.
       float stuck = smoothstep(0.62, 0.78, tFbm(vec2(vLocal.x - vLocal.z, vLocal.y) * 2.2 + vTint * 5.0)) * 0.7;
-      diffuseColor.rgb = mix(diffuseColor.rgb, SNOW, max(lies, stuck));
+      diffuseColor.rgb = mix(diffuseColor.rgb, SNOW, max(lies, stuck) * (1.0 - vThaw));
     }`,
 ];
