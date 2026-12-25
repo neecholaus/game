@@ -417,7 +417,8 @@ Choices made along the way, newest last: what, why, and where to change it.
   testing."). This replaces every gun being out in the world. Six shells and seven bullets lie beside them, besides the two and six already loaded:
   my numbers, `start.shells` and `start.bullets`. The rifle and the machine gun turn up once each in all of 20 worlds. Where the pistol and the shotgun
   used to lie there is now a first aid kit, with the same rounds beside it as before.
-- **Whole runs with the two guns** have not been played yet. The seven lost games above started with nothing.
+- **Whole runs with the two guns:** see the first report below.
+- **Sleep gives back 5% an hour and no more.** It used to open the next quarter to ordinary rest each hour, so three hours healed almost anything.
 - **Heavy guns take something off nearly every time** (asked for by the user, "heads too"). Over 30 tries each, the shotgun, rifle and machine gun left
   a whole body once in 150. The shotgun used to manage it 9 times in 10 at 6 m, 4 in 10 at 14 m and never at 24 m; now it takes about four parts, and the head
   6 to 9 times in 10. A heavy round to the head finishes one of the dead outright, and a killing one to the body may take the head too (`heads` under
@@ -433,3 +434,29 @@ Choices made along the way, newest last: what, why, and where to change it.
   on a long walk stayed at his heels, and five or six together ended most runs.
 - **Sleep:** the dead that have noticed nothing only spoil it within 12 metres (`wakesIdle`), those that are up to something within 30.
 - **Shots pass over fires.** They used to be as tall as trees to a bullet (`height` in `src/world/props/catalog.ts`).
+
+## First report, 24 December 2026
+
+**Whole runs.** The scripted player finished 34 runs in 14 different worlds with the shotgun and pistol, while both it and the game were still being
+changed, so its times are no measure of balance. **None was won.** The longest lasted 46 minutes. In 10 of them one of the family was home at the end,
+never two. Others were stopped by me while he was still alive, the oldest at 49 minutes. Most runs ended with the dead, the rest with cold, bleeding,
+wolves, people, and once a burning tree. Many losses were plainly his own clumsiness: empty guns with rounds in the bag, no wood carried, running from
+what he could have shot. Work on him was stopped there: a win by a script would say little about how it plays by hand.
+
+**Not shown, so not ticked:** a win without the machine gun (3), a run with all four aboard and how long it takes (7), and 16 worlds played to
+the end (8).
+
+**Unfair things found and put right:** runners that never tired; one idle dead man keeping him from ever sleeping; sleep healing far too much;
+fires stopping bullets.
+
+**Speed.** This version and the one from stage 3, measured one after the other, are within about a millisecond of each other. At 2646 x 1505: 18 ms a frame
+in a quiet scene, 28 with 45 of the dead in view. At the lowest sharpness, with 45: about 17, just over the 16.7 that 60 a second needs. Both read slower
+than the 11 written down at stage 3, so the computer was slower today or that figure was kind. Drawing is forced to finish, which reads a little high.
+
+**What works:** fights in the open, even against many; freeing people by night; bringing one home on foot, past a barred door; day 8 with a great storm.
+
+**What is weak:** being cornered indoors by four or more is nearly always the end. Twice he seemed to stay a long time on the way home with Ada; leaving
+18 cabins and walking 850 metres home with her both worked when tried again, so the cause is not known.
+
+**What needs the user's eyes and ears:** whether the first night is too hard; whether tired runners feel right; the hush before a great storm;
+every sound.

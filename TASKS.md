@@ -4,6 +4,9 @@ Short list of things to remember. Tick or delete as they land.
 
 ## Next up
 - [ ] Play a few whole runs by hand and say what feels unfair: the balance was only set with a scripted player
+- [ ] No run has been won yet since the family was added: find out by hand whether it can be, and how long it takes
+- [ ] Twice the scripted player got nowhere for minutes while bringing Ada home; the cause is not known
+- [ ] A little over 60 frames' worth of time with 45 of the dead in view, even at the lowest sharpness
 - [ ] Aim down sights: the shotgun has a close over-the-shoulder aim; a true view along the barrel is still to do
 - [ ] Decide how the axe is really carried; it just hangs on his back for now (`src/gear/gear.ts`)
 - [ ] Charcoal as an item, once it has a use
