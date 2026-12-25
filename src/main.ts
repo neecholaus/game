@@ -815,8 +815,9 @@ function scorch(dt: number): void {
 function feel(dt: number): void {
   const { x, z } = player.position, home = world.shelters.at(x, z), fire = fires.warmthAt(x, z), now = weather.now;
   const engine = signal.running ? CONFIG.tower.warms * clamp(1.4 - world.tower.distance(player.position) / CONFIG.tower.warmsWithin) : 0;
+  const hush = 1 - CONFIG.crags.gullyCalm * (world.gen.crags?.below(x, z) ?? 0);
   cold.update({
-    night: clock.night, wind: shared.uWind.value, rain: now.rain, snow: now.snow, depth: player.snowDepth, moving: clamp(Math.hypot(player.velocity.x, player.velocity.z) / 4),
+    night: clock.night, wind: shared.uWind.value * hush, rain: now.rain, snow: now.snow, depth: player.snowDepth, moving: clamp(Math.hypot(player.velocity.x, player.velocity.z) / 4),
     roof: home !== null || car.seated || trailer.covers(player.position.x, player.position.z) || mine.covers(player.position.x, player.position.z), room: car.seated && !car.breached ? CONFIG.car.cold : home?.warmth ?? 0, fire: Math.max(fire, engine), torch: torch.lit, fed: food.fed,
     winter: winter.depth, bitter: weather.kind === 'great' ? CONFIG.winter.great.bites : 1,
   }, dt);

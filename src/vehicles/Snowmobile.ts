@@ -107,7 +107,11 @@ export class Snowmobile implements Mount {
     if (this.airborne) {
       this.lift -= 9.81 * dt;
       at.y += this.lift * dt;
-      if (at.y <= floor) { this.airborne = false; this.onLand(-this.lift); struck = Math.max(struck, (-this.lift - C.landsUpTo) * 1.6); at.y = floor; this.lift = 0; }
+      if (at.y <= floor) {
+        // Coming down on to a slope that falls away is far softer than on to the flat.
+        const down = (world.heightAt(at.x + v.x * 0.12, at.z + v.z * 0.12) - world.heightAt(at.x - v.x * 0.12, at.z - v.z * 0.12)) / 0.24, hard = clamp(down, -8, 4) - this.lift;
+        this.airborne = false; this.onLand(hard); struck = Math.max(struck, (hard - C.landsUpTo) * 1.6); at.y = floor; this.lift = Math.min(0, down);
+      }
     } else {
       const climb = (floor - at.y) / Math.max(dt, 1e-3);
       if (pace > 5 && climb < this.lift - 9.81 * dt * 6 && this.lift > 0.7) { this.airborne = true; at.y += this.lift * dt; }

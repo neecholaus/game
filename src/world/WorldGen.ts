@@ -8,6 +8,7 @@ import { placeTents, type Tent } from './tents';
 import { mineFloor, placeMine, placePlane, placeVillage, scarred, type Landmark } from './landmarks';
 import { Track, type Fallen } from './Track';
 import { Crags } from './crags';
+import { Leaps } from './leaps';
 import type { ShelterKind, ShelterPlan } from './shelters/layout';
 
 export interface Sample {
@@ -54,6 +55,8 @@ export class WorldGen {
   track!: Track;
   /** Cliffs and great boulders. */
   crags?: Crags;
+  /** Drifts to jump a snowmobile from. */
+  leaps?: Leaps;
   /** Everyone lying at a particular place by the road and the track. */
   readonly fallen: Fallen[] = [];
   /** The wreck whose alarm still works. */
@@ -103,6 +106,8 @@ export class WorldGen {
       if (!l) continue;
       if (l.huts) this.shelters.push(...l.huts);
       this.landmarks.push(l); this.roadside.push(...l.props); this.fallen.push(...l.bodies); }
+    // Last, and wherever nothing else is.
+    this.leaps = new Leaps(this);
   }
 
   sample(x: number, z: number): Sample {
@@ -117,6 +122,7 @@ export class WorldGen {
     this.road?.shape(s, x, z);
     for (const l of this.landmarks) if (l.level !== undefined && s.ice === 0 && Math.abs(l.x - x) < 48 && Math.abs(l.z - z) < 48) s.height = mineFloor(l, x, z, s.height);
     if (this.track && s.ice === 0) s.height += this.track.raise(x, z);
+    if (this.leaps && s.ice === 0) s.height += this.leaps.raise(x, z);
     // Level enough where the car stands to sit in it, with its nose a little down in the drift.
     const d = Math.hypot(x - this.car.x, z - this.car.z);
     if (this.road && d < 9) s.height = lerp(this.car.level - 0.045 * ((x - this.car.x) * Math.sin(this.car.heading) + (z - this.car.z) * Math.cos(this.car.heading)), s.height, smoothstep(3, 9, d));
@@ -131,7 +137,7 @@ export class WorldGen {
   findSpawn(): { x: number; z: number } { return this.spawn; }
 
   /** Whether something growing here would be in the way of a shelter, or of the view to it from the start. */
-  isCleared(x: number, z: number, tall: boolean): boolean { return this.isTaken(x, z, tall) || !!this.crags?.holds(x, z, tall); }
+  isCleared(x: number, z: number, tall: boolean): boolean { return this.isTaken(x, z, tall) || !!this.crags?.holds(x, z, tall) || !!this.leaps?.clears(x, z, tall); }
   /** The same, but for cliffs and boulders. */
   isTaken(x: number, z: number, tall: boolean): boolean {
     if (this.tower && Math.hypot(this.tower.x - x, this.tower.z - z) < (tall ? 11 : 4.5)) return true;

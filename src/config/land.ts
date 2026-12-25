@@ -59,8 +59,18 @@ export const land = {
     breaksOver: 105, // longer than this and there is a way through somewhere in the middle
     fieldEvery: 78, fieldOften: 0.55, // the same for boulders
     giants: [4, 11], gaps: 0.38, gapWide: [1.5, 3], // how many in a chain, chance of a way between two of them, and its width
+    gullyEvery: 180, gullyOften: 0.8, // the same for gullies
+    gullyLong: [75, 160], gullyDeep: [3.8, 6.5], gullyWide: [5.5, 9], gullyNarrow: 4.2, // metres; the widths are of the floor, and the last is at the narrowest place
+    gullyCalm: 0.75, // share of the wind that does not reach the bottom
     hurts: 0.07, softens: 2.5, most: 0.55, // share of his health for each metre fallen past the first few, and the most a fall can take
     theirs: 0.07, // the same for the dead
+  },
+  leaps: {
+    enabled: true,
+    every: 100, often: 0.7, // one try at a drift to jump from in each square of so many metres
+    high: [1.4, 2.3], // metres at the lip
+    overHigh: 2.3, overLong: 11, // the ones that throw you across a gully
+    runUp: 30, // metres of clear going before the lip
   },
   scatter: {
     treeCell: 3.6, // at most one large prop per cell of this size
