@@ -660,7 +660,7 @@ survivors.onStep = (x, z, heading, side) => {
   void side;
 };
 survivors.onShoot = (who, id) => {
-  playAt(FIREARMS[id].sounds.shot, who.position, 1.2, id === 'rifle' ? 160 : 70);
+  playAt(FIREARMS[id].bare?.shot ?? FIREARMS[id].sounds.shot, who.position, 1.2, id === 'rifle' ? 160 : 70);
   gunfire.fire(id, who, world, puffs);
   birds.startle(who.position.x, who.position.z, 80);
 };
@@ -958,7 +958,8 @@ function update(dt: number): void {
   const facing = player.heading;
   garage.update(rest.asleep ? { x: 0, y: 0 } : input.move, input.wasPressed('KeyW') || input.wasPressed('ArrowUp'), dt);
   if (garage.ridden) { player.leaning = damp(player.leaning, -input.move.x * clamp(garage.ridden.speed / 6), 6, dt); player.pulling = garage.pull; rig.turnWith(wrapAngle(garage.ridden.heading - facing)); }
-  player.update({ raise: input.aiming, ...rig.steer(x, y), run: input.running && !(scopeReady() && !x && !y), swing: hands.swinging() && !rest.asleep, aim: rig.mode === 'look' ? { heading: rig.heading, pitch: rig.gazePitch } : null }, dt);
+  const swinging = hands.swinging() && !rest.asleep;
+  player.update({ raise: input.aiming, ...rig.steer(x, y), run: input.running && !(scopeReady() && !x && !y), swing: swinging, press: swinging && input.click, aim: rig.mode === 'look' ? { heading: rig.heading, pitch: rig.gazePitch } : null }, dt);
   world.update(player.position.x, player.position.z, garage.ridden?.running ? CONFIG.snowmobile.buildBudget : undefined);
   world.shelters.update(player.position.x, player.position.z, dt);
   rolling.update(player, puffs, dt);

@@ -175,10 +175,13 @@ export function createHands(g: Parts) {
   function handleGear(): void {
     const both = input.running;
     if (input.wasPressed('KeyR')) weaponBar.show();
-    if (input.wasPressed(`Digit${FLARE_KEY}`) && !player.down) { weaponBar.show(); takeFlare(both); }
+    if (input.wasPressed(`Digit${FLARE_KEY}`) && !player.down) {
+      loadWhenOut = false;
+      weaponBar.show(); takeFlare(both); }
     for (let i = 0; i < loadout.owned.length; i++) {
       if (!input.wasPressed(`Digit${keyFor(i)}`)) continue;
       const id = loadout.owned[i];
+      loadWhenOut = false;
       weaponBar.show();
       // An unlit flare makes way for whatever he picks, unless Shift asks for both. A burning one is dropped if both hands are needed.
       if (!bag.arms && flares.held && loadout.chosen !== id && (GEAR[id].twoHanded || !(both || flares.held.lit))) {
@@ -267,6 +270,7 @@ export function createHands(g: Parts) {
     handleGear();
     // Asked for while the gun was still coming off his back.
     const { gun, gunId } = player, spare = gunId ? bag.count(FIREARMS[gunId].ammo) : 0;
+    if (loadWhenOut && input.click && gun?.chambered) loadWhenOut = false;
     if (loadWhenOut) player.wantGun();
     if (loadWhenOut && gun && loadout.ready === gunId && gun.idle) { gun.reload(); loadWhenOut = false; }
     if (!gun) loadWhenOut = false;

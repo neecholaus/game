@@ -19,9 +19,15 @@ export class Repeater extends Firearm {
 
   protected settle(): void { this.doing = 'nothing'; this.topUp = this.spent = this.ejected = false; }
 
+  /** Whatever is in stays in. With none in, the first one goes home and is racked, and no more follow it. */
+  breakOff(): boolean {
+    if (this.doing !== 'loading' && !(this.topUp && this.doing === 'pumping')) return false;
+    if (this.chambered) this.stop(); else this.topUp = false;
+    return true;
+  }
+
   /** Pull the trigger. A shell waiting in the tube gets racked first. */
   trigger(): void {
-    if (this.doing === 'loading') { this.stop(); return; }
     if (this.doing !== 'nothing') return;
     if (this.chambered) {
       this.chambered = false;

@@ -15,6 +15,8 @@ interface Case { at: Vector3; brass: boolean; speed: Vector3; spin: Vector3; tur
 export interface Shooter {
   readonly guns: Guns;
   readonly heading: number;
+  /** Carries plain guns, with nothing to quiet them. */
+  readonly bare?: boolean;
   /** What the shot is meant for. */
   readonly mark3: Vector3;
   /** Everyone this one's shots can hit. */
@@ -92,7 +94,7 @@ export class Gunfire {
   /** One pull of the trigger from whichever gun someone holds. */
   fire(id: FirearmId, player: Shooter, world: World, puffs: Puffs): void {
     const { foes } = player, { pellets, spread, range } = player.guns[id].numbers;
-    const size = (this.size = FIREARMS[id].flash);
+    const size = (this.size = (player.bare && FIREARMS[id].bare?.flash) || FIREARMS[id].flash), smoke = player.bare && FIREARMS[id].bare ? 1 : FIREARMS[id].smoke ?? 1;
     const from = player.shoulderPoint(new Vector3());
     const aim = player.mark3.clone().sub(from).normalize();
     const across = new Vector3(aim.z, 0, -aim.x).normalize(), up = across.clone().cross(aim).negate();
@@ -111,7 +113,7 @@ export class Gunfire {
     this.flash.material.uniforms.uTurn.value = Math.random() * 6;
     this.flash.position.copy(this.muzzle).addScaledVector(aim, 0.14);
     this.light.position.copy(this.muzzle).addScaledVector(aim, 0.35);
-    for (let i = 0; i < 14 * size * (FIREARMS[id].smoke ?? 1); i++) {
+    for (let i = 0; i < 14 * size * smoke; i++) {
       this.drift.copy(aim).multiplyScalar(1 + Math.random() * 6).add(this.dir.set(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5));
       puffs.emit(this.muzzle, this.drift, 0.8 + Math.random() * 1.1, 0.12 + Math.random() * 0.22, 0.16, [0.6, 0.6, 0.62], -0.15);
     }

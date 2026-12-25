@@ -27,6 +27,10 @@ export interface FirearmDef {
   smoke?: number;
   /** How much flies up where it misses, if more than usual. */
   chips?: number;
+  /** Too soft to make anyone cry out who falls to it. */
+  quiet?: boolean;
+  /** The same gun as other people carry it, with nothing on the barrel. */
+  bare?: { noise: NoiseKind; shot: FoleySound; flash: number; muzzle: Vector3 };
   /** Looked through, not along. */
   scope?: boolean;
   /** Metres a second, and the distance the sights are set for. Without it a shot lands at once. */
@@ -44,7 +48,8 @@ export const FIREARMS: Record<FirearmId, FirearmDef> = {
   },
   pistol: {
     ammo: 'bullets', workings: () => new SelfLoader(CONFIG.pistol), points: PISTOL, noise: 'pistol',
-    sounds: { shot: 'pistolShot', cycle: 'slide', unload: 'magazineOut', insert: 'magazineIn' }, brass: true, flash: 0.55,
+    sounds: { shot: 'hushedShot', cycle: 'slide', unload: 'magazineOut', insert: 'magazineIn' }, brass: true, flash: 0.06, smoke: 5,
+    quiet: true, bare: { noise: 'pistolBare', shot: 'pistolShot', flash: 0.55, muzzle: PISTOL.bareMuzzle },
   },
   machinegun: {
     ammo: 'belt', workings: () => new SelfLoader(CONFIG.machinegun), points: MACHINEGUN, noise: 'machinegun',

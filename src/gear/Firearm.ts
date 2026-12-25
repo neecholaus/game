@@ -51,6 +51,8 @@ export abstract class Firearm {
   abstract reload(): void;
   /** Put away or knocked aside: abandon whatever was half done. */
   abstract stop(): void;
+  /** A fresh pull of the trigger in the middle of loading. Leaves off if there is something to fire. True when a shot should follow, once the gun is up. */
+  abstract breakOff(): boolean;
   abstract update(dt: number): void;
   protected abstract settle(): void;
 

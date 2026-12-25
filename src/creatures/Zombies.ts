@@ -319,7 +319,7 @@ export class Zombies implements FoeGroup {
       if (!was) z.falls = Math.atan2(way.x, way.z) + (z.lying > 0 ? 0 : Math.PI);
       this.forget(z);
       this.moved.delete(z.key);
-      if (!z.rig.lost.has('head')) this.onSound('dying', z.position, 1);
+      if (!z.rig.lost.has('head') && !blow.quiet) this.onSound('dying', z.position, 1);
     } else { z.turnTo('reel'); z.lying = z.crawls ? 1 : 0; if (piece) this.cry(z, 0.7); else if (!again) this.onSound('pained', z.position, 1); }
   }
 

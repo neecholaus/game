@@ -22,6 +22,8 @@ export interface MoveIntent {
   z: number;
   run: boolean;
   swing: boolean;
+  /** The button went down just now. */
+  press?: boolean;
   /** Where to face and look whichever way the feet go, when the camera is aimed by hand. */
   aim: { heading: number; pitch: number } | null;
   /** Bring a gun up to the shoulder. */
@@ -114,6 +116,8 @@ export class Player {
   cover = 0;
   /** Seconds the gun stays out while lying down. Otherwise his hands are for crawling. */
   private gunOut = 0;
+  /** A shot asked for in the middle of loading, and how long it is still wanted. */
+  private due = 0;
   /** Something has hold of him, and how long he has been pulling away. */
   grabbed = false;
   struggle = 0;
@@ -208,7 +212,7 @@ export class Player {
     const cfg = CONFIG.player;
     if (this.down) intent = { x: 0, z: 0, run: false, swing: false, aim: null, raise: false };
     const ready = this.loadout.ready, trigger = intent.swing && ready !== null && GEAR[ready].use === 'shoot';
-    this.shoulder(intent.raise || trigger, trigger, isFirearm(ready), dt);
+    this.shoulder(intent.raise || trigger, trigger, isFirearm(ready), trigger && intent.press === true, dt);
     if (this.mount) return this.sit(this.mount, intent, dt);
     if (this.prone) {
       if (this.carrying || this.towing || this.grabbed) this.getUp(true);
@@ -336,13 +340,17 @@ export class Player {
   }
 
   /** Bring the gun up, fire once it is steady, and keep it there a moment after. */
-  private shoulder(wanted: boolean, trigger: boolean, ready: boolean, dt: number): void {
+  private shoulder(wanted: boolean, trigger: boolean, ready: boolean, press: boolean, dt: number): void {
     const able = ready && !this.leap && !this.task && !(this.torch && GEAR[this.gunId!].twoHanded);
+    // A quick click counts even if the button is up again before the gun is.
+    if (press && able && (this.gun!.breakOff() || (this.gun!.idle && this.gun!.chambered && this.raise <= 0.96))) this.due = 1.5;
+    if (!able) this.due = 0; else if (!this.gun!.loading) this.due = Math.max(0, this.due - dt);
     this.steady = trigger && able ? CONFIG.player.gunStaysUp : Math.max(0, this.steady - dt);
-    const up = able && !this.gun!.loading && (wanted || this.steady > 0);
+    const up = able && !this.gun!.loading && (wanted || this.steady > 0 || this.due > 0);
     this.raise = up ? Math.min(1, this.raise + dt / this.gun!.numbers.raiseSeconds) : Math.max(0, this.raise - dt / 0.35);
     if (!ready) for (const id of FIREARM_IDS) this.guns[id].stop();
-    if (trigger && able && (this.raise > 0.96 || this.gun!.loading)) this.gun!.trigger();
+    if (!able || this.raise <= 0.96) return;
+    if (this.due > 0 && this.gun!.idle && this.gun!.chambered) { this.due = 0; this.gun!.trigger(); } else if (trigger) this.gun!.trigger();
   }
 
   /** Where a place on the gun in his hands is in the world. */

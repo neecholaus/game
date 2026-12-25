@@ -4,7 +4,7 @@ import { growl, roar, shriek } from './throat';
 
 export type FoleySound = 'whoosh' | 'chopWood' | 'chopStone' | 'chopSnow' | 'cloth' | 'creak' | 'crash' | 'thud' | 'thump' | 'clunk' | 'door'
   | 'thunder' | 'thunderClose' | 'crackle' | 'pop' | 'flare' | 'fizz' | 'hiss' | 'howl' | 'growl' | 'snarl' | 'yelp' | 'bite'
-  | 'groan' | 'rasp' | 'pained' | 'dying' | 'scream' | 'beat' | 'glass' | 'ice' | 'splat' | 'chirp' | 'croak' | 'flutter' | 'shot' | 'rifleShot' | 'bolt' | 'knock' | 'chug' | 'static' | 'voice' | 'engine' | 'mutter' | 'shout' | 'hurt' | 'pump' | 'pistolShot' | 'machineShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled' | 'cord' | 'cough' | 'smash' | 'pour';
+  | 'groan' | 'rasp' | 'pained' | 'dying' | 'scream' | 'beat' | 'glass' | 'ice' | 'splat' | 'chirp' | 'croak' | 'flutter' | 'shot' | 'hushedShot' | 'rifleShot' | 'bolt' | 'knock' | 'chug' | 'static' | 'voice' | 'engine' | 'mutter' | 'shout' | 'hurt' | 'pump' | 'pistolShot' | 'machineShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled' | 'cord' | 'cough' | 'smash' | 'pour';
 
 const lerpTo = (a: number, b: number, t: number) => a + (b - a) * Math.min(1, Math.max(0, t));
 type Synth = (t: number, noise: () => number) => number;
@@ -296,6 +296,20 @@ export const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: 
   knock: {
     seconds: 1.2, level: 0.5,
     make: () => { const low = smoother(); return (t, n) => { const k = t % 0.4, w = n(); return (Math.sin(6.283 * 240 * k) * Math.exp(-k * 42) + low(w, 0.3) * Math.exp(-k * 60) * 1.6 + Math.sin(6.283 * 2350 * k) * Math.exp(-k * 60) * 0.3) * (t < 1.15 ? 1 : 0); }; },
+  },
+  // Through a silencer: a dull thump and a breath of gas, with the slide going back and home over it.
+  hushedShot: {
+    seconds: 0.42, level: 0.5,
+    make: () => {
+      const body = smoother(), chest = smoother(), gas = smoother(), works = clack(0.05, 0.016, [1150, 2300, 3900], 0.4);
+      let phase = 0;
+      return (t, n) => {
+        const w = n();
+        phase += (70 + 90 * Math.exp(-t * 60)) / 48000;
+        const thump = Math.sin(6.283 * phase) * Math.exp(-t * 34) * 0.8 + chest(w, 0.1) * Math.exp(-t * 32) * 3;
+        return Math.tanh(thump + body(w, 0.3) * Math.exp(-t * 60) * 1.4) + (w - gas(w, 0.35)) * Math.exp(-t * 26) * 0.16 + works(t, w) * 0.4;
+      };
+    },
   },
   // Shorter and sharper than the shotgun, with less weight under it.
   pistolShot: {

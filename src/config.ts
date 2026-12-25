@@ -301,7 +301,7 @@ export const CONFIG = {
     power: 0.52,
     kick: 1.5,
     assist: 20,
-    frightens: 0.35,
+    frightens: 0.05, // it has a silencer
   },
   shotgun: {
     holds: 5, // shells in the magazine, besides the one in the chamber
@@ -423,6 +423,8 @@ export const CONFIG = {
     appear: 150, // metres from a shelter before its people are there
     toughness: 1.5, // against a full axe blow's 1
     headWorth: 2.6,
+    unawares: true, // one shot to the head is enough while he has not noticed anyone
+    findsBody: 16, // metres off that they make out one of their own lying dead
     backsOff: 0.45, // share of that left when he pulls back for a moment
     harm: 0.17, // health lost by the player for the same blow or shot
     shotguns: 0.25, pistols: 0.3, // share who carry each; the rest have axes
@@ -513,7 +515,7 @@ export const CONFIG = {
   },
   /** What hunters can hear, see and follow. Distances are metres on a calm day. */
   senses: {
-    noise: { crawl: 1.1, sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, pistol: 130, rifle: 320, machinegun: 290, cry: 26, beat: 24, radio: 150, flare: 24, motor: 240 },
+    noise: { crawl: 1.1, sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, pistol: 18, pistolBare: 130, rifle: 320, machinegun: 290, cry: 26, beat: 24, radio: 150, flare: 24, motor: 240 },
     stormCovers: 0.7, // share of a noise lost in the worst storm
     wallsMuffle: 0.45, // share that gets out of a shut building
     seeByDay: 48,

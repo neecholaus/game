@@ -46,8 +46,19 @@ export class SelfLoader extends Firearm {
     this.dropped = this.seated = false;
   }
 
-  /** Rounds only leave the pack as the magazine seats, so stopping early loses nothing. */
-  stop(): void { if (this.doing === 'loading') this.doing = 'nothing'; }
+  /** Rounds only leave the pack as the magazine seats, so stopping early loses nothing. After that it is as good as done. */
+  stop(): void {
+    if (this.doing !== 'loading') return;
+    if (this.seated) this.cock();
+    this.doing = 'nothing';
+  }
+  /** The old magazine stays, with whatever it held. An empty gun goes on loading. */
+  breakOff(): boolean {
+    if (this.doing !== 'loading') return false;
+    if (this.chambered) { this.stop(); return true; }
+    return this.seated;
+  }
+  private cock(): void { if (!this.chambered && this.stored > 0) { this.stored--; this.chambered = true; this.onCycle(); } }
 
   update(dt: number): void {
     this.sinceShot += dt;
@@ -63,7 +74,7 @@ export class SelfLoader extends Firearm {
       this.onInsert();
     }
     if (p < 1) return;
-    if (!this.chambered && this.stored > 0) { this.stored--; this.chambered = true; this.onCycle(); }
+    this.cock();
     this.doing = 'nothing';
   }
 

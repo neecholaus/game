@@ -59,6 +59,9 @@ export class Carrier {
   /** Reaching back for something turns the shoulders: how much, from 0 to 1. */
   get reachBack(): number { return this.loadout.inHand && !GEAR[this.loadout.inHand].slung.belt && this.loadout.drawn < 1 ? Math.sin(Math.PI * Math.min(1, this.loadout.drawn / 0.85)) : 0; }
 
+  /** Take the silencer off the pistol: only the player has one. */
+  plain(): void { this.models.pistol.getObjectByName('silencer')!.visible = false; }
+
   /** Nothing left on him to show. */
   hide(): void { for (const id of IDS) this.models[id].visible = false; this.sling.visible = this.shell.visible = this.cartridge.visible = this.holster.visible = false; }
 

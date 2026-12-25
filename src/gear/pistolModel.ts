@@ -7,7 +7,9 @@ const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
 export const PISTOL = {
   grip: v(0, -0.028, 0.004),
   support: v(0.012, -0.045, 0.02),
-  muzzle: v(0, 0.037, 0.178),
+  /** The end of the silencer, and of the barrel without it. */
+  muzzle: v(0, 0.037, 0.306),
+  bareMuzzle: v(0, 0.037, 0.178),
   ejection: v(-0.014, 0.042, 0.07),
   /** The bottom of the grip, where a magazine goes in. */
   well: v(0, -0.1, -0.026),
@@ -40,6 +42,15 @@ export function createPistol(): Group {
   add(new BoxGeometry(0.003, 0.005, 0.008).translate(0, 0.055, 0.158), worn, slide);
   add(new BoxGeometry(0.014, 0.006, 0.008).translate(0, 0.055, -0.024), dark, slide);
   gun.add(slide);
+  // A plain tube screwed to the barrel, a little below the line of the sights, with its finish rubbed at the front.
+  const hush = new Group();
+  hush.name = 'silencer';
+  add(new CylinderGeometry(0.0142, 0.0142, 0.118, 18).rotateX(Math.PI / 2).translate(0, 0.037, 0.244), dark, hush);
+  add(new CylinderGeometry(0.0118, 0.0142, 0.012, 18).rotateX(-Math.PI / 2).translate(0, 0.037, 0.18), steel, hush);
+  for (const z of [0.196, 0.2, 0.204]) add(new CylinderGeometry(0.0146, 0.0146, 0.0016, 18).rotateX(Math.PI / 2).translate(0, 0.037, z), worn, hush);
+  add(new CylinderGeometry(0.0142, 0.0132, 0.003, 18).rotateX(-Math.PI / 2).translate(0, 0.037, 0.3045), worn, hush);
+  add(new CylinderGeometry(0.0048, 0.0048, 0.001, 10).rotateX(Math.PI / 2).translate(0, 0.037, 0.3062), new MeshStandardMaterial({ color: 0x030303, roughness: 1 }), hush);
+  gun.add(hush);
   magazine.name = 'magazine';
   add(new BoxGeometry(0.015, 0.088, 0.034), worn, magazine);
   add(new BoxGeometry(0.019, 0.006, 0.042).translate(0, -0.046, 0.002), steel, magazine);

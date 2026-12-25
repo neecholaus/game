@@ -77,6 +77,8 @@ class Survivor extends Walker implements Foe, Shooter {
   worstStuck = 0;
   rounds = 0;
   readonly mark3 = new Vector3();
+  /** Their guns have no silencers. */
+  readonly bare = true;
   readonly middle = 1.25;
   readonly girth = 0.25;
   readonly animator: Animator;
@@ -89,6 +91,7 @@ class Survivor extends Walker implements Foe, Shooter {
     super(0.28);
     this.animator = new Animator(rig);
     this.guns = this.animator.guns;
+    this.animator.gear.plain();
   }
   get alive(): boolean { return this.mood !== 'dead'; }
   /** Which way to turn as it falls, so it goes down the way it was struck. */
@@ -101,7 +104,9 @@ class Survivor extends Walker implements Foe, Shooter {
   }
   hit(blow: Blow): void { this.onHit(blow); }
   shoulderPoint(out: Vector3): Vector3 { return out.copy(this.position).setY(this.position.y + 1.42); }
-  gunPoint(where: 'muzzle' | 'ejection', out: Vector3): Vector3 { const id = this.gun ?? 'shotgun'; return this.animator.gear.place(id, FIREARMS[id].points[where], out); }
+  gunPoint(where: 'muzzle' | 'ejection', out: Vector3): Vector3 { const id = this.gun ?? 'shotgun'; return this.animator.gear.place(id, (where === 'muzzle' && FIREARMS[id].bare?.muzzle) || FIREARMS[id].points[where], out); }
+  /** Those of his own he has already found dead. */
+  readonly found = new Set<Survivor>();
   turnTo(mood: Mood): void { this.mood = mood; this.time = 0; }
 }
 export type { Survivor };
@@ -225,7 +230,7 @@ export class Survivors implements FoeGroup {
       gun.reset(gun.numbers.holds);
       gun.takeRound = () => s.rounds > 0 && s.rounds-- > 0;
       gun.hasMore = () => s.rounds > 0;
-      gun.onFire = () => { this.make(() => this.senses.make(def.noise, s.position.x, s.position.z)); this.onShoot(s, id); s.settled *= 0.55; s.shots++; };
+      gun.onFire = () => { this.make(() => this.senses.make(def.bare?.noise ?? def.noise, s.position.x, s.position.z)); this.onShoot(s, id); s.settled *= 0.55; s.shots++; };
       gun.onCycle = () => this.onGun(s, id, 'cycle');
       gun.onInsert = () => this.onGun(s, id, 'insert');
       gun.onEject = () => this.onGun(s, id, 'eject');
@@ -275,7 +280,7 @@ export class Survivors implements FoeGroup {
   private strike(s: Survivor, blow: Blow): void {
     if (!s.alive) return;
     const c = CONFIG.survivors, head = blow.at.y - s.position.y > (s.kneeling ? 0.95 : 1.48);
-    s.health -= blow.power * (head ? c.headWorth : 1);
+    s.health = head && blow.by === 'shot' && c.unawares && s.mood !== 'fight' ? 0 : s.health - blow.power * (head ? c.headWorth : 1);
     const way = landing(s.position, s.heading, blow), low = blow.at.y - s.position.y < 0.7;
     mark(s.rig, blow, way.side, way.front, low, head);
     s.animator.jolt.hit(way.side, way.front, Math.min(1, blow.power) * (blow.by === 'axe' ? 0.75 : 0.4));
@@ -354,8 +359,25 @@ export class Survivors implements FoeGroup {
       if (s.notice > 0.25 && s.mood === 'calm') return this.alert(s);
       if (s.mood === 'search') s.time = Math.min(s.time, 5);
     }
+    this.discover(s);
     const other = this.nearOther(s, c.minds);
     if (other && this.senses.clear(this.at.copy(s.position).setY(s.position.y + 1.5).clone(), this.to.copy(other.position).setY(other.position.y + other.middle).clone()) > 0.1) this.engage(s, other);
+  }
+
+  /** One of his own lying there, in front of him and in plain sight: he goes to look, and then for whoever did it. */
+  private discover(s: Survivor): void {
+    if (s.asleep) return;
+    for (const o of this.list) {
+      if (o.alive || s.found.has(o)) continue;
+      const dx = o.position.x - s.position.x, dz = o.position.z - s.position.z, d = Math.hypot(dx, dz);
+      if (d > CONFIG.survivors.findsBody * lerp(1, 0.6, this.night) || (d > 1.5 && (Math.sin(s.heading) * dx + Math.cos(s.heading) * dz) / d < 0.25)) continue;
+      if (this.senses.clear(this.at.copy(s.position).setY(s.position.y + 1.5).clone(), this.to.copy(o.position).setY(o.position.y + 0.5).clone()) < 0.1) continue;
+      s.found.add(o);
+      s.goal = { x: o.position.x, z: o.position.z };
+      s.notice = 0.75;
+      if (s.mood === 'calm') this.alert(s);
+      return;
+    }
   }
 
   private act(s: Survivor, quarry: Hunted, living: Survivor[], dt: number): void {

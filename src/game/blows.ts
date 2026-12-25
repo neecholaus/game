@@ -1,5 +1,6 @@
 import { type Struck } from '../combat/Ballistics';
 import { type Foe } from '../combat/Foes';
+import { FIREARMS } from '../gear/firearms';
 import { Catch, impactOf, takes } from '../combat/impact';
 import { showImpact, showStrike } from '../render/impacts';
 import type { Parts } from './parts';
@@ -25,7 +26,7 @@ export function createBlows(g: Parts) {
     for (const [foe, { pellets, at: where, sum }] of shot) {
       const { pellets: load, power: each, kick } = by.guns[id].numbers, power = pellets * share * each, felt = impactOf(id), landed = pellets / load;
       bleed(foe, where, from, Math.min(1.4, 0.5 + power * 0.6) * felt.blood);
-      foe.hit({ power, from, at: where, by: 'shot', centre: sum.divideScalar(pellets), tears: load > 1 ? landed : undefined, takes: takes(id, landed, where.distanceTo(from)), drives: felt.drives * (load > 1 ? Math.min(1, 0.26 + 0.53 * power) : share) });
+      foe.hit({ power, from, at: where, by: 'shot', quiet: FIREARMS[id].quiet && !by.bare, centre: sum.divideScalar(pellets), tears: load > 1 ? landed : undefined, takes: takes(id, landed, where.distanceTo(from)), drives: felt.drives * (load > 1 ? Math.min(1, 0.26 + 0.53 * power) : share) });
       if (thumped <= 0) { thumped = 0.09; playAt('thump', where, felt.thump, 14); }
       if (by !== player) continue;
       if (felt.jolts) rig.kick(kick + felt.jolts);

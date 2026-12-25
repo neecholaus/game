@@ -12,6 +12,8 @@ export interface Blow { power: number; from: Vector3; at: Vector3; by: 'axe' | '
   takes?: Takes;
   /** Metres it throws them back, if not by its power alone. */
   drives?: number;
+  /** Struck so softly that whoever it kills makes no sound. */
+  quiet?: boolean;
   /** The middle of where a load of shot landed, when `at` is only the highest of it. */
   centre?: Vector3;
 }
