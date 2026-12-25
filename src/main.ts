@@ -1,15 +1,14 @@
 import { Color, Scene, Vector3 } from 'three';
-import { trace } from './combat/Ballistics';
 import { Gunfire } from './combat/Gunfire';
 import type { Firearm } from './gear/Firearm';
-import { FIREARMS, FIREARM_IDS, isFirearm, type FirearmId } from './gear/firearms';
+import { FIREARMS, FIREARM_IDS, isFirearm } from './gear/firearms';
 import { GEAR } from './gear/gear';
 import { Blood } from './render/Blood';
 import { Limbs } from './render/Limbs';
 import { Compass } from './ui/Compass';
 import { ShellCount } from './ui/ShellCount';
 import { Sled } from './world/Sled';
-import { lerp, clamp, damp, DEG, wrapAngle } from './core/math';
+import { lerp, clamp, damp, wrapAngle } from './core/math';
 import { surfaceOf } from './audio/Footsteps';
 import { Sound } from './audio/Sound';
 import { CONFIG } from './config';
@@ -69,6 +68,10 @@ import { InventoryView } from './ui/InventoryView';
 import { createBlows } from './game/blows';
 import { createHands, FLARE_KEY, MOLOTOV_KEY } from './game/hands';
 import type { Parts } from './game/parts';
+import { createAim } from './game/aim';
+import { createNoises } from './game/noises';
+import { createStance } from './game/stance';
+import { createStorm } from './game/storm';
 import { MapView } from './ui/MapView';
 import { Prompt } from './ui/Prompt';
 import { TuningPanel } from './ui/TuningPanel';
@@ -77,7 +80,7 @@ import { Vitals } from './ui/Vitals';
 import { WeaponBar, type Slot } from './ui/WeaponBar';
 import type { PropInstance } from './world/scatter';
 import { Woodcutting } from './world/Woodcutting';
-import { Flares, type Flare } from './items/Flares';
+import { Flares } from './items/Flares';
 import { Torch } from './items/Torch';
 import { Molotovs } from './items/Molotovs';
 import { Alight } from './combat/Alight';
@@ -199,6 +202,7 @@ const parts: Parts = {
   get world() { return world; },
   player, rig, input, sound, hud, prompt, playAt, robbed, self, foes, zombies, survivors, birds, senses, gunfire, puffs, blood, limbs, wood, fires, wildfire, torch, flares, molotovs, sled, garage, family,
   bag, bagView, gather, pickups, chest, food, cold, loadout, guns, homestead, signal, leaving, notes, reading, shellCount, weaponBar,
+  hear, condition, weather, wolves, spills, alight, rolling, footprints, lightning,
 };
 scene.add(world.group, player.rig.object, snowfall.points, rain.lines, lightning.bolt, footprints.mesh, trail.prints.mesh, furrow.mesh, puffs.points, pickups.group, wood.group, fires.group, wildfire.group, torch.group, flares.group, molotovs.group, spills.group, alight.group, rolling.group, headlamp.group, wolves.group, zombies.group, survivors.group, birds.group, sensesView.group, sled.group, garage.group, family.group, gunfire.group, blood.mesh, limbs.group, leaving.model.object);
 
@@ -433,37 +437,6 @@ player.animator.onCrawl = (x, z, heading, side) => {
   furrow.add(x - Math.sin(heading) * 0.3, z - Math.cos(heading) * 0.3, heading, 0.95, (px, pz) => world.heightAt(px, pz));
   senses.step(x, z);
 };
-const COVER: Record<string, number> = { grass: 0.2, twigs: 0.35 };
-let untilCover = 0;
-/** How well he is hidden where he lies: brush close round him, or snow deep enough to sink in. */
-function lookForCover(dt: number): void {
-  if (!player.prone) { player.cover = 0; return; }
-  if ((untilCover -= dt) > 0) return;
-  untilCover = 0.3;
-  const { x, z } = player.position;
-  let brush = 0;
-  for (const p of world.propsNear(x, z, 1.5)) if (Math.hypot(p.x - x, p.z - z) < 1.5) brush += COVER[p.kind] ?? 0;
-  player.cover = clamp(brush + 0.6 * clamp((player.snowDepth - 0.12) / 0.4));
-}
-/** C: a tap bends him low or brings him up a step, and holding it puts him flat. */
-let heldC = -1;
-function stance(dt: number): void {
-  if (input.wasPressed('KeyC')) {
-    if (player.prone) { player.getUp(); heldC = -1; }
-    else { heldC = player.sneaking ? 1 : 0; if (!player.sneaking) player.sneaking = true; cHeld = 0; }
-  }
-  if (heldC >= 0) {
-    if (input.isHeld('KeyC')) {
-      if ((cHeld += dt) >= CONFIG.player.proneHold) {
-        heldC = -1;
-        if (player.lieDown()) sound.play('cloth', 0.7); else if (player.carrying) hud.notify('Put it down first'); else if (player.towing) hud.notify('Let go of the sled first');
-      }
-    } else { if (heldC === 1) player.sneaking = false; heldC = -1; }
-  }
-  if (player.prone && !input.aiming && (input.wasPressed('ShiftLeft') || input.wasPressed('ShiftRight'))) player.getUp(true);
-}
-let cHeld = 0;
-
 player.onLand = (hard) => {
   const { x, z } = player.position, side = Math.cos(player.heading) * 0.11, back = -Math.sin(player.heading) * 0.11;
   for (const s of [1, -1]) player.animator.onFootstep(x + side * s, z + back * s, player.heading, s, 0.8 + 0.4 * hard);
@@ -533,12 +506,6 @@ family.timeToGo = () => signal.stage === 'answered' || signal.stage === 'landing
 family.guarded = (at) => survivors.living(at) > 0;
 family.sledNow = () => (sled.towed && !sled.count ? sled : null);
 family.inView = (x, z) => zombies.inView(x, z);
-family.onSound = (what, where, loudness) => playAt(({ knock: 'knock', cloth: 'cloth', door: 'door', shove: 'thud', hurt: 'splat' } as const)[what], where, loudness, what === 'knock' ? 14 : 9);
-family.onStep = (x, z, heading, size) => {
-  const d = Math.hypot(x - player.position.x, z - player.position.z), site = world.siteAt(x, z);
-  if (d < 18) sound.footstep(surfaceOf(site), 0.5 * size * hear({ x, z }, 6), 0, { x, z });
-  if (d < 40 && site.snowDepth > 0.07 && !world.shelters.at(x, z)) { footprints.add(x, z, heading, 0.36 * size, (px, pz) => world.heightAt(px, pz)); }
-};
 /** What would send a child running: the dead once awake, wolves, and people in a fight. */
 family.danger = (where, reach) => {
   let best: (Foe & { position: Vector3 }) | null = null, least = reach;
@@ -548,54 +515,9 @@ family.danger = (where, reach) => {
   for (const s of survivors.list) if (s.mood === 'fight') look(s, 1.4);
   return best;
 };
-sled.onGlide = (where, speed) => playAt('sled', where, clamp(speed * 0.4, 0.15, 0.9), 7);
 
 const wound = new Vector3(), blows = createBlows(parts);
 
-const scopeEye = new Vector3();
-/** Seconds of held breath left, and whether he must get it back before holding it again. */
-let breath = CONFIG.scope.breathSeconds, winded = false;
-/** The gun in hand has a scope and he wants to look through it. */
-function scopeReady(): boolean { const id = loadout.ready; return isFirearm(id) && FIREARMS[id].scope === true && input.aiming && player.raise > 0.92 && rig.mode === 'look' && !player.down; }
-/** Bring the scope to his eye, and let him steady it: bent low, or by holding a breath with Shift. */
-function steadyScope(dt: number): void {
-  const c = CONFIG.scope, on = scopeReady(), holding = on && input.running && !winded && !input.move.x && !input.move.y;
-  rig.scope = on ? 1 : 0;
-  rig.eye = damp(rig.eye, player.prone ? c.prone : player.sneaking ? c.crouched : c.eye, 8, dt);
-  breath = holding ? breath - dt : Math.min(c.breathSeconds, breath + dt * 0.7);
-  if (breath <= 0) winded = true; else if (breath > c.breathSeconds * 0.6) winded = false;
-  if (on) rig.unsteady = player.unsteady * (player.prone ? c.proneSteadies : player.sneaking ? c.crouchSteadies : 1) * (holding ? c.breathSteadies : winded ? 1.8 : 1);
-}
-
-/** The gun that would fire this instant if he pulled the trigger, if any. */
-function gunReady(): FirearmId | null {
-  const { gun, gunId } = player;
-  return !hands.flareOut && gun && loadout.ready === gunId && player.raise > 0.96 && gun.chambered && gun.idle ? gunId : null;
-}
-
-/** What a raised gun points at: whatever is under the dot, or in the follow camera the nearest animal ahead. */
-function takeAim(): void {
-  const { position, mark3, heading } = player;
-  player.locked = false;
-  if (!isFirearm(loadout.inHand)) return;
-  const { range, assist } = guns[loadout.inHand].numbers;
-  if (rig.through > 0.55) { const e = rig.camera.matrixWorld.elements; mark3.set(-e[8], -e[9], -e[10]).multiplyScalar(range).add(at.setFromMatrixPosition(rig.camera.matrixWorld)); return; }
-  if (rig.mode === 'look') {
-    const e = rig.camera.matrixWorld.elements, from = at.setFromMatrixPosition(rig.camera.matrixWorld), dir = drift.set(-e[8], -e[9], -e[10]);
-    // Start level with him, so nothing behind his back can be aimed at.
-    const skip = Math.max(0, wound.copy(position).setY(position.y + 1.4).sub(from).dot(dir)) + 0.5;
-    from.addScaledVector(dir, skip);
-    const hit = trace(world, foes, from, dir, Math.min(range, 60));
-    mark3.copy(hit ? hit.at : from.addScaledVector(dir, range));
-    // Never back at himself.
-    if (mark3.distanceTo(position) < 1.6) mark3.copy(position).addScaledVector(dir, 8).setY(position.y + 1.4 + dir.y * 8);
-    return;
-  }
-  const foe = foes.inReach(position, heading, 36, assist * DEG);
-  player.locked = foe !== null;
-  if (foe) mark3.copy(foe.position).setY(foe.position.y + foe.middle);
-  else mark3.set(position.x + Math.sin(heading) * 18, position.y + 1.3, position.z + Math.cos(heading) * 18);
-}
 player.onHandsFull = () => hud.notify('Put it down first');
 wood.onEvent = (kind, where, dir, size) => {
   const near = 1 / (1 + where.distanceTo(player.position) / 14);
@@ -607,28 +529,12 @@ wood.onEvent = (kind, where, dir, size) => {
   }
 };
 
-
-
-
-
 /** How loud something is from here, when at `carry` metres it has halved. */
 function hear(where: { x: number; z: number }, carry: number): number { return 1 / (1 + (Math.hypot(where.x - player.position.x, where.z - player.position.z) / carry) ** 1.5); }
 /** `follow` is for anything whose own position is passed, so the sound goes with it. */
 function playAt(name: Parameters<Sound['play']>[0], where: { x: number; y?: number; z: number }, loudness: number, carry: number, follow = false): void {
   sound.play(name, loudness * hear(where, carry), where, follow);
 }
-/** Shut doors and walls between him and it take the edge off a sound. */
-sound.muffled = (spot) => {
-  const a = world.shelters.at(player.position.x, player.position.z), b = world.shelters.at(spot.x, spot.z);
-  return a === b ? 0 : Math.max(a ? (a.open ? 0.35 : 0.9) : 0, b ? (b.open ? 0.35 : 0.9) : 0);
-};
-fires.onCrackle = (where, heat) => {
-  playAt('crackle', where, 0.4 + 0.6 * heat, 6);
-  if (Math.random() < 0.35) playAt('pop', where, 0.3 + Math.random() * 0.7, 6);
-};
-fires.onFlare = (fire) => playAt('flare', fire, 0.8, 6);
-fires.onOut = (fire) => playAt('hiss', fire, 1, 6);
-wildfire.onCatch = (tree) => { playAt('flare', tree, 1.4, 14); hud.notify('The tree has caught fire'); };
 flares.onLand = (f) => { playAt('thud', f, 0.35, 8); senses.make('flare', f.x, f.z); };
 flares.onOut = (f) => { if (f.state === 'held') { sound.play('hiss', 0.5); hud.notify('The flare burned out'); hands.handFree(); } else playAt('hiss', f, 0.7, 8); };
 molotovs.strikes = (p) => foes.near((x, z) => Math.hypot(x - p.x, z - p.z) < 0.6).some((f) => f.alive && f.position.distanceTo(player.position) > 0.9 && f.holds(p));
@@ -642,59 +548,13 @@ molotovs.onBreak = (where, lit) => {
   for (const f of foes.near((x, z) => Math.hypot(x - where.x, z - where.z) < CONFIG.molotov.radius * 0.8)) alight.set(f);
   birds.startle(where.x, where.z, 50);
 };
-spills.onEat = (_, where, broken) => { if (broken) { playAt('crash', where, 1, 20); } };
-alight.onCatch = (who) => playAt('flare', who.position, 0.8, 16);
 survivors.hot = family.hot = spills;
 torch.onOut = () => { sound.play('hiss', 0.6); hud.notify('Your torch burned out'); };
 
-/** The steady roar of the nearest blaze, with the torch fluttering close to the ear. */
-function hearFire(): void {
-  const blaze = fires.loudest;
-  const loud = blaze ? hear(blaze, 5 * blaze.power) * blaze.heat * Math.min(1.5, blaze.power) : 0, own = torch.lit ? 0.16 : 0;
-  sound.setFire(loud + own, blaze && loud > own ? blaze : player.position);
-  // The nearest flare hisses.
-  let near: Flare | null = null, most = 0;
-  for (const f of flares.all) { const l = f.state === 'held' ? 0.42 : hear(f, 9); if (l > most) { most = l; near = f; } }
-  sound.setFlare(near ? most : 0, near ?? player.position);
-}
-rolling.onBump = (round, force) => playAt('thud', round, Math.min(1, 0.35 + force), 8);
-rolling.onCrunch = (round, speed) => {
-  sound.footstep(surfaceOf(world.siteAt(round.x, round.z)), Math.min(0.8, 0.2 + speed * 0.15) * hear(round, 8), 0, round);
-};
-birds.onSong = (kind, where) => playAt(kind, where, kind === 'croak' ? 0.8 : 1, kind === 'croak' ? 40 : 16);
-birds.onFlush = (where) => playAt('flutter', where, 0.9, 12);
-wolves.onSound = (kind, where, loudness) => playAt(kind, where, loudness, kind === 'howl' ? 60 : 12, true);
-wolves.onStep = (x, z, heading) => {
-  if (Math.hypot(x - player.position.x, z - player.position.z) < 28 && world.siteAt(x, z).snowDepth > 0.07) footprints.add(x, z, heading, 0.15, (px, pz) => world.heightAt(px, pz));
-};
-zombies.onSound = (kind, where, loudness) => playAt(kind, where, loudness, kind === 'scream' ? 38 : kind === 'beat' || kind === 'glass' ? 16 : 13, true);
-zombies.onStep = (x, z, heading, dragged) => {
-  const d = Math.hypot(x - player.position.x, z - player.position.z);
-  if (d < 22) sound.footstep(surfaceOf(world.siteAt(x, z)), (dragged ? 0.5 : 0.75) * hear({ x, z }, 7), 0, { x, z });
-  if (d < 32 && world.siteAt(x, z).snowDepth > 0.07) footprints.add(x, z, heading, dragged ? 0.46 : 0.36, (px, pz) => world.heightAt(px, pz));
-};
 zombies.onBite = (from) => {
   condition.hurt(CONFIG.zombies.bite, 'The dead pulled you down.');
   blows.bleed(self, wound.copy(player.position).setY(player.position.y + 1.3), from, 0.6);
 };
-survivors.onSound = (kind, where, loudness) => playAt(kind, where, loudness, kind === 'shout' ? 30 : 13, true);
-survivors.onStep = (x, z, heading, side) => {
-  const d = Math.hypot(x - player.position.x, z - player.position.z), site = world.siteAt(x, z);
-  if (d < 24) sound.footstep(surfaceOf(site), 0.8 * hear({ x, z }, 7), 0, { x, z });
-  if (d < 40 && site.snowDepth > 0.07 && !world.shelters.at(x, z)) footprints.add(x, z, heading, 0.36, (px, pz) => world.heightAt(px, pz));
-  void side;
-};
-survivors.onShoot = (who, id) => {
-  playAt(FIREARMS[id].bare?.shot ?? FIREARMS[id].sounds.shot, who.position, 1.2, id === 'rifle' ? 160 : 70);
-  gunfire.fire(id, who, world, puffs);
-  birds.startle(who.position.x, who.position.z, 80);
-};
-survivors.onGun = (who, id, does) => {
-  if (does === 'eject') return gunfire.eject(id, who);
-  const { cycle, insert, unload } = FIREARMS[id].sounds, what = does === 'cycle' ? cycle : does === 'insert' ? insert : unload;
-  if (what) playAt(what, who.position, 0.8, 7);
-};
-survivors.onDoor = (where, broken) => { playAt(broken ? 'beat' : 'door', where, broken ? 1.3 : 0.8, 12); if (broken) hud.notify('The door has given way'); };
 survivors.onDrop = (key, spot, what, count) => pickups.drop(world, key, spot.x, spot.z, what, count);
 zombies.onBreak = (_, way) => hud.notify(way.isDoor ? 'The door has given way' : 'They are coming through a window');
 const peek = new Vector3();
@@ -755,6 +615,7 @@ bag.onChange = () => bagView.render();
 bagView.onDrop = (what) => { if (what === 'arms') gather.putDown(world); else gather.dropStowed(world, what); };
 
 const hands = createHands(parts);
+const { scopeEye, scopeReady, steadyScope, gunReady, takeAim } = createAim(parts, hands), { hearFire } = createNoises(parts), { stance, lookForCover } = createStance(parts), storm = createStorm(parts, air);
 homestead.onSleep = () => {
   if (condition.bleeding) return hud.notify('Not while you are bleeding');
   if (cold.heat < CONFIG.sleep.wakesBelow + 0.1) return hud.notify('Too cold to sleep. Light the stove');
@@ -834,52 +695,6 @@ const panel = new TuningPanel({
 });
 
 weather.onChange = (front) => { if (front.notice) hud.notify(front.notice); };
-/** Thunder still on its way: light arrives at once, sound takes three seconds a kilometre. */
-let thunder: { wait: number; distance: number; way: number }[] = [];
-weather.onStrike = (distance) => {
-  // Most strikes fall somewhere in view, where they can be enjoyed.
-  const off = (Math.random() - 0.5) * (Math.random() < 0.65 ? 1.2 : 6);
-  lightning.strike(player.position, rig.heading + off, distance);
-  thunder.push({ wait: distance / 343, distance, way: rig.heading + off });
-};
-
-let spindrift = 0, splash = 0;
-/** What a storm does close to the ground, and the thunder that follows each flash. */
-function storm(dt: number): void {
-  for (const t of thunder) {
-    if ((t.wait -= dt) > 0) continue;
-    sound.play(t.distance < 700 ? 'thunderClose' : 'thunder', 1.5 / (0.8 + t.distance / 900), { x: player.position.x + Math.sin(t.way) * 20, y: player.position.y + 14, z: player.position.z + Math.cos(t.way) * 20 });
-  }
-  thunder = thunder.filter((t) => t.wait > 0);
-
-  const { drift: lifted, rain: wet } = weather.now, wind = shared.uWind.value, { x, z } = player.position;
-  spindrift -= dt * lifted;
-  while (spindrift < 0 && lifted > 0.02) {
-    spindrift += 0.035;
-    // Snow streams along the ground from upwind.
-    const px = x - 6 + (Math.random() - 0.5) * 34, pz = z - 2 + (Math.random() - 0.5) * 30;
-    if (world.siteAt(px, pz).snowDepth < 0.05 || world.shelters.at(px, pz)) continue;
-    at.set(px, world.heightAt(px, pz) + 0.1 + Math.random() * 0.35, pz);
-    drift.set(wind * (1.3 + Math.random() * 0.8), 0.1 + Math.random() * 0.3, wind * (0.4 + Math.random() * 0.35));
-    const pale: [number, number, number] = [air.r * 1.9 + 0.01, air.g * 1.9 + 0.012, air.b * 1.9 + 0.018];
-    puffs.emit(at, drift, 1.5, 0.6 + Math.random() * 0.7, 0.42, pale, 0);
-    // A blizzard also throws whole sheets of it past at head height.
-    if (weather.now.snow < 1 || Math.random() < 0.55) continue;
-    at.y += 0.8 + Math.random() * 3.5;
-    drift.multiplyScalar(1.5);
-    puffs.emit(at, drift, 1.4, 2 + Math.random() * 2, 0.15, pale, 0);
-  }
-  splash -= dt * wet;
-  while (splash < 0 && wet > 0.02) {
-    splash += 0.014;
-    const px = x + (Math.random() - 0.5) * 16, pz = z + (Math.random() - 0.5) * 16;
-    if (world.shelters.near(px, pz, 4)) continue;
-    at.set(px, world.heightAt(px, pz) + 0.03, pz);
-    drift.set((Math.random() - 0.5) * 0.5, 0.7 + Math.random() * 0.5, (Math.random() - 0.5) * 0.5);
-    puffs.emit(at, drift, 0.24, 0.035, 0.45, [air.r * 1.4 + 0.04, air.g * 1.4 + 0.04, air.b * 1.4 + 0.05], 5);
-  }
-}
-
 let numb = 1;
 let singed = 0, untilSinged = 0;
 /** A burning tree is no place to stand, for anyone. */

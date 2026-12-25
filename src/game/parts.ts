@@ -33,6 +33,14 @@ import type { Wildfire } from '../world/Wildfire';
 import type { Woodcutting } from '../world/Woodcutting';
 import type { World } from '../world/World';
 import type { Chest } from '../items/Chest';
+import type { Alight } from '../combat/Alight';
+import type { Condition } from '../player/Condition';
+import type { Wolves } from '../creatures/Wolves';
+import type { Footprints } from '../render/Footprints';
+import type { Lightning } from '../render/Lightning';
+import type { Weather } from '../render/Weather';
+import type { Rolling } from '../world/Rolling';
+import type { Spills } from '../world/Spills';
 import type { Cold } from '../player/Cold';
 import type { Food } from '../items/Food';
 import type { Homestead } from './Homestead';
@@ -47,6 +55,8 @@ export interface Parts {
   player: Player; rig: CameraRig; input: Input; sound: Sound; hud: Hud; prompt: Prompt;
   /** A sound at a place, quieter with distance. */
   playAt(name: Parameters<Sound['play']>[0], where: { x: number; y?: number; z: number }, loudness: number, carry: number, follow?: boolean): void;
+  /** How loud something is from here, when at `carry` metres it has halved. */
+  hear(where: { x: number; z: number }, carry: number): number;
   /** Something has been taken from under this roof. */
   robbed(from: Shelter): void;
   /** The player as others see him. */
@@ -57,4 +67,5 @@ export interface Parts {
   bag: Inventory; bagView: InventoryView; gather: Gather; pickups: Pickups; chest: Chest; food: Food; cold: Cold;
   loadout: Loadout; guns: Guns; homestead: Homestead; signal: Signal; leaving: Leaving; notes: Notes; reading: Reading;
   shellCount: ShellCount; weaponBar: WeaponBar;
+  condition: Condition; weather: Weather; wolves: Wolves; spills: Spills; alight: Alight; rolling: Rolling; footprints: Footprints; lightning: Lightning;
 }

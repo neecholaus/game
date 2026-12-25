@@ -273,3 +273,10 @@ Choices made along the way, newest last: what, why, and where to change it.
 - **The face blur** needs no list of faces: the front of every head writes a mark into the picture's unused alpha, and the last pass smears only where it finds one.
   Whatever stands in front stays sharp. With 45 of the dead in view the difference was smaller than the noise between runs. `faceBlur` in `src/config.ts` (0 is
   off), and a slider in the tuning panel. Not looked at yet: a severed head from the front, and through the scope.
+- **Clean and quick, measured** (seed s3, 2646×1505, quiet computer, usual frame): with 45 of the dead in view 29 ms before and 25 to 27 after; with nobody
+  about, 19 both before and after. At sharpness 1.55 the empty scene takes 17 ms, at 1.25 with 26 dead 16.6, at 0.9 with 45 dead 14.3 (it was 16.8). Riding speed
+  over fresh land, a night snowstorm and three fires had no frame over 29 ms, and thinking takes about half a millisecond. So the picture itself is the cost, not hitches.
+- **What helped:** a middle grade of body from 7 m, and plainer ones from 14 m. Triangles smaller than a pixel were the waste. The scope still brings up the fine ones.
+- **What piled up:** every new run left about 200 models on the graphics card. Twelve runs in a row now hold steady.
+- **Tidied:** settings are one file per subject in `src/config/`, and `main.ts` is 940 lines instead of 1,120, with aiming, sounds, storms and stance in `src/game/`.
+  **Not done:** `main.ts`, `Survivors.ts`, `Family.ts`, `Player.ts` and `Zombies.ts` are still over 500 lines. Split each when a later stage has to change it.
