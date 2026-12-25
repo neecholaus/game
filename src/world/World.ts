@@ -130,6 +130,8 @@ export class World {
   }
 
   /** A single free-moving copy of a prop model, optionally cut off below a height. */
+  /** Height of a prop's own surface at (x, z), or -Infinity beside it. */
+  topOf(p: PropInstance, x: number, z: number): number { return this.props.topOf(p, x, z); }
   mover(kind: PropKind, variant: number, cut = 0): Mover { return this.props.mover(kind, variant, cut); }
 
   /** The nearest spot to (x, z) where something of this size does not overlap a solid prop. */

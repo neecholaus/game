@@ -1,3 +1,4 @@
+import { topAt } from './shape';
 import { DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Matrix4, MeshStandardMaterial, type BufferGeometry } from 'three';
 import { CONFIG } from '../../config';
 import { cellSeed, createRng } from '../../core/random';
@@ -63,6 +64,14 @@ export class PropRenderer {
       }
     }
     for (const [key, batch] of this.batches) this.fill(batch, parts.get(key) ?? []);
+  }
+
+  /** Height of a standing prop's own surface at a place in the world, or -Infinity beside it. */
+  topOf(p: PropInstance, x: number, z: number): number {
+    const batch = this.batches.get(`${p.kind}:${p.variant}:near`);
+    if (!batch) return -Infinity;
+    const cos = Math.cos(p.rotation), sin = Math.sin(p.rotation), dx = x - p.x, dz = z - p.z, [sx, sy, sz] = p.stretch ?? [1, 1, 1];
+    return p.y + topAt(batch.geometry, (dx * cos - dz * sin) / (p.scale * sx), (dx * sin + dz * cos) / (p.scale * sz)) * p.scale * sy;
   }
 
   mover(kind: PropKind, variant: number, cut: number): Mover {

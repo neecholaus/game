@@ -60,7 +60,8 @@ export const him = {
     headLead: 2.4, // the same on the move, where the body soon catches up
     headLimit: 1.5, // the furthest it goes, in radians, shared between neck and chest
     vaultReach: 1.1, // how close an obstacle must be to vault it
-    vaultHeight: 1.25, // the tallest thing that can be vaulted
+    vaultAhead: 0.24, // and how much sooner he can ask for it, in seconds, at a run
+    vaultHeight: 1.45, // the tallest thing that can be vaulted
     vaultSpan: 3.8, // and the widest
     hopHeight: 0.34,
     foeHaste: 0.52, // a full swing at an animal takes this share of the time
