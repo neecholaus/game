@@ -95,7 +95,7 @@ export class WorldGen {
     const track = new Track(this, gap, home);
     this.track = track;
     this.roadside.push(...track.props);
-    this.fallen.push(...strewn(this.seed, this.road, this.roadside, this.spawn, this.car), ...track.fallen);
+    this.fallen.push(...strewn(this.seed, this.road, this.roadside, this.car), ...track.fallen);
     // One at the far end of the trailer, and what it has been standing over.
     const t = this.trailer, deep = (a: number, b: number) => ({ x: t.x + a * Math.cos(t.rotation) + b * Math.sin(t.rotation), z: t.z - a * Math.sin(t.rotation) + b * Math.cos(t.rotation) });
     this.fallen.push({ key: 'trailer', ...deep(3.2, -0.3), heading: t.rotation - Math.PI / 2, look: this.seed & 7, lying: 1, stirs: true, waits: true });

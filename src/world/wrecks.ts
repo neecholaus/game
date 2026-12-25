@@ -103,13 +103,13 @@ export function wired(list: Roadside[], car: { x: number; z: number }): Roadside
   return list.filter((p) => p.kind === 'sedan' && far(p) > 11).sort((a, b) => far(a) - far(b))[0] ?? null;
 }
 
-/** Those who lie on the road between the cars, some way off to either side of his. They get up when their time comes. */
-export function strewn(seed: number, road: Road, list: Roadside[], spawn: { x: number }, car: { x: number; z: number }): Fallen[] {
-  const rng = createRng(seed ^ 0x3bd7), out: Fallen[] = [];
-  for (let tries = 0; tries < 200 && out.length < CONFIG.road.lying; tries++) {
-    // The nearest is up first.
-    const off = 24 + out.length * 9 + rng() * 9, p = road.place(spawn.x + 11 + (rng() < 0.5 ? -1 : 1) * off, (rng() - 0.5) * 7);
-    if (Math.hypot(p.x - car.x, p.z - car.z) < 20 || list.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < 3.4) || out.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < 4)) continue;
+/** Those who lie on the road between the cars, out of sight to either side of his, but near enough to be there when he looks. They get up when their time comes. */
+export function strewn(seed: number, road: Road, list: Roadside[], car: { x: number; z: number }): Fallen[] {
+  const rng = createRng(seed ^ 0x3bd7), out: Fallen[] = [], { clearFor } = CONFIG.road, { bridge, slide } = road;
+  for (let tries = 0; tries < 600 && out.length < CONFIG.road.lying; tries++) {
+    // The nearest is up first. Any further off than `appear` would not be there to get up.
+    const x = car.x + (rng() < 0.5 ? -1 : 1) * (clearFor * 0.8 + rng() * 32), p = road.place(x, (rng() - 0.5) * 7), far = Math.hypot(p.x - car.x, p.z - car.z), least = clearFor + 1 + out.length * 2.2;
+    if ((x - bridge.x) * (x - slide.x) > 0 || Math.abs(x - bridge.x) < road.brink + 6 || Math.abs(x - slide.x) < 26 || far < least || far > Math.min(clearFor + 15, least + 9) || list.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < 3.4) || out.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < 4)) continue;
     out.push({ key: `road${out.length}`, x: p.x, z: p.z, heading: rng() * 6.28, look: Math.floor(rng() * 8), lying: rng() < 0.6 ? 1 : -1, stirs: true, waits: true });
   }
   return out;

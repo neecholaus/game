@@ -176,7 +176,7 @@ export class Zombies implements FoeGroup {
     for (let i = 0; i < n; i++) {
       const loose = n > 3 ? 0.3 : 1, x = (cx + clamp(hub.x + (rng() - 0.5) * loose, 0.02, 0.98)) * size, z = (cz + clamp(hub.z + (rng() - 0.5) * loose, 0.02, 0.98)) * size;
       const heading = rng() * 6.28, look = Math.floor(rng() * DEAD.length), lying = rng() < c.lying ? (rng() < 0.7 ? 1 : -1) : 0, own = createRng(Math.floor(rng() * 1e9));
-      if (Math.abs(x) > half || Math.abs(z) > half || Math.hypot(x - this.home.x, z - this.home.z) < 32 || Math.hypot(x - this.world.gen.car.x, z - this.world.gen.car.z) < 45) continue;
+      if (Math.abs(x) > half || Math.abs(z) > half || Math.hypot(x - this.home.x, z - this.home.z) < 32 || Math.hypot(x - this.world.gen.car.x, z - this.world.gen.car.z) < CONFIG.road.clearFor) continue;
       const s = this.world.gen.sample(x, z);
       if ((s.waterDepth > 0 && s.ice === 0) || this.world.shelters.near(x, z, 6)) continue;
       out.push({ key: `${cx},${cz},${i}`, x, z, heading, look, lying, rng: own });

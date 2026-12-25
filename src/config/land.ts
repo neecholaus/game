@@ -88,6 +88,7 @@ export const land = {
     slideHigh: 6,
     groups: [5, 7], // knots of wrecks, besides the one he stops at
     lying: 5, // of the dead between the cars, who get up one after another
+    clearFor: 72, // metres round the car with none of the dead in sight at the start; they see 65 at the very most
     stirAt: 60, stirEvery: 13, // seconds into a run, and between one and the next
     alarmSeconds: 30, alarmLasts: 90, // one bout of the car alarm, and what its battery holds
     swept: 0.42, // share of the road the wind keeps bare

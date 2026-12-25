@@ -1071,15 +1071,16 @@ function update(dt: number): void {
 }
 
 function frame(now: number): void {
+  // Asked for first, so that one thing going wrong costs a picture and not the whole game.
+  requestAnimationFrame(frame);
   // The last picture stays up behind the menu.
-  if (pause.open) { last = now; input.endFrame(); requestAnimationFrame(frame); return; }
+  if (pause.open) { last = now; input.endFrame(); return; }
   const elapsed = Math.max(0, (now - last) / 1000);
   last = now;
   if (elapsed > 0) fps += (1 / elapsed - fps) * 0.05;
   if (resolution.update(elapsed)) resize();
-  update(Math.min(elapsed, 0.05));
+  try { update(Math.min(elapsed, 0.05)); } catch (e) { input.endFrame(); console.error(e); }
   renderer.render();
-  requestAnimationFrame(frame);
 }
 
 addEventListener('resize', () => { resize(); if (pause.open) renderer.render(); });

@@ -2,11 +2,14 @@ import { Group, type Object3D, Vector3 } from 'three';
 import { CONFIG } from '../config';
 import { smoothstep } from '../core/math';
 import { lookOf, nameOf, type FindId } from '../items/Pickups';
+import type { GearId } from '../gear/types';
 import type { FoleySound } from '../audio/Foley';
 
 type Spin = [number, number, number];
 interface Lot { key: string; what: FindId; count: number; /** Metres across and along the load bed, and its turn. */ at: Vector3; turn: Spin; model: Group; sound: FoleySound }
 const HALF = Math.PI / 2;
+/** Every weapon there is, so that a new one cannot be left without a name. */
+const GUNS: Record<GearId, string> = { shotgun: 'shotgun', rifle: 'rifle', pistol: 'pistol', machinegun: 'machine gun', bow: 'bow', axe: 'axe' };
 
 /** What is in the back, in the order he takes it. The pack comes first, so there is always room for the rest. */
 const PACKED: [key: string, what: FindId, count: (armed: boolean) => number, x: number, y: number, z: number, turn: Spin, sound: FoleySound][] = [
@@ -78,7 +81,7 @@ export class Trunk {
     }
     this.flying = this.flying.filter((f) => f.t < 1);
   }
-  static nameOf(lot: Lot): string { return lot.what === 'machinegun' || lot.what === 'axe' || lot.what in { shotgun: 1, rifle: 1, pistol: 1, bow: 1 } ? { shotgun: 'shotgun', rifle: 'rifle', pistol: 'pistol', machinegun: 'machine gun', axe: 'axe' }[lot.what as 'axe'] : `${lot.count > 1 ? `${lot.count} ` : ''}${nameOf(lot.what, lot.count)}`; }
+  static nameOf(lot: Lot): string { return lot.what in GUNS ? GUNS[lot.what as GearId] : `${lot.count > 1 ? `${lot.count} ` : ''}${nameOf(lot.what, lot.count)}`; }
 
   save() { return { open: this.open, left: this.lots.map((l) => l.key), packed: PACKED.map(([key]) => key) }; }
   load(s: Omit<ReturnType<Trunk['save']>, 'packed'> & { packed?: string[] }): void {
