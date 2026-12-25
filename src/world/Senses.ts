@@ -108,6 +108,7 @@ export class Senses {
       const line = a.y + (b.y - a.y) * t - this.world.heightAt(p.x, p.z);
       if (def.vault !== undefined) { if (line < def.vault * p.scale && off < p.radius + p.half) return 0; continue; }
       if (def.low) continue;
+      if (def.surface === 'rock') { if (line < (def.height ?? 0) * p.scale && off < p.radius * 0.9) return 0; continue; }
       if (off < p.radius * 1.15) left *= 0.25;
       else if (def.canopy && !def.surface && off < def.canopy * p.scale * 0.6) left *= CONFIG.senses.boughsHide;
       if (left < 0.04) return 0;

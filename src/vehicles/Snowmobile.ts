@@ -107,10 +107,11 @@ export class Snowmobile implements Mount {
     if (this.airborne) {
       this.lift -= 9.81 * dt;
       at.y += this.lift * dt;
-      if (at.y <= floor) { this.airborne = false; this.onLand(-this.lift); at.y = floor; this.lift = 0; }
+      if (at.y <= floor) { this.airborne = false; this.onLand(-this.lift); struck = Math.max(struck, (-this.lift - C.landsUpTo) * 1.6); at.y = floor; this.lift = 0; }
     } else {
       const climb = (floor - at.y) / Math.max(dt, 1e-3);
       if (pace > 5 && climb < this.lift - 9.81 * dt * 6 && this.lift > 0.7) { this.airborne = true; at.y += this.lift * dt; }
+      else if (pace > 2.5 && (world.gen.crags?.face(at.x, at.z)?.off ?? -1) > -0.6) { this.airborne = true; this.lift = Math.max(this.lift, -1.5); }
       else { this.lift = damp(this.lift, clamp(climb, -8, 8), 14, dt); at.y = Math.abs(floor - at.y) > 1.5 ? floor : damp(at.y, floor, 24, dt); }
     }
     this.lay(dt);
@@ -132,7 +133,7 @@ export class Snowmobile implements Mount {
     this.next.set(at.x + v.x * dt, 0, at.z + v.z * dt);
     const s = world.gen.sample(this.next.x + (v.x / pace) * 1.4, this.next.z + (v.z / pace) * 1.4), here = world.heightAt(at.x, at.z);
     const slope = (world.heightAt(at.x + (v.x / pace) * 0.9, at.z + (v.z / pace) * 0.9) - here) / 0.9, limit = CONFIG.world.size / 2 - 32;
-    if ((s.waterDepth > 0 && s.ice === 0) || (slope > C.maxSlope && !this.airborne) || Math.abs(this.next.x) > limit || Math.abs(this.next.z) > limit) { v.set(0, 0, 0); return s.waterDepth > 0 && s.ice === 0 ? 0 : pace * 0.4; }
+    if ((s.waterDepth > 0 && s.ice === 0) || (slope > C.maxSlope && !this.airborne) || (!this.airborne && (world.gen.crags?.bars(at.x, at.z, this.next.x + (v.x / pace) * 1.1, this.next.z + (v.z / pace) * 1.1) ?? 0) > 0) || Math.abs(this.next.x) > limit || Math.abs(this.next.z) > limit) { v.set(0, 0, 0); return s.waterDepth > 0 && s.ice === 0 ? 0 : pace * 0.4; }
     let px = 0, pz = 0;
     if (!this.airborne || at.y - here < 0.9) for (const along of [0.95, -0.7]) {
       const p = this.probe.set(this.next.x + sin * along, 0, this.next.z + cos * along), x = p.x, z = p.z;

@@ -7,6 +7,7 @@ import { lineRoad, strand, type Roadside, jackknife, scenes, strewn, wired } fro
 import { placeTents, type Tent } from './tents';
 import { mineFloor, placeMine, placePlane, placeVillage, scarred, type Landmark } from './landmarks';
 import { Track, type Fallen } from './Track';
+import { Crags } from './crags';
 import type { ShelterKind, ShelterPlan } from './shelters/layout';
 
 export interface Sample {
@@ -51,6 +52,8 @@ export class WorldGen {
   readonly landmarks: Landmark[] = [];
   /** The way from the road to the cabin. */
   track!: Track;
+  /** Cliffs and great boulders. */
+  crags?: Crags;
   /** Everyone lying at a particular place by the road and the track. */
   readonly fallen: Fallen[] = [];
   /** The wreck whose alarm still works. */
@@ -84,6 +87,8 @@ export class WorldGen {
     this.alarm = wired(this.roadside, this.car);
     scenes(this.seed, this.road, this.roadside, this.car, this.alarm);
     const gap = this.road.place(this.spawn.x + 1, -CONFIG.road.half - 2.5), door = this.shelters[0], home = CONFIG.shelters.nearSpawn > 0 && door ? { x: door.x + Math.sin(door.rotation) * 5, z: door.z + Math.cos(door.rotation) * 5 } : this.spawn;
+    // Before the track, which then finds its way round them.
+    this.crags = new Crags(this, [...this.shelters.map((s) => ({ x: s.x, z: s.z, room: 14 })), ...(this.tower ? [{ x: this.tower.x, z: this.tower.z, room: 17 }] : []), { ...this.spawn, room: 15 }, { x: this.car.x, z: this.car.z, room: 14 }, { ...gap, room: 12 }], [gap, home]);
     const track = new Track(this, gap, home);
     this.track = track;
     this.roadside.push(...track.props);
@@ -107,6 +112,7 @@ export class WorldGen {
     this.carveRivers(s, x, z);
     this.carveLakes(s, x, z);
     this.freezeSea(s, x, z);
+    if (this.crags && s.ice === 0) s.height += this.crags.raise(x, z) * (1 - smoothstep(0, 0.45, s.shore));
     this.levelForShelters(s, x, z);
     this.road?.shape(s, x, z);
     for (const l of this.landmarks) if (l.level !== undefined && s.ice === 0 && Math.abs(l.x - x) < 48 && Math.abs(l.z - z) < 48) s.height = mineFloor(l, x, z, s.height);
@@ -125,7 +131,9 @@ export class WorldGen {
   findSpawn(): { x: number; z: number } { return this.spawn; }
 
   /** Whether something growing here would be in the way of a shelter, or of the view to it from the start. */
-  isCleared(x: number, z: number, tall: boolean): boolean {
+  isCleared(x: number, z: number, tall: boolean): boolean { return this.isTaken(x, z, tall) || !!this.crags?.holds(x, z, tall); }
+  /** The same, but for cliffs and boulders. */
+  isTaken(x: number, z: number, tall: boolean): boolean {
     if (this.tower && Math.hypot(this.tower.x - x, this.tower.z - z) < (tall ? 11 : 4.5)) return true;
     for (const s of this.shelters) {
       const d = Math.hypot(s.x - x, s.z - z);

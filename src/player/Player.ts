@@ -229,6 +229,7 @@ export class Player {
     const { rag } = this.tumble!, { position: at } = this;
     rag.update(dt, this.world);
     rag.middle(at); at.y = this.world.heightAt(at.x, at.z);
+    if (this.plunge && rag.age > 0.35 && !this.world.gen.crags?.face(at.x, at.z, 0.3)) { const high = this.plunge; this.plunge = 0; this.onPlunge(high); }
     rag.velocity(this.velocity).setY(0);
     const { heading } = rag.lies();
     this.heading = heading; this.running = false; this.raise = 0;
@@ -240,7 +241,7 @@ export class Player {
     this.velocity.set(0, 0, 0);
     this.prone = this.sneaking = true; this.low = 1;
     this.animator.rootY = at.y;
-    this.tumble!.rising = 0.001;
+    this.tumble!.rising = 0.001; this.plunge = 0;
   }
   /** Something underfoot. He may save himself, or go over it. */
   private trip(falls: number): void {
@@ -273,7 +274,7 @@ export class Player {
   enter(world: World, x: number, z: number): void {
     this.world = world;
     this.mount = null;
-    this.tumble = null;
+    this.tumble = null; this.plunge = 0;
     this.dodge.stop(); this.stamina.refill();
     this.position.set(x, world.heightAt(x, z), z);
     this.animator.rootY = this.position.y;
@@ -662,7 +663,22 @@ export class Player {
     // Report the speed actually achieved, so legs stop when a tree does.
     if (dt > 0) this.velocity.set((this.next.x - x) / dt, 0, (this.next.z - z) / dt);
     this.position.set(this.next.x, this.world.heightAt(this.next.x, this.next.z), this.next.z);
+    this.overEdge(x, z);
   }
+  /** Off the edge of a cliff. */
+  private overEdge(wasX: number, wasZ: number): void {
+    const f = this.world.gen.crags?.face(this.position.x, this.position.z);
+    if (!f || f.off < 0 || this.tumble) return;
+    const vx = this.position.x - wasX, vz = this.position.z - wasZ;
+    if (vx * f.ux + vz * f.uz >= 0) return;
+    this.plunge = f.high;
+    this.getUp(true);
+    this.fling(Math.atan2(-f.ux, -f.uz), Math.max(2.6, Math.hypot(this.velocity.x, this.velocity.z)), 0.7);
+  }
+  /** Metres he is falling, until he lands. */
+  private plunge = 0;
+  /** Came down at the foot of a cliff so many metres high. */
+  onPlunge: (high: number) => void = () => {};
 
   private canEnter(x: number, z: number, vx: number, vz: number, dt: number): boolean {
     const len = Math.hypot(vx, vz);
@@ -670,6 +686,9 @@ export class Player {
     const ahead = 0.5;
     const s = this.world.gen.sample(x + vx * dt + (vx / len) * ahead, z + vz * dt + (vz / len) * ahead);
     if (s.waterDepth > 0 && s.ice === 0) return false;
+    // At a walk he stops at the edge of a drop.
+    const bars = this.world.gen.crags?.bars(x, z, x + vx * dt + (vx / len) * 0.3, z + vz * dt + (vz / len) * 0.3) ?? 0;
+    if (bars > 0 || (bars < 0 && !this.running && !this.dodge.now && !this.leap)) return false;
     return this.gradient(vx / len, vz / len) < CONFIG.player.maxSlope;
   }
 

@@ -309,6 +309,11 @@ export class Wolves {
 
     if (w.mood === 'dead') want = 0;
     else {
+      // Round the end of a cliff, if one lies between.
+      if (want > 0 && w.mood !== 'leap' && this.world.gen.crags) {
+        const ahead = { x: w.position.x + Math.sin(face) * Math.min(dist, 24), z: w.position.z + Math.cos(face) * Math.min(dist, 24) }, by = this.world.gen.crags.way(w.position, ahead);
+        if (by !== ahead) { face = Math.atan2(by.x - w.position.x, by.z - w.position.z); want = Math.max(want, 4); }
+      }
       // Step round whatever stopped it.
       w.dodgeTime -= dt;
       if (w.dodgeTime > 0) face += w.dodge;
@@ -339,7 +344,7 @@ export class Wolves {
     const x = w.position.x + Math.sin(w.heading) * step, z = w.position.z + Math.cos(w.heading) * step;
     this.next.set(x, 0, z);
     const ground = this.world.gen.sample(x + Math.sin(w.heading) * 0.5, z + Math.cos(w.heading) * 0.5);
-    const wet = ground.waterDepth > 0 && ground.ice === 0;
+    const wet = (ground.waterDepth > 0 && ground.ice === 0) || !!this.world.gen.crags?.bars(w.position.x, w.position.z, x + Math.sin(w.heading) * 0.4, z + Math.cos(w.heading) * 0.4);
     if (wet) this.next.copy(w.position);
     // Never through one another, or through the player.
     for (const o of this.list) if (o !== w && o.mood !== 'dead') this.part(o.position, 0.85);

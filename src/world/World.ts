@@ -168,7 +168,7 @@ export class World {
   /** Push a circle out of any solid props it overlaps. */
   /** `player` lets them step clear of anything that has just landed on them, instead of being shoved out. */
   resolveCollisions(pos: Vector3, radius: number, player = false): void {
-    for (const chunk of this.chunksNear(pos.x, pos.z, 3)) {
+    for (const chunk of this.chunksNear(pos.x, pos.z, 5)) {
       for (const p of chunk.solids) {
         const c = closestOn(p, pos.x, pos.z);
         const dx = pos.x - c.x, dz = pos.z - c.z;
@@ -180,6 +180,8 @@ export class World {
           continue;
         }
         if (clear || d2 === 0) continue;
+        // Rock standing against a cliff is no wall to anyone up on top of it.
+        if (p.kind === 'crag' && this.heightAt(pos.x, pos.z) > p.y + 1.6) continue;
         const d = Math.sqrt(d2);
         pos.x = c.x + (dx / d) * min;
         pos.z = c.z + (dz / d) * min;
@@ -191,10 +193,13 @@ export class World {
 
   /** As `resolveCollisions`, for part of a falling body: it goes over low things, and can lie on them. */
   resolveBody(p: Vector3, radius: number): void {
-    for (const chunk of this.chunksNear(p.x, p.z, 2)) for (const s of chunk.solids) {
+    // Going over a cliff it falls clear of the rock, and never hangs up on it.
+    const over = this.gen.crags?.face(p.x, p.z);
+    if (over) { p.x -= over.ux * 0.001; p.z -= over.uz * 0.001; }
+    for (const chunk of this.chunksNear(p.x, p.z, 4)) for (const s of chunk.solids) {
       const c = closestOn(s, p.x, p.z), dx = p.x - c.x, dz = p.z - c.z, min = s.radius + radius, d = Math.hypot(dx, dz);
-      if (d >= min || d === 0) continue;
-      const low = PROPS[s.kind].vault, top = low === undefined ? Infinity : this.heightAt(s.x, s.z) + low * s.scale * (s.stretch?.[1] ?? 1) + radius;
+      if (d >= min || d === 0 || (s.kind === 'crag' && (over || this.heightAt(p.x, p.z) > s.y + 1.6))) continue;
+      const low = PROPS[s.kind].vault ?? PROPS[s.kind].height, top = low === undefined ? Infinity : this.heightAt(s.x, s.z) + low * s.scale * (s.stretch?.[1] ?? 1) + radius;
       if (p.y >= top) continue;
       if (top - p.y < 0.22) p.y = top; else { p.x = c.x + (dx / d) * min; p.z = c.z + (dz / d) * min; }
     }

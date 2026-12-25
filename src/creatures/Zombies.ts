@@ -28,6 +28,9 @@ const LOOKS = [...DEAD, ...SURVIVORS];
 class Zombie extends Walker implements Foe {
   mood: Mood = 'idle';
   time = 0;
+  protected heedless = true;
+  /** How high it stood before it went over a cliff, until it lands. */
+  plunge: number | null = null;
   health = CONFIG.zombies.toughness;
   /** 0 frozen solid to 1 as quick as it gets. */
   thaw = 1;
@@ -419,6 +422,17 @@ export class Zombies implements FoeGroup {
     if (z.alive) z.lying = 1;
     if (blow) this.shove(z, blow, way);
   }
+  /** Walked off a cliff, or knocked off one. */
+  private overEdge(z: Zombie): void {
+    if (!z.alive || z.rag || z.snagged || z.mood === 'climb') return;
+    const f = this.world.gen.crags?.face(z.position.x, z.position.z);
+    if (!f || f.off < 0) return;
+    const down = { x: -f.ux, z: -f.uz };
+    z.heading = Math.atan2(down.x, down.z);
+    this.pace.set(z, Math.max(2.8, z.speed));
+    this.fell(z, null, down);
+    if (z.rag) z.plunge ??= z.position.y;
+  }
   private shove(z: Zombie, blow: Blow, way: { x: number; z: number }): void {
     const low = z.rising === 0 && z.rag!.age > 0.4;
     z.rag!.shove(this.struckAt.copy(blow.centre ?? blow.at), new Vector3(way.x, low ? 0.7 : 0.15, way.z).multiplyScalar(Math.min(6, (blow.by === 'axe' ? 2.6 : 1.8) * (0.5 + (blow.drives ?? blow.power)))));
@@ -430,6 +444,11 @@ export class Zombies implements FoeGroup {
       rag.update(dt, this.world);
       rag.middle(z.position);
       z.position.y = this.world.heightAt(z.position.x, z.position.z);
+      if (z.plunge !== null && (z.plunge - z.position.y > 1 || rag.still > 0.4) && !this.world.gen.crags?.face(z.position.x, z.position.z, 0.3)) {
+        if (z.alive) z.health -= Math.max(0, z.plunge - z.position.y) * CONFIG.crags.theirs * CONFIG.zombies.toughness;
+        z.plunge = null;
+        if (z.alive && z.health <= 0) { z.turnTo('dead'); this.forget(z); }
+      }
       const how = rag.lies();
       z.lying = how.front; z.heading = how.front > 0 ? how.heading : wrapAngle(how.heading + Math.PI); z.falls = null;
       object.position.copy(z.position);
@@ -598,6 +617,8 @@ export class Zombies implements FoeGroup {
     }, dt);
     if (z.rag && z.alive) { z.rising += dt / 0.75; if (z.rising >= 1) { z.rag = null; z.rising = 0; } else z.rag.apply(z.rig.object, z.rig.bones, 1 - smoothstep(0, 1, z.rising)); }
     if (z.animator.tripped) { z.animator.tripped = false; if (z.alive && !z.lying && z.speed > 2.2 && Math.random() < CONFIG.falls.theirTrips) { this.fell(z, null, { x: Math.sin(z.heading), z: Math.cos(z.heading) }); } }
+    // Last, so that a fall begun here is not taken for one it is getting up from.
+    this.overEdge(z);
   }
   /** Where the camera is, for how much detail to draw. */
   readonly eye = new Vector3();

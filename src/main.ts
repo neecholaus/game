@@ -483,6 +483,7 @@ player.onLand = (hard) => {
 /** Snow thrown up round his feet. */
 const kickUp = (n: number) => { for (let i = 0; i < n; i++) puffs.emit(at.copy(player.position).setY(player.position.y + 0.12).clone(), new Vector3((Math.random() - 0.5) * 2, 0.5 + Math.random() * 0.9, (Math.random() - 0.5) * 2), 0.8, 0.32, 0.3, undefined, 2.2); };
 player.onThump = (hard) => { playAt('thud', player.position, Math.min(1, 0.25 + hard * 0.12), 16); rig.kick(Math.min(1.6, hard * 0.28)); for (let i = 0; i < 10; i++) puffs.emit(at.copy(player.position).setY(player.position.y + 0.15).clone(), new Vector3((Math.random() - 0.5) * 2.4, 0.6 + Math.random() * 1.2, (Math.random() - 0.5) * 2.4), 0.9, 0.4, 0.35, undefined, 2.2); senses.make('vault', player.position.x, player.position.z, 0.8); };
+player.onPlunge = (high) => { const c = CONFIG.crags; condition.hurt(clamp((high - c.softens) * c.hurts, 0, c.most), 'You went over the edge, and did not get up.'); playAt('thud', player.position, 1, 26); rig.kick(1.6); kickUp(14); senses.make('vault', player.position.x, player.position.z, 1.4); };
 player.onDodge = (roll) => { sound.play('cloth', roll ? 1 : 0.8); kickUp(roll ? 3 : 6); rig.kick(0.25); senses.make('vault', player.position.x, player.position.z, CONFIG.dodge.noise); };
 player.onRoll = () => { playAt('thud', player.position, 0.3, 10); kickUp(9); rig.kick(0.45); };
 player.onTrip = (fell) => { sound.play('cloth'); if (!fell) sound.play('thump', 0.4); };

@@ -49,6 +49,19 @@ export const land = {
     againAfter: 24, // more hours before they come a second time
     band: 4, bandEarly: 1.5, // how many others come to the lake if he told the truth, and hours before the plane
   },
+  /** Cliffs, and chains of great boulders: things to find a way round. */
+  crags: {
+    enabled: true,
+    every: 125, often: 0.9, // one try at a cliff in each square of so many metres, and the chance of trying
+    long: [55, 170], high: [4, 9], // metres
+    back: 44, // how far behind the edge the land takes to come down again
+    ramp: 20, // metres at each end over which it sinks to nothing
+    breaksOver: 105, // longer than this and there is a way through somewhere in the middle
+    fieldEvery: 78, fieldOften: 0.55, // the same for boulders
+    giants: [4, 11], gaps: 0.38, gapWide: [1.5, 3], // how many in a chain, chance of a way between two of them, and its width
+    hurts: 0.07, softens: 2.5, most: 0.55, // share of his health for each metre fallen past the first few, and the most a fall can take
+    theirs: 0.07, // the same for the dead
+  },
   scatter: {
     treeCell: 3.6, // at most one large prop per cell of this size
     coverCell: 1.7, // same for grass, twigs and small stones

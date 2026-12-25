@@ -16,6 +16,8 @@ export class Walker {
   private dodge = 0;
   private dodgeTime = 0;
   private next = new Vector3();
+  /** Goes over the edge of a cliff after what it wants, instead of looking for a way down. */
+  protected heedless = false;
 
   constructor(readonly radius = 0.29) {}
 
@@ -31,7 +33,7 @@ export class Walker {
     let want = 0, way = face ?? this.heading, left = 0;
     if (goal) {
       left = Math.hypot(goal.x - this.position.x, goal.z - this.position.z);
-      const step = world.shelters.way(this.position, goal), gap = Math.hypot(step.x - this.position.x, step.z - this.position.z);
+      const door = world.shelters.way(this.position, goal), step = door === goal ? world.gen.crags?.way(this.position, goal, this.heedless) ?? goal : door, gap = Math.hypot(step.x - this.position.x, step.z - this.position.z);
       way = Math.atan2(step.x - this.position.x, step.z - this.position.z);
       want = pace * clamp(left / 0.5, 0, 1);
       if (gap < 0.05) want = 0;
@@ -43,7 +45,8 @@ export class Walker {
     const { x, z } = this.position, along = face !== null && goal ? way : this.heading, step = this.speed * dt;
     this.next.set(x + Math.sin(along) * step, 0, z + Math.cos(along) * step);
     const ground = step > 1e-4 ? world.gen.sample(this.next.x + Math.sin(along) * 0.4, this.next.z + Math.cos(along) * 0.4) : null;
-    const wet = ground !== null && ground.waterDepth > 0 && ground.ice === 0 && !world.shelters.near(x, z);
+    const edge = step > 1e-4 ? world.gen.crags?.bars(x, z, this.next.x + Math.sin(along) * 0.35, this.next.z + Math.cos(along) * 0.35) ?? 0 : 0;
+    const wet = (ground !== null && ground.waterDepth > 0 && ground.ice === 0 && !world.shelters.near(x, z)) || edge > 0 || (edge < 0 && !this.heedless);
     if (wet) this.next.set(x, 0, z);
     for (const o of others) {
       if (o === this) continue;

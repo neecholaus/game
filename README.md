@@ -86,6 +86,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Stamina: how long he can run, how fast it comes back, what things cost | `stamina` in `src/config/him.ts`, `src/player/Stamina.ts` |
 | Speed against looks: how near things are drawn in full | `detail` in `src/config/land.ts`, `furTo` in `src/config/creatures.ts`, `smoothing` and `maxPixelRatio` under `render` in `src/config/picture.ts` |
 | Timing a frame | `tools/costs.js`, `tools/spots.js` |
+| Cliffs and great boulders: how many, how high, what a fall costs | `crags` in `src/config/land.ts` (`enabled: false` takes them away), `src/world/crags.ts` |
 | Surprises: which there are, and how many a run is dealt | `LIST` in `src/surprises/Surprises.ts`, one file each beside it, `surprises` in `src/config/land.ts` |
 | His car: how it looks, the seat, the lamps, the battery | `src/car/{carModel,Car}.ts`, `car` in `src/config/land.ts` |
 | What is in the trunk, and in what order it comes out | `PACKED` in `src/car/Trunk.ts`, `src/car/unpacking.ts` |

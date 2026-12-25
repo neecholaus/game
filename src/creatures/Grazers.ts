@@ -96,7 +96,7 @@ export class Grazers {
     for (let i = 0; i < 24; i++) { const x = home.x + Math.sin(a + i * 0.7) * (85 + i * 2), z = home.z + Math.cos(a + i * 0.7) * (85 + i * 2); if (this.fits(x, z)) return { key: 'home', x, z, kind: 'deer', count: 3 + Math.floor(rng() * 2), rng }; }
     return null;
   }
-  private dry(x: number, z: number): boolean { const s = this.world.gen.sample(x, z), limit = CONFIG.world.size / 2 - 40; return !(s.waterDepth > 0 && s.ice === 0) && Math.abs(x) < limit && Math.abs(z) < limit; }
+  private dry(x: number, z: number): boolean { const s = this.world.gen.sample(x, z), limit = CONFIG.world.size / 2 - 40; return !(s.waterDepth > 0 && s.ice === 0) && !this.world.gen.crags?.face(x, z, 1.5) && Math.abs(x) < limit && Math.abs(z) < limit; }
   private fits(x: number, z: number): boolean {
     if (this.world.shelters.near(x, z, 35)) return false;
     for (const [dx, dz] of [[0, 0], [9, 0], [-9, 0], [0, 9], [0, -9]]) if (!this.dry(x + dx, z + dz)) return false;
@@ -252,7 +252,7 @@ export class Grazers {
     if (step < 1e-5 && !flung) return;
     this.next.set(p.x + Math.sin(g.heading) * step + g.thrown.x * dt, 0, p.z + Math.cos(g.heading) * step + g.thrown.z * dt);
     g.thrown.multiplyScalar(Math.exp(-6 * dt));
-    const wet = !this.dry(this.next.x + Math.sin(g.heading), this.next.z + Math.cos(g.heading));
+    const wet = !this.dry(this.next.x + Math.sin(g.heading), this.next.z + Math.cos(g.heading)) || !!this.world.gen.crags?.bars(p.x, p.z, this.next.x + Math.sin(g.heading) * 0.5, this.next.z + Math.cos(g.heading) * 0.5);
     if (wet) this.next.copy(p);
     for (const o of this.list) if (o !== g && o.alive) { const dx = this.next.x - o.position.x, dz = this.next.z - o.position.z, d = Math.hypot(dx, dz), gap = 0.75 * (g.size + o.size) * 0.8; if (d < gap && d > 1e-4) { this.next.x += (dx / d) * (gap - d) * 0.35; this.next.z += (dz / d) * (gap - d) * 0.35; } }
     this.world.resolveCollisions(this.next, 0.34);

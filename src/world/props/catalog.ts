@@ -10,11 +10,11 @@ import { MeshBuilder } from './MeshBuilder';
 import { buildVehicle } from './vehicles';
 import { buildBlaze, buildBlind, buildCases, buildFence, buildLeash, buildTractor, buildTrailer, buildWedding, buildGuardrail, buildMailbox, buildPole, buildSign, buildSpan, buildTrailPost } from './roadside';
 import { buildTent } from './tent';
-import { buildGrass, buildRock, buildTwigs } from './ground';
+import { buildGrass, buildCrag, buildGiant, buildRock, buildTwigs } from './ground';
 
 export type PropKind =
   | 'spruceTall' | 'spruce' | 'spruceYoung' | 'birch' | 'snag' | 'log' | 'driftwood'
-  | 'boulder' | 'stone' | 'twigs' | 'grass'
+  | 'boulder' | 'giant' | 'crag' | 'stone' | 'twigs' | 'grass'
   | 'timber' | 'pole' | 'poleBirch' | 'stump' | 'stumpBirch' | 'round' | 'kindling' | 'shells' | 'bullets' | 'cartridges' | 'belt' | 'kit' | 'bandage' | 'tin' | 'flare' | 'molotov' | 'bottle' | 'fuel' | 'plug' | 'battery' | 'fuse' | 'handset'
   | 'charred' | 'charcoal' | 'campfireLow' | 'campfire' | 'campfireFull' | 'campfire1' | 'campfire2' | 'campfire3' | 'campfire4' | 'campfire5' | 'campfire6' | 'campfire7' | 'campfire8' | 'ashes' | 'tent' | 'tentDown'
   | 'sedan' | 'pickup' | 'van' | 'burnt' | 'bus' | 'planeNose' | 'planeTail' | 'planeWing' | 'planeEngine' | 'luggage' | 'jetty' | 'trawler' | 'dinghy' | 'fishRack' | 'creels' | 'icehole' | 'bell' | 'guardrail' | 'powerPole' | 'poleDown' | 'signDiamond' | 'signGreen' | 'brokenSpan' | 'ownCar' | 'coat' | 'mailbox' | 'trailPost' | 'postMitten' | 'blaze' | 'fence' | 'blind' | 'trailer' | 'trailerInside' | 'trailerSide' | 'trailerEnd' | 'trailerDoor' | 'tractor' | 'cases' | 'leash' | 'wedding';
@@ -79,6 +79,9 @@ export const PROPS: Record<PropKind, PropDef> = {
   log: { layer: 'large', vault: 0.42, low: true, chop: FALLEN, variants: 2, scale: [0.8, 1.2], radius: 0.22, half: 1.45, sink: 0.05, maxSlope: 0.4, sway: 0, castShadow: true, canopy: 1.5, build: (r) => buildLog(r, 0x4a3b30) },
   driftwood: { layer: 'large', vault: 0.42, low: true, chop: FALLEN, variants: 2, scale: [0.6, 1], radius: 0.22, half: 1.45, sink: 0.05, maxSlope: 0.4, sway: 0, castShadow: true, build: (r) => buildLog(r, 0x857a6e) },
   boulder: { layer: 'large', vault: 0.55, chop: { style: 'down', material: 'stone', stand: 0.6, dip: -0.5 }, variants: 4, scale: [0.6, 2], radius: 0.85, sink: 0.35, maxSlope: 1.4, sway: 0, castShadow: true, canopy: 1.5, surface: 'rock', build: (r, far) => buildRock(r, far ? 2 : 6) },
+  // Placed by crags.ts, never scattered.
+  giant: { layer: 'large', height: 2.9, variants: 5, scale: [0.6, 1.35], radius: 2.2, sink: 0, maxSlope: 9, sway: 0, castShadow: true, canopy: 2.9, surface: 'rock', build: (r, far) => buildGiant(r, far ? 2 : 5) },
+  crag: { layer: 'large', height: 3.4, low: true, variants: 4, scale: [0.5, 2], radius: 0.95, sink: 0, maxSlope: 9, sway: 0, castShadow: true, surface: 'rock', build: buildCrag },
   stone: { layer: 'cover', variants: 3, scale: [0.14, 0.36], radius: 0, sink: 0.3, maxSlope: 1.6, sway: 0, castShadow: false, surface: 'rock', build: (r, far) => buildRock(r, far ? 1 : 2) },
   twigs: { layer: 'cover', chop: { style: 'down', material: 'wood', stand: 0.6, dip: 0.1 }, variants: 3, scale: [0.7, 1.5], radius: 0, sink: 0.05, maxSlope: 0.8, sway: 1.5, castShadow: true, build: buildTwigs },
   grass: { layer: 'cover', variants: 3, scale: [0.7, 1.4], radius: 0, sink: 0.05, maxSlope: 0.8, sway: 2.5, castShadow: false, thin: true, build: buildGrass },

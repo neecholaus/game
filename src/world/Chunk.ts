@@ -126,6 +126,7 @@ export class Chunk {
       return { ...gen.sample(x, z), height: this.heightAt(x, z), slope };
     });
     nearby.push(...roadProps(gen.roadside, x0, z0, SIZE, (x, z) => this.heightAt(x, z)));
+    if (gen.crags) nearby.push(...gen.crags.props(x0, z0, SIZE, (x, z) => this.heightAt(x, z)));
     nearby.push(...tentProps(gen, x0, z0, SIZE, (x, z) => this.heightAt(x, z)));
     for (const p of nearby) {
       if (p.x < x0 || p.z < z0 || p.x >= x0 + SIZE || p.z >= z0 + SIZE) continue;

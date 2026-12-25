@@ -486,3 +486,6 @@ every sound.
   32 of the dead chasing add about 2 in all. Six elk add 5 close by and 1.5 at 80 m, because their fur is never simplified. Sharpness 1.75 to 1.4 saves 5; edge smoothing 4 to 2 saves about 2.
 - **Speed (asked for by the user):** animals past 16 to 20 m wear a plain coat, the car is baked into a few pieces, trees and plants are simplified by 16 m squares instead of whole chunks, and edge smoothing went from 4 to 2.
   Old against new, same views, sharpest picture: open ground 20.2 to 16.3 ms, elk herd at 30 m 23.8 to 16.6, elk at 9 m 25.7 to 19.8, forest 15 to 13.6, road by the car 21.5 to 17.4.
+- **Ground (asked for by the user):** layered noise is baked into a texture once, and far squares have a quarter of the triangles. About 1.5 to 2 ms a picture in the open.
+- **Cliffs and boulders (asked for by the user):** about 110 cliffs a world, 4 to 9 m, each with ramps at its ends or a break in the middle, and chains of great boulders with gaps. One is tried for across the straight walk from the road to the cabin; the track goes round.
+  He stops at an edge when walking, and goes over it running, rolling or hopping. The dead walk straight off after him; wolves, deer and people go round.

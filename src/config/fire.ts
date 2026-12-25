@@ -20,6 +20,7 @@ export const fire = {
     snowDrags: 0.32, // share of its speed deep snow takes
     turns: 1.55, // radians a second, at best
     grip: 3.4, // how fast a sideways slide is caught
+    landsUpTo: 6, // metres a second straight down that it takes without harm; past that it is a crash
     maxSlope: 0.85,
     range: 4200, // metres to a full tank
     canHolds: 0.5, // share of a tank in one can

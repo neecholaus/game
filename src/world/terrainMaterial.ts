@@ -132,7 +132,7 @@ export function createTerrainMaterial(): MeshStandardMaterial {
         vec3 rock = vec3(0.0);
         if (gRock > 0.0) {
         float strata = tFbm(vec2(gRockUv.x * 0.12, gRockUv.y * 0.9));
-        rock = mix(vec3(0.17, 0.18, 0.20), vec3(0.42, 0.39, 0.36), strata);
+        rock = mix(vec3(0.13, 0.14, 0.16), vec3(0.32, 0.30, 0.285), strata);
         rock *= 0.65 + 0.7 * tFbm(gRockUv * vec2(1.1, 2.2));
         // Snow settles on the ledges.
         float ledge = fract(gRockUv.y * 0.55 + tFbm(gRockUv * 0.35) * 1.6);

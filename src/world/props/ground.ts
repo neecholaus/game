@@ -47,6 +47,33 @@ export function buildRock(rng: Rng, detail: number): BufferGeometry {
   return m.build();
 }
 
+/** One of the great boulders the ice left: taller than a man, about 2.2 m from its middle to its side. Stands on y = 0. */
+export function buildGiant(rng: Rng, detail: number): BufferGeometry {
+  return buildRock(rng, detail).scale(2.6, 2.7 + rng() * 0.6, 2.35).translate(0, 1.15, 0);
+}
+
+/** Broken pillars standing against a cliff, about 3.5 m high, their backs to +Z: angular, stepped, tops aslant. */
+export function buildCrag(rng: Rng, far: boolean): BufferGeometry {
+  const m = new MeshBuilder(), stone = STONE[Math.floor(rng() * 3)], count = far ? 4 : 7;
+  for (let i = 0; i < count; i++) {
+    const u = (i / (count - 1) - 0.5) * 2, x = u * 1.55 + (rng() - 0.5) * 0.3, z = 0.55 - rng() * 0.75 + Math.abs(u) * 0.3, r = (far ? 0.75 : 0.5) + rng() * 0.32;
+    const tall = (3.5 - Math.abs(u) * 1.3) * (0.55 + rng() * 0.5), sides = 4 + Math.floor(rng() * 3), turn = rng() * 6.28, lean = (rng() - 0.5) * 0.5, tip = (rng() - 0.5) * 0.9, tip2 = -0.15 - rng() * 0.5;
+    const shade = stone.clone().multiplyScalar(0.62 + rng() * 0.3), ring = (y: number, wide: number) => Array.from({ length: sides }, (_, k) => {
+      const a = turn - (k / sides) * Math.PI * 2, w = r * wide * (0.85 + 0.3 * Math.abs(Math.sin(k * 2.3 + turn))), px = Math.cos(a) * w, pz = Math.sin(a) * w;
+      return new Vector3(x + px + lean * (y / tall), y < 1 ? y : y + px * tip + pz * -tip2, z + pz);
+    });
+    // Chipped part of the way up.
+    const rings = far ? [ring(-0.6, 1.15), ring(tall, 0.85)] : [ring(-0.6, 1.2), ring(Math.max(1, tall * 0.62), 1), ring(Math.max(1.05, tall * 0.66), 0.9), ring(tall, 0.82)];
+    for (let j = 0; j < rings.length - 1; j++) for (let k = 0; k < sides; k++) {
+      const [p, q, s, t] = [rings[j][k], rings[j][(k + 1) % sides], rings[j + 1][(k + 1) % sides], rings[j + 1][k]];
+      m.tri([p, q, s], [shade, shade, shade]); m.tri([p, s, t], [shade, shade, shade]);
+    }
+    const top = rings[rings.length - 1], middle = top.reduce((n, p) => n.add(p), new Vector3()).divideScalar(sides);
+    for (let k = 0; k < sides; k++) m.tri([middle, top[k], top[(k + 1) % sides]], [shade, shade, shade]);
+  }
+  return m.build();
+}
+
 export function buildTwigs(rng: Rng, far: boolean): BufferGeometry {
   const m = new MeshBuilder();
   const colors = [new Color(0x5b3b32), new Color(0x4a3a34), new Color(0x6a4a3a)];

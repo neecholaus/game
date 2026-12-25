@@ -103,7 +103,7 @@ export class Track {
       if (!Number.isNaN(height[k])) return;
       const x = x0 + (k % w) * CELL, z = z0 + Math.floor(k / w) * CELL, s = gen.sample(x, z);
       height[k] = s.height;
-      toll[k] = 1 + (s.ice > 0 || s.waterDepth > 0 ? 9 : s.iceBlend > 0 ? 4 : 0) + 1.1 * gen.clump(x * 0.6, z * 0.6) + (gen.shelters.some((o, i) => Math.hypot(o.x - x, o.z - z) < (i || CONFIG.shelters.nearSpawn < 1 ? 24 : 7.5) && Math.hypot(to.x - x, to.z - z) > 4) ? 30 : 0);
+      toll[k] = 1 + (gen.crags?.near(x, z, 5) ? 40 : 0) + (s.ice > 0 || s.waterDepth > 0 ? 9 : s.iceBlend > 0 ? 4 : 0) + 1.1 * gen.clump(x * 0.6, z * 0.6) + (gen.shelters.some((o, i) => Math.hypot(o.x - x, o.z - z) < (i || CONFIG.shelters.nearSpawn < 1 ? 24 : 7.5) && Math.hypot(to.x - x, to.z - z) > 4) ? 30 : 0);
     };
     const start = id(from), goal = id(to), heap: [number, number][] = [[0, start]];
     cost[start] = 0;

@@ -33,7 +33,7 @@ export function placePlane(gen: WorldGen): Landmark | null {
   let best: (Spot & { rotation: number }) | null = null, least = 9;
   for (let i = 0; i < 500; i++) {
     const a = rng() * Math.PI * 2, d = 260 + rng() * 330, x = start.x + Math.cos(a) * d, z = start.z + Math.sin(a) * d, rotation = rng() * Math.PI * 2;
-    if (Math.abs(x) > edge || Math.abs(z) > edge || gen.sample(x, z).north < 0.22) continue;
+    if (Math.abs(x) > edge || Math.abs(z) > edge || gen.sample(x, z).north < 0.22 || gen.crags?.near(x, z, 34)) continue;
     if (gen.shelters.some((s) => Math.hypot(s.x - x, s.z - z) < 75) || gen.tents.some((t) => Math.hypot(t.x - x, t.z - z) < 45) || (gen.tower && Math.hypot(gen.tower.x - x, gen.tower.z - z) < 90)) continue;
     // Dry and fairly level all the way it slid.
     let rough = 0, last = NaN;
@@ -76,7 +76,7 @@ export function placeVillage(gen: WorldGen): Landmark | null {
     // Down to where the land gives out.
     let z = gen.half * 0.45;
     while (z < gen.half * 0.95 && gen.sample(x, z).height > 0.35) z += 4;
-    if (z >= gen.half * 0.95 || gen.sample(x, z + 26).ice < 1 || gen.riverX(z).some((r) => Math.abs(r - x) < 95) || gen.shelters.some((s) => Math.hypot(s.x - x, s.z - z) < 90)) continue;
+    if (z >= gen.half * 0.95 || gen.sample(x, z + 26).ice < 1 || gen.crags?.near(x, z - 12, 34) || gen.riverX(z).some((r) => Math.abs(r - x) < 95) || gen.shelters.some((s) => Math.hypot(s.x - x, s.z - z) < 90)) continue;
     let cost = Math.hypot(x - start.x, z - start.z) * 0.004, dry = true;
     for (const [a, b] of plots) {
       const hs = [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]].map(([u, v]) => gen.sample(x + a + u, z + b + v));
@@ -115,7 +115,7 @@ export function placeMine(gen: WorldGen): Landmark | null {
   let best: (Spot & { rotation: number; level: number }) | null = null, least = Infinity;
   for (let i = 0; i < 420; i++) {
     const t = rng() * Math.PI * 2, d = 330 + rng() * 480, x = start.x + Math.cos(t) * d, z = start.z + Math.sin(t) * d;
-    if (Math.abs(x) > edge || Math.abs(z) > edge || gen.sample(x, z).north < 0.42) continue;
+    if (Math.abs(x) > edge || Math.abs(z) > edge || gen.sample(x, z).north < 0.42 || gen.crags?.near(x, z, 40)) continue;
     if (gen.shelters.some((s) => Math.hypot(s.x - x, s.z - z) < 80) || gen.tents.some((o) => Math.hypot(o.x - x, o.z - z) < 50) || gen.landmarks.some((o) => Math.hypot(o.x - x, o.z - z) < 120) || (gen.tower && Math.hypot(gen.tower.x - x, gen.tower.z - z) < 90)) continue;
     // Into the hill, whichever way that is.
     const h = (a: number, b: number) => gen.sample(x + a, z + b).height, gx = h(12, 0) - h(-12, 0), gz = h(0, 12) - h(0, -12), rotation = Math.atan2(-gz, gx), level = h(0, 0);
