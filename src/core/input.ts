@@ -21,13 +21,18 @@ export class Input {
 
   /** Told when the browser will not capture the cursor, and whether another click could help. */
   onCaptureRefused: (canRetry: boolean) => void = () => {};
+  /** The browser gave the cursor back without being asked, which is what Escape does. */
+  onFreed: () => void = () => {};
+  /** While on, nothing typed or clicked reaches the game. */
+  asleep = false;
+  private refusals = 0;
   private instant = new Map<string, () => void>();
 
   constructor(private surface: HTMLElement) {
     addEventListener('keydown', (e) => {
-      if (e.metaKey || e.ctrlKey || e.target instanceof HTMLInputElement) return;
+      if (e.metaKey || e.ctrlKey || (e.target instanceof HTMLInputElement && !(this.asleep && e.code === 'Escape'))) return;
       if (e.code.startsWith('Arrow') || e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Alt')) e.preventDefault();
-      if (e.code === 'Escape' && this.mouseLook) this.paused = true;
+      if (this.asleep && e.code !== 'Escape') return;
       if (!e.repeat) {
         this.pressed.add(e.code);
         this.instant.get(e.code)?.();
@@ -62,7 +67,8 @@ export class Input {
     surface.addEventListener('pointerleave', () => { this.cursor = null; });
     document.addEventListener('pointerlockchange', () => {
       // Esc frees a captured cursor without sending a key press.
-      if (!this.locked && this.mouseLook) this.paused = true;
+      if (!this.locked && this.mouseLook && !this.paused) { this.paused = true; this.held.clear(); this.aiming = this.chopping = false; this.onFreed(); }
+      if (this.locked) this.refusals = 0;
       this.cursor = null;
     });
     surface.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -134,6 +140,9 @@ export class Input {
     // Where this is refused, the view still follows the cursor over the page.
     const refused = (e: unknown) => {
       // An embedded page can be barred for good, which browsers report as the wrong document.
+      // Just after Escape the browser will not take it back for a second or so.
+      if ((e as Error)?.name !== 'WrongDocumentError' && this.mouseLook && !this.paused && this.refusals++ < 4) return void setTimeout(() => { if (this.mouseLook && !this.paused && !this.locked) this.lock(); }, 420);
+      this.refusals = 0;
       if (this.mouseLook) this.onCaptureRefused((e as Error)?.name !== 'WrongDocumentError');
     };
     try { void Promise.resolve(this.surface.requestPointerLock()).catch(refused); } catch (e) { refused(e); }

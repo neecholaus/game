@@ -39,16 +39,21 @@ export class Sound {
   private scape: Soundscape = soundscapeFor('');
   private target: Soundscape = this.scape;
   private muted = false;
+  /** Set by the player. */
+  volume = 1;
+  /** Hold everything where it is. */
+  hold(on: boolean): void { if (on) void this.ctx?.suspend(); else void this.ctx?.resume(); this.held = on; }
+  private held = false;
 
   constructor() {
     const unlock = () => {
       if (!this.ctx) this.build();
-      if (!document.hidden) void this.ctx!.resume();
+      if (!document.hidden && !this.held) void this.ctx!.resume();
     };
     addEventListener('keydown', unlock);
     addEventListener('pointerdown', unlock);
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) void this.ctx?.suspend(); else void this.ctx?.resume();
+      if (document.hidden) void this.ctx?.suspend(); else if (!this.held) void this.ctx?.resume();
     });
   }
 
@@ -86,7 +91,7 @@ export class Sound {
 
     const now = this.ctx.currentTime;
     const { master, wind, footsteps, actions, fire, rain } = CONFIG.audio;
-    this.master.gain.setTargetAtTime(this.muted ? 0 : master, now, 0.15);
+    this.master.gain.setTargetAtTime(this.muted ? 0 : master * this.volume, now, 0.15);
     // Walls take the edge off everything outside.
     this.wind.output.gain.setTargetAtTime(wind * (1 - 0.45 * this.indoors), now, 0.15);
     this.outside.frequency.setTargetAtTime(18000 * 0.022 ** this.indoors, now, 0.15);

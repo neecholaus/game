@@ -64,6 +64,7 @@ import { Renderer } from './render/Renderer';
 import { Snowfall } from './render/Snowfall';
 import { shared } from './render/uniforms';
 import { AimDot } from './ui/AimDot';
+import { mouseSpeed, PauseMenu } from './ui/PauseMenu';
 import { EndScreen, span } from './ui/EndScreen';
 import { Hud } from './ui/Hud';
 import { InventoryView } from './ui/InventoryView';
@@ -746,6 +747,24 @@ input.onPress('KeyF', () => {
 });
 input.onCaptureRefused = (canRetry) => hud.notify(canRetry ? 'Click to capture the mouse' : 'Open in Chrome or Safari to hold the mouse');
 
+const pause = new PauseMenu(document.getElementById('hud')!, {
+  onChange: (open) => {
+    input.asleep = open;
+    if (open) keepRun(); else last = performance.now();
+    input.freeCursor(open);
+    sound.hold(open);
+  },
+  onLiked: ({ volume, mouse }) => { sound.volume = volume; mouseSpeed(mouse); },
+  beginAgain: () => beginAgain(),
+});
+input.onFreed = () => { if (!ending.shown && !rescued) pause.begin(); };
+input.onPress('Escape', () => {
+  // Whatever lies open is put away first.
+  if (hands.openedChest) return hands.openChest(null);
+  if (bagView.open) return input.freeCursor(bagView.toggle());
+  if (pause.open || (!ending.shown && !rescued)) pause.escape();
+});
+
 let breathIn = 2;
 function breathe(dt: number): void {
   const effort = Math.hypot(player.velocity.x, player.velocity.z) / CONFIG.player.runSpeed;
@@ -762,6 +781,7 @@ function breathe(dt: number): void {
 }
 
 let fps = 60;
+let last = performance.now();
 let placeTimer = 0;
 const panel = new TuningPanel({
   seed: startSeed, loadSeed, applyMood, clock, weather,
@@ -1009,8 +1029,9 @@ function update(dt: number): void {
   input.endFrame();
 }
 
-let last = performance.now();
 function frame(now: number): void {
+  // The last picture stays up behind the menu.
+  if (pause.open) { last = now; input.endFrame(); requestAnimationFrame(frame); return; }
   const elapsed = Math.max(0, (now - last) / 1000);
   last = now;
   if (elapsed > 0) fps += (1 / elapsed - fps) * 0.05;
@@ -1020,7 +1041,7 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
 }
 
-addEventListener('resize', resize);
+addEventListener('resize', () => { resize(); if (pause.open) renderer.render(); });
 resize();
 applyMood(fixedMood);
 const kept = save.read();
@@ -1032,4 +1053,4 @@ setTimeout(() => prepareDeer('elk'), 2300);
 setTimeout(() => preparePeople(DEAD, () => preparePeople([...KIN.map((k) => k.look), ...SURVIVORS])), 2200);
 
 // Handy in the browser console: blackfrost.goTo(x, z)
-if (import.meta.env.DEV) Object.assign(window, { blackfrost: { grazers, herd, mine, landmarks, surprises, dash, trailer, aloft, alarm, outset, car, boot, molotovs, spills, alight, hands, family, raid, leaving, trail, garage, CONFIG, GEAR, puffs, limbs, goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, guns, get gun() { return player.gun; }, torch, wolves, zombies, survivors, foes, birds, senses, sensesView, flares, headlamp, rest, charted, food, chest, opening, homestead, signal, notes, reading, condition, cold, medicine, bag, gather, clock, weather, winter, lightning, rain, applyMood, loadSeed, MOODS, update, save, keepRun, beginAgain, ending, vignette, hud, render: () => renderer.render(), sizeTo: (w: number, h: number, ratio: number) => { drawHeight = renderer.resize(w, h, ratio); rig.camera.aspect = w / h; rig.camera.updateProjectionMatrix(); }, gl: renderer.gl, get world() { return world; }, get home() { return homeCabin(); } } });
+if (import.meta.env.DEV) Object.assign(window, { blackfrost: { grazers, herd, mine, landmarks, surprises, dash, trailer, aloft, alarm, outset, car, boot, molotovs, spills, alight, hands, family, raid, leaving, trail, garage, CONFIG, GEAR, puffs, limbs, goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, guns, get gun() { return player.gun; }, torch, wolves, zombies, survivors, foes, birds, senses, sensesView, flares, headlamp, rest, charted, food, chest, opening, homestead, signal, notes, reading, condition, cold, medicine, bag, gather, clock, weather, winter, lightning, rain, applyMood, loadSeed, MOODS, update, save, keepRun, beginAgain, ending, vignette, hud, render: () => renderer.render(), sizeTo: (w: number, h: number, ratio: number) => { drawHeight = renderer.resize(w, h, ratio); rig.camera.aspect = w / h; rig.camera.updateProjectionMatrix(); }, gl: renderer.gl, pause, get world() { return world; }, get home() { return homeCabin(); } } });
