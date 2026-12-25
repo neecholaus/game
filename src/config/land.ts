@@ -64,6 +64,16 @@ export const land = {
     alarmSeconds: 30, alarmLasts: 90, // one bout of the car alarm, and what its battery holds
     swept: 0.42, // share of the road the wind keeps bare
   },
+  surprises: {
+    each: 4, // dealt to a run, out of those in src/surprises
+    first: 240, apart: 600, // seconds before the first may happen, and from one to the next
+    underIce: 7,
+    fightAfter: 900, fightDead: 7, // seconds into a run, and how many of the dead are in it
+    inBus: 8,
+    steep: 0.42, // how much a slope must rise for each metre along, over about 50 m, to come down
+    slideWide: 7.5, slideFast: 17, slideHurts: 0.5, // half its width in metres, metres a second, share of his health
+    generatorLasts: 300, lightsDraw: 170, // seconds of fuel, and metres from which the dead see it
+  },
   track: {
     half: 1.7, // from the middle of the old track to the trees
     marks: [20, 36], // metres between one post or blaze and the next

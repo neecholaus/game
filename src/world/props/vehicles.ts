@@ -43,7 +43,7 @@ export function buildVehicle(rng: Rng, far: boolean, kind: keyof typeof SHAPES, 
     }
   }
   // The ends.
-  for (const i of [0, last]) { const p = slice(i), c = new Vector3(p[0].x, (foot + p[4].y) / 2, 0); for (let k = 0; k < 4; k++) for (const s of [1, -1]) { const a = p[k].clone(), b = p[k + 1].clone(); a.z *= s; b.z *= s; const f = (s > 0) === (i === 0) ? [c, b, a] : [c, a, b]; m.tri(f as [Vector3, Vector3, Vector3], [paint, paint, paint]); } }
+  for (const i of [0, last]) { const p = slice(i), c = new Vector3(p[0].x, (foot + p[4].y) / 2, 0); for (const [a, b] of [[1, -1], [-1, 1]]) { const l = p[0].clone(), r = p[0].clone(); l.z *= a; r.z *= b; m.tri([l, r, c], [paint, paint, paint]); } for (let k = 0; k < 4; k++) for (const s of [1, -1]) { const a = p[k].clone(), b = p[k + 1].clone(); a.z *= s; b.z *= s; const f = (s > 0) === (i === 0) ? [c, b, a] : [c, a, b]; m.tri(f as [Vector3, Vector3, Vector3], [paint, paint, paint]); } }
   const x0 = stations[0][0], x1 = stations[last][0];
   for (const [x, y] of [[x0 - 0.03, foot + 0.12], [x1 + 0.03, foot + 0.1]]) box(m, [x, y, 0], [0.12, 0.17, wide * 1.82], burnt ? 0x17100d : 0x46494b);
   if (!far && !burnt) for (const s of [1, -1]) { box(m, [x1 - 0.02, foot + 0.33, s * wide * 0.62], [0.09, 0.13, 0.3], 0xc9c7b8); box(m, [x0 + 0.02, foot + 0.4, s * wide * 0.68], [0.08, 0.14, 0.24], 0x6b1712); }

@@ -273,6 +273,15 @@ export class Zombies implements FoeGroup {
   }
   /** Which of them have not been up yet. */
   private dozing = new Set<string>();
+  /** One comes up out of the ice, or from inside something, at exactly this place. `lying` is how it starts. */
+  rise(at: Spot, towards: Spot, lying = 1): Zombie | null {
+    if (this.list.length >= CONFIG.zombies.most + 6) return null;
+    const z = this.bring(`+${this.extra++}`, at.x, at.z, Math.atan2(towards.x - at.x, towards.z - at.z), Math.floor(Math.random() * DEAD.length), 0, Math.random);
+    z.lying = lying; z.animator.settle(lying); z.thaw = lying ? 0.4 : 1; z.roused = 120; z.notice = 0.5;
+    z.goal = { x: towards.x, z: towards.z };
+    z.turnTo('check');
+    return z;
+  }
   /** One of those waiting on the road gets to its feet, and goes to see what is `there`. */
   wake(key: string, there: Spot): boolean {
     this.dozing.delete(key);

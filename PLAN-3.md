@@ -245,7 +245,7 @@ Driving the car, other cars that run, towns along the road, a second road, looti
 - [x] 4. Getting off the road
 - [x] 5. The cabin, and what follows
 - [x] 6. Touches
-- [ ] 7. Surprises
+- [x] 7. Surprises (the first five)
 - [ ] 8. Check and report
 
 ## Waiting for the user
@@ -314,3 +314,11 @@ Choices made along the way, newest last: what, why, and where to change it.
   machine gun are behind it.
 - **What happened here** is three scenes: a ring of suitcases round a dead fire, a dog's lead on a post by the bus or nearby, a sedan done up for a wedding. The car facing the
   other way was left out, as the wrecks already face both ways.
+- **Surprises:** the first five are made: the frozen lake, someone else's fight, the full bus, the avalanche and the generator. Each run is dealt four of the five, so for now
+  two runs in a row often share most of them; that gets better with each one added. The other five wait until the user has seen how these play.
+- **The lake:** seven shapes gather under him and keep pace. Two shots, or running for a dozen steps, bring them up through the ice one by one.
+- **The bus** is the one by the car, upright and not on its side. A shot within 17 m wakes it, then he has about four seconds before eight of them come out of the back,
+  one every two seconds. They leave a few rounds and bandages behind.
+- **The avalanche** needs a slope of about 20 m in 50 and an unsilenced gun. It takes half his health if it reaches him, and everything else in its path is killed.
+- **The generator** runs five minutes. It heats the cabin, and the dead come to it from 170 m. Which cabin is one of the four nearest empty ones.
+- **Setting one off for a look:** in the browser console while developing, `blackfrost.surprises.only('bus')` (or `ice`, `fight`, `avalanche`, `generator`).

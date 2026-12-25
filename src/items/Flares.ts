@@ -77,6 +77,8 @@ export class Flares {
     f.state = 'flying';
   }
 
+  /** One already burning on the ground. */
+  lay(at: { x: number; y: number; z: number }): void { this.make({ lit: true, x: at.x, y: at.y, z: at.z, left: CONFIG.flare.burnSeconds, state: 'lying' }); }
   clear(): void { for (const f of [...this.list]) this.drop(f); }
   save() { return this.list.map(({ lit, x, y, z, left, state }) => ({ lit, x, y, z, left, state })); }
   load(s: ReturnType<Flares['save']>): void {

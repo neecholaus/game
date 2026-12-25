@@ -1,3 +1,4 @@
+import type { Surprises } from '../surprises/Surprises';
 import type { Dashboard } from '../car/Dashboard';
 import type { Alarm } from '../world/Alarm';
 import type { Foe, Foes } from '../combat/Foes';
@@ -67,7 +68,7 @@ export interface Parts {
   foes: Foes; zombies: Zombies; survivors: Survivors; birds: Birds; senses: Senses;
   gunfire: Gunfire; puffs: Puffs; blood: Blood; limbs: Limbs;
   wood: Woodcutting; fires: Fires; wildfire: Wildfire; torch: Torch; flares: Flares; molotovs: Molotovs; sled: Sled; garage: Garage; family: Family;
-  alarm: Alarm; dash: Dashboard; car: Car; /** What he has put in the back of it himself. */ boot: Chest;
+  /** Set once everything it leans on is there. */ surprises: Surprises; alarm: Alarm; dash: Dashboard; car: Car; /** What he has put in the back of it himself. */ boot: Chest;
   bag: Inventory; bagView: InventoryView; gather: Gather; pickups: Pickups; chest: Chest; food: Food; cold: Cold;
   loadout: Loadout; guns: Guns; homestead: Homestead; signal: Signal; leaving: Leaving; notes: Notes; reading: Reading;
   shellCount: ShellCount; weaponBar: WeaponBar;

@@ -71,6 +71,8 @@ import type { Parts } from './game/parts';
 import { Dashboard } from './car/Dashboard';
 import { Trailer } from './world/Trailer';
 import { Aloft } from './game/Aloft';
+import { Surprises } from './surprises/Surprises';
+import type { Generator } from './surprises/Generator';
 import { Outset } from './game/Outset';
 import { Alarm } from './world/Alarm';
 import { createAim } from './game/aim';
@@ -208,13 +210,15 @@ const map = new MapView(hudRoot, world.gen);
 zombies.cab = car;
 const alarm = new Alarm(), outset = new Outset(), dash = new Dashboard(car), trailer = new Trailer(), aloft = new Aloft();
 const parts: Parts = {
+  surprises: null!,
   alarm, dash, car, boot,
   get world() { return world; },
   player, rig, input, sound, hud, prompt, playAt, robbed, self, foes, zombies, survivors, birds, senses, gunfire, puffs, blood, limbs, wood, fires, wildfire, torch, flares, molotovs, sled, garage, family,
   bag, bagView, gather, pickups, chest, food, cold, loadout, guns, homestead, signal, leaving, notes, reading, shellCount, weaponBar,
   hear, condition, weather, wolves, spills, alight, rolling, footprints, lightning,
 };
-scene.add(alarm.group, outset.prints.mesh, car.model.object, world.group, player.rig.object, snowfall.points, rain.lines, lightning.bolt, footprints.mesh, trail.prints.mesh, furrow.mesh, puffs.points, pickups.group, wood.group, fires.group, wildfire.group, torch.group, flares.group, molotovs.group, spills.group, alight.group, rolling.group, headlamp.group, wolves.group, zombies.group, survivors.group, birds.group, sensesView.group, sled.group, garage.group, family.group, gunfire.group, blood.mesh, limbs.group, leaving.model.object);
+const surprises = (parts.surprises = new Surprises(parts));
+scene.add(surprises.group, alarm.group, outset.prints.mesh, car.model.object, world.group, player.rig.object, snowfall.points, rain.lines, lightning.bolt, footprints.mesh, trail.prints.mesh, furrow.mesh, puffs.points, pickups.group, wood.group, fires.group, wildfire.group, torch.group, flares.group, molotovs.group, spills.group, alight.group, rolling.group, headlamp.group, wolves.group, zombies.group, survivors.group, birds.group, sensesView.group, sled.group, garage.group, family.group, gunfire.group, blood.mesh, limbs.group, leaving.model.object);
 
 function placePlayer(x: number, z: number): void {
   world.update(x, z, Infinity);
@@ -267,6 +271,7 @@ function startRun(full = CONFIG.start.armed || askedArmed): void {
   dash.enter();
   trailer.enter(world);
   outset.enter(world);
+  surprises.enter();
   car.trunk.fill(armed);
   boot.clear();
   player.rig.backpack.visible = false;
@@ -376,7 +381,7 @@ const save = new Save(slot)
   .add('sled', sled).add('torch', torch).add('headlamp', headlamp).add('wolves', wolves).add('zombies', zombies).add('survivors', survivors).add('condition', condition).add('cold', cold).add('chest', chest).add('food', food).add('opening', opening).add('charted', charted).add('signal', signal).add('notes', notes).add('camera', rig)
   .add('flares', { save: () => flares.save(), load: (f: ReturnType<Flares['save']>) => { flares.load(f); hands.flareOut = flares.held !== null && !loadout.chosen; } })
   .addLater('molotovs', { save: () => molotovs.save(), load: (m: ReturnType<Molotovs['save']>) => { molotovs.load(m); if (molotovs.held) hands.flareOut = !loadout.chosen; } })
-  .addLater('garage', garage).addLater('car', car).addLater('alarm', alarm).addLater('dash', dash).addLater('outset', { save: () => outset.save(), load: (s: ReturnType<Outset['save']> | null) => outset.load(s, world) }).addLater('boot', { save: () => boot.save(), load: (s: ReturnType<Chest['save']> | null) => boot.load(s ?? []) }).addLater('family', family).addLater('raid', raid)
+  .addLater('garage', garage).addLater('car', car).addLater('alarm', alarm).addLater('dash', dash).addLater('surprises', surprises).addLater('outset', { save: () => outset.save(), load: (s: ReturnType<Outset['save']> | null) => outset.load(s, world) }).addLater('boot', { save: () => boot.save(), load: (s: ReturnType<Chest['save']> | null) => boot.load(s ?? []) }).addLater('family', family).addLater('raid', raid)
   .add('trail', { save: () => trail.save(), load: (t: ReturnType<Trail['save']>) => trail.load(t, world) });
 
 /** Pick up a saved run. If any of it is damaged, start afresh. */
@@ -873,14 +878,15 @@ function update(dt: number): void {
   wood.update(dt);
   wildfire.update(fires.list, puffs, dt);
   spills.update(weather.now, puffs, dt);
-  fires.update(player.position, puffs, [...wildfire.list, ...spills.list, ...(car.lamp ? [car.lamp] : [])], dt);
+  fires.update(player.position, puffs, [...wildfire.list, ...spills.list, ...(car.lamp ? [car.lamp] : []), ...surprises.blazes], dt);
   player.torch = hands.litHand();
   torch.update(player.leftPalm(palm), player.heading, puffs, dt);
   flares.update(palm, player.heading, world, puffs, dt);
   molotovs.update(palm, player.heading, world, puffs, dt);
   if (alight.count) alight.update([...zombies.list, ...survivors.list, ...wolves.list], puffs, dt);
-  const showing = car.brightness > 0.15 && garage.dark > 0.35 && !car.seated;
-  senses.lures = spills.list.length || showing ? [...flares.lying, ...spills.list, ...(showing ? [{ ...car.shining.from, draws: CONFIG.car.draws }] : [])] : flares.lying;
+  surprises.update(dt);
+  const lure = (surprises.list.find((s) => s.id === 'generator') as Generator).lure, showing = car.brightness > 0.15 && garage.dark > 0.35 && !car.seated;
+  senses.lures = spills.list.length || showing || lure ? [...flares.lying, ...spills.list, ...(showing ? [{ ...car.shining.from, draws: CONFIG.car.draws }] : []), ...(lure ? [lure] : [])] : flares.lying;
   wolves.flares = wildfire.list.length || spills.list.length ? [...flares.all, ...wildfire.frightening, ...spills.list] : flares.all;
   scorch(dt);
   const ride = garage.ridden, lamp = ride?.running && garage.dark > 0.25;
@@ -994,4 +1000,4 @@ setTimeout(prepareWolves, 1500);
 setTimeout(() => preparePeople(DEAD, () => preparePeople([...KIN.map((k) => k.look), ...SURVIVORS])), 2200);
 
 // Handy in the browser console: blackfrost.goTo(x, z)
-if (import.meta.env.DEV) Object.assign(window, { blackfrost: { dash, trailer, aloft, alarm, outset, car, boot, molotovs, spills, alight, hands, family, raid, leaving, trail, garage, CONFIG, GEAR, puffs, limbs, goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, guns, get gun() { return player.gun; }, torch, wolves, zombies, survivors, foes, birds, senses, sensesView, flares, headlamp, rest, charted, food, chest, opening, homestead, signal, notes, reading, condition, cold, medicine, bag, gather, clock, weather, winter, lightning, rain, applyMood, loadSeed, MOODS, update, save, keepRun, beginAgain, ending, vignette, hud, render: () => renderer.render(), sizeTo: (w: number, h: number, ratio: number) => { drawHeight = renderer.resize(w, h, ratio); rig.camera.aspect = w / h; rig.camera.updateProjectionMatrix(); }, gl: renderer.gl, get world() { return world; }, get home() { return homeCabin(); } } });
+if (import.meta.env.DEV) Object.assign(window, { blackfrost: { surprises, dash, trailer, aloft, alarm, outset, car, boot, molotovs, spills, alight, hands, family, raid, leaving, trail, garage, CONFIG, GEAR, puffs, limbs, goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, guns, get gun() { return player.gun; }, torch, wolves, zombies, survivors, foes, birds, senses, sensesView, flares, headlamp, rest, charted, food, chest, opening, homestead, signal, notes, reading, condition, cold, medicine, bag, gather, clock, weather, winter, lightning, rain, applyMood, loadSeed, MOODS, update, save, keepRun, beginAgain, ending, vignette, hud, render: () => renderer.render(), sizeTo: (w: number, h: number, ratio: number) => { drawHeight = renderer.resize(w, h, ratio); rig.camera.aspect = w / h; rig.camera.updateProjectionMatrix(); }, gl: renderer.gl, get world() { return world; }, get home() { return homeCabin(); } } });
