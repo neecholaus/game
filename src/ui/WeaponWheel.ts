@@ -5,17 +5,16 @@ import { SHAPES } from './WeaponBar';
 /** Something on the wheel. `rounds` is what is loaded and spare, or how many there are, to show in the middle. */
 export interface Choice { id: Keyed | 'nothing'; rounds: string; held: boolean }
 
-/** In pixels: the inside and outside of the ring, how far behind the mouse its middle trails, and how far the mouse goes before it counts. */
-const RING = { inner: 104, outer: 208, gap: 2.5, leash: 20, turns: 4.5 };
+/** In pixels: the inside and outside of the ring, the small circle the mouse is kept in, and how near its middle the mouse is too close to call. */
+const RING = { inner: 104, outer: 208, gap: 2.5, box: 6, slack: 2 };
 const EMPTY = { path: 'M24 9A8 8 0 1 0 40 9A8 8 0 1 0 24 9ZM26 9A6 6 0 0 1 35.6 4.2L27.2 12.6A6 6 0 0 1 26 9ZM28.6 14A6 6 0 0 0 37 5.6Z', from: 20, wide: 24 };
 
 /** Everything he carries in a ring about the middle of the screen, open for as long as its key is held. Letting go takes what the mouse has moved towards. */
 export class WeaponWheel {
   private root = document.createElement('div');
   private list: Choice[] = [];
-  /** Where the mouse is from a middle that follows it, and how far it has come back the other way. */
+  /** Where the mouse is in its small circle. */
   private at = { x: 0, y: 0 };
-  private back = { x: 0, y: 0 };
   /** The one lit up. There always is one: it stays where it was while the mouse is near the middle. */
   private over = 0;
   open = false;
@@ -29,7 +28,6 @@ export class WeaponWheel {
   begin(list: Choice[]): void {
     this.list = list;
     this.at = { x: 0, y: 0 };
-    this.back = { x: 0, y: 0 };
     this.open = true;
     this.draw();
     // It starts on what is in his hands, so letting go at once changes nothing.
@@ -45,23 +43,16 @@ export class WeaponWheel {
     const { at } = this, n = this.list.length;
     if (steps) {
       const next = (this.over + steps + n) % n, a = this.middle(next);
-      at.x = Math.sin(a) * RING.leash; at.y = -Math.cos(a) * RING.leash;
+      at.x = Math.sin(a) * RING.box; at.y = -Math.cos(a) * RING.box;
       return this.show(next);
     }
-    const moved = Math.hypot(dx, dy);
-    if (!moved) return;
-    // Turned back on himself: the middle comes to where the mouse is, so the far side is only a flick away.
-    if (at.x * dx + at.y * dy < -0.25 * moved * Math.hypot(at.x, at.y)) {
-      this.back.x += dx; this.back.y += dy;
-      if (Math.hypot(this.back.x, this.back.y) < RING.turns) return;
-      this.at = { ...this.back };
-    } else { at.x += dx + this.back.x; at.y += dy + this.back.y; }
-    this.back = { x: 0, y: 0 };
-    // The middle is dragged along behind the mouse, never further off than this.
-    const p = this.at, d = Math.hypot(p.x, p.y);
-    if (d > RING.leash) { p.x *= RING.leash / d; p.y *= RING.leash / d; }
-    const turn = (Math.atan2(p.x, -p.y) / (Math.PI * 2) + 1) % 1;
-    if (d >= RING.turns) this.show(Math.round(turn * n) % n);
+    if (!dx && !dy) return;
+    // Held inside a very small circle about a middle that never moves: at its edge, any movement slides it round.
+    at.x += dx; at.y += dy;
+    const d = Math.hypot(at.x, at.y);
+    if (d > RING.box) { at.x *= RING.box / d; at.y *= RING.box / d; }
+    const turn = (Math.atan2(at.x, -at.y) / (Math.PI * 2) + 1) % 1;
+    if (d >= RING.slack) this.show(Math.round(turn * n) % n);
   }
 
   private middle(i: number): number { return (i / this.list.length) * Math.PI * 2; }
