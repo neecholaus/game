@@ -90,6 +90,6 @@ export function describeGround(site: Site): Ground {
   total = total || 1;
   for (const k in props) props[k as PropKind]! /= total;
   const rock = smoothstep(0.72, 1.15, site.slope);
-  const snowDepth = site.ice > 0 ? 0.02 : (snow / total) * clamp(1.15 - site.slope) * (1 - rock);
+  const snowDepth = site.ice > 0 ? 0.02 : (1 - 0.8 * site.road * (1 - smoothstep(4, 6, Math.abs(site.across)))) * (snow / total) * clamp(1.15 - site.slope) * (1 - rock);
   return { biome, snowDepth, rock, props };
 }

@@ -76,6 +76,7 @@ export class MapView {
       if (s.ice > 0) c = s.north < 0.17 ? [186, 208, 216] : [116, 158, 178];
       else if (s.waterDepth > 0) c = [38, 60, 72];
       else c = c.map((v, k) => lerp(v, [84, 86, 92][k], ground.rock));
+      if (s.road > 0.4 && Math.abs(s.across) < 4.5) c = [74, 70, 66];
       const light = clamp(0.92 + (gx * 0.8 + gz * 0.5) * 0.8, 0.45, 1.2);
       this.image.data.set([c[0] * light, c[1] * light, c[2] * light, 255], (j * RES + i) * 4);
     }

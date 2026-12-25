@@ -2,6 +2,8 @@ import { CONFIG } from '../config';
 import { clamp, lerp, smoothstep } from '../core/math';
 import { Noise } from '../core/noise';
 import { createRng, hashString } from '../core/random';
+import { Road } from './Road';
+import { lineRoad, type Roadside } from './wrecks';
 import { placeTents, type Tent } from './tents';
 import type { ShelterKind, ShelterPlan } from './shelters/layout';
 
@@ -18,6 +20,8 @@ export interface Sample {
   waterDepth: number;
   /** 1 beside a river or lake, fading to 0 away from it. */
   shore: number;
+  /** 1 on the highway, and then how far from its middle and how far along it. */
+  road: number; across: number; along: number;
 }
 
 export interface Lake { x: number; z: number; radius: number; level: number; id: number }
@@ -34,6 +38,9 @@ export class WorldGen {
   readonly half = CONFIG.world.size / 2;
   readonly lakes: Lake[] = [];
   readonly shelters: ShelterPlan[] = [];
+  /** The highway, and what stands along it. */
+  road?: Road;
+  readonly roadside: Roadside[] = [];
   /** Little camps in the woods. */
   readonly tents: Tent[] = [];
   /** The radio tower, on high ground. */
@@ -54,17 +61,21 @@ export class WorldGen {
     this.spawn = this.chooseSpawn();
     this.placeShelters();
     this.placeTower();
+    // Only now, so that nothing already placed has moved.
+    this.road = new Road(this, this.spawn);
+    this.roadside.push(...lineRoad(this.seed, this.road, this.spawn));
     this.tents.push(...placeTents(this));
   }
 
   sample(x: number, z: number): Sample {
     const north = this.northness(x, z);
     const moisture = clamp(0.5 + 0.6 * this.noise.fbm(x / 310 + 40, z / 310 - 70, 2));
-    const s: Sample = { height: this.land(x, z, north), north, moisture, ice: 0, iceBlend: 0, waterDepth: 0, shore: 0 };
+    const s: Sample = { height: this.land(x, z, north), north, moisture, ice: 0, iceBlend: 0, waterDepth: 0, shore: 0, road: 0, across: 0, along: 0 };
     this.carveRivers(s, x, z);
     this.carveLakes(s, x, z);
     this.freezeSea(s, x, z);
     this.levelForShelters(s, x, z);
+    this.road?.shape(s, x, z);
     return s;
   }
 
@@ -85,6 +96,8 @@ export class WorldGen {
       const sin = Math.sin(s.rotation), cos = Math.cos(s.rotation), out = (x - s.x) * sin + (z - s.z) * cos;
       if (tall && out > 0 && out < 17 && Math.abs((x - s.x) * cos - (z - s.z) * sin) < 4) return true;
     }
+    const r = this.road?.near(x, z, 14);
+    if (r && Math.abs(r.across) < (tall ? 10 + 3 * this.detail.get(x / 9, z / 9) : 5)) return true;
     // Room for a tent, and for what lies in front of it.
     for (const t of this.tents) if (Math.abs(t.x - x) < 5 && Math.hypot(t.x + Math.cos(t.rotation) * 1.2 - x, t.z - Math.sin(t.rotation) * 1.2 - z) < (tall ? 3.6 : 2.2)) return true;
     const s = this.shelters[0];
@@ -244,6 +257,9 @@ export class WorldGen {
     for (let i = points.length - 2; i >= 0; i--) points[i].level = Math.max(points[i].level, points[i + 1].level);
     return points;
   }
+
+  /** Where the rivers are at some place north or south. */
+  riverX(z: number): number[] { return this.rivers.map((r) => r[Math.round(clamp((z + this.half + 200) / RIVER_STEP, 0, r.length - 1))].x); }
 
   private riverAt(river: RiverPoint[], x: number, z: number) {
     const f = clamp((z + this.half + 200) / RIVER_STEP, 0, river.length - 1.001);

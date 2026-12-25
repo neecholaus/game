@@ -4,6 +4,7 @@ import { clamp, lerp } from '../core/math';
 import { describeGround, type Site } from './biomes';
 import { PROPS } from './props/catalog';
 import { scatterArea, type PropInstance } from './scatter';
+import { roadProps } from './wrecks';
 import { tentProps } from './tents';
 import type { WorldGen } from './WorldGen';
 
@@ -66,7 +67,7 @@ export class Chunk {
 
     const position = new Float32Array(ROW * ROW * 3);
     const normal = new Float32Array(ROW * ROW * 3);
-    const surface = new Float32Array(ROW * ROW * 4);
+    const surface = new Float32Array(ROW * ROW * 4), road = new Float32Array(ROW * ROW * 3);
     for (let j = 0; j < ROW; j++) {
       for (let i = 0; i < ROW; i++) {
         const v = j * ROW + i;
@@ -81,6 +82,8 @@ export class Chunk {
         position.set([x0 + i * STEP, s.height, z0 + j * STEP], v * 3);
         normal.set([-gx * inv, inv, -gz * inv], v * 3);
         surface.set([s.iceBlend, ground.rock, ground.snowDepth, 0], v * 4);
+        // Far from it the first number only has to be large.
+        road.set([s.road || s.along ? s.across : 99, s.along, s.road], v * 3);
       }
     }
 
@@ -88,6 +91,7 @@ export class Chunk {
     g.setAttribute('position', new BufferAttribute(position, 3));
     g.setAttribute('normal', new BufferAttribute(normal, 3));
     g.setAttribute('surface', new BufferAttribute(surface, 4));
+    g.setAttribute('road', new BufferAttribute(road, 3));
     g.setIndex(terrainIndex());
     g.computeBoundingSphere();
     this.mesh = new Mesh(g, material);
@@ -105,6 +109,7 @@ export class Chunk {
       const slope = Math.hypot(this.heightAt(x + 0.8, z) - this.heightAt(x - 0.8, z), this.heightAt(x, z + 0.8) - this.heightAt(x, z - 0.8)) / 1.6;
       return { ...gen.sample(x, z), height: this.heightAt(x, z), slope };
     });
+    nearby.push(...roadProps(gen.roadside, x0, z0, SIZE, (x, z) => this.heightAt(x, z)));
     nearby.push(...tentProps(gen, x0, z0, SIZE, (x, z) => this.heightAt(x, z)));
     for (const p of nearby) {
       if (p.x < x0 || p.z < z0 || p.x >= x0 + SIZE || p.z >= z0 + SIZE) continue;

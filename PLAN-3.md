@@ -280,3 +280,7 @@ Choices made along the way, newest last: what, why, and where to change it.
 - **What piled up:** every new run left about 200 models on the graphics card. Twelve runs in a row now hold steady.
 - **Tidied:** settings are one file per subject in `src/config/`, and `main.ts` is 940 lines instead of 1,120, with aiming, sounds, storms and stance in `src/game/`.
   **Not done:** `main.ts`, `Survivors.ts`, `Family.ts`, `Player.ts` and `Zombies.ts` are still over 500 lines. Split each when a later stage has to change it.
+- **The road** keeps to the edge of the trees, 170 to 350 m south of the old start, so the cabin is 190 to 380 m from it on foot. That is nearer than the
+  350 to 500 m assumed, because the coast is close behind it. It is found by trying every line across a strip of land and keeping the cheapest: level, dry, slow to turn.
+  Checked in 20 worlds: unbroken, dry, no building within 40 m, a way through to the cabin in each, 15 to 28 vehicles. 14 to 16 ms a frame looking along it at sharpness 1.25.
+- **The slide** is a heap 6 m high with whole trees leaning and lying in it. The bridge has dropped a length of deck on the ice, so the river can still be crossed there.

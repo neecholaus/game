@@ -4,6 +4,8 @@ import { buildBirch, buildLog, buildSnag, buildSpruce } from './trees';
 import { buildCampfire, buildCharcoal, buildCharred, buildKindling, buildRound, buildShells, buildStump, buildTimber } from './wood';
 import { lyingBottle, standingBottle } from '../../items/molotovModel';
 import { buildBandage, buildBattery, buildFuel, buildPlug, buildBelt, buildBullets, buildCartridges, buildFlare, buildFuse, buildHandset, buildKit, buildTin } from './goods';
+import { buildVehicle } from './vehicles';
+import { buildGuardrail, buildPole, buildSign, buildSpan } from './roadside';
 import { buildTent } from './tent';
 import { buildGrass, buildRock, buildTwigs } from './ground';
 
@@ -11,7 +13,8 @@ export type PropKind =
   | 'spruceTall' | 'spruce' | 'spruceYoung' | 'birch' | 'snag' | 'log' | 'driftwood'
   | 'boulder' | 'stone' | 'twigs' | 'grass'
   | 'timber' | 'pole' | 'poleBirch' | 'stump' | 'stumpBirch' | 'round' | 'kindling' | 'shells' | 'bullets' | 'cartridges' | 'belt' | 'kit' | 'bandage' | 'tin' | 'flare' | 'molotov' | 'bottle' | 'fuel' | 'plug' | 'battery' | 'fuse' | 'handset'
-  | 'charred' | 'charcoal' | 'campfireLow' | 'campfire' | 'campfireFull' | 'campfire1' | 'campfire2' | 'campfire3' | 'campfire4' | 'campfire5' | 'campfire6' | 'campfire7' | 'campfire8' | 'ashes' | 'tent' | 'tentDown';
+  | 'charred' | 'charcoal' | 'campfireLow' | 'campfire' | 'campfireFull' | 'campfire1' | 'campfire2' | 'campfire3' | 'campfire4' | 'campfire5' | 'campfire6' | 'campfire7' | 'campfire8' | 'ashes' | 'tent' | 'tentDown'
+  | 'sedan' | 'pickup' | 'van' | 'burnt' | 'bus' | 'guardrail' | 'powerPole' | 'poleDown' | 'signDiamond' | 'signGreen' | 'brokenSpan';
 
 export interface PropDef {
   layer: 'large' | 'cover';
@@ -34,7 +37,7 @@ export interface PropDef {
   /** Light both faces of each blade alike, for things too thin to have a dark side. */
   thin?: boolean;
   /** Surface pattern drawn by the shader. Plain bark if left out. */
-  surface?: 'birch' | 'rock' | 'cut' | 'cloth';
+  surface?: 'birch' | 'rock' | 'cut' | 'cloth' | 'metal';
   /** Radius at scale 1 of the shade and bare ground beneath it. */
   canopy?: number;
   /** Height at scale 1 that stops a bullet, for low things that cannot be vaulted. Without this or `vault` it is as tall as a tree. */
@@ -55,6 +58,8 @@ const MADE = { layer: 'cover', low: true, scale: [1, 1] as [number, number], sin
 const LYING = { ...MADE, layer: 'large', chop: FALLEN } as const;
 
 const THIN = { ...FALLEN, stand: 0.64, dip: -0.25 } as const;
+
+const WRECK = { ...MADE, layer: 'large', low: false, canopy: 1.4, surface: 'metal' } as const;
 
 const HEARTH = { ...MADE, variants: 1, radius: 0.38, height: 0.4 } as const;
 
@@ -113,4 +118,17 @@ export const PROPS: Record<PropKind, PropDef> = {
   // Pitched in the woods by the seed. See tents.ts. Shots go through cloth.
   tent: { ...MADE, layer: 'large', variants: 4, radius: 0.76, half: 0.42, height: 0.05, canopy: 0.8, surface: 'cloth', build: (r, far) => buildTent(r, far, false) },
   tentDown: { ...MADE, layer: 'large', variants: 4, radius: 0.5, half: 0.4, height: 0.05, canopy: 0.8, surface: 'cloth', build: (r, far) => buildTent(r, far, true) },
+
+  // Along the highway. See wrecks.ts.
+  sedan: { ...WRECK, variants: 4, radius: 0.9, half: 1.35, height: 1.35, build: (r, far) => buildVehicle(r, far, 'sedan') },
+  pickup: { ...WRECK, variants: 3, radius: 0.96, half: 1.65, height: 1.5, build: (r, far) => buildVehicle(r, far, 'pickup') },
+  van: { ...WRECK, variants: 3, radius: 0.98, half: 1.45, height: 1.9, build: (r, far) => buildVehicle(r, far, 'van') },
+  burnt: { ...WRECK, variants: 2, radius: 0.9, half: 1.35, height: 1.35, build: (r, far) => buildVehicle(r, far, 'sedan', true) },
+  bus: { ...WRECK, variants: 1, radius: 1.28, half: 4.5, height: 2.9, build: (r, far) => buildVehicle(r, far, 'bus') },
+  guardrail: { ...WRECK, low: true, variants: 2, radius: 0.13, half: 1.9, vault: 0.76, canopy: 0, build: buildGuardrail },
+  powerPole: { ...MADE, layer: 'large', low: false, variants: 3, radius: 0.17, build: (r, far) => buildPole(r, far, false) },
+  poleDown: { ...MADE, layer: 'large', variants: 2, radius: 0.18, height: 0.7, build: (r, far) => buildPole(r, far, true) },
+  signDiamond: { ...WRECK, low: true, variants: 1, radius: 0.08, height: 0.1, canopy: 0, build: (r) => buildSign(r, true) },
+  signGreen: { ...WRECK, low: true, variants: 1, radius: 0.1, height: 0.1, canopy: 0, build: (r) => buildSign(r, false) },
+  brokenSpan: { ...WRECK, low: true, variants: 1, radius: 0, canopy: 0, build: buildSpan },
 };

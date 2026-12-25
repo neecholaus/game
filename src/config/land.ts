@@ -50,6 +50,17 @@ export const land = {
     treeDensity: 0.72,
     coverDensity: 1,
   },
+  road: {
+    half: 4, // from the middle of the highway to its edge
+    bank: 19, // and to where the land is as it was
+    nearest: 170, furthest: 330, // metres south of the start; it keeps as far off as the trees go
+    wanders: 110, // how far to either side of that it may swing to stay level and dry
+    toSlide: 470, // metres from the start to the slide that closes it
+    past: 130, // how far it goes on beyond the bridge and the slide before it is lost
+    slideHigh: 6,
+    groups: [5, 7], // knots of wrecks, besides the one he stops at
+    swept: 0.42, // share of the road the wind keeps bare
+  },
   tents: {
     count: 26, // little camps in the woods, over the whole map
     firstWithin: 150, // metres from the start, for one of them

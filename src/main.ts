@@ -908,7 +908,7 @@ function update(dt: number): void {
     const site = world.siteAt(player.position.x, player.position.z);
     charted.update(world, player.position.x, player.position.z);
     sound.setArea(site.biome.name);
-    hud.setPlace(home ? home.layout.name : site.ice > 0 ? (site.north < 0.17 ? 'Sea ice' : 'Frozen water') : site.biome.name);
+    hud.setPlace(home ? home.layout.name : site.ice > 0 ? (site.north < 0.17 ? 'Sea ice' : 'Frozen water') : site.road > 0.5 && Math.abs(site.across) < 7 ? 'The highway' : site.biome.name);
   }
   input.endFrame();
 }

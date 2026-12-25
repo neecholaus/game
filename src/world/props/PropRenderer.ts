@@ -116,7 +116,7 @@ export class PropRenderer {
   }
 }
 
-const SURFACE = { bark: 0, birch: 1, rock: 2, cut: 3, cloth: 4 };
+const SURFACE = { bark: 0, birch: 1, rock: 2, cut: 3, cloth: 4, metal: 5 };
 
 /** Matte surface that sways in the wind, collects snow, and fades where it hides the player. */
 function createPropMaterial(def: PropDef, wither?: { value: number }, char = { value: 0 }): MeshStandardMaterial {
@@ -244,5 +244,15 @@ const SURFACE_GLSL = [
       float lies = smoothstep(0.28, 0.5, vUp * 0.62 + (worn - 0.5) * 1.1 - 0.12) * step(0.16, vLocal.y);
       float foot = 1.0 - smoothstep(0.03, 0.16 + worn * 0.12, vLocal.y);
       diffuseColor.rgb = mix(diffuseColor.rgb, SNOW, max(lies * 0.92, foot * step(0.62, abs(vLocal.z)) * 0.95) * (gl_FrontFacing ? 1.0 : 0.0));
+    }`,
+  /* metal: dull paint, rust creeping up from below, and a winter's snow on everything flat */ `
+    {
+      float worn = tFbm(vec2(vLocal.x + vLocal.z * 0.7, vLocal.y * 1.4) * 3.1 + vTint * 17.0);
+      diffuseColor.rgb *= 0.72 + 0.45 * worn;
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.075, 0.035), smoothstep(0.56, 0.72, worn + 0.16 * (1.0 - smoothstep(0.2, 0.8, vLocal.y))) * 0.75);
+      float lies = smoothstep(0.32, 0.5, vUp * (gl_FrontFacing ? 1.0 : -1.0) * 0.8 + (worn - 0.5) * 0.7 - 0.1);
+      // Blown against the glass and the sides as well, thinly.
+      float stuck = smoothstep(0.62, 0.78, tFbm(vec2(vLocal.x - vLocal.z, vLocal.y) * 2.2 + vTint * 5.0)) * 0.7;
+      diffuseColor.rgb = mix(diffuseColor.rgb, SNOW, max(lies, stuck));
     }`,
 ];

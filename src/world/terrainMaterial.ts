@@ -1,10 +1,13 @@
 import { MeshStandardMaterial } from 'three';
+import { CONFIG } from '../config';
 import { CLOUD_LIGHT_GLSL, NOISE_GLSL } from '../render/glsl';
 import { shared } from '../render/uniforms';
 
 const HELPERS = /* glsl */ `
   /** Metres of ground under one pixel. What is finer than that is left out: it could only flicker. */
   float gPixel;
+  /** 1 on bare asphalt, and 1 on anything driven flat. */
+  float gTar, gPacked;
   float gIce, gRock, gDrift, gGlint, gBare, gShelter, gBend, gPatchy;
   vec2 gRockUv;
 
@@ -34,7 +37,7 @@ const HELPERS = /* glsl */ `
       float h = tRock(q);
       slope = mix(slope, vec2(tRock(q + vec2(e, 0.0)) - h, tRock(q + vec2(0.0, e)) - h) / e, gRock);
     }
-    return slope * mix(1.0, 0.35 * gDrift, gIce);
+    return slope * mix(1.0, 0.35 * gDrift, gIce) * (1.0 - 0.85 * gTar - 0.3 * gPacked * (1.0 - gTar));
   }
   vec3 tIce(vec2 p) {
     float deep = tFbm(p * 0.09);
@@ -54,20 +57,22 @@ const HELPERS = /* glsl */ `
 `;
 
 /** Snow, rock and ice, painted per pixel from the vertex mix (ice, rock, snow depth, tree cover). */
+const ROAD = HELPERS.replace('float gTar,', `const float ROAD_BARE = ${(0.72 - 0.4 * CONFIG.road.swept).toFixed(3)};\n  float gTar,`);
+
 export function createTerrainMaterial(): MeshStandardMaterial {
   const mat = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0 });
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, shared);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute vec4 surface; varying vec4 vSurface; varying vec3 vWPos; varying vec3 vWNormal;`)
+        attribute vec4 surface; attribute vec3 road; varying vec4 vSurface; varying vec3 vRoad; varying vec3 vWPos; varying vec3 vWNormal;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vSurface = surface; vWNormal = normal; vWPos = (modelMatrix * vec4(position, 1.0)).xyz;`);
+        vSurface = surface; vRoad = road; vWNormal = normal; vWPos = (modelMatrix * vec4(position, 1.0)).xyz;`);
 
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform float uTime; varying vec4 vSurface; varying vec3 vWPos; varying vec3 vWNormal;
-        ${NOISE_GLSL} ${HELPERS}`)
+        uniform float uTime; varying vec4 vSurface; varying vec3 vRoad; varying vec3 vWPos; varying vec3 vWNormal;
+        ${NOISE_GLSL} ${ROAD}`)
       .replace('#include <color_fragment>', `
         vec2 wp = vWPos.xz;
         gPixel = length(fwidth(wp));
@@ -94,6 +99,27 @@ export function createTerrainMaterial(): MeshStandardMaterial {
         if (gBare > 0.0) {
           float straw = tNoise(vec2(wp.x * 7.0 + wp.y * 24.0, wp.y * 5.0 - wp.x * 11.0));
           snow = mix(snow, mix(vec3(0.15, 0.115, 0.08), vec3(0.42, 0.34, 0.21), straw), gBare * 0.85);
+        }
+
+        gTar = gPacked = 0.0;
+        if (vRoad.z > 0.01 && abs(vRoad.x) < 6.0) {
+          float across = vRoad.x, along = vRoad.y, edge = abs(across) + (fine - 0.5) * 0.5;
+          float on = (1.0 - smoothstep(3.7, 4.2, edge)) * vRoad.z;
+          gPacked = on;
+          snow *= 1.0 - 0.07 * on;
+          // The wind keeps long strips of it bare, most of all where wheels once ran.
+          float rut = 0.1 * exp(-pow((abs(abs(across) - 1.85) - 0.8) * 2.6, 2.0));
+          float swept = tFbm(vec2(along * 0.045 + across * 0.05, across * 0.42) + 31.0) + rut + (rough - 0.5) * 0.22 + (fine - 0.5) * 0.07;
+          gTar = smoothstep(ROAD_BARE, ROAD_BARE + 0.045, swept) * on;
+          if (gTar > 0.0) {
+            float crack = 1.0 - smoothstep(0.0, 0.05, abs(tNoise(vec2(along, across) * 0.62 + rough) - 0.5));
+            vec3 tar = vec3(0.075, 0.078, 0.084) * (0.8 + 0.45 * fine) * (1.0 - 0.55 * crack);
+            float paint = max((1.0 - smoothstep(0.05, 0.08, abs(abs(across) - 3.55))), 0.0), worn = smoothstep(0.3, 0.55, rough + (fine - 0.5) * 0.4);
+            tar = mix(tar, vec3(0.46, 0.46, 0.44), paint * worn);
+            float dash = (1.0 - smoothstep(0.05, 0.08, abs(abs(across) - 0.11))) * (across > 0.0 ? 1.0 : step(0.4, fract(along / 12.0)));
+            tar = mix(tar, vec3(0.5, 0.33, 0.07), dash * worn);
+            snow = mix(snow, tar, gTar);
+          }
         }
 
         // Beneath trees: less light, fallen needles.
@@ -123,7 +149,7 @@ export function createTerrainMaterial(): MeshStandardMaterial {
         // A few grains per patch catch the sun.
         float near = 1.0 - smoothstep(12.0, 34.0, length(vViewPosition));
         vec2 grain = floor(wp * 42.0);
-        gGlint = step(0.9965, tHash(grain)) * near * (1.0 - gIce) * (1.0 - gRock) * (1.0 - gBare);
+        gGlint = step(0.9965, tHash(grain)) * near * (1.0 - gIce) * (1.0 - gRock) * (1.0 - gBare) * (1.0 - gTar);
         float roughnessFactor = mix(roughness, 0.2 + 0.18 * rough, bareIce);
         roughnessFactor = mix(roughnessFactor, 0.3, gGlint);
       `)
