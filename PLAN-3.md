@@ -21,6 +21,10 @@ Next: finish and commit the stage in hand, do this whole plan, then return to wh
 - **A snowmobile can be found pretty quickly.**
 - The code is to be cleaned up and made faster.
 - Everything settled in PLAN-2.md that this does not touch still holds.
+- **The pistol has a silencer**, always, so it draws little attention and can be used to stay hidden.
+- **Clicking to shoot cancels reloading, and so does switching weapons.**
+- **Molotov cocktails.**
+- **A privacy blur over every face**, at little cost.
 
 ## Assumed (the user has not confirmed these; keep them easy to change in `src/config.ts`)
 
@@ -48,6 +52,16 @@ that we can walk back if needed". So:
   Each surprise, each touch and each tidying step is its own commit, so any one can be undone alone.
 - **Tag the end of each stage** locally, such as `plan3-stage-2`, so there is a known good place to go back to. To undo, use `git revert`;
   never rewrite history.
+
+## Direct requests, before the stages
+
+In this order. The user asked for each; the details are the side chat's suggestions unless "Decisions" says otherwise.
+
+- [ ] The silenced pistol: quiet, hardly any flash, no cry from someone who falls to one shot, and a shot to the head is enough for a person who has
+  not noticed him. The band's own pistols stay loud.
+- [ ] A click, or a change of weapon, breaks off a reload. Rounds are never lost or doubled.
+- [ ] Molotovs: held and thrown like a flare. Two in the trunk, a few in shelters, and he can make one from a bottle, a bandage and fuel.
+- [ ] The face blur, for people and the dead but not animals, under 0.3 ms a frame with 45 in view.
 
 ## Stages
 
@@ -116,7 +130,7 @@ car to the cabin. It holds 60 fps looking along it.
 This is what the user asked for, so make it the best moment of the opening.
 
 - **G** at the back lifts the lid, with a small light inside. Everything lies there as real models, not a list: the four guns, their
-  ammunition, the axe, the backpack, flares, a first aid kit, bandages, a tin or two, and a child's coat.
+  ammunition, the axe, the backpack, flares, a first aid kit, bandages, two molotovs, a tin or two, and a child's coat.
 - **Tap G** to take what he is looking at. **Hold G to take everything**, one thing after another in about six seconds. Each has its own
   sound, and each gun goes to its place on his back or belt as it is taken. Letting go stops, and holding again carries on.
 - The backpack goes first, so there is always room for all of it. Never make him leave something behind for lack of space.

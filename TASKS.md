@@ -3,6 +3,7 @@
 Short list of things to remember. Tick or delete as they land.
 
 ## Next up
+- [ ] PLAN-3.md, "The Highway": a new beginning, with the direct requests listed at its top first. Then back to stages 10 to 20 of PLAN-2.md
 - [ ] Play a few whole runs by hand and say what feels unfair: the balance was only set with a scripted player
 - [ ] No run has been won yet since the family was added: find out by hand whether it can be, and how long it takes
 - [ ] Twice the scripted player got nowhere for minutes while bringing Ada home; the cause is not known
