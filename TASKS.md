@@ -24,18 +24,19 @@ Short list of things to remember. Tick or delete as they land.
 ## Threats (all natural for now)
 - [ ] Bears: rare, best avoided
 - [ ] Moose: fine until you get too close
-- [ ] More weapons: bow
 
 ## Sound
 - [ ] Tune wind and footsteps for each area (`src/audio/soundscapes.ts`)
 - [ ] Listen to every sound and adjust (`level` in `src/audio/Foley.ts`): loudness is balanced by measurement, but nobody has heard them
 
+- [ ] Hear the bow by ear: drawing, loosing, and an arrow going into wood
 - [ ] Hear the knocks through a wall and the plane on the ice by ear
 - [ ] Hear the snowmobile's engine by ear (`src/audio/EngineBed.ts`, `engine` under `audio`)
 
 - [ ] Hear the car, its horn and radio, the alarm, the avalanche, the bus and the generator by ear
 
 ## Polish
+- [ ] Check in an ordinary browser that Resume in the pause menu takes the mouse back
 - [ ] Look once at a severed head from the front, faces through the scope, and vaulting a guard rail
 - [ ] Ride all the way home with the family aboard, in several worlds
 - [ ] The ground shader is still the dearest thing on screen (`src/world/terrainMaterial.ts`)

@@ -4,6 +4,7 @@ import { GEAR } from '../gear/gear';
 import type { GearId } from '../gear/types';
 import { createShellBox, createShotgun } from '../gear/shotgunModel';
 import { createCartridgeBox, createRifle } from '../gear/rifleModel';
+import { createBow } from '../gear/bowModel';
 import { createAmmoCan, createMachinegun } from '../gear/machinegunModel';
 import type { Shelter } from '../world/shelters/Shelters';
 import type { Place, PlaceId } from '../world/shelters/layout';
@@ -36,6 +37,7 @@ const LOOKS: Partial<Record<FindId, () => Object3D>> = {
   rifle: () => { const gun = createRifle(); gun.getObjectByName('slack')!.visible = false; return gun; },
   cartridges: createCartridgeBox,
   machinegun: createMachinegun,
+  bow: () => createBow(false),
   belt: createAmmoCan,
   note: () => { const m = new Mesh(new PlaneGeometry(0.15, 0.2, 3, 3).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: 0xd8cfb8, roughness: 1, side: DoubleSide })), p = m.geometry.getAttribute('position'); for (let i = 0; i < p.count; i++) p.setY(i, 0.006 + 0.012 * ((i * 7) % 5) / 5); m.geometry.computeVertexNormals(); const g = new Group(); g.add(m); return g; },
 };
@@ -88,7 +90,7 @@ const SUPPLIES: { what: FindId; count: number; full?: number; armed?: true; plac
 ];
 
 /** Half the thickness of each long gun, and of the pistol. */
-const LONG: Partial<Record<FindId, number>> = { shotgun: 0.023, rifle: 0.025, machinegun: 0.05 }, SLIM: Partial<Record<FindId, number>> = { ...LONG, pistol: 0.013 };
+const LONG: Partial<Record<FindId, number>> = { shotgun: 0.023, rifle: 0.025, machinegun: 0.05, bow: 0.02 }, SLIM: Partial<Record<FindId, number>> = { ...LONG, pistol: 0.013 };
 /** Guns lie on their side. */
 const onSide = (at: Place, what: FindId): Place => (what in SLIM ? { ...at, y: at.y + SLIM[what]!, turn: [0, at.turn?.[1] ?? 0, Math.PI / 2] } : at);
 

@@ -12,6 +12,7 @@ import { AXE_LENGTH } from '../gear/axe';
 import { GEAR } from '../gear/gear';
 import type { Loadout } from '../gear/Loadout';
 import type { Firearm } from '../gear/Firearm';
+import type { Bow } from '../gear/Bow';
 import { FIREARMS, FIREARM_IDS, isFirearm, type FirearmId } from '../gear/firearms';
 import { Animator, type MotionState } from './Animator';
 import { Dodge } from './Dodge';
@@ -64,6 +65,7 @@ export class Player {
   readonly guns = this.animator.guns;
   /** Which gun he has chosen, if it is one. */
   get gunId(): FirearmId | null { const id = this.loadout.chosen; return isFirearm(id) ? id : null; }
+  get bow(): Bow | null { return this.gunId === 'bow' ? this.guns.bow as Bow : null; }
   get gun(): Firearm | null { return this.gunId && this.guns[this.gunId]; }
   /** How far a gun is up, 0 to 1, and the spot in the world it is pointed at. */
   raise = 0;
@@ -146,7 +148,7 @@ export class Player {
   private running = false;
   /** How hard he is running, 0 to 1, whatever is in his hands. */
   get jostled(): number { return !this.running ? 0 : smoothstep(1.4, 2.4, Math.hypot(this.velocity.x, this.velocity.z)); }
-  get unsteady(): number { return clamp(0.12 + 0.75 * this.shiver + 0.55 * this.frail + 0.4 * clamp(Math.hypot(this.velocity.x, this.velocity.z) / 2) - (this.prone ? 0.22 : this.sneaking ? 0.08 : 0) + (this.mount ? CONFIG.snowmobile.aimsWorse : 0)); }
+  get unsteady(): number { return clamp(0.12 + 0.75 * this.shiver + 0.55 * this.frail + 0.4 * clamp(Math.hypot(this.velocity.x, this.velocity.z) / 2) - (this.prone ? 0.22 : this.sneaking ? 0.08 : 0) + (this.mount ? CONFIG.snowmobile.aimsWorse : 0) + (this.bow ? CONFIG.bow.shakes * this.bow.strain : 0)); }
 
   /** Drop flat. False if he cannot just now. */
   lieDown(): boolean {
@@ -159,7 +161,7 @@ export class Player {
   getUp(stand = false): void { if (this.down) return; this.prone = false; this.sneaking = !stand; }
   /** Have the gun out, even lying down. */
   /** Only a gun is any use down there. */
-  private get gunWanted(): boolean { return this.gunOut > 0 && isFirearm(this.loadout.chosen); }
+  private get gunWanted(): boolean { return this.gunOut > 0 && isFirearm(this.loadout.chosen) && !this.bow; }
   wantGun(): void { this.gunOut = CONFIG.player.gunStaysOut; }
 
   /** A torch takes one hand, which leaves only quick, weak swings. */
@@ -296,7 +298,8 @@ export class Player {
     if (this.mount) return this.sit(this.mount, intent, dt);
     if (this.prone) {
       if (this.carrying || this.towing || this.grabbed) this.getUp(true);
-      const armed = this.gunId !== null;
+      // There is no room to draw a bow down there.
+      const armed = this.gunId !== null && !this.bow;
       if (armed && (intent.raise || intent.swing || this.raise > 0 || this.gun!.loading)) this.wantGun();
       // An axe needs him off the ground: he gets up, and swings if it is still asked for.
       if (intent.swing && !armed) this.getUp();
@@ -442,13 +445,14 @@ export class Player {
     const able = ready && !this.leap && !this.dodge.now?.roll && !this.task && !(this.torch && GEAR[this.gunId!].twoHanded);
     // A quick click counts even if the button is up again before the gun is.
     if (press && able && (this.gun!.breakOff() || (this.gun!.idle && this.gun!.chambered && this.raise <= 0.96))) this.due = 1.5;
+    if (!able || this.grabbed || this.down) this.bow?.letDown();
     if (!able) this.due = 0; else if (!this.gun!.loading) this.due = Math.max(0, this.due - dt);
     this.steady = trigger && able ? CONFIG.player.gunStaysUp : Math.max(0, this.steady - dt);
-    const up = able && !this.gun!.loading && (wanted || this.steady > 0 || this.due > 0);
+    const up = able && (!this.gun!.loading || this.bow !== null) && (wanted || this.steady > 0 || this.due > 0);
     this.raise = up ? Math.min(1, this.raise + dt / this.gun!.numbers.raiseSeconds) : Math.max(0, this.raise - dt / 0.35);
     if (!ready) for (const id of FIREARM_IDS) this.guns[id].stop();
     if (!able || this.raise <= 0.96) return;
-    if (this.due > 0 && this.gun!.idle && this.gun!.chambered) { this.due = 0; this.gun!.trigger(); } else if (trigger) this.gun!.trigger();
+    if (this.due > 0 && this.gun!.idle && this.gun!.chambered) { this.due = 0; this.gun!.trigger(); if (this.bow) this.steady = CONFIG.player.gunStaysUp; } else if (trigger) this.gun!.trigger();
   }
 
   /** Where a place on the gun in his hands is in the world. */

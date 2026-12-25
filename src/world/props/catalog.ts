@@ -10,12 +10,13 @@ import { MeshBuilder } from './MeshBuilder';
 import { buildVehicle } from './vehicles';
 import { buildBlaze, buildBlind, buildCases, buildFence, buildLeash, buildTractor, buildTrailer, buildWedding, buildGuardrail, buildMailbox, buildPole, buildSign, buildSpan, buildTrailPost } from './roadside';
 import { buildTent } from './tent';
+import { ARROW, buildArrow } from './arrow';
 import { buildGrass, buildCrag, buildGiant, buildRock, buildTwigs } from './ground';
 
 export type PropKind =
   | 'spruceTall' | 'spruce' | 'spruceYoung' | 'birch' | 'snag' | 'log' | 'driftwood'
   | 'boulder' | 'giant' | 'crag' | 'stone' | 'twigs' | 'grass'
-  | 'timber' | 'pole' | 'poleBirch' | 'stump' | 'stumpBirch' | 'round' | 'kindling' | 'shells' | 'bullets' | 'cartridges' | 'belt' | 'kit' | 'bandage' | 'tin' | 'flare' | 'molotov' | 'bottle' | 'fuel' | 'plug' | 'battery' | 'fuse' | 'handset'
+  | 'timber' | 'pole' | 'poleBirch' | 'stump' | 'stumpBirch' | 'round' | 'kindling' | 'shells' | 'bullets' | 'cartridges' | 'belt' | 'arrow' | 'kit' | 'bandage' | 'tin' | 'flare' | 'molotov' | 'bottle' | 'fuel' | 'plug' | 'battery' | 'fuse' | 'handset'
   | 'charred' | 'charcoal' | 'campfireLow' | 'campfire' | 'campfireFull' | 'campfire1' | 'campfire2' | 'campfire3' | 'campfire4' | 'campfire5' | 'campfire6' | 'campfire7' | 'campfire8' | 'ashes' | 'tent' | 'tentDown'
   | 'sedan' | 'pickup' | 'van' | 'burnt' | 'bus' | 'planeNose' | 'planeTail' | 'planeWing' | 'planeEngine' | 'luggage' | 'jetty' | 'trawler' | 'dinghy' | 'fishRack' | 'creels' | 'icehole' | 'bell' | 'guardrail' | 'powerPole' | 'poleDown' | 'signDiamond' | 'signGreen' | 'brokenSpan' | 'ownCar' | 'coat' | 'mailbox' | 'trailPost' | 'postMitten' | 'blaze' | 'fence' | 'blind' | 'trailer' | 'trailerInside' | 'trailerSide' | 'trailerEnd' | 'trailerDoor' | 'tractor' | 'cases' | 'leash' | 'wedding';
 
@@ -97,6 +98,7 @@ export const PROPS: Record<PropKind, PropDef> = {
   shells: { ...MADE, variants: 1, radius: 0, build: buildShells },
   bullets: { ...MADE, variants: 1, radius: 0, build: buildBullets },
   cartridges: { ...MADE, variants: 1, radius: 0, build: buildCartridges },
+  arrow: { ...MADE, variants: 1, radius: 0, build: () => buildArrow().translate(0, 0.012, ARROW.long / 2) },
   belt: { ...MADE, variants: 1, radius: 0, build: buildBelt },
   tin: { ...MADE, variants: 2, radius: 0, build: buildTin },
   flare: { ...MADE, variants: 1, radius: 0, build: buildFlare },

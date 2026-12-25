@@ -4,6 +4,8 @@ import type { FoleySound } from '../audio/Foley';
 import type { ItemId } from '../items/items';
 import { CONFIG } from '../config';
 import type { Firearm } from './Firearm';
+import { Bow } from './Bow';
+import { BOW } from './bowModel';
 import { MACHINEGUN } from './machinegunModel';
 import { PISTOL } from './pistolModel';
 import { Repeater } from './Repeater';
@@ -11,7 +13,7 @@ import { RIFLE } from './rifleModel';
 import { SelfLoader } from './SelfLoader';
 import { SHOTGUN } from './shotgunModel';
 
-export type FirearmId = 'shotgun' | 'pistol' | 'rifle' | 'machinegun';
+export type FirearmId = 'shotgun' | 'pistol' | 'rifle' | 'machinegun' | 'bow';
 
 /** Everything about a gun apart from its model and hold. To add one: an entry here, one in gear.ts, and a hold in Carrier.ts. */
 export interface FirearmDef {
@@ -54,6 +56,11 @@ export const FIREARMS: Record<FirearmId, FirearmDef> = {
   machinegun: {
     ammo: 'belt', workings: () => new SelfLoader(CONFIG.machinegun), points: MACHINEGUN, noise: 'machinegun',
     sounds: { shot: 'machineShot', cycle: 'bolt', unload: 'magazineOut', insert: 'clunk' }, brass: true, flash: 0.8, smoke: 0.2, chips: 2.4,
+  },
+  // Not a gun at all, but raised, aimed and fed like one. Its arrows are looked after in combat/Arrows.ts.
+  bow: {
+    ammo: 'arrow', workings: () => new Bow(CONFIG.bow), points: BOW, noise: 'bow',
+    sounds: { shot: 'twang', cycle: 'bend', insert: 'nock' }, brass: false, flash: 0, quiet: true,
   },
 };
 export const FIREARM_IDS = Object.keys(FIREARMS) as FirearmId[];

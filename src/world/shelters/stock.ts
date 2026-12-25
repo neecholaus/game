@@ -73,6 +73,8 @@ export function stockShelters(gen: WorldGen): Stock[] {
     if (i === 1 || cans() < c.fuel + (s.people ? 0.15 : 0)) s.goods.push({ what: 'fuel', count: 1 });
     if (i === 2 || cans() < c.plug) s.goods.push({ what: 'plug', count: 1 });
   });
+  const quivers = createRng(gen.seed ^ 0x51aa);
+  others.forEach((s) => { if (quivers() < c.arrows) s.goods.push({ what: 'arrow', count: 3 + Math.floor(quivers() * 5) }); });
   const cellar = createRng(gen.seed ^ 0x2b07), { inShelters, bottles } = CONFIG.molotov;
   others.forEach((s) => {
     if (cellar() < inShelters + (s.people ? 0.12 : 0)) s.goods.push({ what: 'molotov', count: 1 });

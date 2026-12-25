@@ -18,6 +18,8 @@ things out.
 | 7 | Bring out a molotov: click to light it, click again to throw. Do not hold a lit one for long, or get hit with it in your hand. Whoever it catches burns, and the dead keep coming while they do. In the pack, empty bottles, bandages and a can of fuel make up to three more |
 | Click, or hold the left button | Swing the axe, or fire the gun in hand; the machine gun keeps going while it is held. A full axe blow needs you standing still; on the move it is quick and weak |
 | Right click, held | Zoom in close, or raise and aim the shotgun |
+| 8, then hold click | Draw the bow; let go to loose, R to let it down |
+| Esc | Pause and free the mouse |
 | Space | Vault a log, rock or stump in front of you, or hop if there is nothing there |
 | E | Build a fire from two kindling, or light or feed the one beside you |
 | R | Load the gun in hand: shells one at a time, or a whole pistol magazine or machine gun box. A click, or changing weapon, breaks off a reload |
@@ -87,6 +89,11 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Speed against looks: how near things are drawn in full | `detail` in `src/config/land.ts`, `furTo` in `src/config/creatures.ts`, `smoothing` and `maxPixelRatio` under `render` in `src/config/picture.ts` |
 | Timing a frame | `tools/costs.js`, `tools/spots.js` |
 | Cliffs and great boulders: how many, how high, what a fall costs | `crags` in `src/config/land.ts` (`enabled: false` takes them away), `src/world/crags.ts` |
+| Pause menu, its sliders and the list of keys | `src/ui/PauseMenu.ts` |
+| Vaulting: what he does over each kind of thing | `src/player/vault.ts`, `vault` lines under `player` in `src/config/him.ts` |
+| Gullies | `gully` lines under `crags` in `src/config/land.ts`, `src/world/crags.ts` |
+| Natural jumps for the snowmobile | `leaps` in `src/config/land.ts`, `src/world/leaps.ts` |
+| Bow and arrows: draw, speed, harm to the unaware, how many break | `bow` in `src/config/weapons.ts`, `src/gear/Bow.ts`, `src/gear/BowHold.ts`, `src/gear/bowModel.ts`, `src/combat/Arrows.ts` |
 | Surprises: which there are, and how many a run is dealt | `LIST` in `src/surprises/Surprises.ts`, one file each beside it, `surprises` in `src/config/land.ts` |
 | His car: how it looks, the seat, the lamps, the battery | `src/car/{carModel,Car}.ts`, `car` in `src/config/land.ts` |
 | What is in the trunk, and in what order it comes out | `PACKED` in `src/car/Trunk.ts`, `src/car/unpacking.ts` |

@@ -1,6 +1,10 @@
 import { Matrix4, Quaternion, Vector3, type Object3D } from 'three';
 import { damp, lerp, smoothstep } from '../core/math';
 import type { AxeSwing } from '../player/AxeSwing';
+import type { Bow } from './Bow';
+import { BowHold } from './BowHold';
+import { ARROW } from '../world/props/arrow';
+import { bendBow, createQuiver } from './bowModel';
 import { GEAR } from './gear';
 import type { Bones } from '../people/skeleton';
 import type { Guns } from './firearms';
@@ -23,7 +27,11 @@ export class Carrier {
   private rifle: LongGunHold;
   private machinegun: LongGunHold;
   private pistol: PistolHold;
+  private bow: BowHold;
   private holster = createHolster();
+  private quiver = createQuiver();
+  /** Arrows he has, to show in it. */
+  arrows = 0;
   private toChest = new Matrix4();
   private beltTurn = new Quaternion();
   private models = {} as Record<GearId, Object3D>;
@@ -32,14 +40,16 @@ export class Carrier {
   private shell = createShell();
   private cartridge = createCartridge();
   private pack = 0;
+  private ahead = new Vector3(0, 0, 1);
 
   constructor(private bones: Bones, swing: AxeSwing, private guns: Guns, private loadout: Loadout) {
     const { chest } = bones;
     this.shotgun = new LongGunHold(guns.shotgun, SHOTGUN);
     this.rifle = new LongGunHold(guns.rifle, RIFLE, 1.5);
     this.machinegun = new LongGunHold(guns.machinegun, MACHINEGUN, 0.35);
+    this.bow = new BowHold(guns.bow as Bow);
     this.pistol = new PistolHold(guns.pistol as SelfLoader);
-    this.holds = { axe: new AxeHold(swing), shotgun: this.shotgun, pistol: this.pistol, rifle: this.rifle, machinegun: this.machinegun };
+    this.holds = { axe: new AxeHold(swing), shotgun: this.shotgun, pistol: this.pistol, rifle: this.rifle, machinegun: this.machinegun, bow: this.bow };
     for (const id of IDS) {
       this.models[id] = GEAR[id].create();
       this.models[id].visible = false;
@@ -49,7 +59,10 @@ export class Carrier {
     const { at, turn } = GEAR.pistol.slung;
     this.holster.position.copy(at);
     this.holster.quaternion.copy(turn);
-    bones.hips.add(this.holster);
+    // Behind the right hip, leaning back so the feathers clear his arm.
+    this.quiver.position.set(-0.205, 0.19, -0.165);
+    this.quiver.rotation.set(-0.22, 0, 0.16);
+    bones.hips.add(this.holster, this.quiver);
   }
 
   /** How far whatever gun is out is raised. */
@@ -63,7 +76,7 @@ export class Carrier {
   plain(): void { this.models.pistol.getObjectByName('silencer')!.visible = false; }
 
   /** Nothing left on him to show. */
-  hide(): void { for (const id of IDS) this.models[id].visible = false; this.sling.visible = this.shell.visible = this.cartridge.visible = this.holster.visible = false; }
+  hide(): void { for (const id of IDS) this.models[id].visible = false; this.sling.visible = this.shell.visible = this.cartridge.visible = this.holster.visible = this.quiver.visible = false; }
 
   /** A place on a model, in the world. */
   place(id: GearId, on: Vector3, out = new Vector3()): Vector3 {
@@ -101,7 +114,7 @@ export class Carrier {
         pose.turn = mix(back.turn, pose.turn, smoothstep(0.42, 0.95, drawn));
         // The hand goes back for it, and it comes away with the hand.
         const hold = def.drawBy.clone().lerp(def.grip, out).applyQuaternion(pose.turn).add(pose.at);
-        body.arms.reach('R', hold, smoothstep(0, 0.4, drawn), drawn < 0.9 ? def.drawElbow : 0);
+        body.arms.reach('R', hold, smoothstep(0, 0.4, drawn) * (inHand === 'bow' ? 1 - smoothstep(0.75, 1, drawn) : 1), drawn < 0.9 ? def.drawElbow : 0);
       }
       model.position.copy(pose.at);
       model.quaternion.copy(pose.turn);
@@ -123,7 +136,19 @@ export class Carrier {
     this.sling.scale.z = lerp(1, 1.04, this.pack);
     this.shell.visible = held && this.shotgun.shellShown;
     if (this.shell.visible) { this.shell.position.copy(this.shotgun.shell); this.shell.quaternion.copy(gun.quaternion); }
-      this.holster.visible = models.pistol.visible;
+    this.quiver.visible = models.bow.visible;
+    if (models.bow.visible) {
+      const held = inHand === 'bow' && drawn > 0.95, { loose } = this.bow, workings = this.guns.bow;
+      bendBow(models.bow, held ? this.bow.string : 0, held && workings.chambered);
+      for (let i = 0; i < 6; i++) this.quiver.getObjectByName(`shaft${i}`)!.visible = i < this.arrows;
+      if (held && loose) {
+        const arrow = models.bow.getObjectByName('arrow')!;
+        arrow.visible = true;
+        arrow.position.copy(loose.at).addScaledVector(loose.dir, ARROW.long);
+        arrow.quaternion.setFromUnitVectors(this.ahead, loose.dir);
+      }
+    }
+    this.holster.visible = models.pistol.visible;
     const slide = models.pistol.getObjectByName('slide')!, magazine = models.pistol.getObjectByName('magazine')!;
     slide.position.z = -this.guns.pistol.slide * PISTOL.stroke;
     seatMagazine(models.pistol);

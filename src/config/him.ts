@@ -121,7 +121,7 @@ export const him = {
     armed: true, // while the game is being built: the big piles in `startAmmo` are in the trunk. False is a normal run, with `car.packs`
   },
   /** Rounds in his pockets when he starts armed. */
-  startAmmo: { shells: 150, bullets: 250, cartridges: 80, belt: 900 },
+  startAmmo: { shells: 150, bullets: 250, cartridges: 80, belt: 900, arrow: 40 },
   food: {
     lasts: 300, // seconds a meal goes on helping
     warms: 0.15, // share of full warmth at once

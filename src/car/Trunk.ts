@@ -21,13 +21,15 @@ const PACKED: [key: string, what: FindId, count: (armed: boolean) => number, x: 
   ['cartridges', 'cartridges', (a) => amount('cartridges', a), 0.3, 0, -1.5, [0, 0.5, 0], 'shell'],
   ['machinegun', 'machinegun', () => 1, -0.02, 0.06, -1.24, [0, HALF - 0.04, HALF], 'bolt'],
   ['belt', 'belt', (a) => amount('belt', a), -0.52, 0, -1.8, [0, 0.15, 0], 'clunk'],
+  ['bow', 'bow', () => 1, 0.0, 0.03, -2.18, [0, 0, HALF], 'clunk'],
+  ['arrows', 'arrow', (a) => amount('arrow', a), -0.3, 0.05, -2.12, [0, HALF + 0.06, 0], 'cloth'],
   ['axe', 'axe', () => 1, -0.24, 0.03, -1.74, [HALF, 0, 0.35], 'clunk'],
   ['flares', 'flare', (a) => (a ? CONFIG.flare.atStart : CONFIG.car.packs.flares), -0.02, 0.01, -1.6, [0, 0.2, 0], 'cloth'],
   ['molotovs', 'molotov', (a) => (a ? CONFIG.molotov.whenArmed : CONFIG.molotov.atStart), 0.1, 0, -1.42, [0, 0, 0], 'clunk'],
   ['tins', 'tin', () => 2, -0.12, 0, -1.44, [0, 0, 0], 'clunk'],
   ['coat', 'coat', () => 1, -0.46, 0.005, -2.0, [0, 0.35, 0], 'cloth'],
 ];
-const amount = (id: 'shells' | 'bullets' | 'cartridges' | 'belt', armed: boolean): number => (armed ? CONFIG.startAmmo : CONFIG.car.packs)[id];
+const amount = (id: 'shells' | 'bullets' | 'cartridges' | 'belt' | 'arrow', armed: boolean): number => (armed ? CONFIG.startAmmo : CONFIG.car.packs)[id];
 
 /** Everything he packed, lying where it can be seen. */
 export class Trunk {
@@ -43,9 +45,9 @@ export class Trunk {
   fill(armed: boolean): void {
     this.clear();
     for (const [key, what, count, x, y, z, turn, sound] of PACKED) {
-      const n = count(armed), model = new Group(), show = what === 'flare' ? Math.min(6, n) : what === 'molotov' || what === 'tin' || what === 'bandage' ? Math.min(3, n) : 1;
+      const n = count(armed), model = new Group(), show = what === 'flare' ? Math.min(6, n) : what === 'molotov' || what === 'tin' || what === 'bandage' ? Math.min(3, n) : what === 'arrow' ? Math.min(7, n) : 1;
       if (n <= 0) continue;
-      for (let i = 0; i < show; i++) { const one = lookOf(what); one.position.set(what === 'flare' ? (i % 3) * 0.034 : i * 0.105, what === 'flare' ? Math.floor(i / 3) * 0.028 : 0, i && what !== 'flare' ? (i % 2) * 0.05 : 0); model.add(one); }
+      for (let i = 0; i < show; i++) { const one = lookOf(what); one.position.set(what === 'flare' ? (i % 3) * 0.034 : what === 'arrow' ? (i - 3) * 0.022 : i * 0.105, what === 'flare' ? Math.floor(i / 3) * 0.028 : 0, i && what !== 'flare' ? ((i * 3) % 4) * 0.02 : 0); model.add(one); }
       model.position.set(x, y, z);
       model.rotation.set(...turn, 'YXZ');
       this.bed.add(model);
@@ -76,11 +78,13 @@ export class Trunk {
     }
     this.flying = this.flying.filter((f) => f.t < 1);
   }
-  static nameOf(lot: Lot): string { return lot.what === 'machinegun' || lot.what === 'axe' || lot.what in { shotgun: 1, rifle: 1, pistol: 1 } ? { shotgun: 'shotgun', rifle: 'rifle', pistol: 'pistol', machinegun: 'machine gun', axe: 'axe' }[lot.what as 'axe'] : `${lot.count > 1 ? `${lot.count} ` : ''}${nameOf(lot.what, lot.count)}`; }
+  static nameOf(lot: Lot): string { return lot.what === 'machinegun' || lot.what === 'axe' || lot.what in { shotgun: 1, rifle: 1, pistol: 1, bow: 1 } ? { shotgun: 'shotgun', rifle: 'rifle', pistol: 'pistol', machinegun: 'machine gun', axe: 'axe' }[lot.what as 'axe'] : `${lot.count > 1 ? `${lot.count} ` : ''}${nameOf(lot.what, lot.count)}`; }
 
-  save() { return { open: this.open, left: this.lots.map((l) => l.key) }; }
-  load(s: ReturnType<Trunk['save']>): void {
-    for (const l of [...this.lots]) if (!s.left.includes(l.key)) { l.model.removeFromParent(); this.lots = this.lots.filter((o) => o !== l); }
+  save() { return { open: this.open, left: this.lots.map((l) => l.key), packed: PACKED.map(([key]) => key) }; }
+  load(s: Omit<ReturnType<Trunk['save']>, 'packed'> & { packed?: string[] }): void {
+    // Something added to the game since that save was made is still in there.
+    const had = (key: string) => s.packed ? s.packed.includes(key) : key !== 'bow' && key !== 'arrows';
+    for (const l of [...this.lots]) if (had(l.key) && !s.left.includes(l.key)) { l.model.removeFromParent(); this.lots = this.lots.filter((o) => o !== l); }
     this.open = s.open === true;
   }
 }

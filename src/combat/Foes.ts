@@ -1,4 +1,4 @@
-import type { Vector3 } from 'three';
+import type { Object3D, Vector3 } from 'three';
 import type { Takes } from './impact';
 import { wrapAngle } from '../core/math';
 
@@ -22,6 +22,10 @@ export interface Blow { power: number; from: Vector3; at: Vector3; by: 'axe' | '
 export interface Foe {
   readonly position: Vector3;
   readonly alive: boolean;
+  /** Knows nothing of him yet, and stands open to an arrow. */
+  readonly unaware?: boolean;
+  /** Its body, for anything that sticks in it. */
+  readonly rig?: { object: Object3D } | null;
   /** Dead, but still there to be hit. */
   readonly remains?: boolean;
   /** Where its chest lies once it has fallen, if that is not over its feet. */

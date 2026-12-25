@@ -73,6 +73,7 @@ class Zombie extends Walker implements Foe {
     this.animator = new ZombieAnimator(rig);
   }
   get alive(): boolean { return this.mood !== 'dead'; }
+  get unaware(): boolean { return this.mood === 'idle' || this.mood === 'check' || this.mood === 'lured'; }
   /** Which way to turn as it falls, so it goes down the way it was struck. */
   falls: number | null = null;
   get wound(): { x: number; z: number } { const a = this.falls ?? this.heading; return { x: this.position.x + Math.sin(a) * this.lying * 0.35, z: this.position.z + Math.cos(a) * this.lying * 0.35 }; }

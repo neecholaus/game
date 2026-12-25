@@ -6,6 +6,7 @@ import type { GearId } from '../gear/types';
 import { isKeepsake, nameOf, type FindId } from '../items/Pickups';
 import { ITEMS, type ItemId } from '../items/items';
 import { type Fire } from '../world/Fires';
+import type { Does } from '../vehicles/Garage';
 import type { Parts } from './parts';
 import { createUnpacking } from '../car/unpacking';
 import { Vector3 } from 'three';
@@ -57,7 +58,7 @@ export function createHands(g: Parts) {
   }
 
   /** The number for a place on his back. They step round the flare's. */
-  const keyFor = (place: number) => (place + 1 < FLARE_KEY ? place + 1 : place + 2);
+  const keyFor = (place: number) => (place + 1 < FLARE_KEY ? place + 1 : place + 2 < MOLOTOV_KEY ? place + 2 : place + 3);
   /** The flare in his hand is what a click will light, and then throw. */
   let flareOut = false;
   /** A click has been used up on a flare, until the button comes up again. */
@@ -180,7 +181,7 @@ export function createHands(g: Parts) {
     if (!bag.stow(id, count)) { hud.notify(gather.obstacle(id) ?? 'No room'); return null; }
     return `${count > 1 ? `${count} ` : ''}${nameOf(id, count)}${FOUND[id] ?? ''}`.replace(/^./, (c) => c.toUpperCase());
   }
-  const FOUND: Partial<Record<ItemId, string>> = { shells: '. R loads the shotgun', bullets: '. R loads the pistol', cartridges: '. R loads the rifle', belt: '. R loads the machine gun', tin: '. V to eat', molotov: `. ${MOLOTOV_KEY} takes it out`, bottle: '. With fuel and a bandage it makes a molotov', fuel: ' for a snowmobile', plug: ' for a snowmobile', battery: ' for a radio', fuse: ' for a radio', handset: ' for a radio', kit: '. H treats your wounds', bandage: '. H stops bleeding' };
+  const FOUND: Partial<Record<ItemId, string>> = { shells: '. R loads the shotgun', bullets: '. R loads the pistol', cartridges: '. R loads the rifle', belt: '. R loads the machine gun', arrow: '. Hold the button to draw the bow, and let go', tin: '. V to eat', molotov: `. ${MOLOTOV_KEY} takes it out`, bottle: '. With fuel and a bandage it makes a molotov', fuel: ' for a snowmobile', plug: ' for a snowmobile', battery: ' for a radio', fuse: ' for a radio', handset: ' for a radio', kit: '. H treats your wounds', bandage: '. H stops bleeding' };
 
   /** Whether the display is up: he pressed R or a number, or is loading. */
   function checking(): boolean { return weaponBar.shown || (player.gun?.loading ?? false); }
@@ -188,7 +189,7 @@ export function createHands(g: Parts) {
   /** Number keys take things off your back and put them away. */
   function handleGear(): void {
     const both = input.running;
-    if (input.wasPressed('KeyR')) weaponBar.show();
+    if (input.wasPressed('KeyR')) { weaponBar.show(); player.bow?.letDown(); }
     for (const what of ['flare', 'molotov'] as const) if (input.wasPressed(`Digit${THROWN[what].key}`) && !player.down) { loadWhenOut = false; weaponBar.show(); takeThrown(what, both); }
     for (let i = 0; i < loadout.owned.length; i++) {
       if (!input.wasPressed(`Digit${keyFor(i)}`)) continue;
@@ -214,6 +215,21 @@ export function createHands(g: Parts) {
         setAside = null;
       }
     }
+  }
+
+  /** His own arrows, where they fell. */
+  function arrowsBack(): Does[] {
+    const near = g.arrows.near(player.position);
+    if (!near) return [];
+    return [{ key: 'G', code: 'KeyG', hint: near.count > 1 ? `Take ${near.count} arrows` : 'Take arrow', distance: near.distance * 0.5, run: () => {
+      if (bag.arms) return hud.notify('Put it down first');
+      if (!bag.stow('arrow', near.count)) return hud.notify('No room');
+      const { whole, broken } = g.arrows.gather(player.position);
+      for (let i = 0; i < near.count - whole; i++) bag.take('arrow');
+      sound.play('cloth', 0.7);
+      const got = whole ? `${whole > 1 ? `${whole} arrows` : 'An arrow'} back` : '', lost = broken ? `${broken > 1 ? `${broken} were` : 'one was'} broken` : '';
+      hud.notify([got, lost].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase()));
+    } }];
   }
 
   /** What G would do at the sled, and how near it is. */
@@ -330,7 +346,7 @@ export function createHands(g: Parts) {
     const kin = player.busy ? undefined : family.actions()[0];
     if (kin?.urgent) { prompt.show([kin.key, kin.hint]); if (take) kin.run(); return; }
     // Fires have a key to themselves, so nothing else about can get in its way.
-    const rides = [...garage.actions(), ...car.actions(), ...g.surprises.actions(), ...g.landmarks.actions()], tend = player.busy ? undefined : rides.find((r) => r.key === 'E');
+    const rides = [...garage.actions(), ...car.actions(), ...g.surprises.actions(), ...g.landmarks.actions(), ...arrowsBack()], tend = player.busy ? undefined : rides.find((r) => r.key === 'E');
     const burn = tend ?? fireAction(), fireHint: [string, string][] = burn?.hint ? [['E', burn.hint]] : [];
     if (input.wasPressed('KeyE') && !player.busy && burn) return burn.run();
     const special = pickups.nearest(player.position.x, player.position.z, player.heading);

@@ -4,7 +4,7 @@ import { growl, roar, shriek } from './throat';
 
 export type FoleySound = 'whoosh' | 'chopWood' | 'chopStone' | 'chopSnow' | 'cloth' | 'creak' | 'crash' | 'thud' | 'thump' | 'clunk' | 'door'
   | 'thunder' | 'thunderClose' | 'crackle' | 'pop' | 'flare' | 'fizz' | 'hiss' | 'howl' | 'growl' | 'snarl' | 'yelp' | 'bite' | 'snort' | 'bleat' | 'bugle'
-  | 'groan' | 'rasp' | 'pained' | 'dying' | 'scream' | 'beat' | 'glass' | 'ice' | 'splat' | 'chirp' | 'croak' | 'flutter' | 'shot' | 'hushedShot' | 'rifleShot' | 'bolt' | 'knock' | 'chug' | 'alarm' | 'beacon' | 'bell' | 'tune' | 'horn' | 'static' | 'voice' | 'engine' | 'mutter' | 'shout' | 'hurt' | 'pump' | 'pistolShot' | 'machineShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled' | 'cord' | 'cough' | 'smash' | 'pour' | 'crank';
+  | 'groan' | 'rasp' | 'pained' | 'dying' | 'scream' | 'beat' | 'glass' | 'ice' | 'splat' | 'chirp' | 'croak' | 'flutter' | 'shot' | 'hushedShot' | 'twang' | 'bend' | 'nock' | 'rifleShot' | 'bolt' | 'knock' | 'chug' | 'alarm' | 'beacon' | 'bell' | 'tune' | 'horn' | 'static' | 'voice' | 'engine' | 'mutter' | 'shout' | 'hurt' | 'pump' | 'pistolShot' | 'machineShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled' | 'cord' | 'cough' | 'smash' | 'pour' | 'crank';
 
 const lerpTo = (a: number, b: number, t: number) => a + (b - a) * Math.min(1, Math.max(0, t));
 type Synth = (t: number, noise: () => number) => number;
@@ -321,6 +321,41 @@ export const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: 
   knock: {
     seconds: 1.2, level: 0.5,
     make: () => { const low = smoother(); return (t, n) => { const k = t % 0.4, w = n(); return (Math.sin(6.283 * 240 * k) * Math.exp(-k * 42) + low(w, 0.3) * Math.exp(-k * 60) * 1.6 + Math.sin(6.283 * 2350 * k) * Math.exp(-k * 60) * 0.3) * (t < 1.15 ? 1 : 0); }; },
+  },
+  // A string let go: a soft slap, the limbs humming down, and the air closing behind the arrow.
+  twang: {
+    seconds: 0.5, level: 0.42,
+    make: () => {
+      const low = smoother(), air = smoother(), rest = smoother(), hum = 92 + Math.random() * 10;
+      return (t, n) => {
+        const w = n(), a = 6.283 * t;
+        const string = (Math.sin(a * hum) + 0.45 * Math.sin(a * hum * 2.02) * Math.exp(-t * 10) + 0.2 * Math.sin(a * hum * 3.9) * Math.exp(-t * 26)) * Math.exp(-t * 17) * 0.5;
+        const e = Math.min(1, t / 0.02) * Math.exp(-t * 13);
+        return Math.tanh(string + low(w, 0.16) * Math.exp(-t * 70) * 2.6) + (air(w, 0.42) - rest(w, 0.1)) * e * 0.5;
+      };
+    },
+  },
+  // Wood taking a load, with a tick or two in it.
+  bend: {
+    seconds: 0.85, level: 0.16,
+    make: () => {
+      const low = smoother();
+      let next = 0.05, since = 9, pitch = 300;
+      return (t, n) => {
+        if (t > next) { since = 0; pitch = 260 + t * 260 + Math.random() * 90; next = t + 0.02 + Math.random() * 0.07; }
+        since += 1 / 48000;
+        const e = Math.sin(Math.PI * Math.min(1, t / 0.84)) ** 0.7;
+        return ((Math.sin(6.283 * pitch * since) * 0.5 + low(n(), 0.3) * 0.7) * Math.exp(-since * 85) + low(n(), 0.08) * 0.35) * e;
+      };
+    },
+  },
+  // Something small and hard meeting wood, for an arrow on its string or in a tree.
+  nock: {
+    seconds: 0.16, level: 0.4,
+    make: () => {
+      const low = smoother(), pitch = 320 + Math.random() * 60;
+      return (t, n) => Math.sin(6.283 * pitch * t) * Math.exp(-t * 60) * 0.7 + Math.sin(6.283 * pitch * 2.6 * t) * Math.exp(-t * 110) * 0.35 + low(n(), 0.5) * Math.exp(-t * 130) * 0.8;
+    },
   },
   // Through a silencer: a dull thump and a breath of gas, with the slide going back and home over it.
   hushedShot: {

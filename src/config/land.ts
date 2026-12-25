@@ -119,7 +119,7 @@ export const land = {
     aside: 5.6, // metres from the middle of the road to where it ran off
     askew: 0.3, // turned that far towards the trees, in radians
     /** What a normal run finds in the back, besides what the guns are loaded with. */
-    packs: { shells: 10, bullets: 21, cartridges: 6, belt: 60, flares: 4 },
+    packs: { shells: 10, bullets: 21, cartridges: 6, belt: 60, arrow: 12, flares: 4 },
     allSeconds: 6, // to empty it by holding G
     holdAfter: 0.4, // seconds of holding before the next thing comes
     beams: 2, // how bright its lamps are against the one he wears
@@ -139,6 +139,7 @@ export const land = {
   },
   stock: {
     lived: 0.45, // share of shelters with people in them
+    arrows: 0.3, // chance of three to seven arrows
     fuel: 0.4, plug: 0.2, // chance of a can, and of a spark plug, in each shelter
     suppliesWithin: 420, // metres from home that a second kit and a few shells lie; with no other shelter that near, they are in the first
   },

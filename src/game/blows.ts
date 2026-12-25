@@ -1,3 +1,4 @@
+import { CONFIG } from '../config';
 import { type Struck } from '../combat/Ballistics';
 import { type Foe } from '../combat/Foes';
 import { FIREARMS } from '../gear/firearms';
@@ -20,13 +21,23 @@ export function createBlows(g: Parts) {
     blood.open(who, who === self ? 0.15 : amount);
   }
 
+  /** An arrow does what a round would, and far more to someone who never saw it coming. */
+  g.arrows.onHit = (hit, by, share, from) => {
+    const open = hit.what === 'body' && hit.foe.alive && hit.foe.unaware;
+    gunfire.onHits([hit], by, 'bow', share * (open ? CONFIG.bow.unaware : 1), from);
+  };
+  g.arrows.onLand = (hit) => {
+    const soft = hit.what === 'ground';
+    playAt(soft ? 'chopSnow' : 'nock', hit.at, soft ? 0.35 : 1.3, 14);
+    senses.make('arrow', hit.at.x, hit.at.z, soft ? 0.55 : 1);
+  };
   gunfire.onHits = (hits, by, id, share, from) => {
     const shot = new Map<Foe, { pellets: number; at: Vector3; sum: Vector3 }>();
     for (const h of hits) if (h.what === 'body') { const s = shot.get(h.foe); if (s) { s.pellets++; s.sum.add(h.at); if (h.at.y > s.at.y) s.at = h.at; } else shot.set(h.foe, { pellets: 1, at: h.at, sum: h.at.clone() }); }
     for (const [foe, { pellets, at: where, sum }] of shot) {
       const { pellets: load, power: each, kick } = by.guns[id].numbers, power = pellets * share * each, felt = impactOf(id), landed = pellets / load;
       bleed(foe, where, from, Math.min(1.4, 0.5 + power * 0.6) * felt.blood);
-      foe.hit({ power, from, at: where, by: 'shot', quiet: FIREARMS[id].quiet && !by.bare, centre: sum.divideScalar(pellets), tears: load > 1 ? landed : undefined, takes: takes(id, landed, where.distanceTo(from)), drives: felt.drives * (load > 1 ? Math.min(1, 0.26 + 0.53 * power) : share) });
+      foe.hit({ power, from, at: where, by: 'shot', quiet: FIREARMS[id].quiet && !by.bare, centre: sum.divideScalar(pellets), tears: load > 1 ? landed : undefined, takes: takes(id, landed, where.distanceTo(from)), drives: felt.drives * (load > 1 ? Math.min(1, 0.26 + 0.53 * power) : Math.min(1.2, share)) });
       if (thumped <= 0) { thumped = 0.09; playAt('thump', where, felt.thump, 14); }
       if (by !== player) continue;
       if (felt.jolts) rig.kick(kick + felt.jolts);

@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { createAxe } from './axe';
 import { pointing, standing } from './frames';
+import { BOW, createBow } from './bowModel';
 import { AXE_CARRY } from './holds';
 import { createMachinegun, MACHINEGUN } from './machinegunModel';
 import { createPistol, PISTOL } from './pistolModel';
@@ -44,5 +45,11 @@ export const GEAR: Record<GearId, GearDef> = {
     // In a holster on the right hip, muzzle down.
     slung: { at: v(-0.205, 0.045, 0.02), turn: pointing(v(-0.12, -1, -0.12), v(0, -0.12, 1)), via: v(-0.34, -0.2, 0.12), belt: true },
     drawBy: PISTOL.grip, grip: PISTOL.grip, drawElbow: v(-0.6, 0, -1), drawSeconds: 0.5, bladed: 0.2,
+  },
+  bow: {
+    name: 'Bow', use: 'shoot', twoHanded: true, create: createBow,
+    // Over the left shoulder with the string against his back, crossing the guns.
+    slung: { at: v(0.02, 0.0, -0.3), turn: pointing(v(0, 0, -1), v(0.5, 0.86, 0)), via: v(-0.45, 0.32, 0.05) },
+    drawBy: BOW.grip, grip: BOW.grip, drawElbow: v(-0.75, 0.7, 0.35), drawSeconds: 0.9, bladed: 0.85,
   },
 };

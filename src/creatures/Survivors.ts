@@ -102,6 +102,7 @@ class Survivor extends Walker implements Foe, Shooter {
     const y = p.y - this.position.y, low = this.kneeling ? 0.55 : 0;
     return y > 0 && y < 1.8 - low && Math.hypot(p.x - this.position.x, p.z - this.position.z) < (y > 1.5 - low ? 0.17 : 0.26);
   }
+  get unaware(): boolean { return this.mood === 'calm' || this.mood === 'wary'; }
   hit(blow: Blow): void { this.onHit(blow); }
   /** Seconds since he was last alight. */
   cooled = 9;

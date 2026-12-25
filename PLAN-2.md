@@ -489,3 +489,8 @@ every sound.
 - **Ground (asked for by the user):** layered noise is baked into a texture once, and far squares have a quarter of the triangles. About 1.5 to 2 ms a picture in the open.
 - **Cliffs and boulders (asked for by the user):** about 110 cliffs a world, 4 to 9 m, each with ramps at its ends or a break in the middle, and chains of great boulders with gaps. One is tried for across the straight walk from the road to the cabin; the track goes round.
   He stops at an edge when walking, and goes over it running, rolling or hopping. The dead walk straight off after him; wolves, deer and people go round.
+- **Pause (asked for by the user):** Escape stops time and sound and frees the mouse; Resume takes it back. Two sliders, sound and mouse speed, are kept between runs. Not yet checked with a real captured mouse.
+- **Vaulting (asked for by the user):** four ways over, chosen by height, width and pace, and his speed carries through. Hands and feet meet the real surface.
+- **Gullies and jumps (asked for by the user):** 23 to 38 gullies a world, walkable end to end, many of them narrow enough to clear by snowmobile. About 170 jumps, on open ground as well; none drops him more than 5 m.
+- **Bow (asked for by the user):** key 8, with 40 arrows in the trunk for now. Hold to draw, let go to loose. It is heard from 4 m, against 18 for the silenced pistol, but the arrow is heard where it lands, which draws the dead there.
+  It does 2.6 times the harm to anyone who has not noticed him. Arrows stay in the snow, in trees and in bodies, and most can be pulled out again; stone breaks them. It cannot be used lying down. A run begun before this finds it in the trunk.

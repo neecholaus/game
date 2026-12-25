@@ -7,7 +7,7 @@ const KEY = 'blackfrost.settings';
 /** The controls, in groups. Also what the menu lists, so add new keys here. */
 const CONTROLS: [group: string, keys: [key: string, does: string][]][] = [
   ['Moving', [['W A S D', 'Walk'], ['Shift', 'Run'], ['Space', 'Vault, or hop'], ['Left Alt', 'Dodge, or roll at a run'], ['C', 'Creep'], ['Hold C', 'Lie down']]],
-  ['Fighting', [['Click', 'Swing, shoot or throw'], ['Right click', 'Raise a weapon, or look closer'], ['1 2 3 4 6 8', 'Weapons'], ['5', 'Flare'], ['7', 'Molotov'], ['Shift and 5 or 7', 'In the other hand'], ['R', 'Reload, or see what is loaded'], ['H', 'Treat wounds']]],
+  ['Fighting', [['Click', 'Swing, shoot or throw'], ['Right click', 'Raise a weapon, or look closer'], ['1 2 3 4 6 8', 'Weapons'], ['Hold click', 'Draw the bow, let go to loose; R lets it down'], ['5', 'Flare'], ['7', 'Molotov'], ['Shift and 5 or 7', 'In the other hand'], ['R', 'Reload, or see what is loaded'], ['H', 'Treat wounds']]],
   ['Things', [['G', 'Pick up, or use'], ['X', 'Put down'], ['E', 'Build or feed a fire'], ['T', 'Torch'], ['L', 'Headlamp'], ['I', 'Pack'], ['V', 'Eat'], ['M', 'Map'], ['Y', 'Ask the others to wait or come']]],
   ['Looking', [['F', 'Mouse look, or follow camera'], ['Q', 'Other shoulder'], ['Scroll', 'Camera distance'], ['N', 'Sound on or off']]],
 ];

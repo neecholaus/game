@@ -47,8 +47,8 @@ export const creatures = {
     aimWorst: 7, aimBest: 1.7, aimLookout: 0.55, // degrees off, before and after he has steadied
     steadies: 5.5, // seconds
     shotgunKeeps: 8, pistolKeeps: 12, rifleKeeps: 45, // metres each likes to fight from
-    shootsFrom: { shotgun: 17, pistol: 28, rifle: 130, machinegun: 28 },
-    firesEvery: { shotgun: 1.5, pistol: 0.75, rifle: 3.4, machinegun: 0.75 },
+    shootsFrom: { shotgun: 17, pistol: 28, rifle: 130, machinegun: 28, bow: 28 },
+    firesEvery: { shotgun: 1.5, pistol: 0.75, rifle: 3.4, machinegun: 0.75, bow: 3 },
     swingSeconds: 1.15, swingEvery: 1.7,
     breaksDoors: 3,
   },
@@ -143,7 +143,7 @@ export const creatures = {
   },
   /** What hunters can hear, see and follow. Distances are metres on a calm day. */
   senses: {
-    noise: { crawl: 1.1, sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, pistol: 18, pistolBare: 130, rifle: 320, machinegun: 290, cry: 26, beat: 24, radio: 150, flare: 24, bottle: 26, motor: 240, crank: 34, lid: 12, alarm: 118, horn: 135, bell: 170 },
+    noise: { crawl: 1.1, sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, pistol: 18, pistolBare: 130, rifle: 320, machinegun: 290, bow: 4, arrow: 17, cry: 26, beat: 24, radio: 150, flare: 24, bottle: 26, motor: 240, crank: 34, lid: 12, alarm: 118, horn: 135, bell: 170 },
     stormCovers: 0.7, // share of a noise lost in the worst storm
     wallsMuffle: 0.45, // share that gets out of a shut building
     seeByDay: 48,
