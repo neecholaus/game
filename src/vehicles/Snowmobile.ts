@@ -29,6 +29,9 @@ export class Snowmobile implements Mount {
   /** 0 idling to 1 flat out, for the ear. */
   revs = 0;
   airborne = false;
+  /** Which of `gears` it is in, counted from 0, and seconds left with the clutch in. */
+  gear = 0;
+  private clutch = 0;
   /** Open water just ahead. */
   balks = false;
   /** Pulled back by whatever it tows, 0 to 1. */
@@ -60,6 +63,15 @@ export class Snowmobile implements Mount {
   /** A place on the machine, in the world. */
   place(p: Vector3, out: Vector3): Vector3 { return out.copy(p).applyQuaternion(this.turn).add(this.position); }
 
+  /** Up or down some gears. False if there are no more that way. */
+  shift(by: number): boolean {
+    const to = clamp(this.gear + by, 0, C.gears.length - 1);
+    if (to === this.gear) return false;
+    this.gear = to;
+    this.clutch = C.clutch * 0.6;
+    return true;
+  }
+
   /** Stand it on the ground, clear of trees, once there is ground to stand it on. */
   settle(): void {
     if (this.settled) return;
@@ -76,9 +88,13 @@ export class Snowmobile implements Mount {
     let ahead = v.x * sin + v.z * cos, aside = v.x * cos - v.z * sin;
     const deep = clamp(world.siteAt(at.x, at.z).snowDepth / 0.6), ice = world.gen.sample(at.x, at.z).ice > 0;
     const e = 0.9, fall = (world.heightAt(at.x - sin * e, at.z - cos * e) - world.heightAt(at.x + sin * e, at.z + cos * e)) / (2 * e);
-    const gas = this.running && drive ? drive.throttle : 0, top = C.topSpeed * (1 - C.snowDrags * deep) * (1 - 0.45 * this.load) * (0.75 + 0.25 * this.life);
+    const gas = this.running && drive ? drive.throttle : 0, gear = C.gears[this.gear], top = gear.top * (1 - C.snowDrags * deep) * (1 - 0.45 * this.load) * (0.75 + 0.25 * this.life);
+    const lugs = this.gear ? lerp(C.lugs, 1, smoothstep(0, C.gears[this.gear - 1].top * (top / gear.top) * 0.8, ahead)) : 1;
+    this.clutch = Math.max(0, this.clutch - dt);
     if (!this.airborne) {
-      if (gas > 0) ahead += C.pull * gas * Math.max(0, 1 - ahead / top) * (1 - 0.25 * deep) * (1 - 0.3 * this.load) * (ice ? 0.65 : 1) * dt;
+      // Too fast for the gear: the engine holds it back.
+      if (this.running && !this.clutch && ahead > gear.top) ahead -= Math.min(ahead - gear.top, C.holdsBack * clamp((ahead - gear.top) / 2) * dt);
+      if (gas > 0) ahead += (this.clutch ? 0 : gear.pull) * lugs * gas * clamp(1.35 * (1 - ahead / top)) * (1 - 0.25 * deep) * (1 - 0.3 * this.load) * (ice ? 0.65 : 1) * dt;
       else if (gas < 0) ahead = ahead > 0.4 ? Math.max(0, ahead - C.brakes * (ice ? 0.35 : 1) * dt) : Math.max(-C.reverse, ahead - 2 * dt);
       // Out of its seat it digs in and stops.
       const drag = (drive ? C.coasts : 5) * (gas > 0 ? 0.25 : 1) * dt;
@@ -94,7 +110,7 @@ export class Snowmobile implements Mount {
     this.heading += yaw * dt;
     // The nose turns first and the rest of it slides after.
     v.set(sin * ahead + cos * aside, 0, cos * ahead - sin * aside);
-    this.revs = damp(this.revs, this.running ? clamp(0.12 + 0.55 * Math.max(0, gas) + 0.4 * (pace / C.topSpeed) + (this.airborne ? 0.3 : 0)) : 0, gas > 0 ? 5 : 3, dt);
+    this.revs = damp(this.revs, this.running ? clamp(0.1 + 0.18 * Math.max(0, gas) + 0.68 * (pace / gear.top) + (this.airborne ? 0.3 : 0) - (this.clutch ? 0.15 : 0)) : 0, gas > 0 ? 5 : 3, dt);
     this.lean = damp(this.lean, clamp(yaw * pace * 0.022, -0.3, 0.3), 7, dt);
 
     let struck = 0;

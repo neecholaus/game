@@ -185,3 +185,8 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
 .wheel { z-index: 1; }
 /* One thing at a time: nothing shows through the open pack, or the middle of the wheel. */
 :has(> .bag.open) > :is(.weapons, .shells), :has(> .wheel.open) > :is(.aim-dot, .weapons, .shells, .reading) { visibility: hidden; }
+
+/* Gears, while riding. */
+.gears { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); display: flex; align-items: baseline; gap: 11px; height: 24px; opacity: 0; transition: opacity 0.3s; font-family: 'DIN Alternate', Bahnschrift, 'Arial Narrow', sans-serif; font-size: 13px; color: rgb(255 255 255 / 0.45); text-shadow: 0 0 5px rgb(0 0 0 / 0.75); }
+.gears.on { opacity: 1; }
+.gears .in { font-size: 21px; color: #fff; }

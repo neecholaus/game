@@ -46,12 +46,13 @@ export function ride(B, l, back = 45, seen = null) {
   const m = B.garage.list[0], s = Math.sin(l.heading), c = Math.cos(l.heading), x = l.x - s * back, z = l.z - c * back;
   B.goTo(l.x, l.z);
   for (let k = 0; k < 6; k++) B.world.update(l.x, l.z);
-  Object.assign(m, { settled: true, running: true, fuel: 1, plug: true, buried: false, heading: l.heading, airborne: false, lift: 0 });
+  Object.assign(m, { settled: true, running: true, fuel: 1, plug: true, buried: false, heading: l.heading, airborne: false, lift: 0, gear: 0 });
   m.position.set(x, B.world.heightAt(x, z), z); m.velocity.set(0, 0, 0); m.lay(1);
   let air = 0, from = null, to = null, fast = 0, hit = 0, hard = 0, high = 0;
   const on = m.onLand; m.onLand = (h) => { hard = Math.max(hard, h); };
   for (let n = 0; n < 840; n++) {
     const was = m.airborne, off = ((l.heading - m.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI, aside = (m.position.x - l.x) * c - (m.position.z - l.z) * s;
+    if (m.speed > B.CONFIG.snowmobile.gears[m.gear].top * 0.8) m.shift(1);
     hit = Math.max(hit, m.update({ throttle: 1, steer: Math.max(-1, Math.min(1, off * 3 - aside * 0.15)) }, 1 / 60));
     if (n % 15 === 0) B.world.update(m.position.x, m.position.z);
     const u = (m.position.x - l.x) * s + (m.position.z - l.z) * c;

@@ -94,6 +94,7 @@ import { Prompt } from './ui/Prompt';
 import { TuningPanel } from './ui/TuningPanel';
 import { Vignette } from './ui/Vignette';
 import { Vitals } from './ui/Vitals';
+import { GearView } from './ui/GearView';
 import { WeaponBar, type Slot } from './ui/WeaponBar';
 import type { PropInstance } from './world/scatter';
 import { Woodcutting } from './world/Woodcutting';
@@ -189,7 +190,7 @@ const condition = new Condition();
 const cold = new Cold();
 const medicine = new Medicine(player, bag, condition);
 const vignette = new Vignette(hudRoot);
-const vitals = new Vitals(hudRoot);
+const vitals = new Vitals(hudRoot), gearView = new GearView(hudRoot);
 const scopeView = new ScopeView(hudRoot);
 const rest = new Rest(hudRoot);
 const ending = new EndScreen(hudRoot);
@@ -931,7 +932,8 @@ function update(dt: number): void {
   rig.riding = garage.ridden ? 1 : 0;
   garage.dark = Math.max(clock.night, stormy());
   const facing = player.heading;
-  garage.update(rest.asleep ? { x: 0, y: 0 } : input.move, input.wasPressed('KeyW') || input.wasPressed('ArrowUp'), dt);
+  garage.update(rest.asleep ? { x: 0, y: 0 } : input.move, input.wasPressed('KeyW') || input.wasPressed('ArrowUp'), input.wasPressed('Space'), dt);
+  gearView.update(garage.ridden?.running ? garage.ridden.gear : null, CONFIG.snowmobile.gears.length);
   if (garage.ridden) { player.leaning = damp(player.leaning, -input.move.x * clamp(garage.ridden.speed / 6), 6, dt); player.pulling = garage.pull; rig.turnWith(wrapAngle(garage.ridden.heading - facing)); }
   car.update(garage.dark, dt);
   if (Math.hypot(player.velocity.x, player.velocity.z) > 2.6) alarm.knock(player.position.x, player.position.z, 0.45);

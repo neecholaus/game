@@ -47,6 +47,9 @@ export const picture = {
     shoulder: 0.1, // how far to one side they may stay afterwards, as the same kind of share
     recentreAfter: 10, // seconds without much sideways looking before they ease back to the middle
     recentreIgnores: 6, // degrees per second that count as not looking round
+    crossAfter: 25, // degrees the mouse must turn the other way before he changes sides
+    crossForgets: 0.8, // how soon older turning stops counting towards that
+    crossEase: 6, // how briskly he changes sides
     lookSettle: 2.6, // how briskly they ease back from a big turn
     lookSway: 1, // camera movement from walking and running
     windowInner: 0.8, // see-through window around a hidden player, in metres

@@ -41,7 +41,7 @@ export async function ride(B, seed, metres = 1000) {
     }
     const off = wrap(aim - m.heading), v = Math.abs(m.speed), slow = v > 5 && (out.see < v * 1.5 || Math.abs(off) > 0.6);
     still = v < 0.6 && backing <= 0 ? still + DT : 0; if (still > 1.2) { backing = 2.2; still = 0; } backing -= DT; const rev = backing > 0;
-    hold('KeyA', rev ? off < 0 : off > 0.05); hold('KeyD', rev ? off >= 0 : off < -0.05); hold('KeyW', !slow && !rev); hold('KeyS', slow || rev);
+    hold('KeyA', rev ? off < 0 : off > 0.05); hold('KeyD', rev ? off >= 0 : off < -0.05); hold('KeyW', !slow && !rev); if (v > B.CONFIG.snowmobile.gears[m.gear].top * 0.8) m.shift(1); hold('KeyS', slow || rev);
     const x = m.position.x, z = m.position.z, a = performance.now();
     B.condition.restore(1); B.cold.heat = 1; B.update(DT); slowest = Math.max(slowest, performance.now() - a);
     went += Math.hypot(m.position.x - x, m.position.z - z); top = Math.max(top, v); if (m.airborne && !wasUp) jumps++; wasUp = m.airborne; t += DT;

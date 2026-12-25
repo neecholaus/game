@@ -80,9 +80,13 @@ export class CameraRig {
   private jostled = 0;
   /** Degrees the gun in hand wanders at worst. */
   sway = 1;
-  /** Which shoulder: 1 looks past the left one, putting him right of centre, and -1 past the right. Only Q changes it. */
+  /** Which shoulder: 1 looks past the left one, putting him right of centre, and -1 past the right. Q changes it, and so does looking across him. */
   private shoulder = CONFIG.camera.startShoulder === 'left' ? 1 : -1;
   private shoulderNow = this.shoulder;
+  /** On the way there, so that it sets off as gently as it arrives. */
+  private shoulderWay = this.shoulder;
+  /** How far the mouse has lately turned the view, to the left if positive. */
+  private swung = 0;
   /** How much of the wanted distance the walls leave. */
   private space = 1;
   private pivot = new Vector3();
@@ -157,7 +161,8 @@ export class CameraRig {
     const speed = cfg.sensitivity * lerp(1, cfg.aimSensitivity, Math.max(this.zoom, this.sights)) * lerp(1, 0.22, this.through);
     if (this.mode === 'look') {
       this.aim -= x * speed;
-      if (input.wasPressed('KeyQ')) this.shoulder = -this.shoulder;
+      this.swung = this.swung * Math.exp(-cfg.crossForgets * dt) - x * speed;
+      if (input.wasPressed('KeyQ')) { this.shoulder = -this.shoulder; this.swung = 0; }
       const base = this.basePitch();
       this.tiltAim = clamp(this.tiltAim + y * speed, -cfg.lookUp * DEG - base, cfg.lookDown * DEG - base);
     }
@@ -184,7 +189,7 @@ export class CameraRig {
   beginIndoors(): void { this.room = this.space = 1; this.cabNow = this.cab; }
 
   save() { return { mode: this.mode, aim: this.aim, tilt: this.tiltAim, shoulder: this.shoulder }; }
-  load(s: Omit<ReturnType<CameraRig['save']>, 'shoulder'> & { shoulder?: number }): void { if (s.shoulder) this.shoulder = this.shoulderNow = Math.sign(s.shoulder); this.mode = s.mode === 'look' ? 'look' : 'follow'; this.aim = this.yaw = this.steerYaw = s.aim; this.tiltAim = this.tilt = s.tilt; }
+  load(s: Omit<ReturnType<CameraRig['save']>, 'shoulder'> & { shoulder?: number }): void { if (s.shoulder) this.shoulder = this.shoulderNow = this.shoulderWay = Math.sign(s.shoulder); this.mode = s.mode === 'look' ? 'look' : 'follow'; this.aim = this.yaw = this.steerYaw = s.aim; this.tiltAim = this.tilt = s.tilt; }
 
   /** Jump straight to a position, behind someone facing `heading`. */
   snapTo(target: Vector3, heading: number): void {
@@ -235,7 +240,13 @@ export class CameraRig {
     this.peerNow = damp(this.peerNow, this.peer, 4, dt);
     this.cabNow = damp(this.cabNow, this.cab, 6, dt);
     this.ridingNow = damp(this.ridingNow, this.riding, 2.5, dt);
-    this.shoulderNow = damp(this.shoulderNow, this.shoulder, 7, dt);
+    // Once a look has carried the view across him, he stays on the side he ended up on.
+    if (looking && !this.zooming && !this.sighting && !this.scope && !this.peer && !this.cab) {
+      const off = Math.tan(lead) * reach + this.shoulderNow * (this.beside + close.aside * room);
+      if (off * this.shoulder < 0 && this.swung * this.shoulder < -cfg.crossAfter * DEG) { this.shoulder = -this.shoulder; this.swung = 0; }
+    }
+    this.shoulderWay = damp(this.shoulderWay, this.shoulder, cfg.crossEase, dt);
+    this.shoulderNow = damp(this.shoulderNow, this.shoulderWay, cfg.crossEase, dt);
     const tall = lerp(lerp(1, 1.45, this.zoom) * lerp(1, cfg.prone.height, this.low), close.height, room), follow = lerp(cfg.follow, 13, room);
     this.lead.x = damp(this.lead.x, velocity.x * cfg.lookAhead * (1 - room), lerp(1.8, 6, room), dt);
     this.lead.z = damp(this.lead.z, velocity.z * cfg.lookAhead * (1 - room), lerp(1.8, 6, room), dt);

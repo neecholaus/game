@@ -34,6 +34,9 @@ export class Garage {
   private sinceMark = 0;
   private warned = false;
   private untilNoise = 0;
+  /** Seconds left for a second tap to make it a shift down, and whether it has been moving. */
+  private tapped = 0;
+  private moved = false;
   private lately = new WeakMap<Foe, number>();
   private clock = 0;
   private at = new Vector3();
@@ -154,8 +157,21 @@ export class Garage {
     player.stand(m.position.x, m.position.z);
   }
 
-  /** `keys` is what the movement keys ask for: x to the right, y ahead. */
-  update(keys: { x: number; y: number }, tapped: boolean, dt: number): void {
+  /** Space: once for the next gear up, twice for the one below. It waits a moment to see which. */
+  private shifting(m: Snowmobile, tapped: boolean, dt: number): void {
+    const waiting = this.tapped > 0, change = (by: number) => { this.tapped = 0; if (m.shift(by)) this.onSound('fit', m.position, 0.45); };
+    if (!m.running) this.tapped = 0;
+    else if (tapped && waiting) change(-1);
+    else if (tapped) this.tapped = C.clutch;
+    else if (waiting && (this.tapped -= dt) <= 0) change(1);
+    // Come to a stop, it is back in first and ready to pull away.
+    const pace = Math.abs(m.speed);
+    if (pace > 2) this.moved = true;
+    else if (pace < 0.3 && this.moved) { this.moved = false; m.gear = 0; }
+  }
+
+  /** `keys` is what the movement keys ask for: x to the right, y ahead. `shift` is a tap of Space. */
+  update(keys: { x: number; y: number }, tapped: boolean, shift: boolean, dt: number): void {
     this.clock += dt;
     const { player, ridden } = this, { position } = player;
     for (const m of this.list) {
@@ -174,6 +190,7 @@ export class Garage {
     m.load = player.drag * 0.9;
     const drive: Drive = { throttle: keys.y * (player.grabbed ? 0.25 : 1), steer: -keys.x };
     this.start(m, tapped, dt);
+    this.shifting(m, shift, dt);
     const before = Math.hypot(m.velocity.x, m.velocity.z), struck = m.update(drive, dt);
     if (m.running && m.fuel <= 0) { m.running = false; this.onSound('stall', m.position, 1); this.say('Out of fuel'); }
     m.shine(m.running && this.dark > 0.25, dt);
@@ -198,7 +215,7 @@ export class Garage {
     if ((this.pulling += dt / C.pullSeconds) < 1) return;
     this.pulling = null;
     if (m.trouble) return;
-    if (++this.pulls >= this.needs) { m.running = true; this.pulls = 0; this.needs = 1; this.onSound('fit', m.position, 0.3); for (let i = 0; i < 9; i++) this.smoke(m, 0.5); } else this.onSound('cough', m.position, 1);
+    if (++this.pulls >= this.needs) { m.running = true; m.gear = 0; this.tapped = 0; this.pulls = 0; this.say('Space shifts up. Twice shifts down'); this.needs = 1; this.onSound('fit', m.position, 0.3); for (let i = 0; i < 9; i++) this.smoke(m, 0.5); } else this.onSound('cough', m.position, 1);
     this.onNoise(m.position.x, m.position.z, 0.25);
   }
   /** How far through a pull he is, 0 to 1, for his arm. */

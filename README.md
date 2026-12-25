@@ -28,7 +28,7 @@ things out.
 | L | Headlamp on or off. In the dark, whoever it shines on sees you from far off, and keeping low hides you much less |
 | G | Take what the prompt names. Log rounds are carried in both arms, so no running or swinging |
 | G at the sled | Pull it, take a log off, or put on the round you are carrying |
-| G at a snowmobile | Get on, and off again. W pulls the cord until it starts, then drives; S brakes and backs up; A and D steer |
+| G at a snowmobile | Get on, and off again. W pulls the cord until it starts, then drives; S brakes and backs up; A and D steer. Space shifts up, twice shifts down |
 | E at a snowmobile | Fill the tank from a can, or fit a spark plug |
 | G at one of your family | Untie them, or help them up; pick up a child. X puts a child down again |
 | Y | Whoever is with you waits, or comes; calls out a child who has hidden. In the cabin, everyone sets out with you, or stays |
@@ -120,7 +120,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | What you start with, and the names of your family | `start` and `family` in `src/config/`, `SUPPLIES` in `src/items/Pickups.ts` |
 | What the other shelters hold, and which guns are where | `stock` in `src/config/`, `src/world/shelters/stock.ts` |
 | How home was left, and the tracks leading away | `HOME` in `src/world/shelters/layout.ts`, `lifeOfFour` in `src/world/shelters/cabinModel.ts`, `src/game/Trail.ts` |
-| Snowmobiles: speed, grip, fuel, crashes, how many there are | `snowmobile` in `src/config/`; driving in `src/vehicles/Snowmobile.ts`, finding, riding and saving in `src/vehicles/Garage.ts`, looks in `src/vehicles/snowmobileModel.ts`, sound in `src/audio/EngineBed.ts` |
+| Snowmobiles: speed, gears, grip, fuel, crashes, how many there are | `snowmobile` in `src/config/`; driving in `src/vehicles/Snowmobile.ts`, finding, riding and saving in `src/vehicles/Garage.ts`, looks in `src/vehicles/snowmobileModel.ts`, sound in `src/audio/EngineBed.ts` |
 | Your family: who they are, their clothes, what they say | `src/family/people.ts` |
 | How they follow, hide, ride, get cold and live at home | `src/family/Family.ts`, `family` in `src/config/` |
 | The band: trips by day, sleep, following your tracks, raids | `band` in `src/config/`; `live`, `trip` and `pursue` in `src/creatures/Survivors.ts`, `src/game/Raid.ts` |

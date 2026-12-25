@@ -12,9 +12,13 @@ export const fire = {
     share: 0.34, // of the shelters beyond home that have one
     least: 3, // in every world
     firstTank: 0.26, // share of a tank in the one beside the track
-    topSpeed: 14, // metres a second
+    topSpeed: 18.5, // metres a second, in the highest gear
+    /** How fast each gear goes, and how hard it pulls: metres a second gained each second. */
+    gears: [{ top: 5.5, pull: 8.8 }, { top: 10, pull: 7.2 }, { top: 14.5, pull: 5.8 }, { top: 18.5, pull: 4.8 }],
+    lugs: 0.3, // share of its pull left in a gear far too high for its speed
+    holdsBack: 5, // most it slows by, shifted down at speed
+    clutch: 0.22, // seconds a shift takes, and to wait for a second tap of Space
     reverse: 2.2,
-    pull: 5.2, // how hard it gets going, metres a second gained each second
     brakes: 9,
     coasts: 1.1, // lost each second with the throttle shut
     snowDrags: 0.32, // share of its speed deep snow takes
