@@ -116,7 +116,7 @@ export class PropRenderer {
   }
 }
 
-const SURFACE = { bark: 0, birch: 1, rock: 2, cut: 3 };
+const SURFACE = { bark: 0, birch: 1, rock: 2, cut: 3, cloth: 4 };
 
 /** Matte surface that sways in the wind, collects snow, and fades where it hides the player. */
 function createPropMaterial(def: PropDef, wither?: { value: number }, char = { value: 0 }): MeshStandardMaterial {
@@ -236,5 +236,13 @@ const SURFACE_GLSL = [
       diffuseColor.rgb *= mix(0.62, 1.0, smoothstep(0.185, 0.165, ring)) * mix(0.8, 1.0, smoothstep(0.0, 0.03, ring));
     } else {
       diffuseColor.rgb *= 0.72 + 0.55 * tNoise(vec2(atan(vLocal.z, vLocal.x) * 9.0, vLocal.y * 5.0));
+    }`,
+  /* cloth: a faded weave with old snow lying on it and drifted against its foot */ `
+    {
+      float worn = tFbm(vLocal.xz * 2.3 + vLocal.y * 1.7 + vTint * 13.0);
+      diffuseColor.rgb *= 0.7 + 0.5 * worn;
+      float lies = smoothstep(0.28, 0.5, vUp * 0.62 + (worn - 0.5) * 1.1 - 0.12) * step(0.16, vLocal.y);
+      float foot = 1.0 - smoothstep(0.03, 0.16 + worn * 0.12, vLocal.y);
+      diffuseColor.rgb = mix(diffuseColor.rgb, SNOW, max(lies * 0.92, foot * step(0.62, abs(vLocal.z)) * 0.95) * (gl_FrontFacing ? 1.0 : 0.0));
     }`,
 ];

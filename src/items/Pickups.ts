@@ -23,7 +23,7 @@ export type FindId = 'backpack' | 'note' | KeepsakeId | GearId | ItemId;
 export interface Pickup {
   /** Unique in this world, so a save knows which are gone. */
   key: string;
-  what: FindId; count: number; name: string; x: number; z: number; object: Object3D; /** What goes when it is taken. */ taken: Object3D[]; ribbon?: Object3D; /** Left there during the run rather than by the seed. */ dropped?: boolean;
+  what: FindId; count: number; name: string; x: number; z: number; object: Object3D; /** What goes when it is taken. */ taken: Object3D[]; ribbon?: Object3D; /** Left there during the run rather than by the seed. */ dropped?: boolean; /** Laid out before the ground under it was built, and still to be set down on it. */ unsettled?: number;
 }
 
 /** How things look lying about, when that is not simply their prop. */
@@ -124,6 +124,7 @@ export class Pickups {
         this.lay(s, `${n}:${i}`, onSide({ ...at, x: at.x + shift }, what), what, count);
       });
     });
+    world.gen.tents.forEach((t, n) => t.goods.forEach((g, i) => this.strew(world, `tent${n}:${i}`, g.x, g.z, g.what, g.count, t.rotation + i * 2.1)));
     this.laid = this.items.map((i) => i.key);
   }
 
@@ -148,13 +149,19 @@ export class Pickups {
   }
 
   /** Leave something on the ground, such as what the dead were carrying. It keeps its place in a save. */
-  drop(world: World, key: string, x: number, z: number, what: FindId, count: number): void {
+  drop(world: World, key: string, x: number, z: number, what: FindId, count: number): void { this.strew(world, key, x, z, what, count, Math.random() * 6).dropped = true; }
+
+  /** Something the seed left lying on the ground. */
+  strew(world: World, key: string, x: number, z: number, what: FindId, count: number, turn: number): Pickup {
     const thing = lookOf(what), holder = new Group(), flat = what in GEAR;
-    holder.position.set(x, world.heightAt(x, z) + (flat ? 0.03 : 0.005), z);
-    thing.rotation.set(0, Math.random() * 6, flat ? Math.PI / 2 : 0, 'YXZ');
+    const above = flat ? 0.03 : 0.005;
+    holder.position.set(x, world.heightAt(x, z) + above, z);
+    thing.rotation.set(0, turn, flat ? Math.PI / 2 : 0, 'YXZ');
     holder.add(thing);
     this.group.add(holder);
-    this.items.push({ key, what, count, name: nameOf(what, count), x, z, object: holder, taken: [thing], dropped: true });
+    const item: Pickup = { key, what, count, name: nameOf(what, count), x, z, object: holder, taken: [thing], unsettled: above };
+    this.items.push(item);
+    return item;
   }
 
   /** Put something at a place in a shelter. */
@@ -178,8 +185,12 @@ export class Pickups {
   }
 
   /** Only what is near enough to see is drawn. */
-  update(x: number, z: number): void {
-    for (const i of this.items) i.object.visible = Math.hypot(i.x - x, i.z - z) < 70;
+  update(world: World, x: number, z: number): void {
+    for (const i of this.items) {
+      const d = Math.hypot(i.x - x, i.z - z);
+      i.object.visible = d < 70;
+      if (i.unsettled !== undefined && d < 40) { i.object.position.y = world.heightAt(i.x, i.z) + i.unsettled; i.unsettled = undefined; }
+    }
     const t = shared.uTime.value, wind = shared.uWind.value;
     for (const { ribbon } of this.items) {
       if (!ribbon) continue;

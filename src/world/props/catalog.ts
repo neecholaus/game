@@ -4,13 +4,14 @@ import { buildBirch, buildLog, buildSnag, buildSpruce } from './trees';
 import { buildCampfire, buildCharcoal, buildCharred, buildKindling, buildRound, buildShells, buildStump, buildTimber } from './wood';
 import { lyingBottle, standingBottle } from '../../items/molotovModel';
 import { buildBandage, buildBattery, buildFuel, buildPlug, buildBelt, buildBullets, buildCartridges, buildFlare, buildFuse, buildHandset, buildKit, buildTin } from './goods';
+import { buildTent } from './tent';
 import { buildGrass, buildRock, buildTwigs } from './ground';
 
 export type PropKind =
   | 'spruceTall' | 'spruce' | 'spruceYoung' | 'birch' | 'snag' | 'log' | 'driftwood'
   | 'boulder' | 'stone' | 'twigs' | 'grass'
   | 'timber' | 'pole' | 'poleBirch' | 'stump' | 'stumpBirch' | 'round' | 'kindling' | 'shells' | 'bullets' | 'cartridges' | 'belt' | 'kit' | 'bandage' | 'tin' | 'flare' | 'molotov' | 'bottle' | 'fuel' | 'plug' | 'battery' | 'fuse' | 'handset'
-  | 'charred' | 'charcoal' | 'campfireLow' | 'campfire' | 'campfireFull' | 'campfire1' | 'campfire2' | 'campfire3' | 'campfire4' | 'campfire5' | 'campfire6' | 'campfire7' | 'campfire8' | 'ashes';
+  | 'charred' | 'charcoal' | 'campfireLow' | 'campfire' | 'campfireFull' | 'campfire1' | 'campfire2' | 'campfire3' | 'campfire4' | 'campfire5' | 'campfire6' | 'campfire7' | 'campfire8' | 'ashes' | 'tent' | 'tentDown';
 
 export interface PropDef {
   layer: 'large' | 'cover';
@@ -33,7 +34,7 @@ export interface PropDef {
   /** Light both faces of each blade alike, for things too thin to have a dark side. */
   thin?: boolean;
   /** Surface pattern drawn by the shader. Plain bark if left out. */
-  surface?: 'birch' | 'rock' | 'cut';
+  surface?: 'birch' | 'rock' | 'cut' | 'cloth';
   /** Radius at scale 1 of the shade and bare ground beneath it. */
   canopy?: number;
   /** Height at scale 1 that stops a bullet, for low things that cannot be vaulted. Without this or `vault` it is as tall as a tree. */
@@ -109,4 +110,7 @@ export const PROPS: Record<PropKind, PropDef> = {
   campfire7: { ...HEARTH, height: 0.7, radius: 0.6, build: (r) => buildCampfire(r, { logs: 22, across: 4 }) },
   campfire8: { ...HEARTH, height: 0.8, radius: 0.85, build: (r) => buildCampfire(r, { logs: 39, across: 6 }) },
   ashes: { ...HEARTH, radius: 0, build: (r) => buildCampfire(r, 'ashes') },
+  // Pitched in the woods by the seed. See tents.ts. Shots go through cloth.
+  tent: { ...MADE, layer: 'large', variants: 4, radius: 0.76, half: 0.42, height: 0.05, canopy: 0.8, surface: 'cloth', build: (r, far) => buildTent(r, far, false) },
+  tentDown: { ...MADE, layer: 'large', variants: 4, radius: 0.5, half: 0.4, height: 0.05, canopy: 0.8, surface: 'cloth', build: (r, far) => buildTent(r, far, true) },
 };

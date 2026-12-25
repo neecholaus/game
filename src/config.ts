@@ -198,6 +198,15 @@ export const CONFIG = {
     dulls: 0.12, // share of their sight of you that is left while they stare at one
     wolfFear: 5.5, // metres wolves keep from one
   },
+  tents: {
+    count: 26, // little camps in the woods, over the whole map
+    firstWithin: 150, // metres from the start, for one of them
+    nearest: 60, furthest: 1050, apart: 80, fromShelters: 45,
+    fallen: 0.3, // chance that one has come down under the snow
+    finds: [2, 4], // least and most things lying about
+    body: 0.5, // chance of a body beside it
+    stirs: 0.3, // and chance that the body is one of the dead, only frozen
+  },
   molotov: {
     atStart: 2, whenArmed: 8,
     throws: 21, // metres, at most

@@ -95,6 +95,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Items, their weight, what can be stowed | `src/items/items.ts` |
 | Hits to fell a tree and what it gives | `src/world/Woodcutting.ts` |
 | Fires: fuel, light, what frightens wolves | `fire` in `src/config.ts`, `src/world/Fires.ts` |
+| Tents in the woods: how many, what lies about, bodies | `tents` in `src/config.ts`, `src/world/tents.ts`; looks in `src/world/props/tent.ts` |
 | How many shelters, and how far apart | `shelters` in `src/config.ts` |
 | Cabin size, door, windows, furniture positions | `src/world/shelters/layout.ts` |
 | How the cabin and stove look | `src/world/shelters/cabinModel.ts` |

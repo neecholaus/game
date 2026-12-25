@@ -1051,7 +1051,7 @@ function update(dt: number): void {
   if ((sinceSave += dt) > CONFIG.saveEvery) keepRun();
   hands.handleItems();
   markTarget(dt);
-  pickups.update(player.position.x, player.position.z);
+  pickups.update(world, player.position.x, player.position.z);
 
   const home = world.shelters.at(player.position.x, player.position.z);
   rig.walls = home && ((spot, margin) => home.clearFor(spot, margin));

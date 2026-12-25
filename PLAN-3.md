@@ -61,7 +61,7 @@ In this order. The user asked for each; the details are the side chat's suggesti
   not noticed him. The band's own pistols stay loud.
 - [x] A click, or a change of weapon, breaks off a reload. Rounds are never lost or doubled.
 - [x] Molotovs: held and thrown like a flare. Two in the trunk, a few in shelters, and he can make one from a bottle, a bandage and fuel.
-- [ ] **Little tents in the woods** (the user, 24 December 2026: "Random little tents that can be found in the woods. With scattered loot and maybe a dead body.")
+- [x] **Little tents in the woods** (the user, 24 December 2026: "Random little tents that can be found in the woods. With scattered loot and maybe a dead body.")
 - [ ] The face blur, for people and the dead but not animals, under 0.3 ms a frame with 45 in view.
 
 ## Stages
@@ -267,3 +267,6 @@ Choices made along the way, newest last: what, why, and where to change it.
   Fire spreads a little down a slope, burns about fifteen seconds, lights trees it touches and eats at doors and boards without spreading indoors. The dead
   walk through it and keep coming until they drop (about four seconds alight); people and wolves run. Family never catch light, and keep out of it. Two at the
   start for now, eight while `start.armed` is on. Numbers under `molotov` in `src/config.ts`. Three fires with nine alight added about 0.4 ms a frame.
+- **Tents:** 26 in a world, always among spruces, with one within 150 m of the start. Three in ten have come down under the snow. Each has a dead campfire and
+  two to four things lying about it, and half have a body. Three bodies in ten are only frozen, and get up if something loud happens close by. They are placed
+  from a random stream of their own, so shelters and the tower stay where they were. Numbers under `tents` in `src/config.ts`; the finds in `src/world/tents.ts`.

@@ -4,6 +4,7 @@ import { clamp, lerp } from '../core/math';
 import { describeGround, type Site } from './biomes';
 import { PROPS } from './props/catalog';
 import { scatterArea, type PropInstance } from './scatter';
+import { tentProps } from './tents';
 import type { WorldGen } from './WorldGen';
 
 const SIZE = CONFIG.world.chunkSize;
@@ -104,6 +105,7 @@ export class Chunk {
       const slope = Math.hypot(this.heightAt(x + 0.8, z) - this.heightAt(x - 0.8, z), this.heightAt(x, z + 0.8) - this.heightAt(x, z - 0.8)) / 1.6;
       return { ...gen.sample(x, z), height: this.heightAt(x, z), slope };
     });
+    nearby.push(...tentProps(gen, x0, z0, SIZE, (x, z) => this.heightAt(x, z)));
     for (const p of nearby) {
       if (p.x < x0 || p.z < z0 || p.x >= x0 + SIZE || p.z >= z0 + SIZE) continue;
       this.props.push(p);

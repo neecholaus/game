@@ -2,6 +2,7 @@ import { CONFIG } from '../config';
 import { clamp, lerp, smoothstep } from '../core/math';
 import { Noise } from '../core/noise';
 import { createRng, hashString } from '../core/random';
+import { placeTents, type Tent } from './tents';
 import type { ShelterKind, ShelterPlan } from './shelters/layout';
 
 export interface Sample {
@@ -33,6 +34,8 @@ export class WorldGen {
   readonly half = CONFIG.world.size / 2;
   readonly lakes: Lake[] = [];
   readonly shelters: ShelterPlan[] = [];
+  /** Little camps in the woods. */
+  readonly tents: Tent[] = [];
   /** The radio tower, on high ground. */
   tower?: { x: number; z: number; level: number; rotation: number };
   /** The frozen lake they will land on. */
@@ -51,6 +54,7 @@ export class WorldGen {
     this.spawn = this.chooseSpawn();
     this.placeShelters();
     this.placeTower();
+    this.tents.push(...placeTents(this));
   }
 
   sample(x: number, z: number): Sample {
@@ -81,6 +85,8 @@ export class WorldGen {
       const sin = Math.sin(s.rotation), cos = Math.cos(s.rotation), out = (x - s.x) * sin + (z - s.z) * cos;
       if (tall && out > 0 && out < 17 && Math.abs((x - s.x) * cos - (z - s.z) * sin) < 4) return true;
     }
+    // Room for a tent, and for what lies in front of it.
+    for (const t of this.tents) if (Math.abs(t.x - x) < 5 && Math.hypot(t.x + Math.cos(t.rotation) * 1.2 - x, t.z - Math.sin(t.rotation) * 1.2 - z) < (tall ? 3.6 : 2.2)) return true;
     const s = this.shelters[0];
     if (!tall || !s || CONFIG.shelters.nearSpawn < 1) return false;
     const { x: ax, z: az } = this.spawn, dx = s.x - ax, dz = s.z - az;

@@ -5,7 +5,7 @@ import { cuts, landing, mark, struck, whatIsLeft } from '../combat/wounds';
 import { cellSeed, createRng } from '../core/random';
 import { clamp, damp, lerp, smoothstep, wrapAngle } from '../core/math';
 import { num } from '../game/Save';
-import { DEAD } from '../people/looks';
+import { DEAD, SURVIVORS } from '../people/looks';
 import { isLeg, type Part, type Severed } from '../people/limbs';
 import { createPerson, type Person } from '../people/person';
 import type { Fires } from '../world/Fires';
@@ -20,6 +20,9 @@ type Mood = 'idle' | 'check' | 'lured' | 'chase' | 'search' | 'grab' | 'beat' | 
 
 /** What they need from whoever they are after. */
 export interface Victim extends Quarry { /** Too fast to be taken hold of. */ hurtles?: boolean; down: boolean; heading: number; grabbed: boolean; struggle: number }
+
+/** Bodies by a tent died in what they came in. */
+const LOOKS = [...DEAD, ...SURVIVORS];
 
 class Zombie extends Walker implements Foe {
   mood: Mood = 'idle';
@@ -110,7 +113,7 @@ export class Zombies implements FoeGroup {
   private extra = 0;
   private gone = new Set<string>();
   private moved = new Map<string, { x: number; z: number; heading: number }>();
-  private spare: Person[][] = DEAD.map(() => []);
+  private spare: Person[][] = LOOKS.map(() => []);
   private home: Spot = { x: 0, z: 0 };
   private cellAt = '';
   private untilScan = 0;
@@ -165,7 +168,7 @@ export class Zombies implements FoeGroup {
   }
 
   private bring(key: string, x: number, z: number, heading: number, look: number, lying: number, rng: () => number): Zombie {
-    const rig = this.spare[look].pop() ?? createPerson(DEAD[look]), zed = new Zombie(key, rig, rng);
+    const rig = this.spare[look].pop() ?? createPerson(LOOKS[look]), zed = new Zombie(key, rig, rng);
     const spot = this.world.freeSpot(x, z, 0.35);
     zed.place(this.world, spot.x, spot.z, heading);
     zed.lying = lying;
@@ -211,7 +214,7 @@ export class Zombies implements FoeGroup {
   private remove(z: Zombie): void {
     this.group.remove(z.rig.object);
     this.list.splice(this.list.indexOf(z), 1);
-    this.spare[DEAD.indexOf(z.rig.look)].push(z.rig);
+    this.spare[LOOKS.indexOf(z.rig.look)].push(z.rig);
     z.rig.frost.value = 0;
     z.rig.mend();
   }
@@ -233,6 +236,20 @@ export class Zombies implements FoeGroup {
       if (far > appear || (!first && far < appear - 14 && this.inView(x, z))) continue;
       this.bring(d.key, x, z, was?.heading ?? d.heading, d.look, was ? 0 : d.lying, d.rng);
     }
+    this.campers(at, here, first);
+  }
+
+  /** Those lying beside tents. Most are only bodies; the rest are frozen where they fell. */
+  private campers(at: Vector3, here: Set<string>, first: boolean): void {
+    this.world.gen.tents.forEach(({ body: b }, n) => {
+      const key = `tent${n}`, was = this.moved.get(key), x = was?.x ?? b?.x ?? 0, z = was?.z ?? b?.z ?? 0, far = Math.hypot(x - at.x, z - at.z);
+      if (!b || far > CONFIG.zombies.appear || here.has(key) || this.gone.has(key) || (was && !first && this.inView(x, z))) return;
+      const zed = this.bring(key, x, z, was?.heading ?? b.heading, DEAD.length + (b.look % SURVIVORS.length), was ? 0 : b.lying, createRng(this.world.gen.seed + n));
+      if (b.stirs) return;
+      zed.turnTo('dead');
+      zed.time = 120;
+      zed.rig.frost.value = 0.45;
+    });
   }
 
   private hear(n: Noise): void {
