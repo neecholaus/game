@@ -173,6 +173,9 @@ const FISHING_HUT: Layout = {
   posts: [{ x: 0.2, z: -0.3 }],
 };
 
+/** What people had left in the shed to paint with, long since faded: ochre, green, red and blue. Each shelter gets one from the seed. */
+export const PAINTS = [0x8c7644, 0x59684f, 0x7a4238, 0x5c6c72];
+
 /** The cabin he wakes in. */
 export const HOME: Layout = { ...TRAPPER_CABIN, name: 'Home', upset: true };
 

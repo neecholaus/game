@@ -8,7 +8,7 @@ import { num } from '../../game/Save';
 import { stockShelters, type Stock } from './stock';
 import type { WorldGen } from '../WorldGen';
 import { createCabin, type CabinModel } from './cabinModel';
-import { ceilingAt, HOME, LAYOUTS, type Box, type Layout, type Opening, type ShelterPlan } from './layout';
+import { ceilingAt, HOME, LAYOUTS, PAINTS, type Box, type Layout, type Opening, type ShelterPlan } from './layout';
 
 /** What stands between someone outside and a way in: a door or a pane, and any boards nailed over it. */
 export class Barrier {
@@ -269,7 +269,11 @@ export class Shelters {
   private lens = new Vector3();
   private matrix = new Matrix4();
 
-  constructor(gen: WorldGen) { const stocks = stockShelters(gen); this.list = gen.shelters.map((p, i) => new Shelter(p, stocks[i], i === 0 && CONFIG.shelters.nearSpawn > 0 ? HOME : undefined)); }
+  constructor(gen: WorldGen) { const stocks = stockShelters(gen); this.list = gen.shelters.map((p, i) => {
+    const layout: Layout = i === 0 && CONFIG.shelters.nearSpawn > 0 ? HOME : LAYOUTS[p.kind];
+    // Neighbours in the list are never the same colour. The village has its own.
+    return new Shelter(p, stocks[i], p.village ? layout : { ...layout, paint: PAINTS[(i * 3 + gen.seed) % PAINTS.length] });
+  }); }
 
   /** The one whose surroundings include this spot, if any. */
   near(x: number, z: number, reach = 7): Shelter | null {

@@ -69,6 +69,8 @@ function onWall(l: Layout, wall: Opening['wall'], along: number, y: number, out 
 
 function buildShell(l: Layout): BufferGeometry {
   const m = new Carpentry(), rng = createRng(4177);
+  // Paint has gone from some logs more than others.
+  const weather = createRng(913), worn = (c: Color) => (l.paint === undefined ? c : c.lerp(LOG, weather() ** 2 * 0.6));
   const r = l.wallThick / 2, course = 0.235, courses = Math.round((l.wallTop + l.step) / course);
   const shade = (c: Color, spread = 0.3) => c.clone().multiplyScalar(1 - spread / 2 + rng() * spread);
   const openings = [l.door, ...l.windows], timber = l.paint === undefined ? LOG : new Color(l.paint);
@@ -96,7 +98,7 @@ function buildShell(l: Layout): BufferGeometry {
         const lost = i - (courses - 4) + rng() * 0.8;
         if (lost > 0) runs = runs.flatMap(([p, q]): [number, number][] => (wall === 'front' ? [[p, Math.min(q, l.halfX * (0.75 - lost * 0.2))]] : [[p, Math.min(q, l.halfZ * (0.5 - lost * 0.3))]]));
       }
-      const color = shade(timber);
+      const color = worn(shade(timber));
       for (const [a, b] of runs) if (b - a > 0.05) m.log(onWall(l, wall, a, y), onWall(l, wall, b, y), r + 0.006, color);
     }
   }
