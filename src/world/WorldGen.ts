@@ -3,7 +3,7 @@ import { clamp, lerp, smoothstep } from '../core/math';
 import { Noise } from '../core/noise';
 import { createRng, hashString } from '../core/random';
 import { Road } from './Road';
-import { lineRoad, strand, type Roadside, strewn, wired } from './wrecks';
+import { lineRoad, strand, type Roadside, jackknife, scenes, strewn, wired } from './wrecks';
 import { placeTents, type Tent } from './tents';
 import { Track, type Fallen } from './Track';
 import type { ShelterKind, ShelterPlan } from './shelters/layout';
@@ -52,6 +52,8 @@ export class WorldGen {
   readonly fallen: Fallen[] = [];
   /** The wreck whose alarm still works. */
   alarm: Roadside | null = null;
+  /** The long trailer on the road. */
+  trailer: { x: number; z: number; rotation: number } | null = null;
   /** The radio tower, on high ground. */
   tower?: { x: number; z: number; level: number; rotation: number };
   /** The frozen lake they will land on. */
@@ -75,12 +77,18 @@ export class WorldGen {
     const spot = strand(this.road, this.spawn);
     this.car = { ...spot, level: this.road.near(spot.x, spot.z)!.level - 0.3 };
     this.roadside.push(...lineRoad(this.seed, this.road, this.spawn, this.car));
+    this.trailer = jackknife(this.seed, this.road, this.roadside, this.spawn);
     this.alarm = wired(this.roadside, this.car);
+    scenes(this.seed, this.road, this.roadside, this.car, this.alarm);
     const gap = this.road.place(this.spawn.x + 1, -CONFIG.road.half - 2.5), door = this.shelters[0], home = CONFIG.shelters.nearSpawn > 0 && door ? { x: door.x + Math.sin(door.rotation) * 5, z: door.z + Math.cos(door.rotation) * 5 } : this.spawn;
     const track = new Track(this, gap, home);
     this.track = track;
     this.roadside.push(...track.props);
     this.fallen.push(...strewn(this.seed, this.road, this.roadside, this.spawn, this.car), ...track.fallen);
+    // One at the far end of the trailer, and what it has been standing over.
+    const t = this.trailer, deep = (a: number, b: number) => ({ x: t.x + a * Math.cos(t.rotation) + b * Math.sin(t.rotation), z: t.z - a * Math.sin(t.rotation) + b * Math.cos(t.rotation) });
+    this.fallen.push({ key: 'trailer', ...deep(3.2, -0.3), heading: t.rotation - Math.PI / 2, look: this.seed & 7, lying: 1, stirs: true, waits: true });
+    ([['fuel', 1, 4.3, 0.7], ['kit', 1, 4.4, 0.1], ['shells', 8, 4.2, -0.6], ['belt', CONFIG.machinegun.found, 3.6, 0.85]] as const).forEach(([what, count, a, b], i) => track.goods.push({ key: `trailer:${i}`, ...deep(a, b), what, count, turn: i * 1.3 }));
     this.tents.push(...placeTents(this));
   }
 

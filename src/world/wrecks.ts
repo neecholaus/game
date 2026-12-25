@@ -71,6 +71,32 @@ export function lineRoad(seed: number, road: Road, spawn: { x: number }, car: { 
   return out;
 }
 
+/** The long trailer, folded against its tractor and half across the road, a little way back from where he stops. Whatever was parked there is not. */
+export function jackknife(seed: number, road: Road, list: Roadside[], spawn: { x: number }): { x: number; z: number; rotation: number } {
+  const rng = createRng(seed ^ 0x18e1), { bridge, slide } = road, clear = (x: number) => Math.min(Math.abs(x - bridge.x) - road.brink, Math.abs(x - slide.x)) > 34 && (x - bridge.x) * (x - slide.x) < 0;
+  const x = [-62, 104, -90, 130].map((d) => spawn.x + d).find(clear) ?? spawn.x - 48, p = road.place(x, -1.2), rotation = p.heading - Math.PI / 2 + 0.24 + rng() * 0.16, cos = Math.cos(rotation), sin = Math.sin(rotation);
+  const at = (a: number, b: number) => ({ x: p.x + a * cos + b * sin, z: p.z - a * sin + b * cos });
+  for (let i = list.length - 1; i >= 0; i--) if (Math.hypot(list[i].x - p.x, list[i].z - p.z) < 11.5 && list[i].kind !== 'powerPole') list.splice(i, 1);
+  const cab = at(7.3, 3.1);
+  list.push({ kind: 'trailer', x: p.x, z: p.z, rotation, variant: 0 }, { kind: 'trailerInside', x: p.x, z: p.z, rotation, variant: 0 }, { kind: 'trailerSide', ...at(0, 1.3), rotation, variant: 0 }, { kind: 'trailerSide', ...at(0, -1.3), rotation, variant: 0 },
+    { kind: 'trailerEnd', ...at(5, 0), rotation: rotation + Math.PI / 2, variant: 0 }, { kind: 'trailerDoor', ...at(-5, 0.68), rotation: rotation + Math.PI / 2, variant: 0 }, { kind: 'tractor', ...cab, rotation: rotation - 1.05, variant: 0 });
+  return { x: p.x, z: p.z, rotation };
+}
+
+/** Small scenes among the wrecks. Nobody is there, and nothing explains them. */
+export function scenes(seed: number, road: Road, list: Roadside[], car: { x: number; z: number }, wiredUp: Roadside | null): void {
+  const rng = createRng(seed ^ 0x5ce9), far = (p: Roadside) => Math.hypot(p.x - car.x, p.z - car.z), free = (x: number, z: number, r: number) => !list.some((o) => Math.hypot(o.x - x, o.z - z) < r) && Math.hypot(car.x - x, car.z - z) > 9;
+  const bride = list.filter((p) => p.kind === 'sedan' && p !== wiredUp).sort((a, b) => far(a) - far(b))[1 + Math.floor(rng() * 3)];
+  if (bride) list.push({ ...bride, kind: 'wedding', variant: 0 });
+  const beside = (kind: PropKind, from: number, across: number, room: number) => {
+    for (let t = 0; t < 30; t++) { const p = road.place(car.x + (rng() < 0.5 ? -1 : 1) * (from + rng() * 40), (rng() < 0.5 ? -1 : 1) * across); if (!free(p.x, p.z, room)) continue; list.push({ kind, x: p.x, z: p.z, rotation: rng() * 6.28, variant: 0 }); return p; }
+    return null;
+  };
+  const ring = beside('cases', 26, 7.4, 4.6);
+  if (ring) list.push({ kind: 'ashes', x: ring.x, z: ring.z, rotation: 0, variant: 0 });
+  beside('leash', 18, 5.2, 3);
+}
+
 /** The wreck with some charge left in it: a sedan close to where he stops, though not at his bumper. */
 export function wired(list: Roadside[], car: { x: number; z: number }): Roadside | null {
   const far = (p: Roadside) => Math.hypot(p.x - car.x, p.z - car.z);

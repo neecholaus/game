@@ -13,7 +13,8 @@ export class EndScreen {
   /** A moment's pause, so a key already held does not skip it. */
   get ready(): boolean { return this.shown && performance.now() - this.since > 1500; }
 
-  show(title: string, lines: string[]): void {
+  show(title: string, lines: string[], aloft = false): void {
+    this.root.classList.toggle('aloft', aloft);
     const line = (tag: string, text: string) => Object.assign(document.createElement(tag), { textContent: text });
     const hint = document.createElement('p');
     hint.className = 'again';

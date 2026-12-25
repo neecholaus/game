@@ -45,6 +45,9 @@ export class Car implements Den {
   readonly shining = { from: new Vector3(), at: new Vector3() };
   onSound: (what: CarSound, at: Vector3, loudness: number) => void = () => {};
   onNoise: (what: 'crank' | 'lid' | 'door') => void = () => {};
+  /** Whatever else can be done from the seat. See Dashboard.ts. */
+  extras: () => Does[] = () => [];
+  get listener(): Vector3 { return this.player.position; }
   say: (...lines: string[]) => void = () => {};
   notify: (text: string) => void = () => {};
   /** Why he cannot get in, or null. */
@@ -129,7 +132,7 @@ export class Car implements Den {
   /** What he can do from the seat. */
   inside(): Does[] {
     const does = (key: string, hint: string, run: () => void): Does => ({ key, code: `Key${key}`, hint, distance: 0, run });
-    return [does('G', 'Get out', () => this.getOut()), does('W', 'Try the engine', () => this.crank()), does('L', this.lights ? 'Lights off' : 'Lights on', () => this.toggle())];
+    return [does('G', 'Get out', () => this.getOut()), does('W', 'Try the engine', () => this.crank()), does('L', this.lights ? 'Lights off' : 'Lights on', () => this.toggle()), ...this.extras()];
   }
   toggle(): void { this.lights = !this.lights; this.onSound('switch', this.position, 0.5); }
   private crank(): void {

@@ -6,7 +6,7 @@ import { lyingBottle, standingBottle } from '../../items/molotovModel';
 import { buildBandage, buildBattery, buildFuel, buildPlug, buildBelt, buildBullets, buildCartridges, buildCoat, buildFlare, buildFuse, buildHandset, buildKit, buildTin } from './goods';
 import { MeshBuilder } from './MeshBuilder';
 import { buildVehicle } from './vehicles';
-import { buildBlaze, buildBlind, buildFence, buildGuardrail, buildMailbox, buildPole, buildSign, buildSpan, buildTrailPost } from './roadside';
+import { buildBlaze, buildBlind, buildCases, buildFence, buildLeash, buildTractor, buildTrailer, buildWedding, buildGuardrail, buildMailbox, buildPole, buildSign, buildSpan, buildTrailPost } from './roadside';
 import { buildTent } from './tent';
 import { buildGrass, buildRock, buildTwigs } from './ground';
 
@@ -15,7 +15,7 @@ export type PropKind =
   | 'boulder' | 'stone' | 'twigs' | 'grass'
   | 'timber' | 'pole' | 'poleBirch' | 'stump' | 'stumpBirch' | 'round' | 'kindling' | 'shells' | 'bullets' | 'cartridges' | 'belt' | 'kit' | 'bandage' | 'tin' | 'flare' | 'molotov' | 'bottle' | 'fuel' | 'plug' | 'battery' | 'fuse' | 'handset'
   | 'charred' | 'charcoal' | 'campfireLow' | 'campfire' | 'campfireFull' | 'campfire1' | 'campfire2' | 'campfire3' | 'campfire4' | 'campfire5' | 'campfire6' | 'campfire7' | 'campfire8' | 'ashes' | 'tent' | 'tentDown'
-  | 'sedan' | 'pickup' | 'van' | 'burnt' | 'bus' | 'guardrail' | 'powerPole' | 'poleDown' | 'signDiamond' | 'signGreen' | 'brokenSpan' | 'ownCar' | 'coat' | 'mailbox' | 'trailPost' | 'postMitten' | 'blaze' | 'fence' | 'blind';
+  | 'sedan' | 'pickup' | 'van' | 'burnt' | 'bus' | 'guardrail' | 'powerPole' | 'poleDown' | 'signDiamond' | 'signGreen' | 'brokenSpan' | 'ownCar' | 'coat' | 'mailbox' | 'trailPost' | 'postMitten' | 'blaze' | 'fence' | 'blind' | 'trailer' | 'trailerInside' | 'trailerSide' | 'trailerEnd' | 'trailerDoor' | 'tractor' | 'cases' | 'leash' | 'wedding';
 
 export interface PropDef {
   layer: 'large' | 'cover';
@@ -65,6 +65,7 @@ const WRECK = { ...MADE, layer: 'large', low: false, canopy: 1.4, surface: 'meta
 const HEARTH = { ...MADE, variants: 1, radius: 0.38, height: 0.4 } as const;
 
 /** Add a prop by adding an entry, then list it under a biome in biomes.ts. */
+const WALL: PropDef = { ...WRECK, low: true, variants: 1, radius: 0.1, height: 2.7, canopy: 0, castShadow: false, build: () => new MeshBuilder().build() };
 export const PROPS: Record<PropKind, PropDef> = {
   spruceTall: { layer: 'large', chop: STANDING, variants: 4, scale: [0.85, 1.25], radius: 0.34, sink: 0.2, maxSlope: 0.8, sway: 1, castShadow: true, canopy: 2.6, build: (r, far) => buildSpruce(r, far, 12, 2.1, 0.24) },
   spruce: { layer: 'large', chop: STANDING, variants: 4, scale: [0.8, 1.25], radius: 0.26, sink: 0.15, maxSlope: 0.85, sway: 1, castShadow: true, canopy: 2.2, build: (r, far) => buildSpruce(r, far, 7.5, 1.75, 0.17) },
@@ -141,5 +142,16 @@ export const PROPS: Record<PropKind, PropDef> = {
   blaze: { ...WRECK, variants: 2, radius: 0.17, height: 2.6, canopy: 0, build: buildBlaze },
   fence: { ...WRECK, low: true, variants: 2, radius: 0.1, half: 1.15, vault: 0.9, canopy: 0, build: buildFence },
   blind: { ...WRECK, low: true, variants: 1, radius: 0, canopy: 0, build: buildBlind },
+  // A trailer drawn whole, and the walls of it for shoulders and bullets. See Trailer.ts.
+  trailer: { ...WRECK, low: true, variants: 1, radius: 0, canopy: 0, build: (r, far) => buildTrailer(r, far) },
+  trailerInside: { ...WRECK, low: true, variants: 1, radius: 0, canopy: 0, surface: 'cut', build: (r, far) => buildTrailer(r, far, true) },
+  trailerSide: { ...WALL, half: 4.9 },
+  trailerEnd: { ...WALL, half: 1.2 },
+  trailerDoor: { ...WALL, half: 0.55 },
+  tractor: { ...WRECK, variants: 1, radius: 1.2, half: 1.7, height: 2.8, build: buildTractor },
+  // What is left of other people's evenings.
+  cases: { ...WRECK, low: true, variants: 1, radius: 0, canopy: 0, build: buildCases },
+  leash: { ...WRECK, low: true, variants: 1, radius: 0, canopy: 0, build: buildLeash },
+  wedding: { ...WRECK, low: true, variants: 1, radius: 0, canopy: 0, build: buildWedding },
   brokenSpan: { ...WRECK, low: true, variants: 1, radius: 0, canopy: 0, build: buildSpan },
 };

@@ -79,6 +79,9 @@ export const land = {
     allSeconds: 6, // to empty it by holding G
     holdAfter: 0.4, // seconds of holding before the next thing comes
     beams: 2, // how bright its lamps are against the one he wears
+    phoneLasts: 600, // seconds of charge left in the phone
+    hornLasts: 75, // seconds, wedged down with a tin
+    draws: 46, // metres from which its headlights draw the dead in the dark
     cold: 0.3, // how much of a warm room it is, with the windows whole
   },
   tents: {

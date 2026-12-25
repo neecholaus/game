@@ -15,7 +15,7 @@ export class Track {
   /** Things standing beside it, who lies there, and what they had on them. */
   readonly props: Roadside[] = [];
   readonly fallen: Fallen[] = [];
-  readonly goods: { key: string; x: number; z: number; what: 'cartridges' | 'bullets' | 'shells' | 'tin' | 'bandage' | 'flare'; count: number; turn: number }[] = [];
+  readonly goods: { key: string; x: number; z: number; what: 'cartridges' | 'bullets' | 'shells' | 'tin' | 'bandage' | 'flare' | 'fuel' | 'kit' | 'belt'; count: number; turn: number }[] = [];
   /** The snowmobile somebody left, and the way its rider walked off. */
   readonly machine: Spot & { heading: number; along: number };
   readonly rider: Spot & { bearing: number; far: number };

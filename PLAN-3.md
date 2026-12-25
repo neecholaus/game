@@ -244,7 +244,7 @@ Driving the car, other cars that run, towns along the road, a second road, looti
 - [x] 3. The trunk
 - [x] 4. Getting off the road
 - [x] 5. The cabin, and what follows
-- [ ] 6. Touches
+- [x] 6. Touches
 - [ ] 7. Surprises
 - [ ] 8. Check and report
 
@@ -304,3 +304,13 @@ Choices made along the way, newest last: what, why, and where to change it.
   shelters: a kit and fuel are there instead, with one or two boxes for the machine gun in a world. A lookout still has his own rifle.
 - **The save version was not raised.** Raising it would delete the run the user has saved now, and older saves load without trouble.
 - **The child's coat** goes on Ada or Tom, whichever he reaches first, and keeps out more than half the cold.
+- **Touches kept:** all eight, some smaller than written. In the seat, T is the radio (static, a scrap of a waltz, the voice, then nothing), E her message, H the horn,
+  and X takes the children's things. Pressing H again wedges it with a tin for 75 seconds; the tin can be pulled out and kept.
+- **Her message** plays only in the car, and the phone dies ten minutes in. Hearing it again from the pack would have needed a new kind of thing to carry.
+- **The scarf** is not in the trunk, because Ruth's scarf is already one of the things found on the way to her. Ada's picture and Tom's bear are in the car.
+  Given back, they let danger come nearly twice as near before the child bolts.
+- **Headlights** draw the dead from 46 m in the dark, but not while he sits there, or getting ready in the seat would be a trap.
+- **The trailer** stands 60 to 130 m along the road. One of the dead lies at the far end and gets up when he is halfway in. Fuel, a kit, eight shells and a box for the
+  machine gun are behind it.
+- **What happened here** is three scenes: a ring of suitcases round a dead fire, a dog's lead on a post by the bus or nearby, a sedan done up for a wedding. The car facing the
+  other way was left out, as the wrecks already face both ways.

@@ -4,7 +4,7 @@ import { growl, roar, shriek } from './throat';
 
 export type FoleySound = 'whoosh' | 'chopWood' | 'chopStone' | 'chopSnow' | 'cloth' | 'creak' | 'crash' | 'thud' | 'thump' | 'clunk' | 'door'
   | 'thunder' | 'thunderClose' | 'crackle' | 'pop' | 'flare' | 'fizz' | 'hiss' | 'howl' | 'growl' | 'snarl' | 'yelp' | 'bite'
-  | 'groan' | 'rasp' | 'pained' | 'dying' | 'scream' | 'beat' | 'glass' | 'ice' | 'splat' | 'chirp' | 'croak' | 'flutter' | 'shot' | 'hushedShot' | 'rifleShot' | 'bolt' | 'knock' | 'chug' | 'alarm' | 'static' | 'voice' | 'engine' | 'mutter' | 'shout' | 'hurt' | 'pump' | 'pistolShot' | 'machineShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled' | 'cord' | 'cough' | 'smash' | 'pour' | 'crank';
+  | 'groan' | 'rasp' | 'pained' | 'dying' | 'scream' | 'beat' | 'glass' | 'ice' | 'splat' | 'chirp' | 'croak' | 'flutter' | 'shot' | 'hushedShot' | 'rifleShot' | 'bolt' | 'knock' | 'chug' | 'alarm' | 'tune' | 'horn' | 'static' | 'voice' | 'engine' | 'mutter' | 'shout' | 'hurt' | 'pump' | 'pistolShot' | 'machineShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled' | 'cord' | 'cough' | 'smash' | 'pour' | 'crank';
 
 const lerpTo = (a: number, b: number, t: number) => a + (b - a) * Math.min(1, Math.max(0, t));
 type Synth = (t: number, noise: () => number) => number;
@@ -176,6 +176,18 @@ export const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: 
   crank: { seconds: 1.6, level: 0.5, make: () => { const low = smoother(), grit = band(1150, 5); let turn = 0, hum = 0; return (t, n) => { const pace = 7.5 - 3.4 * t, w = n(); turn += pace / 44100; hum += (62 + 58 * (1 - Math.abs((turn % 1) * 2 - 1)) * (1 - 0.3 * t)) / 44100; const stroke = Math.exp(-(turn % 1) * 6), e = Math.min(1, t * 30) * Math.min(1, (1.55 - t) * 6); return (Math.sin(hum * 6.283) * 0.34 + Math.sin(hum * 12.566) * 0.16 + low(w, 0.09) * stroke * 2.2 + grit(w) * (0.25 + 0.5 * stroke)) * Math.max(0, e); }; } },
   // A cheap car alarm, two horns a sour third apart, on a battery that is nearly done.
   alarm: { seconds: 0.62, level: 0.5, make: () => { const low = smoother(); return (t, n) => { const e = Math.min(1, t * 60) * Math.min(1, (0.5 - t) * 40), f = 1 - 0.03 * t, saw = (h: number) => ((t * h * f) % 1) * 2 - 1; return e <= 0 ? 0 : low(Math.tanh((saw(412) + saw(498) + 0.5 * saw(206)) * 1.6) + n() * 0.04, 0.42) * e * 0.6; }; } },
+  // Three bars of an old waltz, from very far off, through a small speaker.
+  tune: { seconds: 8.4, level: 0.34, make: () => {
+    const notes = [[0, 440], [0.6, 523.25], [1.2, 659.25], [2.1, 587.33], [2.7, 523.25], [3.3, 493.88], [4.2, 440], [4.8, 415.3], [5.4, 440], [6.3, 329.63]], bass = [220, 164.81, 146.83, 207.65], tin = band(1050, 1.1), hiss = band(2100, 0.7);
+    return (t, n) => {
+      let s = 0;
+      for (const [at, f] of notes) { const d = t - at; if (d > 0 && d < 1.8) s += (Math.sin(6.2832 * f * d + 0.5 * Math.sin(35 * d)) + 0.35 * Math.sin(12.566 * f * d)) * Math.min(1, d * 30) * Math.exp(-d * 1.7) * 0.5; }
+      const bar = Math.min(3, Math.floor(t / 2.1)), beat = Math.floor((t % 2.1) / 0.6), d = (t % 2.1) - beat * 0.6; s += Math.sin(6.2832 * bass[bar] * (beat ? 1.5 : 1) * d) * Math.exp(-d * 5) * 0.4;
+      const fade = 0.55 + 0.45 * Math.sin(t * 0.9 + 1) , ends = Math.min(1, t * 3) * Math.min(1, (8.3 - t) * 1.5);
+      return (tin(s) * 2.2 * fade + hiss(n()) * (0.5 - 0.3 * fade)) * Math.max(0, ends);
+    };
+  } },
+  horn: { seconds: 0.95, level: 0.6, make: () => { const low = smoother(); return (t, n) => { const e = Math.min(1, t * 45) * Math.min(1, Math.max(0, 0.88 - t) * 30), saw = (h: number) => ((t * h) % 1) * 2 - 1; return low(Math.tanh((saw(349) + saw(440)) * 1.4) + n() * 0.03, 0.36) * e * 0.62; }; } },
   smash: { seconds: 1.1, level: 0.95, make: () => { const low = smoother(), a = band(820, 14), b = band(2350, 18), rattle = band(1500, 3); return (t, n) => { const w = n(); return low(w, 0.07) * 3 * Math.exp(-t * 12) + (a(w) * 1.6 + b(w)) * Math.exp(-t * 6) + rattle(w) * 0.7 * Math.exp(-t * 4) * (Math.sin(t * 95) > 0.5 ? 1 : 0.1); }; } },
   pour: { seconds: 1.7, level: 0.35, make: () => { const a = band(520, 5), b = band(980, 7); return (t, n) => { const w = n(), glug = 0.5 + 0.5 * Math.sin(t * 27 + Math.sin(t * 9)); return (a(w) * glug + b(w) * (1 - glug) * 0.8) * Math.min(1, t * 8) * Math.min(1, (1.7 - t) * 4); }; } },
   // People, muffled by a scarf: a low "hm?", a shout, a cry of pain. No words.

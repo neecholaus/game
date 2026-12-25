@@ -95,3 +95,67 @@ export function buildBlind(rng: Rng, far: boolean): BufferGeometry {
   box(m, [0, 0.42, -0.45], [1.7, 0.05, 0.3], 0x6a5846); for (const x of [-0.7, 0.7]) box(m, [x, 0.2, -0.45], [0.06, 0.4, 0.24], 0x5a4a3a);
   return m.build();
 }
+/** A box trailer with its nose at +X, sunk on its back wheels, one door ajar. `cab` is the tractor, folded against it. */
+export function buildTrailer(rng: Rng, far: boolean, inside = false): BufferGeometry {
+  const m = new MeshBuilder(), out = new Color(0x8e9290), rust = new Color(0x6d4a35), black = new Color(0x0b0b0c), floor = new Color(0x2a211a), snow = new Color(0xcfdae8), L = 5, W = 1.28, H = 2.75;
+  const q = (a: Vector3, b: Vector3, c: Vector3, d: Vector3, k: Color, back: Color) => { if (!inside) { m.tri([a, b, c], [k, k, k]); m.tri([a, c, d], [k, k, k]); return; } const s = 0.03, n = b.clone().sub(a).cross(c.clone().sub(a)).normalize().multiplyScalar(-s), [e, f, g, h] = [a, b, c, d].map((p) => p.clone().add(n)); m.tri([e, g, f], [back, back, back]); m.tri([e, h, g], [back, back, back]); };
+  const v = (x: number, y: number, z: number) => new Vector3(x, y, z), n = far ? 1 : 12;
+  for (let i = 0; i < n; i++) {
+    const a = -L + (i * 2 * L) / n, b = a + (2 * L) / n, k = (rng() < 0.18 ? rust : out).clone().multiplyScalar(0.8 + rng() * 0.25);
+    q(v(a, 0, W), v(b, 0, W), v(b, H, W), v(a, H, W), k, black); q(v(b, 0, -W), v(a, 0, -W), v(a, H, -W), v(b, H, -W), k, black);
+    if (!far && !inside) for (const s of [1, -1]) box(m, [a, H / 2, s * (W + 0.015)], [0.05, H, 0.03], 0x5f6361);
+    q(v(a, H, W), v(b, H, W), v(b, H, -W), v(a, H, -W), snow, black);
+  }
+  q(v(L, 0, W), v(L, 0, -W), v(L, H, -W), v(L, H, W), out, black);
+  if (inside) m.tri([v(-L, 0.09, W), v(L, 0.09, W), v(L, 0.09, -W)], [floor, floor, floor]); if (inside) m.tri([v(-L, 0.09, W), v(L, 0.09, -W), v(-L, 0.09, -W)], [floor, floor, floor]);
+  // The doors: one shut, one swung right back against the side.
+  q(v(-L, 0, 0), v(-L, 0, W), v(-L, H, W), v(-L, H, 0), rust.clone().multiplyScalar(1.1), black);
+  const o = v(-L - 0.95, 0, -W - 0.75); q(v(-L, 0, -W), v(o.x, 0, o.z), v(o.x, H, o.z), v(-L, H, -W), out, black);
+  if (inside) return m.build();
+  for (const z of [0.25, 1.05]) m.tube(v(-L - 0.04, 0.1, z), v(-L - 0.04, H - 0.1, z), 0.02, 0.02, 5, new Color(0x3b3d3e));
+  for (const s of [1, -1]) box(m, [-L - 0.03, 0.12, s * 1.1], [0.06, 0.12, 0.26], 0x6b1712);
+  box(m, [0, H + 0.08, 0], [2 * L - 0.1, 0.14, 2 * W - 0.15], snow);
+  // Wheels stand proud at the sides where it has sunk between them.
+  for (const x of [-3.7, -2.6]) for (const s of [1, -1]) m.tube(v(x, 0.35, s * (W + 0.02)), v(x, 0.35, s * (W + 0.3)), 0.48, 0.44, far ? 7 : 14, new Color(0x15161a));
+  return m.build();
+}
+/** The front of the truck: a square cab with its lamps out. Nose at +X. */
+export function buildTractor(_: Rng, far: boolean): BufferGeometry {
+  const m = new MeshBuilder(), paint = 0x2f4a3c, dark = 0x17181a;
+  box(m, [-0.6, 0.62, 0], [4.6, 0.26, 1], dark); box(m, [0.5, 1.75, 0], [1.7, 2.1, 2.3], paint); box(m, [1.75, 1.2, 0], [1.1, 1.05, 1.9], paint); box(m, [2.34, 1.15, 0], [0.06, 0.8, 1.3], 0x8b8f92);
+  box(m, [1.36, 2.2, 0], [0.05, 0.75, 2], 0x10151a); for (const s of [1, -1]) box(m, [0.6, 2.2, s * 1.16], [1, 0.65, 0.03], 0x10151a);
+  box(m, [0.5, 2.86, 0], [1.75, 0.14, 2.3], 0xcfdae8); box(m, [1.8, 1.77, 0], [1.1, 0.1, 1.85], 0xcfdae8); box(m, [2.42, 0.62, 0], [0.12, 0.26, 2.3], 0x74787b);
+  for (const [x, w] of [[1.7, 0.26], [-1.4, 0.4], [-2.4, 0.4]]) for (const s of [1, -1]) m.tube(new Vector3(x, 0.45, s * 0.8), new Vector3(x, 0.45, s * (0.8 + w)), 0.48, 0.46, far ? 7 : 14, new Color(0x15161a));
+  for (const s of [1, -1]) m.tube(new Vector3(-0.5, 0.9, s * 1.05), new Vector3(-0.5, 3.3, s * 1.05), 0.07, 0.07, 7, new Color(0x8b8f92));
+  return m.build();
+}
+/** Suitcases set in a ring, to sit on. The fire in the middle is another prop. */
+export function buildCases(rng: Rng): BufferGeometry {
+  const m = new MeshBuilder(), hues = [0x6b3f2a, 0x31485c, 0x74312c, 0x4d5340, 0x8a7348, 0x2b2c30], n = 6;
+  for (let i = 0; i < n; i++) {
+    if (i === 4) continue;
+    const a = (i / n) * 6.28 + (rng() - 0.5) * 0.3, r = 1.45 + rng() * 0.2, x = Math.cos(a) * r, z = Math.sin(a) * r, w = 0.6 + rng() * 0.25, turn = Math.PI / 2 - a + (rng() - 0.5) * 0.4;
+    box(m, [x, 0.15, z], [w, 0.34, 0.42], hues[i], turn); box(m, [x, 0.325, z], [w * 0.92, 0.03, 0.36], 0xcfdae8, turn);
+    for (const s of [-1, 1]) box(m, [x + Math.cos(turn) * s * w * 0.28, 0.16, z - Math.sin(turn) * s * w * 0.28], [0.04, 0.35, 0.435], 0x2a211b, turn);
+  }
+  // One was somebody small's, and has a blanket folded on it.
+  box(m, [0.15, 0.1, -1.95], [0.36, 0.22, 0.26], 0xb2573f, 0.4); box(m, [0.15, 0.24, -1.95], [0.32, 0.06, 0.24], 0x8fa4b5, 0.5);
+  return m.build();
+}
+/** A lead tied to a post, its clip on the snow, and a tin bowl. The collar has been undone, not broken. */
+export function buildLeash(_: Rng): BufferGeometry {
+  const m = new MeshBuilder(), red = new Color(0xa8291d); let p = new Vector3(0, 0.55, 0);
+  m.tube(new Vector3(0, -0.3, 0), new Vector3(0, 0.85, 0), 0.05, 0.05, 6, new Color(0x5a4a3a)); m.tube(new Vector3(0, 0.52, 0), new Vector3(0, 0.6, 0), 0.062, 0.062, 7, red);
+  for (let i = 1; i <= 14; i++) { const q = new Vector3(i * 0.09, Math.max(0.025, 0.55 - i * 0.12), Math.sin(i * 0.7) * 0.12); m.tube(p, q, 0.011, 0.011, 4, red); p = q; }
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * 5.4, b = ((i + 1) / 12) * 5.4; m.tube(new Vector3(1.38 + Math.cos(a) * 0.09, 0.03, Math.sin(a) * 0.09), new Vector3(1.38 + Math.cos(b) * 0.09, 0.03, Math.sin(b) * 0.09), 0.014, 0.014, 4, new Color(0x2b2320)); }
+  m.tube(new Vector3(0.75, 0, 0.5), new Vector3(0.75, 0.07, 0.5), 0.1, 0.13, 12, new Color(0x9aa0a2)); m.tube(new Vector3(0.75, 0.069, 0.5), new Vector3(0.75, 0.07, 0.5), 0.115, 0.001, 12, new Color(0xdfe9f4));
+  return m.build();
+}
+/** Laid over a sedan: white ribbon from the roof to the nose, and a string of tins behind. */
+export function buildWedding(_: Rng): BufferGeometry {
+  const m = new MeshBuilder(), white = new Color(0xe9e4da), tin = new Color(0x9aa0a2);
+  for (const s of [1, -1]) { const pts = [[0.35, 1.5, 0.55], [1.02, 1.05, 0.5], [2, 0.92, 0.18], [2.27, 0.72, 0]].map(([x, y, z]) => new Vector3(x, y, z * s)); for (let i = 0; i < 3; i++) m.tube(pts[i], pts[i + 1], 0.022, 0.022, 4, white); }
+  for (const s of [1, -1]) { m.tube(new Vector3(2.27, 0.74, 0), new Vector3(2.29, 0.88, 0.17 * s), 0.02, 0.05, 5, white); m.tube(new Vector3(2.27, 0.72, 0), new Vector3(2.29, 0.5, 0.12 * s), 0.02, 0.03, 5, white); }
+  let p = new Vector3(-2.28, 0.35, 0.2); for (let i = 1; i <= 5; i++) { const q = new Vector3(-2.28 - i * 0.3, 0.06, 0.2 + Math.sin(i * 1.7) * 0.22); m.tube(p, q, 0.006, 0.006, 3, white); m.tube(q, new Vector3(q.x - 0.1, 0.06, q.z + 0.05), 0.045, 0.045, 8, tin); p = q; }
+  return m.build();
+}

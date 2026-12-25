@@ -71,6 +71,9 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | The old track to the cabin and all that stands or lies along it | `src/world/Track.ts`, `track` in `src/config/land.ts` |
 | Who gets up on the road, and when; wolves heard; the getaway; old prints | `src/game/Outset.ts`, `strewn` in `src/world/wrecks.ts` |
 | The car alarm | `src/world/Alarm.ts` |
+| The radio, her message, the horn, the children's things | `src/car/Dashboard.ts` |
+| The long trailer; the small scenes among the wrecks | `src/world/Trailer.ts`, `jackknife` and `scenes` in `src/world/wrecks.ts` |
+| The last sight from the plane | `src/game/Aloft.ts` |
 | His car: how it looks, the seat, the lamps, the battery | `src/car/{carModel,Car}.ts`, `car` in `src/config/land.ts` |
 | What is in the trunk, and in what order it comes out | `PACKED` in `src/car/Trunk.ts`, `src/car/unpacking.ts` |
 | The blur over every face | `faceBlur` in `src/config/`, `src/render/faceBlur.ts` |

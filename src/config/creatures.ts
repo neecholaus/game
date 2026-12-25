@@ -15,6 +15,7 @@ export const creatures = {
     childWeight: 30, // of a load, against a log's
     pushedWithin: 60, // metres from where they are held that gunfire has them shoved into the back
     boardsWithin: 9, // metres from the snowmobile they get on from
+    braveWith: 0.55, // share of the usual distance at which a child bolts, with something of its own to hold
     coatKeeps: 0.45, // share of the usual cold that gets to a child in the coat from the trunk
     coldMinutes: 9, warmsSeconds: 35, // from warm to frozen on a calm day, and back by a fire
     harm: 0.9, // share of a blow his partner feels
@@ -119,7 +120,7 @@ export const creatures = {
   },
   /** What hunters can hear, see and follow. Distances are metres on a calm day. */
   senses: {
-    noise: { crawl: 1.1, sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, pistol: 18, pistolBare: 130, rifle: 320, machinegun: 290, cry: 26, beat: 24, radio: 150, flare: 24, bottle: 26, motor: 240, crank: 34, lid: 12, alarm: 118 },
+    noise: { crawl: 1.1, sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, pistol: 18, pistolBare: 130, rifle: 320, machinegun: 290, cry: 26, beat: 24, radio: 150, flare: 24, bottle: 26, motor: 240, crank: 34, lid: 12, alarm: 118, horn: 135 },
     stormCovers: 0.7, // share of a noise lost in the worst storm
     wallsMuffle: 0.45, // share that gets out of a shut building
     seeByDay: 48,

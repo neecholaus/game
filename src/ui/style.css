@@ -47,7 +47,9 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
 .prompt {
   position: absolute; left: 50%; bottom: 14%; transform: translateX(-50%); font-size: 18px;
   text-shadow: 0 1px 10px rgb(10 18 28 / 0.9); opacity: 0; transition: opacity 0.2s;
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 26px; width: max-content; max-width: min(46em, 92vw);
 }
+.prompt > span { white-space: nowrap; }
 .prompt.open { opacity: 1; }
 .prompt kbd {
   font: inherit; font-weight: 600; margin-right: 10px; padding: 3px 10px;
@@ -84,7 +86,6 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
 .wound { position: absolute; inset: 0; opacity: 0; transition: opacity 0.6s; background: radial-gradient(ellipse at center, transparent 48%, rgb(70 8 6 / 0.35) 78%, rgb(38 4 4 / 0.8) 100%); }
 .wound.hit { animation: hit 0.5s ease-out; }
 @keyframes hit { 0% { filter: brightness(2.2); transform: scale(0.94); } 100% { filter: none; transform: none; } }
-.prompt span + span { margin-left: 26px; }
 
 .compass { position: absolute; right: 96px; bottom: 30px; width: 24px; height: 24px; border-radius: 50%; background: rgb(255 255 255 / 0.24); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
 .compass svg { position: absolute; inset: 0; width: 100%; height: 100%; stroke: #fff; stroke-width: 1.9; stroke-linecap: round; filter: drop-shadow(0 0 1px rgb(8 11 15 / 0.75)); }
@@ -119,6 +120,8 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
   position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; padding: 24px; text-align: center;
   background: #05070a; opacity: 0; visibility: hidden; transition: opacity 1.6s, visibility 1.6s;
 }
+.end.aloft { background: linear-gradient(rgb(5 7 10 / 0.2), rgb(5 7 10 / 0.62)); justify-content: flex-end; padding-bottom: 9vh; transition-duration: 4s; text-shadow: 0 1px 8px rgb(0 0 0 / 0.8); }
+.end.aloft p { color: #dfe6ec; }
 .end.on { opacity: 1; visibility: visible; }
 .end h1 { margin: 0 0 14px; font-size: 38px; font-weight: 300; }
 .end p { margin: 0; font-size: 18px; color: #b9c4ce; max-width: 34em; }
