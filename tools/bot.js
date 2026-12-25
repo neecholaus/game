@@ -121,7 +121,11 @@ export class Bot {
     const seen = this.sightTo(near.f) > 0.1;
     if (!seen && near.d > 3) { B.input.aiming = B.input.chopping = false; return false; }
     const own = B.loadout.owned, guns = ['shotgun', 'pistol', 'rifle'].filter((g) => own.includes(g) && (B.guns[g].loaded || B.bag.count({ shotgun: 'shells', pistol: 'bullets', rifle: 'cartridges' }[g])));
-    const ready = guns.some((g) => B.guns[g].loaded), want = near.d < 2.6 && own.includes('axe') && (!ready || B.player.grabbed) ? 'axe' : guns.find((g) => B.guns[g].loaded) ?? (near.d > 9 ? guns[0] : null) ?? 'axe';
+    // At arm's length with a gun that is not doing it: the axe, for a while, and no changing to and fro.
+    const total = guns.reduce((n, g) => n + B.guns[g].loaded, 0);
+    this.close = near.d < 2.6 && near.f.stiff !== undefined && this.t > (this.axeTill ?? 0) ? (this.close ?? 0) + DT : 0;
+    if (this.close > 1.6) { this.close = 0; this.axeTill = this.t + 5; }
+    const ready = total > 0, want = near.d < 3.4 && own.includes('axe') && (!ready || this.t < (this.axeTill ?? 0)) ? 'axe' : guns.find((g) => B.guns[g].loaded) ?? (near.d > 9 ? guns[0] : null) ?? 'axe';
     const h = Math.atan2(near.f.position.x - this.at.x, near.f.position.z - this.at.z);
     if (B.bag.arms) { this.tap('KeyX'); return true; }
     if (B.loadout.chosen !== want) { this.tap(`Digit${own.indexOf(want) + 1}`); }
@@ -146,7 +150,7 @@ export class Bot {
       const e = B.rig.camera.matrixWorld.elements, c = { x: e[12], y: e[13], z: e[14] }, to = near.f.position, yaw = Math.atan2(to.x - c.x, to.z - c.z), now = Math.atan2(-e[8], -e[10]);
       const pitch = Math.atan2(to.y + near.f.middle - c.y, Math.hypot(to.x - c.x, to.z - c.z)), tilt = Math.asin(-e[9]);
       const haste = near.d < 8 ? 0.24 : 0.14; B.rig.aim += wrap(yaw - now) * haste; B.rig.tiltAim -= (pitch - tilt) * haste;
-      B.input.chopping = Math.abs(wrap(yaw - now)) < Math.max(0.03, 0.3 / near.d) && Math.abs(pitch - tilt) < Math.max(0.04, 0.4 / near.d) && near.d < (want === 'shotgun' ? 14 : near.f.lookout !== undefined ? 34 : 20) && g.loaded > 0;
+      B.input.chopping = Math.abs(wrap(yaw - now)) < Math.max(0.03, 0.17 / Math.max(1, Math.hypot(to.x - c.x, to.z - c.z))) && Math.abs(pitch - tilt) < Math.max(0.04, 0.3 / Math.max(1, near.d)) && near.d < (want === 'shotgun' ? 14 : near.f.lookout !== undefined ? 34 : 20) && g.loaded > 0;
     } else { this.face(h); B.input.aiming = B.input.chopping = false; }
     return true;
   }
@@ -256,7 +260,7 @@ export class Bot {
     const B = this.B;
     // Rest only finishes the quarter he is in.
     const h = B.condition.health, mending = h < 0.72 && h < Math.ceil(h * 4 - 0.001) / 4 - 0.02;
-    if (B.cold.heat < 0.3 || (mending && h < 0.45 && !B.bag.count('kit'))) this.freezing = true;
+    if (B.cold.heat < (B.bag.count('kindling') >= B.CONFIG.fire.kindlingToBuild ? 0.45 : 0.36) || (mending && h < 0.45 && !B.bag.count('kit'))) this.freezing = true;
     if (B.cold.heat > 0.8 && !mending) this.freezing = false;
     if (!this.freezing) return false;
     const lit = B.fires.list.filter((f) => f.fuel > 20).map((f) => ({ f, at: f.stove?.stand ?? { x: f.x + 1.1, z: f.z } })).sort((a, b) => this.dist(a.at) - this.dist(b.at))[0];
@@ -359,6 +363,14 @@ export class Bot {
       const b = home.layout.bunk, by = home.toWorld(b.x1 + 0.35, (b.z0 + b.z1) / 2);
       if (this.walk(by, 0.5)) { if ((this.bed = (this.bed ?? 0) + DT) > 40 || (this.naps ?? 0) > 5) { this.did.add('slept'); return; } this.tap('KeyZ'); if (this.wait > 0.39) this.naps = (this.naps ?? 0) + 1; }
       return;
+    }
+    // Never far from home without the makings of a fire.
+    const makings = B.CONFIG.fire.kindlingToBuild + 1;
+    if (B.bag.count('kindling') < B.CONFIG.fire.kindlingToBuild && G.stage === 'dead' && !(this.packed > this.t)) this.packing = this.packing ?? this.t;
+    if (this.packing !== undefined && this.packing !== null) {
+      if (B.bag.count('kindling') >= makings || this.t - this.packing > 100) { this.packing = null; this.packed = this.t + 150; }
+      else if (this.chopWood(makings)) { this.goal('packing wood for a fire'); return; }
+      else { this.packing = null; this.packed = this.t + 60; }
     }
     if (this.wants && !B.loadout.owned.includes(this.wants)) {
       const s = S.find((s) => s.stock.goods.some((g) => g.what === this.wants));
