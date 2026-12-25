@@ -1052,9 +1052,10 @@ function update(dt: number): void {
   const through = rig.through > 0.55;
   scopeView.update(rig.through);
   player.rig.object.visible = !through;
-  // Along a gun the camera is right behind him, where his pack and slung guns would fill the view.
-  player.rig.bones.pack.visible = rig.sights <= 0.3;
-  if (rig.sights > 0.3) player.animator.gear.clearBack();
+  // Coming in to look along a gun, the camera ends up in front of his pack and slung guns. Leave them be until it is past them.
+  const past = rig.sights > 0.05 && rig.behind(player.position) < CONFIG.camera.sights.pastPack;
+  player.rig.bones.pack.visible = !past;
+  if (past) player.animator.gear.clearBack();
   player.eyeAt = through ? scopeEye.setFromMatrixPosition(rig.camera.matrixWorld) : null;
   aimDot.update(!through, renderer.glance.brightness, gunReady(), (guns.bow as Bow).drawn);
   panel.update();

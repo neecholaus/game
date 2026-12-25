@@ -122,6 +122,9 @@ export class CameraRig {
     return out;
   }
 
+  /** Metres the lens is behind him, along the way it looks. */
+  behind(him: Vector3): number { const { x, z } = this.camera.position; return (x - him.x) * Math.sin(this.yaw) + (z - him.z) * Math.cos(this.yaw); }
+
   /** Metres the camera stands to one side of him outdoors: more from further back, none along a gun or indoors. */
   private get beside(): number {
     const { beside, startDistance } = CONFIG.camera;
@@ -365,6 +368,8 @@ export class CameraRig {
     const { indoors: a, sights: b } = CONFIG.camera, k = this.sights, at = this.framing;
     at.fov = lerp(a.fov, b.fov, k); at.distance = lerp(a.distance, b.distance, k); at.height = lerp(a.height, b.height, k) * lerp(1, CONFIG.camera.prone.close, this.low);
     at.aside = lerp(a.aside, b.aside, k); at.pitch = lerp(a.pitch, b.pitch, k);
+    // Lying down his back is stretched out behind his shoulders, so come further up beside them.
+    const flat = k * this.low; at.distance *= lerp(1, b.lyingIn, flat); at.aside *= lerp(1, b.lyingOut, flat); at.height += b.lyingUp * flat;
     for (const [c, n] of [[CONFIG.camera.cab, this.cabNow], [CONFIG.camera.peer, this.peerNow]] as const) {
       at.fov = lerp(at.fov, c.fov, n); at.distance = lerp(at.distance, c.distance, n); at.height = lerp(at.height, c.height, n); at.aside = lerp(at.aside, c.aside, n); at.pitch = lerp(at.pitch, c.pitch, n);
     }
