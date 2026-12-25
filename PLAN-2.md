@@ -332,7 +332,7 @@ an earlier draft of this plan, waits too.
 - [ ] 7. Getting out
 - [ ] 8. First report
 - [x] 9. The long winter
-- [ ] 10. Places worth the walk
+- [x] 10. Places worth the walk
 - [ ] 11. A herd
 - [ ] 12. Ice
 - [ ] 13. Hunting
@@ -464,4 +464,8 @@ than the 11 written down at stage 3, so the computer was slower today or that fi
 every sound.
 - **Stage 10, the crashed plane** is the first of the three landmarks: 260 to 590 m from the start, in the open, in every world. Its red fin shows over the trees, and a light on it
   still winks, so it can be found at night. Medicine and flares are by the tear, three wolves come the first time he gets close, and two of the passengers get up.
-  The hull cannot be walked into. The fishing village and the mine are still to do.
+  The hull cannot be walked into.
+- **Fishing village:** six painted huts, a jetty and a trawler on the southern shore, 420 to 720 m away. Its 16 dead stand frozen until something loud wakes them all. The bell can be rung to draw
+  them to it: it goes on swinging for about 20 seconds after he lets go. No fire can be lit indoors there, as the huts have no stove.
+- **Mine:** 340 to 770 m away in the hills, with a headframe that shows over the trees. The tunnel is 26 m long. The three in the side passage get up only once he has gone past them.
+- **Shelter colours (asked for by the user):** faded ochre, green, red or blue, dealt by the seed, home included.

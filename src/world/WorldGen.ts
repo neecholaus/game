@@ -5,7 +5,7 @@ import { createRng, hashString } from '../core/random';
 import { Road } from './Road';
 import { lineRoad, strand, type Roadside, jackknife, scenes, strewn, wired } from './wrecks';
 import { placeTents, type Tent } from './tents';
-import { placePlane, placeVillage, scarred, type Landmark } from './landmarks';
+import { mineFloor, placeMine, placePlane, placeVillage, scarred, type Landmark } from './landmarks';
 import { Track, type Fallen } from './Track';
 import type { ShelterKind, ShelterPlan } from './shelters/layout';
 
@@ -93,7 +93,8 @@ export class WorldGen {
     this.fallen.push({ key: 'trailer', ...deep(3.2, -0.3), heading: t.rotation - Math.PI / 2, look: this.seed & 7, lying: 1, stirs: true, waits: true });
     ([['fuel', 1, 4.3, 0.7], ['kit', 1, 4.4, 0.1], ['shells', 8, 4.2, -0.6], ['belt', CONFIG.machinegun.found, 3.6, 0.85]] as const).forEach(([what, count, a, b], i) => track.goods.push({ key: `trailer:${i}`, ...deep(a, b), what, count, turn: i * 1.3 }));
     this.tents.push(...placeTents(this));
-    for (const l of [placePlane(this), placeVillage(this)]) {
+    for (const place of [placePlane, placeVillage, placeMine]) {
+      const l = place(this);
       if (!l) continue;
       if (l.huts) this.shelters.push(...l.huts);
       this.landmarks.push(l); this.roadside.push(...l.props); this.fallen.push(...l.bodies); }
@@ -108,6 +109,7 @@ export class WorldGen {
     this.freezeSea(s, x, z);
     this.levelForShelters(s, x, z);
     this.road?.shape(s, x, z);
+    for (const l of this.landmarks) if (l.level !== undefined && s.ice === 0 && Math.abs(l.x - x) < 48 && Math.abs(l.z - z) < 48) s.height = mineFloor(l, x, z, s.height);
     if (this.track && s.ice === 0) s.height += this.track.raise(x, z);
     // Level enough where the car stands to sit in it, with its nose a little down in the drift.
     const d = Math.hypot(x - this.car.x, z - this.car.z);

@@ -69,6 +69,7 @@ import { createBlows } from './game/blows';
 import { createHands, FLARE_KEY, MOLOTOV_KEY } from './game/hands';
 import type { Parts } from './game/parts';
 import { Dashboard } from './car/Dashboard';
+import { Mine } from './world/Mine';
 import { Trailer } from './world/Trailer';
 import { Aloft } from './game/Aloft';
 import { Landmarks } from './game/Landmarks';
@@ -209,7 +210,7 @@ survivors.foes = new Foes([{ list: [self] }, zombies, wolves]);
 const map = new MapView(hudRoot, world.gen);
 /** What the other pieces of the game are handed. */
 zombies.cab = car;
-const alarm = new Alarm(), outset = new Outset(), dash = new Dashboard(car), trailer = new Trailer(), aloft = new Aloft();
+const alarm = new Alarm(), outset = new Outset(), dash = new Dashboard(car), trailer = new Trailer(), aloft = new Aloft(), mine = new Mine();
 const parts: Parts = {
   surprises: null!, landmarks: null!,
   alarm, dash, car, boot,
@@ -220,7 +221,7 @@ const parts: Parts = {
 };
 const landmarks = (parts.landmarks = new Landmarks(parts));
 const surprises = (parts.surprises = new Surprises(parts));
-scene.add(landmarks.group, surprises.group, alarm.group, outset.prints.mesh, car.model.object, world.group, player.rig.object, snowfall.points, rain.lines, lightning.bolt, footprints.mesh, trail.prints.mesh, furrow.mesh, puffs.points, pickups.group, wood.group, fires.group, wildfire.group, torch.group, flares.group, molotovs.group, spills.group, alight.group, rolling.group, headlamp.group, wolves.group, zombies.group, survivors.group, birds.group, sensesView.group, sled.group, garage.group, family.group, gunfire.group, blood.mesh, limbs.group, leaving.model.object);
+scene.add(mine.object, landmarks.group, surprises.group, alarm.group, outset.prints.mesh, car.model.object, world.group, player.rig.object, snowfall.points, rain.lines, lightning.bolt, footprints.mesh, trail.prints.mesh, furrow.mesh, puffs.points, pickups.group, wood.group, fires.group, wildfire.group, torch.group, flares.group, molotovs.group, spills.group, alight.group, rolling.group, headlamp.group, wolves.group, zombies.group, survivors.group, birds.group, sensesView.group, sled.group, garage.group, family.group, gunfire.group, blood.mesh, limbs.group, leaving.model.object);
 
 function placePlayer(x: number, z: number): void {
   world.update(x, z, Infinity);
@@ -272,6 +273,7 @@ function startRun(full = CONFIG.start.armed || askedArmed): void {
   alarm.enter(world);
   dash.enter();
   trailer.enter(world);
+  mine.enter(world);
   outset.enter(world);
   landmarks.reset();
   surprises.enter();
@@ -521,6 +523,9 @@ dash.useTin = () => { bag.take('tin'); };
 dash.giveTin = () => { bag.stow('tin', 1, true); };
 family.hasThings = () => dash.taken;
 trailer.onStir = (at) => playAt(Math.random() < 0.5 ? 'thump' : 'cloth', at, 0.8, 7);
+// They let him go by, and then come out behind him.
+mine.onPass = (corner) => { for (let i = 0; i < 3; i++) zombies.wake(`mine:${i}`, corner); };
+mine.onDrip = (at) => playAt(Math.random() < 0.85 ? 'splat' : 'thump', at, 0.3, 9);
 trailer.onEnter = () => { zombies.wake('trailer', player.position); };
 car.say = (...lines) => reading.say(...lines);
 car.notify = (text) => hud.notify(text);
@@ -774,7 +779,7 @@ function feel(dt: number): void {
   const engine = signal.running ? CONFIG.tower.warms * clamp(1.4 - world.tower.distance(player.position) / CONFIG.tower.warmsWithin) : 0;
   cold.update({
     night: clock.night, wind: shared.uWind.value, rain: now.rain, snow: now.snow, depth: player.snowDepth, moving: clamp(Math.hypot(player.velocity.x, player.velocity.z) / 4),
-    roof: home !== null || car.seated || trailer.covers(player.position.x, player.position.z), room: car.seated && !car.breached ? CONFIG.car.cold : home?.warmth ?? 0, fire: Math.max(fire, engine), torch: torch.lit, fed: food.fed,
+    roof: home !== null || car.seated || trailer.covers(player.position.x, player.position.z) || mine.covers(player.position.x, player.position.z), room: car.seated && !car.breached ? CONFIG.car.cold : home?.warmth ?? 0, fire: Math.max(fire, engine), torch: torch.lit, fed: food.fed,
     winter: winter.depth, bitter: weather.kind === 'great' ? CONFIG.winter.great.bites : 1,
   }, dt);
   fires.weather.rain = now.rain;
@@ -858,6 +863,7 @@ function update(dt: number): void {
   alarm.update(world, player.position, dt);
   dash.update(dt);
   trailer.update(player.position, dt);
+  mine.update(player.position, dt);
   outset.update(world, world.gen.road?.near(player.position.x, player.position.z, 12) ? null : world.gen.track.near(player.position.x, player.position.z, 40)?.along ?? null, opening.arrived, garage.ridden?.running === true, senses.snow, dt);
   const swinging = hands.swinging() && !rest.asleep && !car.seated;
   player.update({ raise: input.aiming && !car.seated, ...rig.steer(x, y), run: input.running && !(scopeReady() && !x && !y), swing: swinging, press: swinging && input.click, aim: rig.mode === 'look' ? { heading: rig.heading, pitch: rig.gazePitch } : null }, dt);
@@ -937,8 +943,8 @@ function update(dt: number): void {
   const home = world.shelters.at(player.position.x, player.position.z);
   rig.cab = car.seated ? 1 : 0;
   rig.peer = car.trunk.open && car.behind() !== null ? 1 : 0;
-  const boxed = trailer.covers(player.position.x, player.position.z);
-  rig.walls = car.seated ? car.cabin : boxed ? trailer.within : home && ((spot, margin) => home.clearFor(spot, margin));
+  const boxed = [trailer, mine].find((o) => o.covers(player.position.x, player.position.z));
+  rig.walls = car.seated ? car.cabin : boxed ? boxed.within : home && ((spot, margin) => home.clearFor(spot, margin));
   const beside = home ? null : world.shelters.near(player.position.x, player.position.z, 20);
   rig.building = beside && ((spot) => beside.fills(spot, 0.28));
   // Eyes adjust to the dim.
@@ -1004,4 +1010,4 @@ setTimeout(prepareWolves, 1500);
 setTimeout(() => preparePeople(DEAD, () => preparePeople([...KIN.map((k) => k.look), ...SURVIVORS])), 2200);
 
 // Handy in the browser console: blackfrost.goTo(x, z)
-if (import.meta.env.DEV) Object.assign(window, { blackfrost: { landmarks, surprises, dash, trailer, aloft, alarm, outset, car, boot, molotovs, spills, alight, hands, family, raid, leaving, trail, garage, CONFIG, GEAR, puffs, limbs, goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, guns, get gun() { return player.gun; }, torch, wolves, zombies, survivors, foes, birds, senses, sensesView, flares, headlamp, rest, charted, food, chest, opening, homestead, signal, notes, reading, condition, cold, medicine, bag, gather, clock, weather, winter, lightning, rain, applyMood, loadSeed, MOODS, update, save, keepRun, beginAgain, ending, vignette, hud, render: () => renderer.render(), sizeTo: (w: number, h: number, ratio: number) => { drawHeight = renderer.resize(w, h, ratio); rig.camera.aspect = w / h; rig.camera.updateProjectionMatrix(); }, gl: renderer.gl, get world() { return world; }, get home() { return homeCabin(); } } });
+if (import.meta.env.DEV) Object.assign(window, { blackfrost: { mine, landmarks, surprises, dash, trailer, aloft, alarm, outset, car, boot, molotovs, spills, alight, hands, family, raid, leaving, trail, garage, CONFIG, GEAR, puffs, limbs, goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, guns, get gun() { return player.gun; }, torch, wolves, zombies, survivors, foes, birds, senses, sensesView, flares, headlamp, rest, charted, food, chest, opening, homestead, signal, notes, reading, condition, cold, medicine, bag, gather, clock, weather, winter, lightning, rain, applyMood, loadSeed, MOODS, update, save, keepRun, beginAgain, ending, vignette, hud, render: () => renderer.render(), sizeTo: (w: number, h: number, ratio: number) => { drawHeight = renderer.resize(w, h, ratio); rig.camera.aspect = w / h; rig.camera.updateProjectionMatrix(); }, gl: renderer.gl, get world() { return world; }, get home() { return homeCabin(); } } });

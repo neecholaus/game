@@ -8,7 +8,7 @@ import type { WorldGen } from './WorldGen';
 interface Spot { x: number; z: number }
 /** A place worth the walk. Its props, finds and bodies are laid out once, from the seed. */
 export interface Landmark extends Spot {
-  id: 'plane' | 'village'; name: string; rotation: number;
+  id: 'plane' | 'village' | 'mine'; name: string; rotation: number;
   props: Roadside[];
   goods: (Spot & { what: FindId; count: number; turn: number })[];
   bodies: Fallen[];
@@ -18,6 +18,8 @@ export interface Landmark extends Spot {
   light?: Spot & { up: number };
   /** A bell that can be rung. */
   bell?: Spot & { rotation: number };
+  /** Height of its floor, if the ground is made level for it. */
+  level?: number;
   /** Huts that belong to it. */
   huts?: ShelterPlan[];
 }
@@ -57,6 +59,7 @@ export function placePlane(gen: WorldGen): Landmark | null {
 }
 /** Whether something growing here would be standing where it went through. */
 export function scarred(l: Landmark, x: number, z: number, tall: boolean): boolean {
+  if (l.id === 'mine') { const [a, b] = mineAt(l, x, z); return a > -9 && a < MINE.back + 2 && b > MINE.frame[1] - 4 && b < MINE.right + 2; }
   if (!l.scar) return tall && Math.hypot(l.x - x, (l.z - z) * 1.3) < 44;
   const { from: a, to: b, wide } = l.scar, dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)));
   return Math.hypot(x - a.x - dx * t, z - a.z - dz * t) < (tall ? wide + 1.5 : wide * 0.75);
@@ -94,4 +97,43 @@ export function placeVillage(gen: WorldGen): Landmark | null {
   huts.forEach((h, i) => { if (i % 3 !== 1) bodies.push({ key: `hut:${i}`, x: h.x + 0.5 * Math.cos(h.rotation), z: h.z - 0.5 * Math.sin(h.rotation), heading: rng() * 6.28, look: Math.floor(rng() * 100), lying: 0, stirs: true, waits: true }); });
   const goods = ([['belt', 80, 5.4, 13.5], ['bottle', 2, -4, -1.6], ['tin', 3, -12.2, 26], ['kindling', 4, 22, -9.4]] as const).map(([what, count, a, b], i) => ({ what: what as FindId, count, turn: i * 2.1, ...at(a, b) }));
   return { id: 'village', name: 'A fishing village', ...at(0, -14), rotation: 0, props, goods, bodies, huts, bell: { ...at(-1, -24), rotation: 0.3 } };
+}
+
+/** Metres, from the mouth: `long` into the hill, a passage off at `turnOff` going `deep` to one side; and the heap over it all. */
+export const MINE = { long: 26, half: 1.35, turnOff: 15, deep: 10, high: 2.35, back: 31, left: 7, right: 14, frame: [9, -11.5] as [number, number] };
+/** A world point in the mine's own directions: in from the mouth, and across. */
+export const mineAt = (l: Spot & { rotation: number }, x: number, z: number): [number, number] => { const dx = x - l.x, dz = z - l.z, c = Math.cos(l.rotation), s = Math.sin(l.rotation); return [dx * c - dz * s, dx * s + dz * c]; };
+/** The ground under the mine is made level, easing back to the hill round about. */
+export function mineFloor(l: Landmark, x: number, z: number, height: number): number {
+  const [a, b] = mineAt(l, x, z), out = Math.max(-9 - a, a - MINE.back + 1, MINE.frame[1] - 2 - b, b - MINE.right + 1, 0), t = Math.min(1, out / 8);
+  return l.level! + (height - l.level!) * t * t * (3 - 2 * t);
+}
+
+/** An old mine in the hills: one way in, no wind, and no light but his own. */
+export function placeMine(gen: WorldGen): Landmark | null {
+  const rng = createRng(gen.seed ^ 0x31e5), start = gen.findSpawn(), edge = gen.half * 0.82;
+  let best: (Spot & { rotation: number; level: number }) | null = null, least = Infinity;
+  for (let i = 0; i < 420; i++) {
+    const t = rng() * Math.PI * 2, d = 330 + rng() * 480, x = start.x + Math.cos(t) * d, z = start.z + Math.sin(t) * d;
+    if (Math.abs(x) > edge || Math.abs(z) > edge || gen.sample(x, z).north < 0.42) continue;
+    if (gen.shelters.some((s) => Math.hypot(s.x - x, s.z - z) < 80) || gen.tents.some((o) => Math.hypot(o.x - x, o.z - z) < 50) || gen.landmarks.some((o) => Math.hypot(o.x - x, o.z - z) < 120) || (gen.tower && Math.hypot(gen.tower.x - x, gen.tower.z - z) < 90)) continue;
+    // Into the hill, whichever way that is.
+    const h = (a: number, b: number) => gen.sample(x + a, z + b).height, gx = h(12, 0) - h(-12, 0), gz = h(0, 12) - h(0, -12), rotation = Math.atan2(-gz, gx), level = h(0, 0);
+    let cost = 0;
+    for (const [a, b] of [[-14, 0], [-7, 0], [8, -13], [8, 0], [8, 13], [20, -7], [20, 14], [31, 0], [31, 8]]) { const p = from({ x, z }, rotation, a, b), s = gen.sample(p.x, p.z); if (s.ice > 0 || s.waterDepth > 0 || gen.road?.near(p.x, p.z, 25) || gen.track?.near(p.x, p.z, 25)) { cost = Infinity; break; } cost = Math.max(cost, a < 0 ? Math.abs(s.height - level) * 1.6 : level - s.height > 0 ? (level - s.height) * 1.4 : (s.height - level) * 0.55); }
+    if (cost < least) { least = cost; best = { x, z, rotation, level }; }
+  }
+  if (!best) return null;
+  const r = best.rotation, at = (a: number, b: number) => from(best!, r, a, b), wall = (kind: Roadside['kind'], a: number, b: number, turned = false): Roadside => ({ kind, ...at(a, b), rotation: r - (turned ? Math.PI / 2 : 0), variant: 0 });
+  const h = MINE.half + 0.06, { long, turnOff: t, deep, back } = MINE, [fa, fb] = MINE.frame;
+  const props = [
+    // The tunnel, the passage, and round the outside of the heap where it gets too steep to stand on.
+    wall('trailerSide', 4.9, -h), wall('trailerSide', 14.7, -h), wall('trailerSide', long - 4.9, -h), wall('trailerSide', 4.9, h), wall('trailerSide', t - h - 4.9, h), wall('trailerSide', t + h + 4.9, h), wall('trailerEnd', long, 0, true),
+    wall('trailerSide', t - h, h + 4.9, true), wall('trailerSide', t + h, h + 4.9, true), wall('trailerEnd', t, deep),
+    ...[5.2, 14.7, 24.2].flatMap((a) => [wall('trailerSide', a, -MINE.left + 0.8), wall('trailerSide', a, MINE.right - 0.8)]), wall('trailerSide', -0.7, h + 5.6, true), wall('trailerSide', -0.7, h + 7, true), wall('trailerEnd', -0.7, -h - 1.9, true), wall('trailerEnd', -0.7, -h - 3.4, true), wall('trailerSide', back - 1.2, -1.5, true), wall('trailerSide', back - 1.2, 8.2, true),
+    wall('trailerEnd', fa, fb - 1.1), wall('trailerEnd', fa, fb + 1.1), wall('trailerEnd', fa - 1.5, fb, true), wall('trailerEnd', fa + 1.5, fb, true), wall('trailerDoor', long - 5.5, -0.85), wall('trailerDoor', long - 5.5, -0.35),
+  ];
+  const goods = ([['belt', 160, long - 1.2, 0.4], ['kit', 1, long - 0.8, -0.6], ['fuel', 1, long - 2, -0.9], ['plug', 1, long - 2.4, 0.9], ['molotov', 2, t + 0.5, deep - 0.7], ['kindling', 6, t - 0.6, deep - 1.4], ['cartridges', 6, t - 0.4, 6]] as const).map(([what, count, a, b], i) => ({ what: what as FindId, count, turn: i * 1.9, ...at(a, b) }));
+  const bodies: Fallen[] = ([[t + 0.3, 5.2, 1], [t - 0.5, 7.4, 0], [t + 0.4, 9, -1], [4.5, 0.8, 1]] as const).map(([a, b, lying], i) => ({ key: `mine:${i}`, ...at(a, b), heading: rng() * 6.28, look: Math.floor(rng() * 100), lying, stirs: i < 3, ...(i < 3 ? { waits: true } : {}) }));
+  return { id: 'mine', name: 'An old mine', ...best, props, goods, bodies };
 }

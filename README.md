@@ -75,6 +75,9 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | The long trailer; the small scenes among the wrecks | `src/world/Trailer.ts`, `jackknife` and `scenes` in `src/world/wrecks.ts` |
 | The last sight from the plane | `src/game/Aloft.ts` |
 | The crashed plane: where it may come down, what is in it, its light and its wolves | `src/world/landmarks.ts`, `src/world/props/aircraft.ts`, `landmarks` in `src/config/land.ts` |
+| Colours the shelters are painted | `PAINTS` in `src/world/shelters/layout.ts`; the village's huts in the same file |
+| The fishing village and its bell | `placeVillage` in `src/world/landmarks.ts`, `src/world/props/harbour.ts`, `landmarks` in `src/config/land.ts` |
+| The mine: its shape, finds and who waits in it | `MINE` and `placeMine` in `src/world/landmarks.ts`, `src/world/Mine.ts` |
 | Surprises: which there are, and how many a run is dealt | `LIST` in `src/surprises/Surprises.ts`, one file each beside it, `surprises` in `src/config/land.ts` |
 | His car: how it looks, the seat, the lamps, the battery | `src/car/{carModel,Car}.ts`, `car` in `src/config/land.ts` |
 | What is in the trunk, and in what order it comes out | `PACKED` in `src/car/Trunk.ts`, `src/car/unpacking.ts` |
