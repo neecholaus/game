@@ -462,3 +462,6 @@ than the 11 written down at stage 3, so the computer was slower today or that fi
 
 **What needs the user's eyes and ears:** whether the first night is too hard; whether tired runners feel right; the hush before a great storm;
 every sound.
+- **Stage 10, the crashed plane** is the first of the three landmarks: 260 to 590 m from the start, in the open, in every world. Its red fin shows over the trees, and a light on it
+  still winks, so it can be found at night. Medicine and flares are by the tear, three wolves come the first time he gets close, and two of the passengers get up.
+  The hull cannot be walked into. The fishing village and the mine are still to do.

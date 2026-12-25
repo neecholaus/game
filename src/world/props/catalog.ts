@@ -1,3 +1,4 @@
+import { buildLuggage, buildPlaneEngine, buildPlaneNose, buildPlaneTail, buildPlaneWing } from './aircraft';
 import type { BufferGeometry } from 'three';
 import type { Rng } from '../../core/random';
 import { buildBirch, buildLog, buildSnag, buildSpruce } from './trees';
@@ -15,7 +16,7 @@ export type PropKind =
   | 'boulder' | 'stone' | 'twigs' | 'grass'
   | 'timber' | 'pole' | 'poleBirch' | 'stump' | 'stumpBirch' | 'round' | 'kindling' | 'shells' | 'bullets' | 'cartridges' | 'belt' | 'kit' | 'bandage' | 'tin' | 'flare' | 'molotov' | 'bottle' | 'fuel' | 'plug' | 'battery' | 'fuse' | 'handset'
   | 'charred' | 'charcoal' | 'campfireLow' | 'campfire' | 'campfireFull' | 'campfire1' | 'campfire2' | 'campfire3' | 'campfire4' | 'campfire5' | 'campfire6' | 'campfire7' | 'campfire8' | 'ashes' | 'tent' | 'tentDown'
-  | 'sedan' | 'pickup' | 'van' | 'burnt' | 'bus' | 'guardrail' | 'powerPole' | 'poleDown' | 'signDiamond' | 'signGreen' | 'brokenSpan' | 'ownCar' | 'coat' | 'mailbox' | 'trailPost' | 'postMitten' | 'blaze' | 'fence' | 'blind' | 'trailer' | 'trailerInside' | 'trailerSide' | 'trailerEnd' | 'trailerDoor' | 'tractor' | 'cases' | 'leash' | 'wedding';
+  | 'sedan' | 'pickup' | 'van' | 'burnt' | 'bus' | 'planeNose' | 'planeTail' | 'planeWing' | 'planeEngine' | 'luggage' | 'guardrail' | 'powerPole' | 'poleDown' | 'signDiamond' | 'signGreen' | 'brokenSpan' | 'ownCar' | 'coat' | 'mailbox' | 'trailPost' | 'postMitten' | 'blaze' | 'fence' | 'blind' | 'trailer' | 'trailerInside' | 'trailerSide' | 'trailerEnd' | 'trailerDoor' | 'tractor' | 'cases' | 'leash' | 'wedding';
 
 export interface PropDef {
   layer: 'large' | 'cover';
@@ -127,6 +128,12 @@ export const PROPS: Record<PropKind, PropDef> = {
   van: { ...WRECK, variants: 3, radius: 0.98, half: 1.45, height: 1.9, build: (r, far) => buildVehicle(r, far, 'van') },
   burnt: { ...WRECK, variants: 2, radius: 0.9, half: 1.35, height: 1.35, build: (r, far) => buildVehicle(r, far, 'sedan', true) },
   bus: { ...WRECK, variants: 1, radius: 1.28, half: 4.5, height: 2.9, build: (r, far) => buildVehicle(r, far, 'bus') },
+  // The crashed plane. See world/landmarks.ts.
+  planeNose: { ...WRECK, variants: 1, radius: 1.3, half: 3.7, height: 2.55, build: buildPlaneNose },
+  planeTail: { ...WRECK, variants: 1, radius: 1.25, half: 2.3, height: 2.55, build: buildPlaneTail },
+  planeWing: { ...WRECK, variants: 1, radius: 0.8, half: 3.2, height: 0.35, canopy: 0, build: buildPlaneWing },
+  planeEngine: { ...WRECK, variants: 1, radius: 0.7, half: 0.4, height: 1.25, canopy: 0, build: buildPlaneEngine },
+  luggage: { ...WRECK, low: true, variants: 4, radius: 0, canopy: 0, build: buildLuggage },
   /** His car draws itself, so this is only what bullets and shoulders meet. */
   ownCar: { ...WRECK, variants: 1, radius: 0.92, half: 1.45, height: 1.45, castShadow: false, build: () => new MeshBuilder().build() },
   coat: { ...MADE, variants: 1, radius: 0, build: buildCoat },

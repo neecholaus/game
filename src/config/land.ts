@@ -64,6 +64,11 @@ export const land = {
     alarmSeconds: 30, alarmLasts: 90, // one bout of the car alarm, and what its battery holds
     swept: 0.42, // share of the road the wind keeps bare
   },
+  landmarks: {
+    seenFrom: 95, // metres at which one goes on his map
+    blink: 2.4, // seconds between winks of the light on the crashed plane
+    wolves: 3, // that have found it first
+  },
   surprises: {
     each: 4, // dealt to a run, out of those in src/surprises
     first: 240, apart: 600, // seconds before the first may happen, and from one to the next

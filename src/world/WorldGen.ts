@@ -5,6 +5,7 @@ import { createRng, hashString } from '../core/random';
 import { Road } from './Road';
 import { lineRoad, strand, type Roadside, jackknife, scenes, strewn, wired } from './wrecks';
 import { placeTents, type Tent } from './tents';
+import { placePlane, scarred, type Landmark } from './landmarks';
 import { Track, type Fallen } from './Track';
 import type { ShelterKind, ShelterPlan } from './shelters/layout';
 
@@ -46,6 +47,8 @@ export class WorldGen {
   car = { x: 1e9, z: 0, heading: 0, level: 0 };
   /** Little camps in the woods. */
   readonly tents: Tent[] = [];
+  /** The few places worth the walk. */
+  readonly landmarks: Landmark[] = [];
   /** The way from the road to the cabin. */
   track!: Track;
   /** Everyone lying at a particular place by the road and the track. */
@@ -90,6 +93,8 @@ export class WorldGen {
     this.fallen.push({ key: 'trailer', ...deep(3.2, -0.3), heading: t.rotation - Math.PI / 2, look: this.seed & 7, lying: 1, stirs: true, waits: true });
     ([['fuel', 1, 4.3, 0.7], ['kit', 1, 4.4, 0.1], ['shells', 8, 4.2, -0.6], ['belt', CONFIG.machinegun.found, 3.6, 0.85]] as const).forEach(([what, count, a, b], i) => track.goods.push({ key: `trailer:${i}`, ...deep(a, b), what, count, turn: i * 1.3 }));
     this.tents.push(...placeTents(this));
+    const plane = placePlane(this);
+    for (const l of plane ? [plane] : []) { this.landmarks.push(l); this.roadside.push(...l.props); this.fallen.push(...l.bodies); }
   }
 
   sample(x: number, z: number): Sample {
@@ -128,6 +133,7 @@ export class WorldGen {
     const r = this.road?.near(x, z, 14);
     if (r && Math.abs(r.across) < (tall ? 10 + 3 * this.detail.get(x / 9, z / 9) : 5)) return true;
     if (this.track?.clears(x, z, tall)) return true;
+    if (this.landmarks.some((l) => scarred(l, x, z, tall))) return true;
     // Room for a tent, and for what lies in front of it.
     for (const t of this.tents) if (Math.abs(t.x - x) < 5 && Math.hypot(t.x + Math.cos(t.rotation) * 1.2 - x, t.z - Math.sin(t.rotation) * 1.2 - z) < (tall ? 3.6 : 2.2)) return true;
     const s = this.shelters[0];
