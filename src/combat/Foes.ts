@@ -33,6 +33,8 @@ export interface Foe {
   /** Whether a point is inside its body. */
   holds(p: Vector3): boolean;
   hit(blow: Blow): void;
+  /** Alight for a moment: `share` is of all the health one of the dead has. Without this it cannot catch fire. */
+  burn?(share: number): void;
   /** Sent staggering that way. */
   knock?(x: number, z: number, metres: number): void;
 }

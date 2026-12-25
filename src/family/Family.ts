@@ -384,6 +384,11 @@ export class Family implements FoeGroup {
       if (m.leaving && home && Math.hypot(home.plan.x - p.x, home.plan.z - p.z) > 14) m.leaving = false;
       if (home && m.where === 'follow' && !m.leaving && home.contains(p.x, p.z)) this.arrive(m);
     }
+    // They keep out of burning ground by themselves, and wait for it to die down.
+    if (m.where !== 'held' && m.where !== 'down') {
+      const away = this.hot?.flee(p.x, p.z, 1.4) ?? null;
+      if (away) { goal = away; huddle = 0; pace = m.kin.child ? C.childRun : C.run; } else if (goal && this.hot?.bars(p, goal)) goal = null;
+    }
     if (goal) this.openDoor(m, goal);
     const sneaking = m.where === 'follow' && player.sneaking, before = m.heading, x = p.x, z = p.z;
     m.walk(world, goal, pace * slow, 6, near, dt, goal ? null : m.face);
@@ -413,6 +418,8 @@ export class Family implements FoeGroup {
     rig.object.position.multiplyScalar(s);
     rig.object.position.y += m.perched;
   }
+  /** Burning ground. Set once in main. */
+  hot: { flee(x: number, z: number, margin: number): Spot | null; bars(from: Spot, to: Spot): boolean } | null = null;
   /** Where the camera is. */
   readonly eye = new Vector3();
 

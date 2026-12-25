@@ -15,11 +15,12 @@ things out.
 | Shift | Run, gun raised or not; aim is a little off while he does |
 | 1 to 4, and 6 | Take out or put away what you carry: the axe first, then guns in the order you found them. 5 is always flares. What you are not holding hangs on your back or belt |
 | 5 | Bring out a flare. Click to light it, and click again to throw it where you look. 5 puts an unlit one away, and so does picking a weapon. With one burning, the axe or pistol comes out in his other hand, and a gun that needs both hands makes him drop it, still lit, where he stands. The dead go to a thrown one, and wolves keep off. Shift and 5 takes it in his left hand and keeps the axe or pistol in his right: the first click lights it, later ones use the weapon, and 5 then makes the next click throw it |
+| 7 | Bring out a molotov: click to light it, click again to throw. Do not hold a lit one for long, or get hit with it in your hand. Whoever it catches burns, and the dead keep coming while they do. In the pack, empty bottles, bandages and a can of fuel make up to three more |
 | Click, or hold the left button | Swing the axe, or fire the gun in hand; the machine gun keeps going while it is held. A full axe blow needs you standing still; on the move it is quick and weak |
 | Right click, held | Zoom in close, or raise and aim the shotgun |
 | Space | Vault a log, rock or stump in front of you, or hop if there is nothing there |
 | E | Build a fire from two kindling, or light or feed the one beside you |
-| R | Load the gun in hand: shells one at a time, or a whole pistol magazine or machine gun box. |
+| R | Load the gun in hand: shells one at a time, or a whole pistol magazine or machine gun box. A click, or changing weapon, breaks off a reload |
 | T | Light a kindling at a fire to carry as a torch, or put it out. One hand means weak swings only |
 | L | Headlamp on or off. In the dark, whoever it shines on sees you from far off, and keeping low hides you much less |
 | G | Take what the prompt names. Log rounds are carried in both arms, so no running or swinging |
@@ -105,6 +106,8 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | How flames and embers look | `src/render/flame.ts`, `src/render/embers.ts` |
 | Woodpiles at each stage of a fire | `buildCampfire` in `src/world/props/wood.ts` |
 | The torch | `src/items/Torch.ts` |
+| Molotovs: throwing, burning ground, people alight | `molotov` in `src/config.ts`, `src/items/Molotovs.ts`, `src/world/Spills.ts`, `src/combat/Alight.ts` |
+| The pistol's silencer, and how loud it is without | `pistol` and `pistolBare` in `src/config.ts` |
 | Flares | `src/items/Flares.ts`, `flare` in `src/config.ts` |
 | Recorded zombie voices | `src/audio/voices` (drop files in; see its README) |
 | The dead: how many, how fast, how hard they bite | `zombies` in `src/config.ts`, `src/creatures/Zombies.ts` |

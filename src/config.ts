@@ -198,6 +198,24 @@ export const CONFIG = {
     dulls: 0.12, // share of their sight of you that is left while they stare at one
     wolfFear: 5.5, // metres wolves keep from one
   },
+  molotov: {
+    atStart: 2, whenArmed: 8,
+    throws: 21, // metres, at most
+    holdSeconds: 9, // lit, before it goes off in his hand
+    radius: 1.5, // metres across the middle of what burns, from its centre
+    runs: 1.6, // how much further it runs down a slope
+    burnSeconds: 15, // rain and snow shorten it
+    hurts: 0.3, // share of his health a second, standing in it
+    bodySeconds: 6.5, // someone who has caught fire burns this long
+    killsIn: 4.2, // seconds alight that use up all of one of the dead's health; people and wolves in proportion
+    passesWithin: 0.85, passes: 0.3, // metres, and the chance each third of a second that it spreads to whoever is that close
+    catchesTrees: 0.3, // chance each half second for a tree with fire against its boughs
+    eatsWood: 1.7, // blows a second that fire is worth against a door or boards
+    noise: 1,
+    perCan: 3, // how many one can of fuel fills
+    makeSeconds: 4,
+    inShelters: 0.14, bottles: 0.35, // chance that a shelter holds a full one, and an empty bottle or two
+  },
   wildfire: {
     reach: 1.8, // metres past the edge of the boughs that a roaring campfire can still light them
     catching: 0.04, // chance each second when the fire is right against a tree
@@ -515,7 +533,7 @@ export const CONFIG = {
   },
   /** What hunters can hear, see and follow. Distances are metres on a calm day. */
   senses: {
-    noise: { crawl: 1.1, sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, pistol: 18, pistolBare: 130, rifle: 320, machinegun: 290, cry: 26, beat: 24, radio: 150, flare: 24, motor: 240 },
+    noise: { crawl: 1.1, sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, pistol: 18, pistolBare: 130, rifle: 320, machinegun: 290, cry: 26, beat: 24, radio: 150, flare: 24, bottle: 26, motor: 240 },
     stormCovers: 0.7, // share of a noise lost in the worst storm
     wallsMuffle: 0.45, // share that gets out of a shut building
     seeByDay: 48,

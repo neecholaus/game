@@ -8,6 +8,7 @@ import type { Birds } from '../creatures/Birds';
 import type { Survivors } from '../creatures/Survivors';
 import type { Zombies } from '../creatures/Zombies';
 import type { Flares } from '../items/Flares';
+import type { Molotovs } from '../items/Molotovs';
 import type { Gather } from '../items/Gather';
 import type { Inventory } from '../items/Inventory';
 import type { Pickups } from '../items/Pickups';
@@ -52,7 +53,7 @@ export interface Parts {
   self: Foe;
   foes: Foes; zombies: Zombies; survivors: Survivors; birds: Birds; senses: Senses;
   gunfire: Gunfire; puffs: Puffs; blood: Blood; limbs: Limbs;
-  wood: Woodcutting; fires: Fires; wildfire: Wildfire; torch: Torch; flares: Flares; sled: Sled; garage: Garage; family: Family;
+  wood: Woodcutting; fires: Fires; wildfire: Wildfire; torch: Torch; flares: Flares; molotovs: Molotovs; sled: Sled; garage: Garage; family: Family;
   bag: Inventory; bagView: InventoryView; gather: Gather; pickups: Pickups; chest: Chest; food: Food; cold: Cold;
   loadout: Loadout; guns: Guns; homestead: Homestead; signal: Signal; leaving: Leaving; notes: Notes; reading: Reading;
   shellCount: ShellCount; weaponBar: WeaponBar;

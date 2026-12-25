@@ -8,16 +8,16 @@ export const GASHES = 5;
 const BARE = { value: 0 }, UNHURT = { value: Array.from({ length: GASHES }, () => new Vector4(0, 0, 0, 0)) };
 
 /** Worn cloth, painted: strokes along each limb, folds where it bends, snow on the shoulders and a cool edge light. */
-export function createClothMaterial(frost: { value: number } = BARE, gashes: { value: Vector4[] } = UNHURT, dusting = 1): MeshStandardMaterial {
+export function createClothMaterial(frost: { value: number } = BARE, gashes: { value: Vector4[] } = UNHURT, dusting = 1, char: { value: number } = BARE): MeshStandardMaterial {
   const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, shared, { uFrost: frost, uGash: gashes, uDusting: { value: dusting } });
+    Object.assign(shader.uniforms, shared, { uFrost: frost, uGash: gashes, uDusting: { value: dusting }, uChar: char });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 grain; attribute vec2 finish; varying vec2 vFinish; varying vec3 vGrain; varying vec3 vRest; varying vec3 vWPos;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvRest = position; vGrain = grain; vFinish = finish; vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform float uTime, uFrost, uDusting; uniform vec4 uGash[${GASHES}]; varying vec2 vFinish; varying vec3 vGrain; varying vec3 vRest; varying vec3 vWPos; ${NOISE_GLSL} ${PAINT_GLSL}
+        uniform float uTime, uFrost, uDusting, uChar; uniform vec4 uGash[${GASHES}]; varying vec2 vFinish; varying vec3 vGrain; varying vec3 vRest; varying vec3 vWPos; ${NOISE_GLSL} ${PAINT_GLSL}
         // How steeply the cloth's wrinkles rise, and its weave where that can be made out.
         vec3 tCloth(vec3 p, float weave) {
           vec2 q = vec2(p.x + p.z * 0.8, p.y), w = q * 22.0;
@@ -121,6 +121,8 @@ export function createClothMaterial(frost: { value: number } = BARE, gashes: { v
           normal = normalize(normal - (viewMatrix * vec4(g, 0.0)).xyz * 0.8);
           float up = dot(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
           float dust = smoothstep(0.7, 0.98, up + (grime - 0.5) * 0.7) * smoothstep(0.9, 1.3, vRest.y) * 0.55 * uDusting;
+          // Scorched through, in patches first.
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.014, 0.012, 0.011), smoothstep(pBroad - 0.25, pBroad + 0.2, uChar * 1.5 - 0.3) * 0.94);
           float rime = uFrost * smoothstep(0.75 - 0.95 * uFrost, 1.15 - 0.8 * uFrost, up * 0.6 + pBroad * 0.75 + grime * 0.2);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.74, 0.81, 0.9) * (0.86 + 0.2 * pFine), max(dust, rime * 0.92));
         }`)

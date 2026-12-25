@@ -52,6 +52,8 @@ class Wolf implements Foe {
     return Math.hypot(dx - sin * along, p.y - y, dz - cos * along) < 0.23 * size;
   }
   hit(blow: Blow): void { this.onHit(blow); }
+  onBurn: (share: number) => void = () => {};
+  burn(share: number): void { if (this.alive) this.onBurn(share); }
 
   constructor(size: number) {
     this.rig = createWolf(size);
@@ -127,6 +129,7 @@ export class Wolves {
       w.heading = from + Math.PI;
       w.slot = (i / count) * Math.PI * 2;
       w.animator.onStep = (x, z, h) => this.onStep(x, z, h);
+      w.onBurn = (share) => { w.health -= share * CONFIG.wolves.toughness; if (w.health <= 0.02) { this.onSound('yelp', w.position, 1); w.turnTo('dead'); this.scatter(); } else if (w.mood !== 'flee') { this.onSound('yelp', w.position, 1); w.turnTo('flee'); } };
       w.onHit = (blow) => this.strike(w, blow.power, blow.from, blow.way, blow.by === 'shot' ? blow.centre ?? blow.at : undefined);
       this.list.push(w);
       this.group.add(w.rig.object);

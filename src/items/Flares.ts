@@ -5,8 +5,8 @@ import { num } from '../game/Save';
 import type { Puffs } from '../render/Puffs';
 import { shared } from '../render/uniforms';
 import { glow } from '../world/Tower';
-import { PROPS } from '../world/props/catalog';
 import type { World } from '../world/World';
+import { lob, meets } from './throwing';
 
 const LENGTH = 0.24, RED = 0xff4a30;
 /** Lights are always in the scene, because adding one rebuilds every shader. The newest flares get them. */
@@ -71,11 +71,8 @@ export class Flares {
   throw(to: Vector3): void {
     const f = this.list.find((o) => o.state === 'held' && o.lit);
     if (!f) return;
-    const dx = to.x - f.x, dz = to.z - f.z, d = Math.max(0.6, Math.hypot(dx, dz)), g = 9.8;
-    // Lobbed, and flatter when it is not going far. The angle has to clear whatever rise there is.
-    const slope = Math.max(0.62, (to.y - f.y) / d + 0.35), across = Math.min(17, Math.sqrt((g * d) / (2 * (slope - (to.y - f.y) / d))));
-    f.v.set((dx / d) * across, across * slope, (dz / d) * across);
-    f.axis.set(dz / d, 0.15, -dx / d).normalize();
+    lob(f, to, f.v);
+    f.axis.set(f.v.z, 0, -f.v.x).normalize().setY(0.15).normalize();
     f.spin = 11;
     f.state = 'flying';
   }
@@ -150,11 +147,7 @@ export class Flares {
     f.v.y -= 9.8 * dt;
     this.next.copy(p).addScaledVector(f.v, dt);
     // Off a wall or a trunk it drops back.
-    const wall = world.shelters.list.some((s) => Math.hypot(s.plan.x - this.next.x, s.plan.z - this.next.z) < 12 && s.stops(this.next));
-    const tree = wall ? null : world.propsNear(this.next.x, this.next.z, 1.2).find((o) => {
-      const def = PROPS[o.kind];
-      return def.layer === 'large' && def.half === undefined && this.next.y < world.heightAt(o.x, o.z) + (def.vault ?? 6) * o.scale && Math.hypot(o.x - this.next.x, o.z - this.next.z) < o.radius && Math.hypot(o.x - p.x, o.z - p.z) >= o.radius;
-    });
+    const met = meets(world, p, this.next), wall = met === 'wall', tree = met === 'wall' ? null : met;
     if (wall) { f.v.x *= -0.25; f.v.z *= -0.25; f.v.y = Math.min(f.v.y, 0); f.spin *= -0.5; }
     else if (tree) {
       const nx = p.x - tree.x, nz = p.z - tree.z, d = Math.hypot(nx, nz) || 1, into = (f.v.x * nx + f.v.z * nz) / d;

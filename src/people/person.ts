@@ -28,6 +28,8 @@ export interface Person extends Rig {
   look: Look;
   /** 0 to 1: how much ice and snow has settled on them. */
   frost: { value: number };
+  /** 0 to 1: how badly burned. */
+  char: { value: number };
   /** What has been cut off. */
   readonly lost: ReadonlySet<Part>;
   /** Take a part off and hand it over, or null if it has gone already. */
@@ -42,8 +44,8 @@ export interface Person extends Rig {
 
 /** Someone with a skeleton, dressed in a look. Bodies are shared by everyone who wears the same one. */
 export function createPerson(look: Look, fine = false): Person {
-  const bones = createBones(), frost = { value: 0 }, gashes = { value: Array.from({ length: GASHES }, () => new Vector4(0, 0, 0, 0)) }, near = fine ? FINE : CLOSE;
-  const material: MeshStandardMaterial = createClothMaterial(frost, gashes);
+  const bones = createBones(), frost = { value: 0 }, char = { value: 0 }, gashes = { value: Array.from({ length: GASHES }, () => new Vector4(0, 0, 0, 0)) }, near = fine ? FINE : CLOSE;
+  const material: MeshStandardMaterial = createClothMaterial(frost, gashes, 1, char);
   const mesh = new SkinnedMesh(body(look, near), material);
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.frustumCulled = false;
@@ -75,10 +77,10 @@ export function createPerson(look: Look, fine = false): Person {
     gash: (x, y, z, size) => { gashes.value[next].set(x, y, z, size); next = (next + 1) % GASHES; },
     mend: () => {
       for (const { part, stump } of stumps) { bones[part].scale.setScalar(1); stump.removeFromParent(); }
-      stumps.length = 0; lost.clear();
+      stumps.length = 0; lost.clear(); char.value = 0;
       for (const g of gashes.value) g.set(0, 0, 0, 0);
     },
-    object, bones, backpack, load: null, look, frost,
+    object, bones, backpack, load: null, look, frost, char,
     detail: (distance) => {
       const far = distance > (mesh.geometry === body(look, near) ? FAR_FROM + 1.5 : FAR_FROM);
       mesh.geometry = body(look, far ? FAR : near);

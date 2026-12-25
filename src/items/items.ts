@@ -2,7 +2,7 @@ import { CONFIG } from '../config';
 import type { PropKind } from '../world/props/catalog';
 import type { PartId } from '../world/shelters/stock';
 
-export type ItemId = 'kindling' | 'round' | 'shells' | 'bullets' | 'cartridges' | 'belt' | 'bandage' | 'kit' | 'tin' | 'flare' | 'fuel' | 'plug' | PartId;
+export type ItemId = 'kindling' | 'round' | 'shells' | 'bullets' | 'cartridges' | 'belt' | 'bandage' | 'kit' | 'tin' | 'flare' | 'molotov' | 'bottle' | 'fuel' | 'plug' | PartId;
 
 export interface ItemDef {
   name: string;
@@ -24,6 +24,8 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   kit: { name: 'First aid kit', weight: 0.9, stows: true, prop: 'kit' },
   tin: { name: 'Tinned food', weight: 0.4, stows: true, prop: 'tin' },
   flare: { name: 'Flare', weight: 0.12, stows: true, prop: 'flare' },
+  molotov: { name: 'Molotov', weight: 0.6, stows: true, prop: 'molotov' },
+  bottle: { name: 'Empty bottle', weight: 0.3, stows: true, prop: 'bottle' },
   cartridges: { name: 'Rifle round', weight: 0.04 * AMMO, stows: true, prop: 'cartridges' },
   belt: { name: 'Machine gun round', weight: 0.02 * AMMO, stows: true, prop: 'belt' },
   fuel: { name: 'Fuel can', weight: 3.2, stows: true, prop: 'fuel' },

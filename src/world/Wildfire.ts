@@ -55,6 +55,9 @@ export class Wildfire {
   /** Whether a roaring fire here could light a tree. */
   risky(x: number, z: number, bulk = 1): boolean { return this.treesNear(x, z, 4 + 2.5 * bulk).some((t) => this.exposure(t, x, z, 1, bulk) > 0.05); }
 
+  /** Burning fuel right against a tree lights it far more readily than a campfire near by. */
+  lick(x: number, z: number, chance: number): void { for (const t of this.treesNear(x, z, 4.5)) if (this.exposure(t, x, z, 1, 0.35) > 0.3 && Math.random() < chance) this.ignite(t); }
+
   /** How far out from the trunk a burning tree will burn whoever stands there. */
   private reach(b: Burning): number { return b.tree.radius + 0.7 + (PROPS[b.tree.kind].canopy ?? 0) * b.tree.scale * 0.55; }
   /** How hard a burning tree bites here, 0 to 1. */

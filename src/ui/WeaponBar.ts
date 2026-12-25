@@ -1,7 +1,7 @@
 import type { GearId } from '../gear/types';
 
 /** Something on the dial, and the number that brings it out. */
-export interface Slot { id: GearId | 'flare'; key: number }
+export interface Slot { id: GearId | 'flare' | 'molotov'; key: number }
 
 /** Side views, muzzle or head to the left, in a box 64 wide and 18 high. A short one gives where it starts, `from`. */
 const SHAPES: Record<Slot['id'], { path: string; from?: number }> = {
@@ -10,6 +10,7 @@ const SHAPES: Record<Slot['id'], { path: string; from?: number }> = {
   pistol: { from: 35, path: 'M36 2.5H60V4L62 5.5L60 7.5L62.5 16.5H54.5L53 11.5H47.5V8.5H36Z' },
   machinegun: { path: 'M1 6H7V7H18V5.5H20V7H34V4H36V5.5H50V7H63.5V14.5L51 12L49.5 17H46L46.5 11.5H43V17.5H32V11.5H31V10.5H20V9.5H7V9H1Z' },
   axe: { path: 'M4 1.5C2 5 2 10 4 14C8 11.5 10.5 10.5 15 10.2V8.8H50L61 10.5L62.5 7L51 5.5H15V3.5C10.5 4.5 7.5 3.8 4 1.5Z' },
+  molotov: { from: 26, path: 'M27 7.2L31 5.5L30 8L36 7.6H44C47 7.6 48 4 52 4H61C62.3 4 63 4.7 63 6V12C63 13.3 62.3 14 61 14H52C48 14 47 10.4 44 10.4H36L31 10.8Z' },
   flare: { from: 22, path: 'M33 7H59V6.4H63V12.6H59V12H33ZM31.6 8.2V10.8L23 9.5ZM30.6 6.9L25.4 3.6L29.2 7.6ZM30.6 12.1L25.4 15.4L29.2 11.4Z' },
 };
 

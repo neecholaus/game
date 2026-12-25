@@ -11,17 +11,20 @@ export class InventoryView {
   /** Set while a chest is open: what is in it. */
   store: { list: () => { id: ItemId; count: number }[]; put: (id: ItemId) => void; take: (id: ItemId) => void } | null = null;
   onEat: () => void = () => {};
+  /** What could be made here and now, and from what. */
+  makes: (from: ItemId) => { text: string; run: () => void } | null = () => null;
   private root = document.createElement('div');
 
   constructor(parent: HTMLElement, private bag: Inventory) {
     this.root.className = 'bag';
     parent.appendChild(this.root);
     this.root.addEventListener('click', (e) => {
-      const { drop, put, take, eat } = (e.target as HTMLElement).closest('button')?.dataset ?? {};
+      const { drop, put, take, eat, make } = (e.target as HTMLElement).closest('button')?.dataset ?? {};
       if (drop) this.onDrop(drop as ItemId | 'arms');
       if (put) this.store?.put(put as ItemId);
       if (take) this.store?.take(take as ItemId);
       if (eat) this.onEat();
+      if (make) this.makes(make as ItemId)?.run();
     });
   }
 
@@ -43,7 +46,7 @@ export class InventoryView {
     const row = (name: string, note: string, buttons = '') => `<li><span>${name}</span><em>${note}</em>${buttons}</li>`;
     const line = ({ id, count }: { id: ItemId; count: number }, buttons: string) => row(`${ITEMS[id].name}${count > 1 ? ` × ${count}` : ''}`, `${(ITEMS[id].weight * count).toFixed(1)} kg`, buttons);
     const arms = bag.arms;
-    const stowed = bag.list.map((i) => line(i, (i.id === 'tin' ? button('eat', i.id, 'Eat') : '') + (this.store ? button('put', i.id, 'Store') : button('drop', i.id, 'Drop')))).join('');
+    const stowed = bag.list.map((i) => line(i, (i.id === 'tin' ? button('eat', i.id, 'Eat') : '') + (this.makes(i.id) ? button('make', i.id, this.makes(i.id)!.text) : '') + (this.store ? button('put', i.id, 'Store') : button('drop', i.id, 'Drop')))).join('');
     const kept = this.store?.list().map((i) => line(i, button('take', i.id, 'Take'))).join('');
     this.root.innerHTML = `
       <p class="state">${this.state()}</p>

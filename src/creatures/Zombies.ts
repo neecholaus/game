@@ -78,6 +78,8 @@ class Zombie extends Walker implements Foe {
     return y > 0 && y < 1.82 && Math.hypot(dx, dz) < (y > 1.5 ? 0.19 : 0.27);
   }
   hit(blow: Blow): void { this.onHit(blow); }
+  onBurn: (share: number) => void = () => {};
+  burn(share: number): void { this.onBurn(share); }
   turnTo(mood: Mood): void { this.mood = mood; this.time = 0; }
 }
 export type { Zombie };
@@ -173,6 +175,7 @@ export class Zombies implements FoeGroup {
     zed.animator.settle(lying);
     zed.animator.onStep = (sx, sz, h, dragged) => this.onStep(sx, sz, h, dragged);
     zed.onHit = (blow) => this.strike(zed, blow);
+    zed.onBurn = (share) => this.burn(zed, share);
     rig.object.visible = true;
     this.group.add(rig.object);
     this.list.push(zed);
@@ -321,6 +324,24 @@ export class Zombies implements FoeGroup {
       this.moved.delete(z.key);
       if (!z.rig.lost.has('head') && !blow.quiet) this.onSound('dying', z.position, 1);
     } else { z.turnTo('reel'); z.lying = z.crawls ? 1 : 0; if (piece) this.cry(z, 0.7); else if (!again) this.onSound('pained', z.position, 1); }
+  }
+
+  /** It takes no notice, and comes on until it drops. */
+  private burn(z: Zombie, share: number): void {
+    if (!z.alive) return;
+    z.health -= share * CONFIG.zombies.toughness;
+    z.thaw = 1;
+    z.roused = Math.max(z.roused, 20);
+    // Fire on itself is nothing to stop and stare at.
+    z.wise = Math.max(z.wise, 6);
+    if (z.mood === 'lured') z.turnTo(z.goal ? 'check' : 'idle');
+    z.rig.char.value = Math.min(1, z.rig.char.value + share * 0.9);
+    if (z.health > 0.02) return;
+    z.turnTo('dead');
+    z.lying ||= 1;
+    this.forget(z);
+    this.moved.delete(z.key);
+    if (!z.rig.lost.has('head')) this.onSound('dying', z.position, 1);
   }
 
   update(victim: Victim, dt: number): void {

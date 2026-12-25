@@ -103,6 +103,10 @@ class Survivor extends Walker implements Foe, Shooter {
     return y > 0 && y < 1.8 - low && Math.hypot(p.x - this.position.x, p.z - this.position.z) < (y > 1.5 - low ? 0.17 : 0.26);
   }
   hit(blow: Blow): void { this.onHit(blow); }
+  /** Seconds since he was last alight. */
+  cooled = 9;
+  onBurn: (share: number) => void = () => {};
+  burn(share: number): void { this.onBurn(share); }
   shoulderPoint(out: Vector3): Vector3 { return out.copy(this.position).setY(this.position.y + 1.42); }
   gunPoint(where: 'muzzle' | 'ejection', out: Vector3): Vector3 { const id = this.gun ?? 'shotgun'; return this.animator.gear.place(id, (where === 'muzzle' && FIREARMS[id].bare?.muzzle) || FIREARMS[id].points[where], out); }
   /** Those of his own he has already found dead. */
@@ -238,6 +242,7 @@ export class Survivors implements FoeGroup {
     }
     s.animator.onFootstep = (x, z, h, side) => { this.onStep(x, z, h, side); this.make(() => this.senses.make('walk', x, z, 0.7)); };
     s.onHit = (blow) => this.strike(s, blow);
+    s.onBurn = (share) => this.burn(s, share);
     this.group.add(s.rig.object);
     this.list.push(s);
     return s;
@@ -277,6 +282,17 @@ export class Survivors implements FoeGroup {
     s.turnTo('fight');
   }
 
+  /** Burning ground, which they keep out of. Set once in main. */
+  hot: { flee(x: number, z: number, margin: number): Spot | null; bars(from: Spot, to: Spot): boolean } | null = null;
+  private burn(s: Survivor, share: number): void {
+    if (!s.alive) return;
+    if (s.cooled > 1) { this.onSound('hurt', s.position, 1.2); if (s.mood !== 'fight') { s.goal = { x: this.player.position.x, z: this.player.position.z }; this.engage(s, this.player); } }
+    s.cooled = 0;
+    s.health -= share * CONFIG.survivors.toughness * 0.62;
+    s.rig.char.value = Math.min(1, s.rig.char.value + share * 0.8);
+    if (s.health <= 0) this.fall(s, 1, s.heading);
+  }
+
   private strike(s: Survivor, blow: Blow): void {
     if (!s.alive) return;
     const c = CONFIG.survivors, head = blow.at.y - s.position.y > (s.kneeling ? 0.95 : 1.48);
@@ -291,20 +307,9 @@ export class Survivors implements FoeGroup {
     for (const id of FIREARM_IDS) s.guns[id].stop();
     this.onSound('splat', s.position, Math.min(1, 0.4 + blow.power * 0.4));
     if (s.health <= 0) {
-      s.lying = way.front > 0 ? 1 : -1;
-      s.falls = Math.atan2(way.x, way.z) + (s.lying > 0 ? 0 : Math.PI);
       for (const part of cuts(s.rig, blow, way.side, low, head)) { const piece = s.rig.sever(part); if (piece) this.onSever(s, piece, way, blow.power); }
-      s.turnTo('dead');
-      s.fallen = new ZombieAnimator(s.rig, s.animator.jolt, s.animator.flinch);
-      const { loadout } = s.animator;
-      this.gone.add(s.key);
-      const drop = (i: number, what: FindId, count: number) => { const a = s.heading + i * 2.1, p = this.world.freeSpot(s.position.x + Math.sin(a) * 0.75, s.position.z + Math.cos(a) * 0.75, 0.1); this.onDrop(`fell:${s.key}:${what}`, p, what, count); };
-      drop(0, s.weapon, 1);
-      if (s.gun && s.rounds > 0) drop(1, FIREARMS[s.gun].ammo, Math.min(s.rounds, s.lookout ? 5 : 6));
-      if (Number(s.key.split('.')[1]) === 0) drop(2, 'bandage', 1);
-      // What he held is on the ground now.
-      loadout.clear();
-      s.animator.gear.hide();
+      const lying = way.front > 0 ? 1 : -1;
+      this.fall(s, lying, Math.atan2(way.x, way.z) + (lying > 0 ? 0 : Math.PI));
       return;
     }
     this.onSound('hurt', s.position, 1);
@@ -314,6 +319,23 @@ export class Survivors implements FoeGroup {
     if (s.mood === 'fight') s.target = from; else this.engage(s, from);
     s.hold = Math.min(s.hold, 0.8);
     if (s.health < c.toughness * c.backsOff && s.hiding <= 0) { s.hiding = 5; s.hidden = this.cover(s, from.position, true); }
+  }
+
+  /** Down for good, with whatever he carried beside him. */
+  private fall(s: Survivor, lying: number, falls: number): void {
+    s.lying = lying;
+    s.falls = falls;
+    s.turnTo('dead');
+    s.fallen = new ZombieAnimator(s.rig, s.animator.jolt, s.animator.flinch);
+    const { loadout } = s.animator;
+    this.gone.add(s.key);
+    const drop = (i: number, what: FindId, count: number) => { const a = s.heading + i * 2.1, p = this.world.freeSpot(s.position.x + Math.sin(a) * 0.75, s.position.z + Math.cos(a) * 0.75, 0.1); this.onDrop(`fell:${s.key}:${what}`, p, what, count); };
+    drop(0, s.weapon, 1);
+    if (s.gun && s.rounds > 0) drop(1, FIREARMS[s.gun].ammo, Math.min(s.rounds, s.lookout ? 5 : 6));
+    if (Number(s.key.split('.')[1]) === 0) drop(2, 'bandage', 1);
+    // What he held is on the ground now.
+    loadout.clear();
+    s.animator.gear.hide();
   }
 
   /** A piece has come off one of them. */
@@ -421,6 +443,11 @@ export class Survivors implements FoeGroup {
       if (s.time > (s.raids ? c.searches * 0.3 : c.searches)) { s.angry = false; s.notice = 0; s.goal = null; s.left = 0; s.turnTo('calm'); }
     } else ({ goal, pace, aim, fire } = this.battle(s, quarry, dt));
 
+    // Nobody walks through flames, and someone alight thinks of nothing else.
+    s.cooled += dt;
+    const from = this.hot?.flee(s.position.x, s.position.z, 0.9) ?? null;
+    if (s.cooled < 0.5) { aim = fire = false; pace = c.run; goal = from ?? { x: s.position.x + Math.sin(s.heading + 0.5) * 4, z: s.position.z + Math.cos(s.heading + 0.5) * 4 }; }
+    else if (from) { goal = from; pace = c.run; } else if (goal && this.hot?.bars(s.position, goal)) goal = null;
     this.arm(s, armed, aim, fire, dt);
     if (goal) goal = this.throughDoor(s, goal, dt);
     const before = s.heading;

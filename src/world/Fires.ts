@@ -335,7 +335,7 @@ export class Fires {
   }
 
   /** Bare, blackened ground where the snow has melted, draped over the slope. */
-  private scorch(x0: number, z0: number, size = 1): Mesh {
+  scorch(x0: number, z0: number, size = 1): Mesh {
     const rings = [0, 0.4, 0.75, 1.05, 1.4, 1.75].map((r) => r * size), around = 36;
     const position: number[] = [], color: number[] = [], normal: number[] = [], index: number[] = [];
     const ash = new Color(0x14110f), earth = new Color(0x5a4836);
@@ -385,7 +385,7 @@ export class Fires {
     f.embers.material.dispose();
   }
 
-  private clearGround(scorch: Mesh | null): void {
+  clearGround(scorch: Mesh | null): void {
     if (!scorch) return;
     this.group.remove(scorch);
     scorch.geometry.dispose();

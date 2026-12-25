@@ -10,14 +10,18 @@ import type { Shelter } from '../world/shelters/Shelters';
 import type { Parts } from './parts';
 import { Vector3 } from 'three';
 
-/** Flares keep one number whatever he finds. */
-export const FLARE_KEY = 5;
+/** Things lit and thrown keep one number each, whatever else he finds. */
+export const FLARE_KEY = 5, MOLOTOV_KEY = 7;
+type Thrown = 'flare' | 'molotov';
 
 /** Everything he does with his hands besides fighting: picking up, putting down, feeding fires, lighting and throwing, drawing and putting away. */
 export function createHands(g: Parts) {
-  const { player, rig, input, sound, hud, prompt, senses, fires, wildfire, torch, flares, sled, garage, family, bag, bagView, gather, pickups, chest, food, cold, loadout, guns, homestead, signal, leaving, notes, reading, shellCount, weaponBar } = g;
+  const { player, rig, input, sound, hud, prompt, senses, fires, wildfire, torch, flares, molotovs, sled, garage, family, bag, bagView, gather, pickups, chest, food, cold, loadout, guns, homestead, signal, leaving, notes, reading, shellCount, weaponBar } = g;
+  const THROWN = { flare: { key: FLARE_KEY, kit: flares, throws: CONFIG.flare.throws }, molotov: { key: MOLOTOV_KEY, kit: molotovs, throws: CONFIG.molotov.throws } } as const;
+  /** The flare or bottle in his left hand, if there is one. */
+  const inLeft = (): Thrown | null => (flares.held ? 'flare' : molotovs.held ? 'molotov' : null);
   /** Whether his left hand is taken up with something burning. */
-  const litHand = () => torch.lit || flares.held !== null;
+  const litHand = () => torch.lit || inLeft() !== null;
 
   /** What E would do here: feed the fire at your feet, or build one if you have the kindling. */
   function fireAction(): { hint: string | null; run: () => void } | null {
@@ -61,11 +65,16 @@ export function createHands(g: Parts) {
   /** What he put away to hold a flare, to be brought out again after. */
   let setAside: GearId | null = null;
   const thrownTo = new Vector3(), along = new Vector3();
-  /** Its number brings out an unlit flare, or puts it away again. `both` keeps what is in his right hand, and leaves the click to that. */
-  function takeFlare(both: boolean): void {
-    const right = loadout.chosen;
-    if (flares.held) {
-      if (!both && !flares.held.lit) { if (pocketFlare()) handFree(); return; }
+  /** Its number brings one out unlit, or puts it away again. `both` keeps what is in his right hand, and leaves the click to that. */
+  function takeThrown(what: Thrown, both: boolean): void {
+    const right = loadout.chosen, has = inLeft();
+    if (has && has !== what) {
+      if (THROWN[has].kit.held!.lit) return hud.notify(`Throw the ${has} first`);
+      if (!bag.count(what)) return hud.notify(`No ${what}s left`);
+      if (!pocketThrown()) return;
+    } else if (has) {
+      const { lit } = THROWN[has].kit.held!;
+      if (!both && !lit) { if (pocketThrown()) handFree(); return; }
       if (!both) { if (flareOut) hud.notify('Click to throw it'); flareOut = true; return; }
       if (!right && setAside && !GEAR[setAside].twoHanded) loadout.put(setAside);
       if (loadout.chosen) { flareOut = false; setAside = null; player.wantGun(); }
@@ -75,47 +84,52 @@ export function createHands(g: Parts) {
     if (player.busy || player.tossing || player.grabbed) return;
     if (torch.lit) return hud.notify('Put the torch out first');
     if (both && right && GEAR[right].twoHanded) return hud.notify(`The ${GEAR[right].name.toLowerCase()} needs both hands`);
-    if (!bag.take('flare')) return hud.notify('No flares left');
-    flares.draw();
+    if (!bag.take(what)) return hud.notify(`No ${what}s left`);
+    THROWN[what].kit.draw();
     sound.play('cloth', 0.5);
-    const left = `${bag.count('flare') || 'None'} left`;
+    const left = `${bag.count(what) || 'None'} left`;
     if (both && right) { flareOut = false; setAside = null; player.wantGun(); hud.notify(`Click to light it. ${left}`); return; }
     putAside();
     hud.notify(`Click to light it. ${left}`);
   }
-  /** An unlit flare goes back in the pack. False if it is burning, or there is no room. */
-  function pocketFlare(): boolean {
-    if (!flares.held || flares.held.lit) return false;
-    if (!bag.stow('flare', 1)) { hud.notify('No room'); return false; }
-    flares.pocket();
+  /** An unlit one goes back in the pack. False if it is burning, or there is no room. */
+  function pocketThrown(): boolean {
+    const has = inLeft();
+    if (!has || THROWN[has].kit.held!.lit) return false;
+    if (!bag.stow(has, 1)) { hud.notify('No room'); return false; }
+    THROWN[has].kit.pocket();
     sound.play('cloth', 0.5);
     return true;
   }
-  function lightFlare(): void {
-    flares.strike();
-    sound.play('fizz', 0.8);
-    hud.notify(flareOut ? 'Click again to throw it' : `${FLARE_KEY}, then click, throws it`);
+  function light(): void {
+    const { kit, key } = THROWN[inLeft()!];
+    kit.strike();
+    sound.play(kit === flares ? 'fizz' : 'flare', kit === flares ? 0.8 : 0.4);
+    hud.notify(flareOut ? 'Click again to throw it' : `${key}, then click, throws it`);
   }
-  function putAside(): void { setAside = loadout.chosen; loadout.put(null); flareOut = true; }
-  /** What the mouse button does to a weapon, once a flare has had first call on it. */
+  function putAside(): void { setAside = loadout.chosen ?? setAside; loadout.put(null); flareOut = true; }
+  /** What the mouse button does to a weapon, once what is in his other hand has had first call on it. */
   function swinging(): boolean {
-    if (input.click && flares.held && !flares.held.lit) {
+    const has = inLeft();
+    if (input.click && has && !THROWN[has].kit.held!.lit) {
       // Whatever is in his other hand, the first click lights it.
-      if (!player.down && !player.busy && !player.grabbed) lightFlare();
+      if (!player.down && !player.busy && !player.grabbed) light();
       spent = true;
-    } else if (flareOut && input.click && player.throwLeft(throwFlare)) spent = true;
+    } else if (flareOut && input.click && player.throwLeft(letFly)) spent = true;
     if (!input.swing) spent = false;
     return input.swing && !spent && !flareOut && !player.tossing;
   }
-  function throwFlare(): void {
-    if (!flares.held) return;
+  function letFly(): void {
+    const has = inLeft();
+    if (!has) return;
+    const { kit, throws } = THROWN[has];
     const { position } = player, floor = (px: number, pz: number) => g.world.heightAt(px, pz);
     rig.sight(position, floor, thrownTo, along);
-    const dx = thrownTo.x - position.x, dz = thrownTo.z - position.z, d = Math.hypot(dx, dz), go = rig.mode === 'look' ? clamp(d, 1.5, CONFIG.flare.throws) : 16;
+    const dx = thrownTo.x - position.x, dz = thrownTo.z - position.z, d = Math.hypot(dx, dz), go = rig.mode === 'look' ? clamp(d, 1.5, throws) : 16;
     // Never behind him, however steeply the camera looks down.
     const a = d > 1.2 && rig.mode === 'look' ? Math.atan2(dx, dz) : player.heading;
     thrownTo.set(position.x + Math.sin(a) * go, 0, position.z + Math.cos(a) * go);
-    flares.throw(thrownTo.setY(floor(thrownTo.x, thrownTo.z)));
+    kit.throw(thrownTo.setY(floor(thrownTo.x, thrownTo.z)));
     sound.play('whoosh', 0.5);
     handFree();
   }
@@ -135,7 +149,7 @@ export function createHands(g: Parts) {
     if (torch.lit) { torch.snuff(); sound.play('hiss', 0.6); }
     else if (ready) { if (loadout.chosen && GEAR[loadout.chosen].twoHanded) loadout.put(null); bag.take('kindling'); torch.ignite(); sound.play('flare', 0.5); }
     else if (bag.arms) hud.notify('Put it down first');
-    else if (flares.held) hud.notify(flares.held.lit ? 'Throw the flare first' : `${FLARE_KEY} puts the flare away`);
+    else if (inLeft()) { const has = inLeft()!; hud.notify(THROWN[has].kit.held!.lit ? `Throw the ${has} first` : `${THROWN[has].key} puts the ${has} away`); }
     else hud.notify(kindling > 0 ? 'Light it at a burning fire' : 'A torch needs kindling');
     return null;
   }
@@ -166,7 +180,7 @@ export function createHands(g: Parts) {
     if (!bag.stow(id, count)) { hud.notify(gather.obstacle(id) ?? 'No room'); return null; }
     return `${count > 1 ? `${count} ` : ''}${nameOf(id, count)}${FOUND[id] ?? ''}`.replace(/^./, (c) => c.toUpperCase());
   }
-  const FOUND: Partial<Record<ItemId, string>> = { shells: '. R loads the shotgun', bullets: '. R loads the pistol', cartridges: '. R loads the rifle', belt: '. R loads the machine gun', tin: '. V to eat', fuel: ' for a snowmobile', plug: ' for a snowmobile', battery: ' for a radio', fuse: ' for a radio', handset: ' for a radio', kit: '. H treats your wounds', bandage: '. H stops bleeding' };
+  const FOUND: Partial<Record<ItemId, string>> = { shells: '. R loads the shotgun', bullets: '. R loads the pistol', cartridges: '. R loads the rifle', belt: '. R loads the machine gun', tin: '. V to eat', molotov: `. ${MOLOTOV_KEY} takes it out`, bottle: '. With fuel and a bandage it makes a molotov', fuel: ' for a snowmobile', plug: ' for a snowmobile', battery: ' for a radio', fuse: ' for a radio', handset: ' for a radio', kit: '. H treats your wounds', bandage: '. H stops bleeding' };
 
   /** Whether the display is up: he pressed R or a number, or is loading. */
   function checking(): boolean { return weaponBar.shown || (player.gun?.loading ?? false); }
@@ -175,17 +189,18 @@ export function createHands(g: Parts) {
   function handleGear(): void {
     const both = input.running;
     if (input.wasPressed('KeyR')) weaponBar.show();
-    if (input.wasPressed(`Digit${FLARE_KEY}`) && !player.down) {
-      loadWhenOut = false;
-      weaponBar.show(); takeFlare(both); }
+    for (const what of ['flare', 'molotov'] as const) if (input.wasPressed(`Digit${THROWN[what].key}`) && !player.down) { loadWhenOut = false; weaponBar.show(); takeThrown(what, both); }
     for (let i = 0; i < loadout.owned.length; i++) {
       if (!input.wasPressed(`Digit${keyFor(i)}`)) continue;
       const id = loadout.owned[i];
       loadWhenOut = false;
       weaponBar.show();
       // An unlit flare makes way for whatever he picks, unless Shift asks for both. A burning one is dropped if both hands are needed.
-      if (!bag.arms && flares.held && loadout.chosen !== id && (GEAR[id].twoHanded || !(both || flares.held.lit))) {
-        if (flares.held.lit) { flares.letFall(); hud.notify('Dropped the flare'); } else if (!pocketFlare()) continue;
+      const has = inLeft(), kit = has && THROWN[has].kit;
+      if (!bag.arms && kit?.held && loadout.chosen !== id && (GEAR[id].twoHanded || !(both || kit.held.lit))) {
+        // Nobody lets a lit bottle fall at his own feet to reach for a gun.
+        if (kit === molotovs && kit.held.lit) { hud.notify('Throw the molotov first'); continue; }
+        if (kit.held.lit) { flares.letFall(); hud.notify('Dropped the flare'); } else if (!pocketThrown()) continue;
       }
       if (bag.arms) hud.notify('Put it down first');
       else if (litHand() && GEAR[id].twoHanded) hud.notify('Needs both hands. Put the torch out first');
@@ -195,7 +210,7 @@ export function createHands(g: Parts) {
         if (loadout.chosen !== id || (!both && (!player.prone || loadout.inHand === id))) loadout.choose(i);
         if (loadout.chosen === id) player.wantGun();
         // With a pistol or the axe the flare stays lit in his other hand.
-        flareOut = flares.held !== null && !loadout.chosen;
+        flareOut = inLeft() !== null && !loadout.chosen;
         setAside = null;
       }
     }
@@ -246,6 +261,20 @@ export function createHands(g: Parts) {
     hud.notify('That will keep you going');
   }
   bagView.onEat = eat;
+  /** A bottle, a bandage for the rag, and as much fuel as one can holds. */
+  function makeMolotovs(): void {
+    if (player.busy || player.down || player.mount) return;
+    if (bag.arms || litHand()) return hud.notify('He needs both hands');
+    sound.play('pour', 0.6);
+    player.kneelFor(CONFIG.molotov.makeSeconds, () => {
+      const n = Math.min(CONFIG.molotov.perCan, bag.count('bottle'), bag.count('bandage'));
+      if (!n || !bag.take('fuel')) return;
+      for (let i = 0; i < n; i++) { bag.take('bottle'); bag.take('bandage'); bag.stow('molotov', 1); }
+      sound.play('cloth', 0.6);
+      hud.notify(`${n > 1 ? `${n} molotovs` : 'A molotov'}. ${MOLOTOV_KEY} takes one out`);
+    });
+  }
+  bagView.makes = (from) => (from === 'bottle' && bag.count('bandage') && bag.count('fuel') ? { text: 'Make molotov', run: makeMolotovs } : null);
 
   /** Keys that take, put down and burn. The prompt always names what will happen. */
   let toldAboutFire = false, loadWhenOut = false;
@@ -347,8 +376,8 @@ export function createHands(g: Parts) {
       if (gun!.full) { /* The rounds say so. */ } else if (!spare) hud.notify(`No ${nameOf(FIREARMS[gunId!].ammo, 2)} left`); else { loadWhenOut = true; player.wantGun(); }
     }
     hints.push(...fireHint);
-    const light = handleTorch();
-    if (light) hints.push(light);
+    const lights = handleTorch();
+    if (lights) hints.push(lights);
     const loose = gather.nearest(g.world), pull = sledAction(), ride = bag.arms ? undefined : rides.find((r) => r.key === 'G'), haul = ride && (!pull || ride.distance < pull.distance) ? ride : pull;
     if (haul && !(loose && !bag.arms && Math.hypot(loose.prop.x - player.position.x, loose.prop.z - player.position.z) < haul.distance)) {
       hints.push(['G', haul.hint]);
@@ -377,7 +406,8 @@ export function createHands(g: Parts) {
   return {
     litHand, swinging, handFree, checking, handleItems, openChest, eat, keyFor,
     get openedChest(): Shelter | null { return openedChest; },
-    /** The flare in his hand is what a click will light or throw. */
+    get inLeft(): Thrown | null { return inLeft(); },
+    /** What is in his left hand is what a click will light or throw. */
     get flareOut(): boolean { return flareOut; },
     set flareOut(on: boolean) { flareOut = on; },
     reset(): void { setAside = null; flareOut = false; loadWhenOut = false; },

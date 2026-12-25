@@ -60,7 +60,8 @@ In this order. The user asked for each; the details are the side chat's suggesti
 - [x] The silenced pistol: quiet, hardly any flash, no cry from someone who falls to one shot, and a shot to the head is enough for a person who has
   not noticed him. The band's own pistols stay loud.
 - [x] A click, or a change of weapon, breaks off a reload. Rounds are never lost or doubled.
-- [ ] Molotovs: held and thrown like a flare. Two in the trunk, a few in shelters, and he can make one from a bottle, a bandage and fuel.
+- [x] Molotovs: held and thrown like a flare. Two in the trunk, a few in shelters, and he can make one from a bottle, a bandage and fuel.
+- [ ] **Little tents in the woods** (the user, 24 December 2026: "Random little tents that can be found in the woods. With scattered loot and maybe a dead body.")
 - [ ] The face blur, for people and the dead but not animals, under 0.3 ms a frame with 45 in view.
 
 ## Stages
@@ -262,3 +263,7 @@ Choices made along the way, newest last: what, why, and where to change it.
 - **Reloads:** a new click stops the loading and fires what is in the gun. If it is empty, the shotgun and rifle fire the first round to go in; a
   magazine carries on, since there is nothing to fire. Changing weapon or taking out a flare stops it at once. A quick tap now always fires, even if the
   button is up before the gun is. Rounds were counted for all four guns, empty and part full, early, halfway and late: none lost or doubled.
+- **Molotovs** are on key 7 and work like flares: click to light, click to throw. Lit and held for nine seconds, or if he is hurt, it goes off at his feet.
+  Fire spreads a little down a slope, burns about fifteen seconds, lights trees it touches and eats at doors and boards without spreading indoors. The dead
+  walk through it and keep coming until they drop (about four seconds alight); people and wolves run. Family never catch light, and keep out of it. Two at the
+  start for now, eight while `start.armed` is on. Numbers under `molotov` in `src/config.ts`. Three fires with nine alight added about 0.4 ms a frame.
