@@ -1029,7 +1029,7 @@ function update(dt: number): void {
   renderer.exposure = atmosphere.mood.exposure * (1 + 0.6 * within);
   sound.indoors = within * (1 - 0.45 * (home?.swing ?? 0));
   if (gun) rig.sway = gun.numbers.sway;
-  rig.sighting = isFirearm(loadout.ready) && input.aiming && player.raise > 0 ? 1 : 0;
+  rig.sighting = isFirearm(loadout.ready) && input.aiming && player.raise > 0 && !player.rolling ? 1 : 0;
   steadyScope(dt);
   rig.update(player.position, player.velocity, (px, pz) => world.heightAt(px, pz), dt);
   world.cull(rig.camera);

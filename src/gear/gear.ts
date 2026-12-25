@@ -17,7 +17,7 @@ const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
  */
 export const GEAR: Record<GearId, GearDef> = {
   axe: {
-    name: 'Axe', use: 'swing', twoHanded: false, create: createAxe,
+    name: 'Axe', use: 'swing', twoHanded: false, tall: true, create: createAxe,
     // Head up behind the left shoulder, handle down to the right hip where the hand can find it.
     slung: { at: v(-0.23, -0.44, -0.235), turn: standing(v(0.5, 0.86, 0), v(0.86, -0.5, 0)), via: v(-0.5, -0.36, 0.02) },
     drawBy: v(0, 0.12, 0), grip: v(0, AXE_CARRY, 0), drawElbow: v(-0.8, 0, -0.9), drawSeconds: 0.75, bladed: 0,
@@ -47,7 +47,7 @@ export const GEAR: Record<GearId, GearDef> = {
     drawBy: PISTOL.grip, grip: PISTOL.grip, drawElbow: v(-0.6, 0, -1), drawSeconds: 0.5, bladed: 0.2,
   },
   bow: {
-    name: 'Bow', use: 'shoot', twoHanded: true, create: createBow,
+    name: 'Bow', use: 'shoot', twoHanded: true, tall: true, create: createBow,
     // Over the left shoulder with the string against his back, crossing the guns.
     slung: { at: v(0.02, 0.0, -0.3), turn: pointing(v(0, 0, -1), v(0.5, 0.86, 0)), via: v(-0.45, 0.32, 0.05) },
     drawBy: BOW.grip, grip: BOW.grip, drawElbow: v(-0.75, 0.7, 0.35), drawSeconds: 0.9, bladed: 0.85,

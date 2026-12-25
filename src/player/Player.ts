@@ -85,6 +85,8 @@ export class Player {
   get hurtles(): boolean { return this.dodges || this.mount !== null && Math.hypot(this.velocity.x, this.velocity.z) > 3.2; }
   readonly stamina = new Stamina();
   private dodge = new Dodge();
+  /** Going over, up to where he comes back onto his feet and can bring a gun up. */
+  get rolling(): boolean { const d = this.dodge.now; return d !== null && d.roll && d.t < CONFIG.dodge.upAgain; }
   /** Throwing himself out of the way right now. */
   get dodges(): boolean { return this.dodge.evades; }
   onDodge: (roll: boolean) => void = () => {};
@@ -387,7 +389,7 @@ export class Player {
     }
     const event = swing.update(dt, swing.light ? cfg.lightSwingSeconds : cfg.swingSeconds * (this.facingFoe ? cfg.foeHaste : 1) * (1 + 0.3 * Math.max(this.shiver, this.frail)));
     // Belts, ropes, logs and fires all want his hands.
-    this.loadout.update(this.carrying || this.task !== null || this.down || (this.low > 0.1 && !this.gunWanted) || (this.pushing && !swing.active) || (this.leap?.over ?? null) !== null || dodge?.roll === true, dt);
+    this.loadout.update(this.carrying || this.task !== null || this.down || (this.low > 0.1 && !this.gunWanted) || (this.pushing && !swing.active) || (this.leap?.over ?? null) !== null, dt);
     for (const id of FIREARM_IDS) this.guns[id].update(dt);
     this.aimDir.copy(this.mark3).sub(this.position).setY(this.mark3.y - this.position.y - this.shoulderHeight).normalize();
     if (this.toss) {
@@ -443,7 +445,7 @@ export class Player {
   private raising = false;
   /** Bring the gun up, fire at the next click, and keep it there a moment after. The right button brings it up as well. */
   private shoulder(aiming: boolean, trigger: boolean, ready: boolean, press: boolean, dt: number): void {
-    const able = ready && !this.leap && !this.dodge.now?.roll && !this.task && !(this.torch && GEAR[this.gunId!].twoHanded);
+    const able = ready && !this.leap && !this.rolling && !this.task && !(this.torch && GEAR[this.gunId!].twoHanded);
     if (!ready) this.steady = 0;
     const lowered = !aiming && this.steady <= 0 && this.raise <= 0.96 && !this.bow;
     if (!trigger) this.raising = false; else if (able && lowered) this.raising = true;
@@ -454,7 +456,7 @@ export class Player {
     this.steady = trigger && able ? CONFIG.player.gunStaysUp : Math.max(0, this.steady - dt);
     const up = able && (!this.gun!.loading || this.bow !== null) && (aiming || trigger || this.steady > 0 || this.due > 0);
     this.raise = up ? Math.min(1, this.raise + dt / this.gun!.numbers.raiseSeconds) : Math.max(0, this.raise - dt / 0.35);
-    if (!ready) for (const id of FIREARM_IDS) this.guns[id].stop();
+    if (!ready || this.rolling) for (const id of FIREARM_IDS) this.guns[id].stop();
     if (!able || this.raise <= 0.96) return;
     if (this.due > 0 && this.gun!.idle && this.gun!.chambered) { this.due = 0; this.gun!.trigger(); if (this.bow) this.steady = CONFIG.player.gunStaysUp; } else if (trigger && !this.raising) this.gun!.trigger();
   }

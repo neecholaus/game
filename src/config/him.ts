@@ -18,6 +18,7 @@ export const him = {
   dodge: {
     stepMetres: 2.1, stepSeconds: 0.42,
     rollMetres: 3.5, rollSeconds: 0.78,
+    upAgain: 0.72, // share of the roll after which a gun can come up
     evades: 1.1, // times that long in which nothing gets hold of him
     between: 0.18, // seconds before the next
     noise: 0.5,

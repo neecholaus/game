@@ -31,6 +31,8 @@ export interface Body {
   up: Vector3;
   /** Lying flat, 0 to 1. */
   flat: number;
+  /** Curled up in a roll, 0 to 1. */
+  tucked: number;
   /** Between his eyes. */
   eye: Vector3;
   /** How far a place is above the snow under it. */
@@ -51,6 +53,8 @@ export interface GearDef {
   /** What the button does with it. */
   use: 'swing' | 'shoot';
   twoHanded: boolean;
+  /** Modelled standing up, along Y, where a gun points along Z. */
+  tall?: boolean;
   create(): Object3D;
   /** On the back. `via` is a place it swings through on the way to the hands. */
   slung: Pose & { via: Vector3; /** Hung from the hips rather than the back, and so never moved by a backpack. */ belt?: boolean };

@@ -15,13 +15,17 @@ import { createHolster, PISTOL, seatMagazine } from './pistolModel';
 import { createCartridge, RIFLE } from './rifleModel';
 import type { SelfLoader } from './SelfLoader';
 import { createShell, createWornSling, SHOTGUN } from './shotgunModel';
-import type { Body, GearId, Hold } from './types';
+import { pointing, standing } from './frames';
+import type { Body, GearId, Hold, Pose } from './types';
 
 const IDS = Object.keys(GEAR) as GearId[];
 /** How far everything on the back moves out to clear a backpack. */
 const OVER_PACK = 0.215;
 
 /** Puts every piece of gear where it belongs on the body: on the back, in the hands, or on its way between. */
+/** Where things go in a roll, in the chest's space. */
+const TUCK = { hand: new Vector3(-0.13, -0.17, 0.2), along: new Vector3(0.8, 0.58, 0.1).normalize(), up: new Vector3(-0.1, 0, 1), out: new Vector3(0, 0, 1), elbow: new Vector3(-0.8, -0.7, 0), other: new Vector3(0.8, -0.7, 0.1) };
+
 export class Carrier {
   private shotgun: LongGunHold;
   private rifle: LongGunHold;
@@ -90,6 +94,16 @@ export class Carrier {
     return this.models[id].localToWorld(out.copy(on));
   }
 
+  /** Hugged slantwise across his chest while he goes over. One pose does for everything, being about where the grip is and which way the thing is long. */
+  private clutch(id: GearId, pose: Pose, { arms, tucked, leftBusy }: Body): void {
+    const { grip, twoHanded, tall } = GEAR[id], across = TUCK.along;
+    const turn = tall ? standing(across, TUCK.out) : pointing(across, TUCK.up), at = TUCK.hand.clone().sub(grip.clone().applyQuaternion(turn));
+    pose.at = pose.at.clone().lerp(at, tucked);
+    pose.turn = pose.turn.clone().slerp(turn, tucked);
+    arms.reach('R', grip.clone().applyQuaternion(pose.turn).add(pose.at), tucked, TUCK.elbow);
+    if (twoHanded) arms.reach('L', TUCK.hand.clone().addScaledVector(across, 0.27), tucked * (1 - leftBusy), TUCK.other);
+  }
+
   update(body: Body, packWorn: boolean): void {
     const { loadout, models } = this, { inHand, drawn } = loadout;
     this.pack = damp(this.pack, packWorn ? 1 : 0, 10, body.dt);
@@ -122,6 +136,7 @@ export class Carrier {
         const hold = def.drawBy.clone().lerp(def.grip, out).applyQuaternion(pose.turn).add(pose.at);
         body.arms.reach('R', hold, smoothstep(0, 0.4, drawn) * (inHand === 'bow' ? 1 - smoothstep(0.75, 1, drawn) : 1), drawn < 0.9 ? def.drawElbow : 0);
       }
+      if (body.tucked > 0.01) this.clutch(inHand, pose, body);
       model.position.copy(pose.at);
       model.quaternion.copy(pose.turn);
     }
