@@ -1,0 +1,67 @@
+/** Camera, picture and sound. Units are metres, seconds and degrees. */
+export const picture = {
+  /** Brush strokes and stepped light on people and animals: 0 plain, 1 full. */
+  paintWorld: 0.45, // the same on trees, rocks and buildings
+  paint: 1,
+  /** Shown in mouse look, where the camera is aimed. */
+  /** `color` over anything bright, `onDark` once what is behind it is darker than `darkBelow` (0 black, 1 white). */
+  faceBlur: 1, // how far every face is smeared, as on the news. 0 turns it off
+  aimDot: { size: 3, line: 1.1, color: '#000000', onDark: '#ffffff', darkBelow: 0.4 },
+  camera: {
+    fov: 32,
+    /** Over the shoulder, inside a shelter. */
+    indoors: {
+      fov: 56,
+      distance: 1.25,
+      height: 1.56, // of the point the camera swings round, above the floor
+      aside: 0.36, // metres to one side of him
+      pitch: 6, // degrees below level at rest
+      ease: 4.5, // how briskly it moves in and out
+    },
+    /** Looking along a raised gun. */
+    sights: { fov: 40, distance: 1.3, height: 1.58, aside: 0.42, pitch: 3, ease: 8 },
+    /** Lying down: shares of the usual height, distance and downward angle. */
+    prone: { height: 0.5, close: 0.36, distance: 0.7, pitch: 0.7 },
+    minDistance: 4.5,
+    maxDistance: 34,
+    startDistance: 8.5, // how far back it stands; scrolling changes it from there
+    beside: 0.85, // metres it stands to one side of him at that distance, and it stays there
+    pitchNear: 11, // degrees below horizontal when zoomed right in
+    pitchFar: 30, // and when zoomed right out
+    frameAhead: 0.11, // aims past the player, as a share of zoom distance; 0 centres them
+    mode: 'follow' as 'follow' | 'look', // F switches in game
+    followTurn: 1.7, // how briskly it swings
+    sensitivity: 0.0024, // mouse look, radians per pixel
+    aimDistance: 0.35, // holding right click brings the camera in to this share of its distance
+    aimNearest: 2.1, // but no closer than this, in metres
+    aimFov: 26, // and narrows the view to this, for a longer look
+    aimSensitivity: 0.5, // and slows the mouse by this much
+    lookUp: 50, // degrees above the horizon the view can tilt
+    lookDown: 65,
+    lookSmoothing: 9, // lower is heavier
+    lookDrift: 0.3, // furthest the player slides in a turn, as a share of the way to the screen edge
+    shoulder: 0.1, // how far to one side they may stay afterwards, as the same kind of share
+    recentreAfter: 10, // seconds without much sideways looking before they ease back to the middle
+    recentreIgnores: 6, // degrees per second that count as not looking round
+    lookSettle: 2.6, // how briskly they ease back from a big turn
+    lookSway: 1, // camera movement from walking and running
+    windowInner: 0.8, // see-through window around a hidden player, in metres
+    windowOuter: 2.1,
+    ridingBack: 0.12, // share further back the camera stands on a snowmobile
+    ridesAlong: 0.9, // share of a snowmobile's turns that mouse look goes along with
+    startShoulder: 'right' as 'left' | 'right', // the one the camera looks over until Q swaps it
+    follow: 5,
+    lookAhead: 0.55,
+  },
+  render: {
+    maxPixelRatio: 1.75,
+    minPixelRatio: 0.9, // sharpness it may drop to when frames run slow
+    targetFps: 60,
+    shadowSize: 3072,
+    shadowRange: 58,
+    snowflakes: 9000, // in the worst blizzard
+    raindrops: 5200,
+    footprints: 1600,
+  },
+  audio: { master: 0.8, wind: 0.55, footsteps: 0.5, actions: 0.6, fire: 0.6, rain: 0.5, engine: 0.26 }, // per-area levels are in audio/soundscapes.ts
+};

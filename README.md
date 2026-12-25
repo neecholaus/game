@@ -49,7 +49,7 @@ little kindling and a sled outside. The rifle, the machine gun, flares, kits and
 on your map.
 
 **While the game is being built** all four guns are in the cabin and your pockets are full of ammunition. To turn that off and start as
-described above, set `start.armed` to `false` in `src/config.ts` and begin a new run; `?armed` in the address then turns it on for one run.
+described above, set `start.armed` to `false` in `src/config/` and begin a new run; `?armed` in the address then turns it on for one run.
 
 Plans and reminders are in [TASKS.md](TASKS.md).
 
@@ -59,91 +59,91 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | --- | --- |
 | What a run saves | `save` in `src/main.ts`, and `save` and `load` in each module; `src/game/Save.ts` |
 | The end screen | `src/ui/EndScreen.ts` |
-| Any number: speeds, camera, density, world size | `src/config.ts` |
+| Any number: speeds, camera, density, world size | `src/config/` |
 | Shape of the land, rivers, lakes, sea | `src/world/WorldGen.ts` |
 | What grows where, snow depth | `src/world/biomes.ts` |
 | Add or resize a tree, rock or plant | `src/world/props/catalog.ts` |
 | How snow, rock and ice look | `src/world/terrainMaterial.ts` |
 | Who wears what, and in which colours | `src/people/looks.ts` |
 | The coats, hats, boots and builds to choose from | `src/people/wardrobe.ts` |
-| The blur over every face | `faceBlur` in `src/config.ts`, `src/render/faceBlur.ts` |
-| The painted look | `src/render/paint.ts`, `paint` (people, wolves) and `paintWorld` (trees, rocks, buildings) in `src/config.ts` |
+| The blur over every face | `faceBlur` in `src/config/`, `src/render/faceBlur.ts` |
+| The painted look | `src/render/paint.ts`, `paint` (people, wolves) and `paintWorld` (trees, rocks, buildings) in `src/config/` |
 | Test tools | `tools/bot.js`, `tools/speed.js`, `tools/crowd.js`, `tools/slip.js`, `tools/ride.js`, `tools/home.js` (bringing the family back), `tools/free.js` (freeing them), `tools/chop.js`, `tools/gait.js`; each says how to use it at the top |
-| How far noise carries and how well you are seen | `senses` in `src/config.ts`, `src/world/Senses.ts`; the tuning panel can draw it |
+| How far noise carries and how well you are seen | `senses` in `src/config/`, `src/world/Senses.ts`; the tuning panel can draw it |
 | Walk, run and idle motion | `src/player/Animator.ts` |
 | Axe swing poses and timing | `src/player/AxeSwing.ts` |
 | Add a weapon or tool, swap a model, where it hangs on his back | `src/gear/gear.ts` |
 | How the axe and guns look | `src/gear/axe.ts`, `src/gear/shotgunModel.ts`, `src/gear/pistolModel.ts` |
 | How each is held, aimed and loaded | `src/gear/holds.ts` |
-| Gun numbers: rounds, spread, damage, timing | `shotgun` and `pistol` in `src/config.ts` |
+| Gun numbers: rounds, spread, damage, timing | `shotgun` and `pistol` in `src/config/` |
 | Add a gun: its ammunition, sounds and workings | `src/gear/firearms.ts`, `src/gear/Repeater.ts`, `src/gear/SelfLoader.ts` |
 | What a shot hits, muzzle flash, smoke | `src/combat/Ballistics.ts`, `src/combat/Gunfire.ts` |
-| Blood | `blood` in `src/config.ts`, `src/render/Blood.ts` |
-| The zoom, and the view along the gun | `camera` in `src/config.ts` (`aim...`, `sights`) |
-| How close the camera stands outdoors, and how far to one side | `startDistance` and `beside` under `camera` in `src/config.ts` |
-| What you start with, and the names of your family | `start` and `family` in `src/config.ts`, `SUPPLIES` in `src/items/Pickups.ts` |
-| What the other shelters hold, and which guns are where | `stock` in `src/config.ts`, `src/world/shelters/stock.ts` |
+| Blood | `blood` in `src/config/`, `src/render/Blood.ts` |
+| The zoom, and the view along the gun | `camera` in `src/config/` (`aim...`, `sights`) |
+| How close the camera stands outdoors, and how far to one side | `startDistance` and `beside` under `camera` in `src/config/` |
+| What you start with, and the names of your family | `start` and `family` in `src/config/`, `SUPPLIES` in `src/items/Pickups.ts` |
+| What the other shelters hold, and which guns are where | `stock` in `src/config/`, `src/world/shelters/stock.ts` |
 | How home was left, and the tracks leading away | `HOME` in `src/world/shelters/layout.ts`, `lifeOfFour` in `src/world/shelters/cabinModel.ts`, `src/game/Trail.ts` |
-| Snowmobiles: speed, grip, fuel, crashes, how many there are | `snowmobile` in `src/config.ts`; driving in `src/vehicles/Snowmobile.ts`, finding, riding and saving in `src/vehicles/Garage.ts`, looks in `src/vehicles/snowmobileModel.ts`, sound in `src/audio/EngineBed.ts` |
+| Snowmobiles: speed, grip, fuel, crashes, how many there are | `snowmobile` in `src/config/`; driving in `src/vehicles/Snowmobile.ts`, finding, riding and saving in `src/vehicles/Garage.ts`, looks in `src/vehicles/snowmobileModel.ts`, sound in `src/audio/EngineBed.ts` |
 | Your family: who they are, their clothes, what they say | `src/family/people.ts` |
-| How they follow, hide, ride, get cold and live at home | `src/family/Family.ts`, `family` in `src/config.ts` |
-| The band: trips by day, sleep, following your tracks, raids | `band` in `src/config.ts`; `live`, `trip` and `pursue` in `src/creatures/Survivors.ts`, `src/game/Raid.ts` |
-| The question on the radio, the plane, and the endings | `src/game/Signal.ts`, `src/game/Leaving.ts`, `src/world/planeModel.ts`, `rescue` in `src/config.ts` |
-| How many of the dead there are, and where | `zombies` in `src/config.ts` (`farOut`, `roundPeople`, `most`, `knot`) |
+| How they follow, hide, ride, get cold and live at home | `src/family/Family.ts`, `family` in `src/config/` |
+| The band: trips by day, sleep, following your tracks, raids | `band` in `src/config/`; `live`, `trip` and `pursue` in `src/creatures/Survivors.ts`, `src/game/Raid.ts` |
+| The question on the radio, the plane, and the endings | `src/game/Signal.ts`, `src/game/Leaving.ts`, `src/world/planeModel.ts`, `rescue` in `src/config/` |
+| How many of the dead there are, and where | `zombies` in `src/config/` (`farOut`, `roundPeople`, `most`, `knot`) |
 | Where the cabin's supplies and sled are, and where you start | `places` in `src/world/shelters/layout.ts` |
-| The sled: weight, glide, how many logs | `sled` in `src/config.ts`, `src/world/Sled.ts` |
+| The sled: weight, glide, how many logs | `sled` in `src/config/`, `src/world/Sled.ts` |
 | The compass, which points north | `src/ui/Compass.ts` |
 | Items, their weight, what can be stowed | `src/items/items.ts` |
 | Hits to fell a tree and what it gives | `src/world/Woodcutting.ts` |
-| Fires: fuel, light, what frightens wolves | `fire` in `src/config.ts`, `src/world/Fires.ts` |
-| Tents in the woods: how many, what lies about, bodies | `tents` in `src/config.ts`, `src/world/tents.ts`; looks in `src/world/props/tent.ts` |
-| How many shelters, and how far apart | `shelters` in `src/config.ts` |
+| Fires: fuel, light, what frightens wolves | `fire` in `src/config/`, `src/world/Fires.ts` |
+| Tents in the woods: how many, what lies about, bodies | `tents` in `src/config/`, `src/world/tents.ts`; looks in `src/world/props/tent.ts` |
+| How many shelters, and how far apart | `shelters` in `src/config/` |
 | Cabin size, door, windows, furniture positions | `src/world/shelters/layout.ts` |
 | How the cabin and stove look | `src/world/shelters/cabinModel.ts` |
 | Light through doors and windows | `src/render/shelterLight.ts` |
-| Over-the-shoulder camera indoors | `camera.indoors` in `src/config.ts` |
-| Stove burn time and glow | `stove` in `src/config.ts` |
-| Rolling rounds: push speed, grip, top speed | `rolling` in `src/config.ts`, `src/world/Rolling.ts` |
-| Trees catching fire | `wildfire` in `src/config.ts`, `src/world/Wildfire.ts` |
+| Over-the-shoulder camera indoors | `camera.indoors` in `src/config/` |
+| Stove burn time and glow | `stove` in `src/config/` |
+| Rolling rounds: push speed, grip, top speed | `rolling` in `src/config/`, `src/world/Rolling.ts` |
+| Trees catching fire | `wildfire` in `src/config/`, `src/world/Wildfire.ts` |
 | How flames and embers look | `src/render/flame.ts`, `src/render/embers.ts` |
 | Woodpiles at each stage of a fire | `buildCampfire` in `src/world/props/wood.ts` |
 | The torch | `src/items/Torch.ts` |
-| Molotovs: throwing, burning ground, people alight | `molotov` in `src/config.ts`, `src/items/Molotovs.ts`, `src/world/Spills.ts`, `src/combat/Alight.ts` |
-| The pistol's silencer, and how loud it is without | `pistol` and `pistolBare` in `src/config.ts` |
-| Flares | `src/items/Flares.ts`, `flare` in `src/config.ts` |
+| Molotovs: throwing, burning ground, people alight | `molotov` in `src/config/`, `src/items/Molotovs.ts`, `src/world/Spills.ts`, `src/combat/Alight.ts` |
+| The pistol's silencer, and how loud it is without | `pistol` and `pistolBare` in `src/config/` |
+| Flares | `src/items/Flares.ts`, `flare` in `src/config/` |
 | Recorded zombie voices | `src/audio/voices` (drop files in; see its README) |
-| The dead: how many, how fast, how hard they bite | `zombies` in `src/config.ts`, `src/creatures/Zombies.ts` |
+| The dead: how many, how fast, how hard they bite | `zombies` in `src/config/`, `src/creatures/Zombies.ts` |
 | How the dead move | `src/creatures/ZombieAnimator.ts` |
-| How long doors, windows and boards hold | `home` in `src/config.ts` |
+| How long doors, windows and boards hold | `home` in `src/config/` |
 | Finding a way on foot, round and into buildings | `src/creatures/Walker.ts`, `way` in `src/world/shelters/Shelters.ts` |
 | Boarding up, the chest, sleeping | `src/game/Homestead.ts`, `src/game/Rest.ts` |
 | Who lives in each shelter and what is there | `src/world/shelters/stock.ts` |
-| People in other shelters | `src/creatures/Survivors.ts`, `survivors` in `src/config.ts` |
-| Rifle and scope | `rifle` and `scope` in `src/config.ts`, `src/gear/rifleModel.ts` |
-| Radio tower, siege and rescue | `src/game/Signal.ts`, `src/world/Tower.ts`, `tower` and `rescue` in `src/config.ts` |
+| People in other shelters | `src/creatures/Survivors.ts`, `survivors` in `src/config/` |
+| Rifle and scope | `rifle` and `scope` in `src/config/`, `src/gear/rifleModel.ts` |
+| Radio tower, siege and rescue | `src/game/Signal.ts`, `src/world/Tower.ts`, `tower` and `rescue` in `src/config/` |
 | Notes left in shelters | `src/game/Notes.ts` |
 | What counts as something that can be hit | `src/combat/Foes.ts` |
-| The headlamp | `headlamp` in `src/config.ts`, `src/items/Headlamp.ts` |
+| The headlamp | `headlamp` in `src/config/`, `src/items/Headlamp.ts` |
 | The jacket's seams, wax and the beanie's knitting | `src/people/clothMaterial.ts` |
 | How wolves behave | `src/creatures/Wolves.ts` |
 | How wolves look and move | `src/creatures/wolfModel.ts`, `src/creatures/WolfAnimator.ts` |
-| Wounds, bleeding and dying | `health` in `src/config.ts`, `src/player/Condition.ts` |
+| Wounds, bleeding and dying | `health` in `src/config/`, `src/player/Condition.ts` |
 | Bandages and first aid kits | `src/items/Medicine.ts`, models in `src/world/props/goods.ts` |
-| Body heat, wet clothes, wind | `cold` in `src/config.ts`, `src/player/Cold.ts` |
+| Body heat, wet clothes, wind | `cold` in `src/config/`, `src/player/Cold.ts` |
 | Frost and red at the edges of the view | `src/ui/Vignette.ts` |
-| Blood: hits, trails, pools | `src/render/Blood.ts`, `blood` in `src/config.ts` |
-| Lying down: speed, how long C is held, camera, how well it hides you | `player.crawlSpeed`, `player.proneHold`, `camera.prone`, `senses.proneHides` and `coverHides` in `src/config.ts`; crawl, twist and roll in `src/player/Prone.ts` |
+| Blood: hits, trails, pools | `src/render/Blood.ts`, `blood` in `src/config/` |
+| Lying down: speed, how long C is held, camera, how well it hides you | `player.crawlSpeed`, `player.proneHold`, `camera.prone`, `senses.proneHides` and `coverHides` in `src/config/`; crawl, twist and roll in `src/player/Prone.ts` |
 | Zombie growls and screams | `growl`, `roar`, `shriek` in `src/audio/throat.ts`; how often in `zombies.screams` and `screamGap` |
 | Where sounds are heard from: direction, distance, walls | `src/audio/Space.ts` |
 | How zombies walk, run and flail | `src/creatures/ZombieAnimator.ts`; see a stride with `tools/gait.js` |
-| How hard each weapon hits: knock-back, jolt, thump, blood, limbs, doors | `impact` in `src/config.ts`, one row a weapon; `src/combat/impact.ts`. `tools/hits.js` measures it, `tools/duel.js` tries whole fights |
-| What a blow does to a body: limbs, wounds, recoil | `gore` in `src/config.ts`; `src/combat/wounds.ts`, `src/people/limbs.ts`, `src/people/Jolt.ts` (the whole body), `src/people/Flinch.ts` (the part that was hit), `src/render/Limbs.ts` |
+| How hard each weapon hits: knock-back, jolt, thump, blood, limbs, doors | `impact` in `src/config/`, one row a weapon; `src/combat/impact.ts`. `tools/hits.js` measures it, `tools/duel.js` tries whole fights |
+| What a blow does to a body: limbs, wounds, recoil | `gore` in `src/config/`; `src/combat/wounds.ts`, `src/people/limbs.ts`, `src/people/Jolt.ts` (the whole body), `src/people/Flinch.ts` (the part that was hit), `src/render/Limbs.ts` |
 | Reticle for each gun | `src/ui/AimDot.ts` |
 | How guns are held lying down | `Lying` in `src/gear/holds.ts` |
 | Weapons list and key order | `src/ui/WeaponBar.ts`, `src/gear/Loadout.ts`; how long a gun stays out: `player.gunStaysUp`, `gunStaysOut` |
 | Rounds in the gun | `src/ui/ShellCount.ts` |
 | Health and warmth marks, and the compass | `src/ui/Vitals.ts`, `src/ui/Compass.ts`; sizes and colours in `src/ui/style.css` |
-| Birds: how many, how often they call | `birds` in `src/config.ts`, `src/creatures/Birds.ts`, `src/creatures/birdModel.ts` |
+| Birds: how many, how often they call | `birds` in `src/config/`, `src/creatures/Birds.ts`, `src/creatures/birdModel.ts` |
 | What lies in the cabin at the start | `SUPPLIES` in `src/items/Pickups.ts` |
 | What can be vaulted | `vault` in `src/world/props/catalog.ts` |
 | Picking up and putting down | `src/items/Gather.ts` |
@@ -151,11 +151,11 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Which swing suits which prop | `chop` in `src/world/props/catalog.ts` |
 | Movement rules and collisions | `src/player/Player.ts` |
 | Light, fog and colour of each mood | `src/render/Atmosphere.ts` |
-| Length of a day, sunrise, sun height | `time` in `src/config.ts` |
+| Length of a day, sunrise, sun height | `time` in `src/config/` |
 | Which mood belongs to which hour | `src/render/DayCycle.ts` |
 | Storms: strength, wind, sight | `FRONTS` in `src/render/Weather.ts` |
-| How often storms come, lightning brightness | `weather` in `src/config.ts` |
-| How winter deepens, great storms, how soon | `winter` in `src/config.ts`, `src/game/Winter.ts` |
+| How often storms come, lightning brightness | `weather` in `src/config/` |
+| How winter deepens, great storms, how soon | `winter` in `src/config/`, `src/game/Winter.ts` |
 | Rain and lightning | `src/render/Rain.ts`, `src/render/Lightning.ts` |
 | Clouds, stars, aurora, sun and moon | `src/render/Sky.ts` |
 | What his hands do: take, drop, feed fires, flares, torch, number keys | `src/game/hands.ts` |
@@ -164,7 +164,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Sound of each area | `src/audio/soundscapes.ts` |
 | The sound of fire | `src/audio/FireBed.ts`, and `crackle`, `pop`, `flare` in `src/audio/Foley.ts` |
 | Wind layers, footstep surfaces | `src/audio/Wind.ts`, `src/audio/Footsteps.ts` |
-| Aim dot: size, colours, when it turns white | `aimDot` in `src/config.ts` |
+| Aim dot: size, colours, when it turns white | `aimDot` in `src/config/` |
 | Sharpness against frame rate | `src/render/AdaptiveResolution.ts` |
 | Film grading | `src/render/Renderer.ts` |
 

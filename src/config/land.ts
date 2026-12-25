@@ -1,0 +1,79 @@
+/** Land, shelters and what is scattered over it. Units are metres, seconds and degrees. */
+export const land = {
+  world: {
+    size: 2400, // edge length of the playable square
+    chunkSize: 64,
+    chunkSegments: 64, // terrain quads per chunk edge
+    viewRadius: 3, // chunks loaded in each direction
+    buildBudget: 1.5, // milliseconds per frame spent preparing new land
+    detailRadius: 1, // chunks that use full-detail props and cast shadows
+    lakes: 15,
+    rivers: [-0.38, 0.34], // centre line of each river, -1 (west) to 1 (east)
+    hillHeight: 15,
+    mountainHeight: 190,
+  },
+  shelters: {
+    nearSpawn: 1, // cabins within sight of where you start
+    elsewhere: 15, // and scattered over the country around
+    apart: 170, // metres between any two of those
+    furthest: 1000, // metres from the start
+    seenFrom: 210,
+    chartedFrom: 45, // how close before one goes on the map
+  },
+  tower: {
+    nearest: 420, furthest: 850, // metres from the start
+    fromShelters: 90,
+    height: 32,
+    beaconSeen: 1100, // how far the red light carries on a clear night
+    warmUp: 180, // seconds the set takes once it is started
+    stayWithin: 22, // metres; any further off and it stops warming up
+    waves: [2, 2, 2, 3, 3, 3], // how many of the dead come each time, spread over the warm up
+    comeFrom: 62, // metres
+    shells: 6, // left in the crate beside it
+    warms: 0.6, // heat off the running generator, as a share of a good fire's
+    warmsWithin: 7, // metres
+  },
+  rescue: {
+    fromTower: 480, // metres, as near as the lakes allow
+    notBefore: 6, // hours after the call, at least
+    at: 8, // o'clock
+    waits: 3, // hours they will look for you
+    landing: 16, // seconds from first hearing the engine until it stands on the ice
+    waitsTruth: 210, waitsLie: 45, persuadedFor: 75, // seconds it stands there: told the truth, told a lie, and talked into staying
+    reach: 5.5, boards: 16, // metres from it he can get on, and that the others can be and still come with him
+    againAfter: 24, // more hours before they come a second time
+    band: 4, bandEarly: 1.5, // how many others come to the lake if he told the truth, and hours before the plane
+  },
+  scatter: {
+    treeCell: 3.6, // at most one large prop per cell of this size
+    coverCell: 1.7, // same for grass, twigs and small stones
+    treeDensity: 0.72,
+    coverDensity: 1,
+  },
+  tents: {
+    count: 26, // little camps in the woods, over the whole map
+    firstWithin: 150, // metres from the start, for one of them
+    nearest: 60, furthest: 1050, apart: 80, fromShelters: 45,
+    fallen: 0.3, // chance that one has come down under the snow
+    finds: [2, 4], // least and most things lying about
+    body: 0.5, // chance of a body beside it
+    stirs: 0.3, // and chance that the body is one of the dead, only frozen
+  },
+  stock: {
+    lived: 0.45, // share of shelters with people in them
+    fuel: 0.4, plug: 0.2, // chance of a can, and of a spark plug, in each shelter
+    suppliesWithin: 420, // metres from home that a second kit and a few shells lie; with no other shelter that near, they are in the first
+  },
+  opening: {
+    visitorAt: 150, // seconds before the first of the dead comes to the door
+  },
+  home: {
+    boardCost: 2, // kindling for each board
+    boardSeconds: 2.6,
+    mends: 0.5, // share of a sound door one board's worth of wood puts back
+    doorStrength: 26, // blows from the dead a sound door takes
+    glassStrength: 5,
+    boardStrength: 13, // each board
+    mostBoards: 3,
+  },
+};
