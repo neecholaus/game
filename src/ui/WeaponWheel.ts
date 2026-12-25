@@ -5,15 +5,15 @@ import { SHAPES } from './WeaponBar';
 /** Something on the wheel. `rounds` is what is loaded and spare, or how many there are, to show in the middle. */
 export interface Choice { id: Keyed | 'nothing'; rounds: string; held: boolean }
 
-/** In pixels: the inside and outside of the ring, the small circle the mouse is kept in, and how near its middle the mouse is too close to call. */
-const RING = { inner: 104, outer: 208, gap: 2.5, box: 6, slack: 2 };
+/** In pixels: the inside and outside of the ring, how much of its latest movement the mouse's direction is taken from, and how little is too little to tell. */
+const RING = { inner: 104, outer: 208, gap: 2.5, smooths: 3, slack: 1.5 };
 const EMPTY = { path: 'M24 9A8 8 0 1 0 40 9A8 8 0 1 0 24 9ZM26 9A6 6 0 0 1 35.6 4.2L27.2 12.6A6 6 0 0 1 26 9ZM28.6 14A6 6 0 0 0 37 5.6Z', from: 20, wide: 24 };
 
 /** Everything he carries in a ring about the middle of the screen, open for as long as its key is held. Letting go takes what the mouse has moved towards. */
 export class WeaponWheel {
   private root = document.createElement('div');
   private list: Choice[] = [];
-  /** Where the mouse is in its small circle. */
+  /** The way the mouse has just been going. */
   private at = { x: 0, y: 0 };
   /** The one lit up. There always is one: it stays where it was while the mouse is near the middle. */
   private over = 0;
@@ -41,18 +41,15 @@ export class WeaponWheel {
   /** How far the mouse has gone since the last frame, and any steps of its wheel. */
   steer(dx: number, dy: number, steps: number): void {
     const { at } = this, n = this.list.length;
-    if (steps) {
-      const next = (this.over + steps + n) % n, a = this.middle(next);
-      at.x = Math.sin(a) * RING.box; at.y = -Math.cos(a) * RING.box;
-      return this.show(next);
-    }
+    if (steps) { at.x = at.y = 0; return this.show((this.over + steps + n) % n); }
     if (!dx && !dy) return;
-    // Held inside a very small circle about a middle that never moves: at its edge, any movement slides it round.
-    at.x += dx; at.y += dy;
+    // Only the way the mouse is going counts, not where it has got to. The last few pixels smooth it out.
+    const fades = Math.exp(-Math.hypot(dx, dy) / RING.smooths);
+    at.x = at.x * fades + dx; at.y = at.y * fades + dy;
     const d = Math.hypot(at.x, at.y);
-    if (d > RING.box) { at.x *= RING.box / d; at.y *= RING.box / d; }
-    const turn = (Math.atan2(at.x, -at.y) / (Math.PI * 2) + 1) % 1;
-    if (d >= RING.slack) this.show(Math.round(turn * n) % n);
+    if (d < RING.slack) return;
+    const over = Math.round(((Math.atan2(at.x, -at.y) / (Math.PI * 2) + 1) % 1) * n) % n;
+    if (over !== this.over) this.show(over);
   }
 
   private middle(i: number): number { return (i / this.list.length) * Math.PI * 2; }
