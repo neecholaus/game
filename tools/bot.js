@@ -67,7 +67,7 @@ export class Bot {
 
   threats() {
     const B = this.B, out = [];
-    for (const z of B.zombies.list) if (z.alive && z.stiff < 0.5 && z.mood !== 'idle') out.push(z);
+    for (const z of B.zombies.list) if (z.alive && z.stiff < 0.5 && z.mood !== 'idle' && !(z.snagged && this.dist(z.position) > 2.2)) out.push(z);
     for (const w of B.wolves.list) if (w.alive) out.push(w);
     for (const s of B.survivors?.list ?? []) if (s.alive && (s.mood === 'fight' || this.angry)) out.push(s);
     return out.map((f) => ({ f, d: this.dist(f.position) })).sort((a, b) => a.d - b.d);
@@ -255,6 +255,30 @@ export class Bot {
   raid(spot) { this.think = () => { if (this.fight() || this.heal()) return; this.B.input.chopping = this.B.input.aiming = false; this.walk(spot, 2.5); }; return this; }
 
   /** The whole story: gear up, sleep till light, take the parts, hold the tower, be on the ice. He knows where things are, but does it all with keys. */
+  /** The first minutes: out of the car, everything out of the trunk, and up the old track to the cabin. True until he is there. */
+  roadStep() {
+    const B = this.B, C = B.car, T = B.world.gen.track;
+    if (this.did.has('home')) return false;
+    if (B.home.contains(this.at.x, this.at.z)) { this.did.add('home'); this.say('home'); this.hold('KeyG', false); return false; }
+    if (C.seated) { this.goal('getting out'); this.tap('KeyG'); return true; }
+    if (!this.did.has('packed')) {
+      this.goal('unpacking');
+      this.unpacking = (this.unpacking ?? 0) + DT;
+      if (!C.trunk.list.length || this.unpacking > 40) { this.did.add('packed'); this.hold('KeyG', false); this.say(`packed: ${B.loadout.owned.join(' ')}`); return true; }
+      if (C.behind() === null) {
+        const s = Math.sin(C.heading), c = Math.cos(C.heading), side = (this.at.x - C.position.x) * c - (this.at.z - C.position.z) * s > 0 ? 1 : -1;
+        const on = (along, across) => ({ x: C.position.x + s * along + c * across, z: C.position.z + c * along - s * across });
+        const back = (this.at.x - C.position.x) * s + (this.at.z - C.position.z) * c < -2.4;
+        this.walk(back ? on(-3, 0) : on(-3.2, side * 1.9), 0.25);
+      } else { this.still(); this.face(C.heading); if (!C.trunk.open) this.tap('KeyG'); else this.hold('KeyG', Math.floor(this.unpacking * 60) % 600 > 2); }
+      return true;
+    }
+    this.goal('up the track');
+    const on = T.near(this.at.x, this.at.z, 40);
+    if (on && on.along < T.length - 8) this.walk(T.at(on.along + 6), 0.5, !B.zombies.list.some((z) => z.alive && this.dist(z.position) < 14) ? this.t % 14 < 8 : true);
+    else this.walk(B.home.toWorld(0, 0), 0.6);
+    return true;
+  }
   quest() { this.think = () => this.questStep(); return this; }
   goal(name) { if (this.lastGoal === name) this.doing = name; if (this.doing !== name) { this.lastGoal = name; this.say(`${name} (hour ${this.B.clock.hour.toFixed(1)}, heat ${this.B.cold.heat.toFixed(2)}, health ${this.B.condition.health.toFixed(2)})`); this.doing = name; } }
   /** The nearest burning stove or fire, to thaw out beside. */
@@ -340,6 +364,7 @@ export class Bot {
     if (B.sled.towed) this.tap('KeyX'); // taken up by mistake, reaching for something else
     if (this.fight()) { this.fights = (this.fights ?? 0) + (this.doing === 'fight' ? 0 : 1); this.doing = 'fight'; return; }
     if (this.heal()) return;
+    if (this.roadStep()) return;
     B.input.chopping = B.input.aiming = false;
     const useful = (p) => this.canTake(p) && p.what !== 'kindling' && !(B.loadout.owned.includes(p.what));
     // Out from under a burning tree before anything else.
@@ -483,7 +508,15 @@ export async function trials(B, seeds, seconds = 7200) {
     B.loadSeed(seed);
     const b = (window.bot = new Bot(B).quest()), G = B.signal, killers = {};
     const spent = {}, think = b.think;
-    b.think = () => { think(); spent[b.doing] = (spent[b.doing] ?? 0) + DT; };
+    // Rounds in guns and pockets as the run goes on, the seconds with none at all, and which surprises came.
+    const has = (g, a) => (B.loadout.owned.includes(g) ? B.guns[g].loaded : 0) + B.bag.count(a), ammo = {}, rounds = () => ({ shells: has('shotgun', 'shells'), bullets: has('pistol', 'bullets'), cartridges: has('rifle', 'cartridges'), belt: has('machinegun', 'belt') });
+    let quiet = 0, next = 0, empty = 0; const came = [];
+    b.think = () => {
+      think(); spent[b.doing] = (spent[b.doing] ?? 0) + DT;
+      if (B.surprises.quiet > quiet + 60 && b.t > 1) came.push(Math.round(b.t)); quiet = B.surprises.quiet;
+      if (b.t >= next && b.did.has('packed')) { const r = rounds(); ammo[Math.round(b.t / 60)] = Object.values(r).join('/'); next = b.t + 300; }
+      if (b.did.has('packed') && b.t % 1 < DT) { const r = rounds(); if (r.shells + r.bullets + r.cartridges + r.belt === 0) empty++; }
+    };
     let row;
     try {
       const hurt = B.condition.hurt.bind(B.condition);
@@ -491,7 +524,7 @@ export async function trials(B, seeds, seconds = 7200) {
       const end = await b.play(seconds);
       B.condition.hurt = hurt;
       for (let i = 0; i < 200 && end.dead; i++) B.update(DT);
-      row = { seed, minutes: +(b.t / 60).toFixed(1), kin: B.family.members.map((m) => `${m.kin.name} ${m.where}`).join(', '), aboard: G.stage === 'rescued' ? B.leaving.aboard.length : 0, raids: B.raid.stage, end: G.stage === 'rescued' ? 'RESCUED' : end.dead ? document.querySelector('.end').children[1]?.textContent : 'still going', stage: G.stage, parts: ['battery', 'fuse', 'handset'].filter((p) => G.fitted.has(p) || B.bag.count(p)).length, coldest: end.coldest, harm: killers, spent: Object.fromEntries(Object.entries(spent).filter(([, v]) => v > 20).map(([k, v]) => [k, Math.round(v)])), log: b.log, box: end.dead ? b.box : undefined };
+      row = { seed, dealt: [...B.surprises.dealt].join(' '), came, ammo, empty, minutes: +(b.t / 60).toFixed(1), kin: B.family.members.map((m) => `${m.kin.name} ${m.where}`).join(', '), aboard: G.stage === 'rescued' ? B.leaving.aboard.length : 0, raids: B.raid.stage, end: G.stage === 'rescued' ? 'RESCUED' : end.dead ? document.querySelector('.end').children[1]?.textContent : 'still going', stage: G.stage, parts: ['battery', 'fuse', 'handset'].filter((p) => G.fitted.has(p) || B.bag.count(p)).length, coldest: end.coldest, harm: killers, spent: Object.fromEntries(Object.entries(spent).filter(([, v]) => v > 20).map(([k, v]) => [k, Math.round(v)])), log: b.log, box: end.dead ? b.box : undefined };
     } catch (e) { row = { seed, error: String(e.stack).slice(0, 300) }; }
     window.trials.push(row);
   }

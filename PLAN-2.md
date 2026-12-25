@@ -1,6 +1,7 @@
 # Blackfrost: second plan, "Bring Them Home"
 
-You wake in a cabin and your family is gone. Somebody took them. They are out there in other people's shelters, with the dead
+You drive up to the cabin, and the road is blocked. By the time you get there on foot your family is gone. Somebody took them. (The start on
+the highway is from [PLAN-3.md](PLAN-3.md), and wins over anything here that says he wakes in the cabin or finds his guns there.) They are out there in other people's shelters, with the dead
 in between and winter closing in. Find them, get them back, and get everyone out.
 
 The first plan ([PLAN.md](PLAN.md)) is done and the fighting is strong. This one gives it a purpose. Where the two plans differ,
@@ -257,8 +258,9 @@ Seen from a distance, each should be recognisable by its outline. The notes in e
 
 ### 15. No two runs alike
 
-- A few **openings**, chosen by the seed: the usual evening, a storm already raging, a door found open, somebody's tracks
-  outside. The story's beginning stays the same.
+- A few **openings**, chosen by the seed, which vary the road and not the cabin: the usual evening, a storm already raging, thick fog, the
+  jam already full of the dead, the car on its side. The story's beginning stays the same.
+- More **surprises**: the five not yet made in PLAN-3.md, stage 7, so that two runs in a row are rarely dealt the same.
 - Small **events** on the road: distant gunfire that can be followed, a burning cabin, a supply crate, a fresh body with
   tracks leading away. At most one or two a day.
 - The end screen tells the run briefly: days lasted, how it ended, the places reached. A list of past runs is kept.

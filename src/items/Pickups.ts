@@ -105,9 +105,8 @@ export class Pickups {
   reset(world: World, spawn: { x: number; z: number }, home: Shelter | null, armed: boolean): void {
     this.items.forEach((i) => this.group.remove(i.object));
     this.items = [];
-    // The same key wherever it lies, so older saves still know it.
-    const corner = home?.layout.places.pack;
-    if (home && corner) this.lay(home, 'backpack', corner, 'backpack', 1); else this.leavePack(world, spawn);
+    // His own pack is in the trunk. Only a world without a road leaves one lying about.
+    if (!world.gen.road) this.leavePack(world, spawn);
     if (home) for (const { what, count, full, place, armed: extra } of SUPPLIES) { if (extra && !armed) continue; const at = home.layout.places[place]; if (at) this.lay(home, `home:${place}`, at, what, armed ? full ?? count : count); }
     // Then whatever the seed left everywhere else, the best of it in the best places.
     world.shelters.list.forEach((s, n) => {
