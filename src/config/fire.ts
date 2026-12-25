@@ -28,6 +28,7 @@ export const fire = {
     pullSeconds: 0.85, // for each try at the cord
     noise: 1, // against `senses.noise.motor`
     crashFrom: 7, // metres a second into something solid that throws him off
+    rollsFrom: 4, jumpHurts: 0.1, // metres a second he cannot simply step off at, and share of his health it costs at full speed
     crashHurts: 0.3, // share of his health at full speed
     wears: 0.5, // share of the machine's life one crash at full speed takes
     bodyWears: 0.025, // and each body it hits

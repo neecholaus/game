@@ -29,6 +29,8 @@ export class Snowmobile implements Mount {
   /** 0 idling to 1 flat out, for the ear. */
   revs = 0;
   airborne = false;
+  /** Open water just ahead. */
+  balks = false;
   /** Pulled back by whatever it tows, 0 to 1. */
   load = 0;
   private lift = 0;
@@ -123,6 +125,10 @@ export class Snowmobile implements Mount {
   /** Two circles, nose and tail, kept out of anything solid. */
   private go(dt: number): number {
     const { position: at, velocity: v, world } = this, sin = Math.sin(this.heading), cos = Math.cos(this.heading), pace = Math.hypot(v.x, v.z);
+    // It digs in as open water comes up, rather than meeting a wall there.
+    const look = 1.6 + pace * 0.55, w = world.gen.sample(at.x + (v.x / pace) * look, at.z + (v.z / pace) * look);
+    this.balks = w.waterDepth > 0 && w.ice === 0 && !this.airborne;
+    if (this.balks && pace > 1.2) v.multiplyScalar(Math.exp(-3.4 * dt));
     this.next.set(at.x + v.x * dt, 0, at.z + v.z * dt);
     const s = world.gen.sample(this.next.x + (v.x / pace) * 1.4, this.next.z + (v.z / pace) * 1.4), here = world.heightAt(at.x, at.z);
     const slope = (world.heightAt(at.x + (v.x / pace) * 0.9, at.z + (v.z / pace) * 0.9) - here) / 0.9, limit = CONFIG.world.size / 2 - 32;

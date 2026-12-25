@@ -508,6 +508,7 @@ garage.onCrash = (speed, thrown) => {
   rig.kick(1 + hard * 2.4);
   if (thrown) condition.hurt(CONFIG.snowmobile.crashHurts * hard, 'You were thrown, and did not get up.');
 };
+garage.onJump = (speed) => { rig.kick(0.8); condition.hurt(CONFIG.snowmobile.jumpHurts * clamp(speed / CONFIG.snowmobile.topSpeed), 'You jumped, and did not get up.'); };
 alarm.onBlare = (at) => { playAt('alarm', at, 1.1, 34); senses.make('alarm', at.x, at.z); };
 outset.wake = (n) => zombies.wake(`road${n}`, car.position);
 outset.onHowl = (p) => { for (const [wait, dx] of [[0, 0], [2600, 25], [5200, -20]]) window.setTimeout(() => playAt('howl', { x: p.x + dx, z: p.z }, 0.55, 60), wait); };

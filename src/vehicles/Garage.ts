@@ -32,6 +32,7 @@ export class Garage {
   private pulls = 0;
   private needs = 1;
   private sinceMark = 0;
+  private warned = false;
   private untilNoise = 0;
   private lately = new WeakMap<Foe, number>();
   private clock = 0;
@@ -45,6 +46,8 @@ export class Garage {
   onNoise: (x: number, z: number, scale: number) => void = () => {};
   onHit: (foe: Foe, speed: number) => void = () => {};
   onCrash: (speed: number, thrown: boolean) => void = () => {};
+  /** He has jumped off while it was moving. */
+  onJump: (speed: number) => void = () => {};
   say: (text: string) => void = () => {};
   /** What he has in his pack. */
   count: (what: 'fuel' | 'plug') => number = () => 0;
@@ -137,6 +140,9 @@ export class Garage {
     m.load = 0;
     const { player } = this, sin = Math.sin(m.heading), cos = Math.cos(m.heading);
     player.mount = null;
+    // Off the side of it while it is moving, he lands rolling.
+    const pace = Math.hypot(m.velocity.x, m.velocity.z);
+    if (!thrown && pace > C.rollsFrom && !player.down) { this.onJump(pace); return player.fling(Math.atan2(m.velocity.x, m.velocity.z) + 0.75, 1.4 + pace * 0.18); }
     if (thrown > 0) return player.fling(m.heading + (Math.random() - 0.5) * 0.5, 1.6 + thrown * 0.28);
     // To whichever side has room, left first.
     for (const [aside, along] of [[1.05, -0.3], [-1.05, -0.3], [0, -1.8], [0, 2.1]]) {
@@ -171,6 +177,7 @@ export class Garage {
     const before = Math.hypot(m.velocity.x, m.velocity.z), struck = m.update(drive, dt);
     if (m.running && m.fuel <= 0) { m.running = false; this.onSound('stall', m.position, 1); this.say('Out of fuel'); }
     m.shine(m.running && this.dark > 0.25, dt);
+    if (!m.balks) this.warned = false; else if (!this.warned && drive.throttle > 0) { this.warned = true; this.say('Open water. It will not cross that'); }
     if (struck > 2) this.crash(m, struck);
     if (this.ridden !== m) return;
     this.runDown(m);
