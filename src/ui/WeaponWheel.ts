@@ -13,7 +13,8 @@ export class WeaponWheel {
   private root = document.createElement('div');
   private list: Choice[] = [];
   private at = { x: 0, y: 0 };
-  private over = -1;
+  /** The one lit up. There always is one: it stays where it was while the mouse is near the middle. */
+  private over = 0;
   open = false;
 
   constructor(parent: HTMLElement) {
@@ -27,18 +28,19 @@ export class WeaponWheel {
     this.at = { x: 0, y: 0 };
     this.open = true;
     this.draw();
-    this.show(-1);
+    // It starts on what is in his hands, so letting go at once changes nothing.
+    this.show(Math.max(0, list.findIndex((c) => c.held)));
     this.root.classList.add('open');
   }
   cancel(): void { this.open = false; this.root.classList.remove('open'); }
-  /** Close it, and give back what was picked, if anything was. */
+  /** Close it, and give back what was lit. */
   end(): Choice['id'] | null { const id = this.list[this.over]?.id ?? null; this.cancel(); return id; }
 
   /** How far the mouse has gone since the last frame, and any steps of its wheel. */
   steer(dx: number, dy: number, steps: number): void {
     const { at } = this, n = this.list.length;
     if (steps) {
-      const from = this.over < 0 ? this.list.findIndex((c) => c.held) : this.over, next = from < 0 ? 0 : (from + steps + n) % n, a = this.middle(next);
+      const next = (this.over + steps + n) % n, a = this.middle(next);
       at.x = Math.sin(a) * RING.reach; at.y = -Math.cos(a) * RING.reach;
       return this.show(next);
     }
@@ -48,7 +50,7 @@ export class WeaponWheel {
     const d = Math.hypot(at.x, at.y);
     if (d > RING.reach) { at.x *= RING.reach / d; at.y *= RING.reach / d; }
     const turn = (Math.atan2(at.x, -at.y) / (Math.PI * 2) + 1) % 1;
-    this.show(d < RING.slack ? -1 : Math.round(turn * n) % n);
+    if (d >= RING.slack) this.show(Math.round(turn * n) % n);
   }
 
   private middle(i: number): number { return (i / this.list.length) * Math.PI * 2; }
@@ -56,8 +58,7 @@ export class WeaponWheel {
   private show(over: number): void {
     this.over = over;
     [...this.root.querySelectorAll('g')].forEach((g, i) => g.classList.toggle('over', i === over));
-    const shown = this.list[over] ?? this.list.find((c) => c.held);
-    this.root.querySelector('text')!.textContent = shown?.rounds ?? '';
+    this.root.querySelector('text')!.textContent = this.list[over]?.rounds ?? '';
   }
 
   private draw(): void {
