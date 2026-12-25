@@ -66,6 +66,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | How snow, rock and ice look | `src/world/terrainMaterial.ts` |
 | Who wears what, and in which colours | `src/people/looks.ts` |
 | The coats, hats, boots and builds to choose from | `src/people/wardrobe.ts` |
+| The blur over every face | `faceBlur` in `src/config.ts`, `src/render/faceBlur.ts` |
 | The painted look | `src/render/paint.ts`, `paint` (people, wolves) and `paintWorld` (trees, rocks, buildings) in `src/config.ts` |
 | Test tools | `tools/bot.js`, `tools/speed.js`, `tools/crowd.js`, `tools/slip.js`, `tools/ride.js`, `tools/home.js` (bringing the family back), `tools/free.js` (freeing them), `tools/chop.js`, `tools/gait.js`; each says how to use it at the top |
 | How far noise carries and how well you are seen | `senses` in `src/config.ts`, `src/world/Senses.ts`; the tuning panel can draw it |

@@ -62,7 +62,7 @@ In this order. The user asked for each; the details are the side chat's suggesti
 - [x] A click, or a change of weapon, breaks off a reload. Rounds are never lost or doubled.
 - [x] Molotovs: held and thrown like a flare. Two in the trunk, a few in shelters, and he can make one from a bottle, a bandage and fuel.
 - [x] **Little tents in the woods** (the user, 24 December 2026: "Random little tents that can be found in the woods. With scattered loot and maybe a dead body.")
-- [ ] The face blur, for people and the dead but not animals, under 0.3 ms a frame with 45 in view.
+- [x] The face blur, for people and the dead but not animals, under 0.3 ms a frame with 45 in view.
 
 ## Stages
 
@@ -270,3 +270,6 @@ Choices made along the way, newest last: what, why, and where to change it.
 - **Tents:** 26 in a world, always among spruces, with one within 150 m of the start. Three in ten have come down under the snow. Each has a dead campfire and
   two to four things lying about it, and half have a body. Three bodies in ten are only frozen, and get up if something loud happens close by. They are placed
   from a random stream of their own, so shelters and the tower stay where they were. Numbers under `tents` in `src/config.ts`; the finds in `src/world/tents.ts`.
+- **The face blur** needs no list of faces: the front of every head writes a mark into the picture's unused alpha, and the last pass smears only where it finds one.
+  Whatever stands in front stays sharp. With 45 of the dead in view the difference was smaller than the noise between runs. `faceBlur` in `src/config.ts` (0 is
+  off), and a slider in the tuning panel. Not looked at yet: a severed head from the front, and through the scope.

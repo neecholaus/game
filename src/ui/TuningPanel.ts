@@ -63,6 +63,7 @@ export class TuningPanel {
     ];
     for (const c of sliders) c.onChange(push).show(state.mood in MOODS);
 
+    look.add(shared.uFaceBlur, 'value', 0, 2).name('face blur');
     look.add(shared.uPaint, 'value', 0, 1).name('painted look');
     look.add(shared.uPaintWorld, 'value', 0, 1).name('painted world');
 

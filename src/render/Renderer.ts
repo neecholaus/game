@@ -1,11 +1,12 @@
 import { HalfFloatType, PCFShadowMap, RawShaderMaterial, Vector2, WebGLRenderer, WebGLRenderTarget, type PerspectiveCamera, type Scene } from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { Glance } from './Glance';
+import { SEEN_GLSL } from './faceBlur';
 import { shared } from './uniforms';
 
 /** Film look: cool shadows, warm highlights, slightly drained colour, vignette and grain. */
 const GRADE = {
-  uniforms: { tDiffuse: { value: null as unknown }, uTime: shared.uTime, toneMappingExposure: { value: 1 } },
+  uniforms: { tDiffuse: { value: null as unknown }, uTime: shared.uTime, toneMappingExposure: { value: 1 }, uAspect: { value: 1 } },
   vertexShader: /* glsl */ `
     precision highp float;
     attribute vec3 position; attribute vec2 uv; varying vec2 vUv;
@@ -16,8 +17,9 @@ const GRADE = {
     #include <colorspace_pars_fragment>
     uniform sampler2D tDiffuse; uniform float uTime; varying vec2 vUv;
     float rand(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+    ${SEEN_GLSL}
     void main() {
-      vec3 c = sRGBTransferOETF(vec4(ACESFilmicToneMapping(texture2D(tDiffuse, vUv).rgb), 1.0)).rgb;
+      vec3 c = sRGBTransferOETF(vec4(ACESFilmicToneMapping(seen(vUv)), 1.0)).rgb;
       float l = dot(c, vec3(0.299, 0.587, 0.114));
       c = mix(vec3(l), c, 0.9);
       c += mix(vec3(-0.018, 0.0, 0.026), vec3(0.022, 0.006, -0.02), smoothstep(0.15, 0.8, l));
@@ -56,6 +58,7 @@ export class Renderer {
     this.gl.setSize(width, height);
     const size = this.gl.getDrawingBufferSize(new Vector2());
     this.frame.setSize(size.x, size.y);
+    GRADE.uniforms.uAspect.value = size.x / size.y;
     return size.y;
   }
 

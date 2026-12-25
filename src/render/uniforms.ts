@@ -12,6 +12,8 @@ export const shared = {
   uPaint: { value: CONFIG.paint },
   /** The same for trees, rocks and buildings. */
   uPaintWorld: { value: CONFIG.paintWorld },
+  /** How far faces are blurred. See faceBlur.ts. */
+  uFaceBlur: { value: CONFIG.faceBlur },
   uWind: { value: 1 },
   /** How far the wind has carried things so far: wind added up over time, so a change in it never makes them jump. */
   uBlown: { value: 0 },
