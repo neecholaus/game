@@ -30,6 +30,22 @@ function terrainIndex(): BufferAttribute {
   return (sharedIndex = new BufferAttribute(idx, 1));
 }
 
+let coarseIndex: BufferAttribute | null = null;
+/** A quarter of the triangles, for land some way off. The outer edge keeps every point, so squares still meet without a crack. */
+function farIndex(): BufferAttribute {
+  if (coarseIndex) return coarseIndex;
+  const out: number[] = [];
+  for (let j = 0; j < SEG; j += 2) for (let i = 0; i < SEG; i += 2) {
+    const a = j * ROW + i, b = a + 2, c = a + 2 * ROW, d = c + 2;
+    const west = i === 0, east = i === SEG - 2, north = j === 0, south = j === SEG - 2;
+    if (!west && !east && !north && !south) { out.push(a, c, b, b, c, d); continue; }
+    // Round the edge of the cell, and in to its middle.
+    const rim = [a, ...(west ? [a + ROW] : []), c, ...(south ? [c + 1] : []), d, ...(east ? [b + ROW] : []), b, ...(north ? [a + 1] : [])], middle = a + ROW + 1;
+    rim.forEach((p, k) => out.push(middle, p, rim[(k + 1) % rim.length]));
+  }
+  return (coarseIndex = new BufferAttribute(new Uint32Array(out), 1));
+}
+
 type Sample = ReturnType<WorldGen['sample']>;
 
 /** Make a chunk a little at a time, so the work can be spread over several frames. */
@@ -118,6 +134,9 @@ export class Chunk {
     }
     this.shadeGround(this.mesh.geometry.getAttribute('surface').array as Float32Array, nearby, x0, z0);
   }
+
+  /** Draw it in full, or simply. What stands on it always goes by the full shape. */
+  simplify(yes: boolean): void { this.mesh.geometry.setIndex(yes ? farIndex() : terrainIndex()); }
 
   add(p: PropInstance): void {
     this.props.push(p);

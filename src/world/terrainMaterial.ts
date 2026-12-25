@@ -15,7 +15,7 @@ const HELPERS = /* glsl */ `
   // Gives only the slope, which is all the light needs: height would be fbm(p * 0.45) * 0.3 + ridge * 0.028 + noise(p * 6) * 0.012.
   vec2 tSnowSlope(vec2 p) {
     const vec2 ALONG = vec2(0.83, 0.56), ACROSS = vec2(-0.56, 0.83);
-    vec2 q = p * 0.45, slope = 0.3 * 0.45 * (tNoiseD(q).yz * 0.55 + tNoiseD(q * 2.1 + 7.3).yz * (0.28 * 2.1) + tNoiseD(q * 4.3 - 3.1).yz * (0.17 * 4.3));
+    vec2 slope = 0.3 * 0.45 * tFbmSlope(p * 0.45);
     if (gPixel < 0.14) slope += tNoiseD(p * 6.0).yz * 0.072 * (1.0 - smoothstep(0.07, 0.14, gPixel));
     if (gPatchy > 0.0) {
       vec2 w = vec2(dot(p, ALONG), dot(p, ACROSS));

@@ -1,12 +1,13 @@
 import { Vector2, Vector3, Vector4 } from 'three';
 import { CONFIG } from '../config';
 import { shelterUniforms } from './shelterLight';
-import { createNoiseTexture } from './noiseTexture';
+import { createLayeredNoise, createNoiseTexture } from './noiseTexture';
 
 /** Values shared by every custom shader. Update once per frame, read everywhere. */
 export const shared = {
   ...shelterUniforms,
   uNoise: { value: createNoiseTexture() },
+  uLayered: { value: createLayeredNoise() },
   uTime: { value: 0 },
   /** Strength of the painted look, 0 to 1. See paint.ts. */
   uPaint: { value: CONFIG.paint },

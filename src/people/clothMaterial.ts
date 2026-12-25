@@ -22,7 +22,7 @@ export function createClothMaterial(frost: { value: number } = BARE, gashes: { v
         // How steeply the cloth's wrinkles rise, and its weave where that can be made out.
         vec3 tCloth(vec3 p, float weave) {
           vec2 q = vec2(p.x + p.z * 0.8, p.y), w = q * 22.0;
-          vec2 g = (tNoiseD(w).yz * 0.55 + tNoiseD(w * 2.1 + 7.3).yz * 0.588 + tNoiseD(w * 4.3 - 3.1).yz * 0.731) * 0.264;
+          vec2 g = tFbmSlope(w) * 0.264;
           if (weave > 0.0) g += (tNoiseD(q * vec2(210.0, 60.0)).yz * vec2(210.0, 60.0) + tNoiseD(q * vec2(60.0, 210.0)).yz * vec2(60.0, 210.0)) * 0.0007 * weave;
           return vec3(g, g.x * 0.8);
         }

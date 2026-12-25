@@ -98,6 +98,7 @@ export class World {
       c.ring = Math.max(Math.abs(c.cx - cx), Math.abs(c.cz - cz));
       c.far = c.ring > detailRadius;
       c.mesh.castShadow = !c.far;
+      c.simplify(c.far);
     }
   }
 

@@ -1,4 +1,5 @@
 import { ShaderChunk } from 'three';
+import { LAYERED } from './noiseTexture';
 
 // Note how much light the lamps gave before the sun is added, so drifting clouds only dim the sun.
 ShaderChunk.lights_fragment_begin = ShaderChunk.lights_fragment_begin.replace('#if ( NUM_SUN_LIGHTS > 0 )', `
@@ -7,7 +8,7 @@ ShaderChunk.lights_fragment_begin = ShaderChunk.lights_fragment_begin.replace('#
 
 /** Shader helpers shared by the terrain, props, sea and character. Needs the `shared` uniforms. */
 export const NOISE_GLSL = /* glsl */ `
-  uniform sampler2D uNoise;
+  uniform sampler2D uNoise, uLayered;
   float tHash(vec2 p) {
     vec3 q = fract(vec3(p.xyx) * 0.1031);
     q += dot(q, q.yzx + 33.33);
@@ -27,9 +28,9 @@ export const NOISE_GLSL = /* glsl */ `
     return vec3(c.x + b * u.x + d * u.y + k * u.x * u.y, du * (vec2(b, d) + k * u.yx));
   }
   float tRandom(vec2 cell) { return texelFetch(uNoise, ivec2(cell) & 255, 0).x; }
-  float tFbm(vec2 p) {
-    return tNoise(p) * 0.55 + tNoise(p * 2.1 + 7.3) * 0.28 + tNoise(p * 4.3 - 3.1) * 0.17;
-  }
+  // Three layers of it, baked: one read. See noiseTexture.ts.
+  float tFbm(vec2 p) { return textureLod(uLayered, p / ${LAYERED.cells}.0, 0.0).x; }
+  vec2 tFbmSlope(vec2 p) { return textureLod(uLayered, p / ${LAYERED.cells}.0, 0.0).yz; }
   // Irregular plates. x: distance to the nearest border, y: a random value for the plate.
   vec2 tPlates(vec2 p) {
     vec2 cell = floor(p), f = fract(p), nearest = vec2(0.0), id = vec2(0.0);

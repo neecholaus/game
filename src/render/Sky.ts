@@ -23,7 +23,7 @@ export interface SkyLook {
 export class Sky {
   readonly mesh: Mesh;
   private uniforms = {
-    uNoise: shared.uNoise, uTime: shared.uTime, uBlown: shared.uBlown, uFlash: shared.uFlash,
+    uNoise: shared.uNoise, uLayered: shared.uLayered, uTime: shared.uTime, uBlown: shared.uBlown, uFlash: shared.uFlash,
     uHorizon: { value: new Color() }, uZenith: { value: new Color() },
     uCloudLit: { value: new Color() }, uCloudDark: { value: new Color() },
     uSunColor: { value: new Color() }, uToSun: { value: new Vector3(0, 1, 0) },
