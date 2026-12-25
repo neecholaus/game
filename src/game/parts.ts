@@ -41,6 +41,7 @@ import type { Chest } from '../items/Chest';
 import type { Alight } from '../combat/Alight';
 import type { Condition } from '../player/Condition';
 import type { Wolves } from '../creatures/Wolves';
+import type { Grazers } from '../creatures/Grazers';
 import type { Footprints } from '../render/Footprints';
 import type { Lightning } from '../render/Lightning';
 import type { Weather } from '../render/Weather';
@@ -73,5 +74,5 @@ export interface Parts {
   bag: Inventory; bagView: InventoryView; gather: Gather; pickups: Pickups; chest: Chest; food: Food; cold: Cold;
   loadout: Loadout; guns: Guns; homestead: Homestead; signal: Signal; leaving: Leaving; notes: Notes; reading: Reading;
   shellCount: ShellCount; weaponBar: WeaponBar;
-  condition: Condition; weather: Weather; wolves: Wolves; spills: Spills; alight: Alight; rolling: Rolling; footprints: Footprints; lightning: Lightning;
+  condition: Condition; weather: Weather; wolves: Wolves; grazers: Grazers; spills: Spills; alight: Alight; rolling: Rolling; footprints: Footprints; lightning: Lightning;
 }

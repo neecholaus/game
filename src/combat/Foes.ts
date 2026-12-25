@@ -35,6 +35,8 @@ export interface Foe {
   hit(blow: Blow): void;
   /** Alight for a moment: `share` is of all the health one of the dead has. Without this it cannot catch fire. */
   burn?(share: number): void;
+  /** How heavy it is against a person, for whatever runs into it. */
+  readonly bulk?: number;
   /** Sent staggering that way. */
   knock?(x: number, z: number, metres: number): void;
 }

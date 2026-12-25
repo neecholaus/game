@@ -128,6 +128,17 @@ export const creatures = {
     turnedBy: 100, drawnFor: 45, // reach of a noise that turns all of it, and seconds before it takes up its line again
     heardFrom: 170,
   },
+  /** Deer and elk. */
+  grazers: {
+    enabled: true, cell: 170, share: 0.42, elkShare: 0.38, // one square of country in so many has a band, and how many of those are elk
+    appear: 150, most: 18,
+    deer: { band: [2, 5], size: [0.86, 1.02], speed: 9.6, toughness: 0.8, bulk: 1.3 }, // toughness in full axe blows, bulk against a person's
+    elk: { band: [5, 8], size: [1.3, 1.5], speed: 8.6, toughness: 2, bulk: 4 },
+    eyes: 1.15, alarm: 0.9, // how far they see against the dead, and how fast being seen frightens them
+    ears: 1.1, // share of a noise's reach at which they mind it
+    runs: [70, 150], // metres before they stop and look back
+    fears: { wolves: 34, dead: 15, people: 26 }, // metres
+  },
   /** What hunters can hear, see and follow. Distances are metres on a calm day. */
   senses: {
     noise: { crawl: 1.1, sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, pistol: 18, pistolBare: 130, rifle: 320, machinegun: 290, cry: 26, beat: 24, radio: 150, flare: 24, bottle: 26, motor: 240, crank: 34, lid: 12, alarm: 118, horn: 135, bell: 170 },

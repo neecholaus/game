@@ -1,3 +1,4 @@
+import { Vector3 } from 'three';
 import type { Flare } from '../items/Flares';
 import type { Parts } from './parts';
 import { FIREARMS } from '../gear/firearms';
@@ -6,7 +7,7 @@ import { surfaceOf } from '../audio/Footsteps';
 
 /** What everything sounds like from where he stands, and the prints it leaves in the snow. */
 export function createNoises(g: Parts) {
-  const { player, sound, hud, playAt, zombies, survivors, birds, gunfire, puffs, fires, wildfire, torch, flares, sled, family, hear, wolves, spills, alight, rolling, footprints } = g;
+  const { player, sound, hud, playAt, zombies, survivors, birds, gunfire, puffs, fires, wildfire, torch, flares, sled, family, hear, wolves, grazers, spills, alight, rolling, footprints } = g;
 
   /** Shut doors and walls between him and it take the edge off a sound. */
   sound.muffled = (spot) => {
@@ -41,6 +42,13 @@ export function createNoises(g: Parts) {
   wolves.onSound = (kind, where, loudness) => playAt(kind, where, loudness, kind === 'howl' ? 60 : 12, true);
   wolves.onStep = (x, z, heading) => {
     if (Math.hypot(x - player.position.x, z - player.position.z) < 28 && g.world.siteAt(x, z).snowDepth > 0.07) footprints.add(x, z, heading, 0.15, (px, pz) => g.world.heightAt(px, pz));
+  };
+  grazers.onSound = (kind, where, loudness) => playAt(kind, where, loudness, kind === 'bugle' ? 70 : 18, true);
+  grazers.onStep = (one, x, z) => {
+    const d = Math.hypot(x - player.position.x, z - player.position.z);
+    if (one.speed > 4 && d < 45 && Math.random() < 0.5) playAt('thump', { x, z }, 0.3 * one.size, 12);
+    if (d < 30 && g.world.siteAt(x, z).snowDepth > 0.07) footprints.add(x, z, one.heading, 0.12 * one.size, (px, pz) => g.world.heightAt(px, pz));
+    if (one.speed > 5 && d < 40 && Math.random() < 0.6) puffs.emit(new Vector3(x, g.world.heightAt(x, z) + 0.1, z), new Vector3((Math.random() - 0.5) * 1.2, 0.9 + Math.random(), (Math.random() - 0.5) * 1.2), 0.8, 0.35, 0.3, undefined, 2);
   };
   zombies.onSound = (kind, where, loudness) => playAt(kind, where, loudness, kind === 'scream' ? 38 : kind === 'beat' || kind === 'glass' ? 16 : 13, true);
   zombies.onStep = (x, z, heading, dragged) => {

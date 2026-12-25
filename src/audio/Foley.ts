@@ -3,7 +3,7 @@ import type { Space, Spot } from './Space';
 import { growl, roar, shriek } from './throat';
 
 export type FoleySound = 'whoosh' | 'chopWood' | 'chopStone' | 'chopSnow' | 'cloth' | 'creak' | 'crash' | 'thud' | 'thump' | 'clunk' | 'door'
-  | 'thunder' | 'thunderClose' | 'crackle' | 'pop' | 'flare' | 'fizz' | 'hiss' | 'howl' | 'growl' | 'snarl' | 'yelp' | 'bite'
+  | 'thunder' | 'thunderClose' | 'crackle' | 'pop' | 'flare' | 'fizz' | 'hiss' | 'howl' | 'growl' | 'snarl' | 'yelp' | 'bite' | 'snort' | 'bleat' | 'bugle'
   | 'groan' | 'rasp' | 'pained' | 'dying' | 'scream' | 'beat' | 'glass' | 'ice' | 'splat' | 'chirp' | 'croak' | 'flutter' | 'shot' | 'hushedShot' | 'rifleShot' | 'bolt' | 'knock' | 'chug' | 'alarm' | 'beacon' | 'bell' | 'tune' | 'horn' | 'static' | 'voice' | 'engine' | 'mutter' | 'shout' | 'hurt' | 'pump' | 'pistolShot' | 'machineShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled' | 'cord' | 'cough' | 'smash' | 'pour' | 'crank';
 
 const lerpTo = (a: number, b: number, t: number) => a + (b - a) * Math.min(1, Math.max(0, t));
@@ -139,6 +139,11 @@ export const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: 
       };
     },
   },
+  // A blast of breath through wide nostrils.
+  snort: { seconds: 0.5, level: 0.6, make: () => { const low = smoother(), body = smoother(), f = 0.16 + Math.random() * 0.06; return (t, n) => { const w = n(), e = Math.min(1, t * 60) * Math.exp(-t * 9) * (0.75 + 0.25 * Math.sin(t * 330)); return (low(w, f) * 1.5 + body(w, 0.04) * 1.4) * e; }; } },
+  bleat: { seconds: 0.6, level: 0.4, make: () => { const base = 390 + Math.random() * 130, air = smoother(); let phase = 0; return (t, n) => { phase += (base * (1.15 - t * 0.55) * (1 + 0.035 * Math.sin(t * 150))) / 48000; const p = phase * 6.2832; return (Math.sin(p) + 0.5 * Math.sin(2 * p) + 0.35 * Math.sin(3 * p) + 0.2 * Math.sin(5 * p) + air(n(), 0.3) * 0.4) * 0.6 * Math.min(1, t * 40) * Math.max(0, 1 - t / 0.6) ** 1.2; }; } },
+  // An elk: up through a groan to one thin note held, then off the end of it.
+  bugle: { seconds: 3.4, level: 0.34, make: () => { const top = 1250 + Math.random() * 350, air = smoother(); let phase = 0; return (t, n) => { const rise = Math.min(1, t / 0.9), fall = Math.max(0, t - 2.6) / 0.8, f = t < 0.9 ? 260 + (top - 260) * rise * rise : top * (1 + 0.012 * Math.sin(t * 34)) * (1 - 0.6 * fall); phase += f / 48000; const p = phase * 6.2832; return (Math.sin(p) + 0.22 * Math.sin(2 * p) + (1 - rise) * 0.5 * Math.sin(3 * p) + air(n(), 0.25) * 0.3) * Math.min(1, t * 5) * Math.max(0, 1 - fall) ** 1.5; }; } },
   growl: { seconds: 1.6, level: 0.42, make: () => throat(74 + Math.random() * 16, 1.6, 0.16) },
   snarl: { seconds: 0.7, level: 0.62, make: () => throat(105 + Math.random() * 25, 0.7, 0.34) },
   yelp: {

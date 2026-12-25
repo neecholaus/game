@@ -229,8 +229,9 @@ export class Garage {
       const share = clamp(Math.abs(speed) / C.topSpeed), apart = Math.abs(speed) >= C.tearsFrom, out = Math.sign(across || 1) * 0.55, l = Math.hypot(1, out);
       const way = { x: ((sin * Math.sign(speed)) + cos * out) / l, z: ((cos * Math.sign(speed)) - sin * out) / l };
       f.hit({ power: lerp(0.15, 2.3, share), from: this.at.set(x, y + 0.6, z).clone(), at: this.p.copy(f.position).setY(f.position.y + 0.75).clone(), by: 'axe', way, takes: apart ? takes('snowmobile', share, 0) : undefined, drives: CONFIG.impact.snowmobile.drives * share });
-      m.velocity.multiplyScalar(1 - C.bodySlows);
-      m.life = Math.max(0, m.life - C.bodyWears);
+      const bulk = f.bulk ?? 1;
+      m.velocity.multiplyScalar(1 - Math.min(0.7, C.bodySlows * bulk));
+      m.life = Math.max(0, m.life - C.bodyWears * bulk);
       this.onHit(f, Math.abs(speed));
       if (m.life <= 0) { m.running = false; this.say(m.trouble!); }
     }
