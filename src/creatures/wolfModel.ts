@@ -1,6 +1,8 @@
 import { Bone, BufferGeometry, Color, Group, Mesh, MeshStandardMaterial, Skeleton, SkinnedMesh, SphereGeometry, Vector3 } from 'three';
 import { sculpt } from '../people/sculpt';
-import { coat, furMaterial, type Part } from './fur';
+import { CONFIG } from '../config';
+import { lens } from '../people/person';
+import { coat, FROM_AFAR, furMaterial, type Part } from './fur';
 
 const v = (x: number, y: number, z = 0) => new Vector3(x, y, z);
 
@@ -119,15 +121,15 @@ function eyeMaterial(): MeshStandardMaterial {
   return new MeshStandardMaterial({ color: 0xb57a1e, roughness: 0.12, emissive: new Color(0.5, 0.3, 0.06), emissiveIntensity: 0.55 });
 }
 
-export interface WolfRig { object: Group; bones: Record<WolfJoint, Bone> }
+export interface WolfRig { object: Group; bones: Record<WolfJoint, Bone>; /** How far off the camera is, in metres. */ detail: (metres: number) => void }
 
-interface Parts3d { geometry: BufferGeometry; skin: BufferGeometry; fur: MeshStandardMaterial; eyes: MeshStandardMaterial; pupils: MeshStandardMaterial; eye: SphereGeometry; pupil: SphereGeometry; shadow: MeshStandardMaterial }
+interface Parts3d { geometry: BufferGeometry; plain: BufferGeometry; skin: BufferGeometry; fur: MeshStandardMaterial; eyes: MeshStandardMaterial; pupils: MeshStandardMaterial; eye: SphereGeometry; pupil: SphereGeometry; shadow: MeshStandardMaterial }
 let made: Parts3d | null = null;
 function parts3d(): Parts3d {
   if (made) return made;
-  const parts = shapes(), skin = sculpt(parts, NAMES.length, 0.0142);
+  const parts = shapes(), skin = sculpt(parts, NAMES.length, 0.0142), rough = sculpt(parts, NAMES.length, 0.026);
   return (made = {
-    skin, geometry: coat(skin, parts, 11), fur: furMaterial({ longest: 0.056, snowFrom: 0.76 }), eyes: eyeMaterial(), pupils: new MeshStandardMaterial({ color: 0x050403, roughness: 0.1 }),
+    skin: rough, plain: coat(rough, parts, FROM_AFAR), geometry: coat(skin, parts, 11), fur: furMaterial({ longest: 0.056, snowFrom: 0.76 }), eyes: eyeMaterial(), pupils: new MeshStandardMaterial({ color: 0x050403, roughness: 0.1 }),
     eye: new SphereGeometry(0.0105, 12, 10), pupil: new SphereGeometry(0.0054, 8, 6), shadow: new MeshStandardMaterial({ colorWrite: false, depthWrite: false }),
   });
 }
@@ -135,7 +137,7 @@ function parts3d(): Parts3d {
 export const prepareWolves = (): void => { parts3d(); };
 
 export function createWolf(size: number): WolfRig {
-  const { geometry, skin, fur, eyes, pupils, eye, pupil, shadow } = parts3d();
+  const { geometry, plain, skin, fur, eyes, pupils, eye, pupil, shadow } = parts3d();
   const bones = {} as Record<WolfJoint, Bone>;
   for (const name of NAMES) {
     const { at, parent } = JOINTS[name];
@@ -166,5 +168,11 @@ export function createWolf(size: number): WolfRig {
   const object = new Group();
   object.add(mesh, caster);
   object.scale.setScalar(size);
-  return { object, bones };
+  return {
+    object, bones,
+    detail: (metres) => {
+      const at = metres / lens.zoom, want = at < CONFIG.wolves.furTo + (mesh.geometry === geometry ? 1 : 0) ? geometry : plain;
+      if (mesh.geometry !== want) mesh.geometry = want;
+    },
+  };
 }

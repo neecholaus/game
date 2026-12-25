@@ -13,7 +13,9 @@ export function bench(B) {
   const frame = () => { const a = performance.now(); B.render(); const b = performance.now(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return [b - a, performance.now() - a]; };
   const draw = async (n = 24) => { const js = [], all = []; for (let i = 0; i < n + 4; i++) { const f = frame(); if (i > 3) { js.push(f[0]); all.push(f[1]); } if (i % 12 === 0) await wait(); } return { js: mid(js), all: mid(all), calls: B.gl.info.render.calls, tris: B.gl.info.render.triangles }; };
   const think = async (n = 60) => { const t = []; for (let i = 0; i < n; i++) { const a = performance.now(); B.cold.heat = 1; B.condition.restore(1); B.update(1 / 60); t.push(performance.now() - a); if (i % 30 === 0) await wait(); } return t.reduce((s, v) => s + v, 0) / n; };
-  return { scene, draw, think };
+  /** What something costs, by drawing with and without it turn about, so a machine that warms up fools neither. */
+  const versus = async (off, on, n = 40) => { const d = []; for (let i = 0; i < n + 3; i++) { const a = (frame(), frame()[1]); off(); const b = (frame(), frame()[1]); on(); if (i > 2) d.push(a - b); if (i % 8 === 0) await wait(); } return mid(d); };
+  return { scene, draw, think, versus };
 }
 
 export async function costs(B, { x, z, heading = 0, width = 1512, height = 860, ratio = 1.75 }) {

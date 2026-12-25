@@ -1,4 +1,5 @@
 import { DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Matrix4, MeshStandardMaterial, type BufferGeometry } from 'three';
+import { CONFIG } from '../../config';
 import { cellSeed, createRng } from '../../core/random';
 import { CLOUD_LIGHT_GLSL, NOISE_GLSL } from '../../render/glsl';
 import { PAINT_FINISH, PAINT_WORLD_GLSL } from '../../render/paint';
@@ -6,13 +7,17 @@ import { shared } from '../../render/uniforms';
 import { matrixOf, type PropInstance } from '../scatter';
 import { PROPS, type PropDef, type PropKind } from './catalog';
 
-interface Batch { mesh: InstancedMesh | null; geometry: BufferGeometry; kind: PropKind; far: boolean }
-interface Source { props: PropInstance[]; far: boolean; ring: number; version: number }
+/** How much of a thing is drawn: all of it, a lighter copy with the same outline, or a cheap one that casts no shadow. */
+type Tier = 'near' | 'mid' | 'far';
+interface Batch { mesh: InstancedMesh | null; geometry: BufferGeometry; kind: PropKind; tier: Tier }
+interface Source { props: PropInstance[]; cx: number; cz: number; version: number }
+/** Everything of each model on one small square of ground. */
+interface Block { x: number; z: number; lists: Map<string, Float32Array> }
 /** One free-moving model. Raise `wither` from 0 to 1 to make it break up and vanish. */
 export interface Mover { mesh: InstancedMesh; wither: { value: number }; /** Raise from 0 to 1 to blacken it. */ char: { value: number } }
 
-/** Small ground cover is not drawn further out than this many chunks. */
-const COVER_RING = 2;
+/** Detail is chosen for squares of ground this many metres across. */
+const BLOCK = 16, CHUNK = CONFIG.world.chunkSize, ACROSS = CHUNK / BLOCK;
 
 /** One instanced batch per model, refilled whenever the set of chunks in view changes. */
 export class PropRenderer {
@@ -20,29 +25,41 @@ export class PropRenderer {
   private batches = new Map<string, Batch>();
   private materials = new Map<PropKind, MeshStandardMaterial>();
   /** Each chunk's instance matrices by model, so refilling a batch is only copying. */
-  private packed = new WeakMap<Source, { version: number; lists: Map<string, Float32Array> }>();
+  private packed = new WeakMap<Source, { version: number; blocks: Block[] }>();
 
   constructor(seed: number) {
     (Object.keys(PROPS) as PropKind[]).forEach((kind, k) => {
       const def = PROPS[kind];
       this.materials.set(kind, createPropMaterial(def));
       for (let v = 0; v < def.variants; v++) {
-        for (const far of [false, true]) {
-          const geometry = def.build(createRng(cellSeed(seed, k, v, 77)), far);
-          this.batches.set(`${kind}:${v}:${far}`, { mesh: null, geometry, kind, far });
+        for (const tier of ['near', 'mid', 'far'] as const) {
+          if (tier === 'mid' && !def.lighter) continue;
+          const rng = createRng(cellSeed(seed, k, v, 77)), geometry = tier === 'mid' ? def.lighter!(rng) : def.build(rng, tier === 'far');
+          this.batches.set(`${kind}:${v}:${tier}`, { mesh: null, geometry, kind, tier });
         }
       }
     });
   }
 
-  rebuild(chunks: Source[]): void {
+  /** What to draw of a kind at `d` metres, or null for nothing. */
+  private tier(kind: PropKind, d: number): Tier | null {
+    const def = PROPS[kind], c = CONFIG.detail;
+    if (def.layer === 'cover') return d < c.coverTo ? 'near' : d < c.coverEnds ? 'far' : null;
+    return d < c.fullTo || (d < c.lighterTo && !def.lighter) ? 'near' : d < c.lighterTo ? 'mid' : 'far';
+  }
+
+  /** Refill every batch for someone at `x`, `z`. `closer` makes everything count as that many times nearer, for looking through a scope. */
+  rebuild(chunks: Source[], x: number, z: number, closer = 1): void {
     const parts = new Map<string, Float32Array[]>();
     for (const chunk of chunks) {
-      for (const [key, matrices] of this.pack(chunk)) {
-        if (chunk.ring > COVER_RING && PROPS[key.split(':')[0] as PropKind].layer === 'cover') continue;
-        const full = `${key}:${chunk.far}`;
-        const list = parts.get(full);
-        if (list) list.push(matrices); else parts.set(full, [matrices]);
+      for (const block of this.pack(chunk)) {
+        const d = Math.hypot(block.x - x, block.z - z) / closer;
+        for (const [key, matrices] of block.lists) {
+          const tier = this.tier(key.slice(0, key.indexOf(':')) as PropKind, d);
+          if (!tier) continue;
+          const full = `${key}:${tier}`, list = parts.get(full);
+          if (list) list.push(matrices); else parts.set(full, [matrices]);
+        }
       }
     }
     for (const [key, batch] of this.batches) this.fill(batch, parts.get(key) ?? []);
@@ -50,7 +67,7 @@ export class PropRenderer {
 
   mover(kind: PropKind, variant: number, cut: number): Mover {
     const wither = { value: 0 }, char = { value: 0 };
-    let geometry = this.batches.get(`${kind}:${variant}:false`)!.geometry;
+    let geometry = this.batches.get(`${kind}:${variant}:near`)!.geometry;
     if (cut > 0) {
       // Squash everything below the cut onto it, and make that the origin.
       geometry = geometry.clone();
@@ -65,26 +82,32 @@ export class PropRenderer {
     return { mesh, wither, char };
   }
 
-  private pack(chunk: Source): Map<string, Float32Array> {
+  private pack(chunk: Source): Block[] {
     const known = this.packed.get(chunk);
-    if (known?.version === chunk.version) return known.lists;
-    const groups = new Map<string, PropInstance[]>();
+    if (known?.version === chunk.version) return known.blocks;
+    const x0 = chunk.cx * CHUNK, z0 = chunk.cz * CHUNK, squares = new Map<number, Map<string, PropInstance[]>>();
     for (const p of chunk.props) {
-      const key = `${p.kind}:${p.variant}`;
+      const key = `${p.kind}:${p.variant}`, square = Math.floor((p.x - x0) / BLOCK) + ACROSS * Math.floor((p.z - z0) / BLOCK);
+      let groups = squares.get(square);
+      if (!groups) squares.set(square, (groups = new Map()));
       const list = groups.get(key);
       if (list) list.push(p); else groups.set(key, [p]);
     }
     const m = new Matrix4();
-    const lists = new Map<string, Float32Array>();
-    for (const [key, group] of groups) {
+    const blocks: Block[] = [];
+    for (const [square, groups] of squares) {
+      const lists = new Map<string, Float32Array>(), i0 = square % ACROSS;
+      blocks.push({ x: x0 + (i0 + 0.5) * BLOCK, z: z0 + ((square - i0) / ACROSS + 0.5) * BLOCK, lists });
+      for (const [key, group] of groups) {
       const out = new Float32Array(group.length * 16);
       group.forEach((p, i) => {
         matrixOf(p, m).toArray(out, i * 16);
       });
       lists.set(key, out);
+      }
     }
-    this.packed.set(chunk, { version: chunk.version, lists });
-    return lists;
+    this.packed.set(chunk, { version: chunk.version, blocks });
+    return blocks;
   }
 
   private fill(batch: Batch, parts: Float32Array[]): void {
@@ -95,7 +118,7 @@ export class PropRenderer {
       const mesh = new InstancedMesh(batch.geometry, this.materials.get(batch.kind)!, Math.ceil(count * 1.4) + 8);
       mesh.instanceMatrix.setUsage(DynamicDrawUsage);
       mesh.frustumCulled = false;
-      mesh.castShadow = PROPS[batch.kind].castShadow && !batch.far;
+      mesh.castShadow = PROPS[batch.kind].castShadow && batch.tier !== 'far';
       mesh.receiveShadow = true;
       this.group.add(mesh);
       batch.mesh = mesh;

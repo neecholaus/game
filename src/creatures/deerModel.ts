@@ -1,7 +1,9 @@
 import { Bone, BufferGeometry, Color, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Quaternion, Skeleton, SkinnedMesh, SphereGeometry, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { sculpt } from '../people/sculpt';
-import { coat, furMaterial, type Part } from './fur';
+import { CONFIG } from '../config';
+import { lens } from '../people/person';
+import { coat, FROM_AFAR, furMaterial, type Part } from './fur';
 import type { Body } from './WolfAnimator';
 import type { WolfJoint, WolfRig } from './wolfModel';
 
@@ -121,7 +123,7 @@ const ANTLERS: Record<DeerKind, () => BufferGeometry> = {
   ], 0.0165),
 };
 
-interface Made { geometry: BufferGeometry; skin: BufferGeometry; antlers: BufferGeometry }
+interface Made { geometry: BufferGeometry; /** From a way off: a coarser body with a single layer of hair. */ plain: BufferGeometry; skin: BufferGeometry; antlers: BufferGeometry }
 const made: Partial<Record<DeerKind, Made>> = {};
 let shared: { fur: MeshStandardMaterial; eye: SphereGeometry; eyes: MeshStandardMaterial; horn: MeshStandardMaterial; shadow: MeshStandardMaterial } | null = null;
 const things = () => (shared ??= {
@@ -131,15 +133,15 @@ const things = () => (shared ??= {
 function make(kind: DeerKind): Made {
   const was = made[kind];
   if (was) return was;
-  const parts = shapes(LOOKS[kind]), skin = sculpt(parts, NAMES.length, 0.0165);
-  return (made[kind] = { skin, geometry: coat(skin, parts, 5), antlers: ANTLERS[kind]() });
+  const parts = shapes(LOOKS[kind]), skin = sculpt(parts, NAMES.length, 0.0165), rough = sculpt(parts, NAMES.length, 0.03);
+  return (made[kind] = { skin: rough, geometry: coat(skin, parts, 5), plain: coat(rough, parts, FROM_AFAR), antlers: ANTLERS[kind]() });
 }
 /** Sculpt a kind before it is wanted, as it takes a moment. */
 export const prepareDeer = (kind: DeerKind): void => { make(kind); things(); };
 
-export interface DeerRig extends WolfRig { caster: SkinnedMesh }
+export interface DeerRig extends WolfRig { caster: SkinnedMesh; /** How far off the camera is, in metres. */ detail: (metres: number) => void }
 export function createDeer(kind: DeerKind, size: number, male: boolean): DeerRig {
-  const { geometry, skin, antlers: horns } = make(kind), { fur, eye, eyes, horn, shadow } = things(), bones = {} as Record<WolfJoint, Bone>;
+  const { geometry, plain, skin, antlers: horns } = make(kind), { fur, eye, eyes, horn, shadow } = things(), bones = {} as Record<WolfJoint, Bone>;
   for (const name of NAMES) {
     const { at, parent } = JOINTS[name], bone = new Bone();
     bone.position.copy(at);
@@ -159,5 +161,12 @@ export function createDeer(kind: DeerKind, size: number, male: boolean): DeerRig
   const object = new Group();
   object.add(mesh, caster);
   object.scale.setScalar(size);
-  return { object, bones, caster };
+  return {
+    object, bones, caster,
+    detail: (metres) => {
+      const at = metres / lens.zoom, from = CONFIG.grazers.furTo + (mesh.geometry === geometry ? 1 : 0), want = at < from ? geometry : plain;
+      if (mesh.geometry !== want) mesh.geometry = want;
+      caster.visible = at < 70;
+    },
+  };
 }

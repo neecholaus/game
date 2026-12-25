@@ -1,12 +1,17 @@
 /** Land, shelters and what is scattered over it. Units are metres, seconds and degrees. */
 export const land = {
+  /** Metres from him to which things are drawn in full, and then more simply. Looking through a scope counts as closer. */
+  detail: {
+    fullTo: 32, lighterTo: 75, // trees and large things; past the second they cast no shadow
+    coverTo: 38, coverEnds: 130, // grass, twigs and stones; past the second they are left out
+  },
   world: {
     size: 2400, // edge length of the playable square
     chunkSize: 64,
     chunkSegments: 64, // terrain quads per chunk edge
     viewRadius: 3, // chunks loaded in each direction
     buildBudget: 1.5, // milliseconds per frame spent preparing new land
-    detailRadius: 1, // chunks that use full-detail props and cast shadows
+    detailRadius: 1, // chunks always drawn, as their shadows can fall into view, and whose ground casts shadows
     lakes: 15,
     rivers: [-0.38, 0.34], // centre line of each river, -1 (west) to 1 (east)
     hillHeight: 15,

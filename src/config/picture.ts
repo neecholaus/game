@@ -58,6 +58,7 @@ export const picture = {
     lookAhead: 0.55,
   },
   render: {
+    smoothing: 2, // samples taken along every edge: 4 is smoother and slower, 0 is jagged. Takes a reload
     maxPixelRatio: 1.75,
     minPixelRatio: 0.9, // sharpness it may drop to when frames run slow
     targetFps: 60,

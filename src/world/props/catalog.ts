@@ -52,6 +52,8 @@ export interface PropDef {
   chop?: { style: 'side' | 'down'; material: 'wood' | 'stone'; stand: number; dip?: number };
   /** `far` asks for a cheaper model, used outside the detail radius. */
   build(rng: Rng, far: boolean): BufferGeometry;
+  /** The same shape in fewer pieces, for the middle distance. Without it the full model is used there. */
+  lighter?(rng: Rng): BufferGeometry;
 }
 
 const STANDING = { style: 'side', material: 'wood', stand: 0.95 } as const;
@@ -69,9 +71,9 @@ const HEARTH = { ...MADE, variants: 1, radius: 0.38, height: 0.4 } as const;
 /** Add a prop by adding an entry, then list it under a biome in biomes.ts. */
 const WALL: PropDef = { ...WRECK, low: true, variants: 1, radius: 0.1, height: 2.7, canopy: 0, castShadow: false, build: () => new MeshBuilder().build() };
 export const PROPS: Record<PropKind, PropDef> = {
-  spruceTall: { layer: 'large', chop: STANDING, variants: 4, scale: [0.85, 1.25], radius: 0.34, sink: 0.2, maxSlope: 0.8, sway: 1, castShadow: true, canopy: 2.6, build: (r, far) => buildSpruce(r, far, 12, 2.1, 0.24) },
-  spruce: { layer: 'large', chop: STANDING, variants: 4, scale: [0.8, 1.25], radius: 0.26, sink: 0.15, maxSlope: 0.85, sway: 1, castShadow: true, canopy: 2.2, build: (r, far) => buildSpruce(r, far, 7.5, 1.75, 0.17) },
-  spruceYoung: { layer: 'large', chop: STANDING, variants: 3, scale: [0.6, 1.3], radius: 0.16, sink: 0.12, maxSlope: 0.9, sway: 1.4, castShadow: true, canopy: 1.2, build: (r, far) => buildSpruce(r, far, 2.9, 0.95, 0.07) },
+  spruceTall: { layer: 'large', chop: STANDING, variants: 4, scale: [0.85, 1.25], radius: 0.34, sink: 0.2, maxSlope: 0.8, sway: 1, castShadow: true, canopy: 2.6, build: (r, far) => buildSpruce(r, far, 12, 2.1, 0.24), lighter: (r) => buildSpruce(r, false, 12, 2.1, 0.24, true) },
+  spruce: { layer: 'large', chop: STANDING, variants: 4, scale: [0.8, 1.25], radius: 0.26, sink: 0.15, maxSlope: 0.85, sway: 1, castShadow: true, canopy: 2.2, build: (r, far) => buildSpruce(r, far, 7.5, 1.75, 0.17), lighter: (r) => buildSpruce(r, false, 7.5, 1.75, 0.17, true) },
+  spruceYoung: { layer: 'large', chop: STANDING, variants: 3, scale: [0.6, 1.3], radius: 0.16, sink: 0.12, maxSlope: 0.9, sway: 1.4, castShadow: true, canopy: 1.2, build: (r, far) => buildSpruce(r, far, 2.9, 0.95, 0.07), lighter: (r) => buildSpruce(r, false, 2.9, 0.95, 0.07, true) },
   birch: { layer: 'large', chop: STANDING, variants: 4, scale: [0.8, 1.2], radius: 0.17, sink: 0.1, maxSlope: 0.6, sway: 1.1, castShadow: true, canopy: 0.7, surface: 'birch', build: buildBirch },
   snag: { layer: 'large', chop: STANDING, variants: 3, scale: [0.8, 1.3], radius: 0.24, sink: 0.1, maxSlope: 0.7, sway: 0.2, castShadow: true, canopy: 0.8, build: buildSnag },
   log: { layer: 'large', vault: 0.42, low: true, chop: FALLEN, variants: 2, scale: [0.8, 1.2], radius: 0.22, half: 1.45, sink: 0.05, maxSlope: 0.4, sway: 0, castShadow: true, canopy: 1.5, build: (r) => buildLog(r, 0x4a3b30) },

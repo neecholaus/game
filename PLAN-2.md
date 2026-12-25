@@ -484,3 +484,5 @@ every sound.
   Swings and vaults cost a little too, which was not asked for and is set in `stamina`.
 - **Where a frame goes (`tools/costs.js`, open ground by day, sharpest picture, about 21 ms):** thinking 0.4, drawing the rest. Trees and plants 7, ground 3, shadows 1 to 2, the parked car about 2 even 150 m off (400 pieces).
   32 of the dead chasing add about 2 in all. Six elk add 5 close by and 1.5 at 80 m, because their fur is never simplified. Sharpness 1.75 to 1.4 saves 5; edge smoothing 4 to 2 saves about 2.
+- **Speed (asked for by the user):** animals past 16 to 20 m wear a plain coat, the car is baked into a few pieces, trees and plants are simplified by 16 m squares instead of whole chunks, and edge smoothing went from 4 to 2.
+  Old against new, same views, sharpest picture: open ground 20.2 to 16.3 ms, elk herd at 30 m 23.8 to 16.6, elk at 9 m 25.7 to 19.8, forest 15 to 13.6, road by the car 21.5 to 17.4.

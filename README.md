@@ -84,6 +84,8 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Falls: odds of a blow knocking the dead over, tripping, how far a body slides | `falls` in `src/config/him.ts`, `src/people/Ragdoll.ts` |
 | Dodging and rolling | `dodge` in `src/config/him.ts`, `src/player/Dodge.ts`; how it looks is `dip`, `ball` and `goOver` in `src/player/Animator.ts` |
 | Stamina: how long he can run, how fast it comes back, what things cost | `stamina` in `src/config/him.ts`, `src/player/Stamina.ts` |
+| Speed against looks: how near things are drawn in full | `detail` in `src/config/land.ts`, `furTo` in `src/config/creatures.ts`, `smoothing` and `maxPixelRatio` under `render` in `src/config/picture.ts` |
+| Timing a frame | `tools/costs.js`, `tools/spots.js` |
 | Surprises: which there are, and how many a run is dealt | `LIST` in `src/surprises/Surprises.ts`, one file each beside it, `surprises` in `src/config/land.ts` |
 | His car: how it looks, the seat, the lamps, the battery | `src/car/{carModel,Car}.ts`, `car` in `src/config/land.ts` |
 | What is in the trunk, and in what order it comes out | `PACKED` in `src/car/Trunk.ts`, `src/car/unpacking.ts` |

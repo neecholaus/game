@@ -1,4 +1,5 @@
 import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CatmullRomCurve3, Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, TorusGeometry, TubeGeometry, Vector3, type Material, type Object3D } from 'three';
+import { fuse } from '../render/fuse';
 import { slab } from '../vehicles/snowmobileModel';
 
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
@@ -194,6 +195,9 @@ export function createCar(): CarModel {
     g.setAttribute('color', new BufferAttribute(c, 3));
     const m = new Mesh(g, beam); m.position.set(s * 0.67, 0.7, 2.36); m.rotation.x = 0.05; m.renderOrder = 3; object.add(m); rays.push(m);
   }
+  // Each part that moves becomes a few whole pieces.
+  const apart = [door, lid, column, bed, page, toy, ...Object.values(panes), ...rays];
+  fuse(wheel, []); fuse(column, [wheel]); fuse(leaf, [panes.driver]); fuse(flap, []); fuse(toy, []); fuse(object, apart);
   object.visible = false;
   return {
     object, panes, bed, drawing: page, toy,

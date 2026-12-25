@@ -164,6 +164,7 @@ export class Car implements Den {
     if (!this.settled && d < 120) { this.settle(); this.settled = true; }
     if (this.seated && player.mount !== this.seat) this.seated = false;
     if (this.seated && player.down) this.getOut();
+    model.bed.visible = d < 16; // what lies in the back is too small to see from further
     if (!model.object.visible) return;
     this.cranking = Math.max(0, this.cranking - dt / 1.5);
     this.swing = damp(this.swing, this.ajar, 7, dt);

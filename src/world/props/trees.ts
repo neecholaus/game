@@ -9,10 +9,11 @@ const DEAD = new Color(0x5a4f48);
 const BIRCH = new Color(0xcfcac0);
 const BIRCH_TWIG = new Color(0x4b3a35);
 
+/** `far` has fewer boughs. `light` has every one of them, each in two pieces rather than four. */
 /** Whorls of drooping boughs around a trunk, each bough a folded blade with snow along its spine. */
-export function buildSpruce(rng: Rng, far: boolean, height: number, spread: number, trunk: number): BufferGeometry {
+export function buildSpruce(rng: Rng, far: boolean, height: number, spread: number, trunk: number, light = far): BufferGeometry {
   const m = new MeshBuilder();
-  m.tube(new Vector3(0, -0.3, 0), new Vector3(0, height * 0.94, 0), trunk, 0.015, far ? 3 : 6, BARK);
+  m.tube(new Vector3(0, -0.3, 0), new Vector3(0, height * 0.94, 0), trunk, 0.015, light ? 3 : 6, BARK);
 
   const whorls = Math.round((far ? 0.55 : 1) * (7 + height * 1.35));
   const start = height * (0.07 + rng() * 0.06);
@@ -24,7 +25,7 @@ export function buildSpruce(rng: Rng, far: boolean, height: number, spread: numb
     const twist = rng() * Math.PI * 2;
     for (let b = 0; b < boughs; b++) {
       const angle = twist + ((b + (rng() - 0.5) * 0.5) / boughs) * Math.PI * 2;
-      addBough(m, rng, y, angle, reach * (0.78 + rng() * 0.4), (far ? 1.2 : 1) * (2.5 / boughs), t, far);
+      addBough(m, rng, y, angle, reach * (0.78 + rng() * 0.4), (far ? 1.2 : 1) * (2.5 / boughs), t, light);
     }
   }
   const tip = new Vector3(0, height * 1.03, 0);

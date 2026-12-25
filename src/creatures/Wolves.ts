@@ -193,6 +193,7 @@ export class Wolves {
       if (foe) { this.rival.position.copy(foe.position); if (w.mood === 'circle' && w.time > 1.4) w.turnTo('charge'); }
       this.act(w, foe ? this.rival : prey, dt, foe);
       const far = w.position.distanceTo(prey.position);
+      w.rig.detail(far);
       if (far > (w.mood === 'dead' ? 110 : w.mood === 'flee' ? 65 : 130)) {
         this.group.remove(w.rig.object);
         this.list.splice(i, 1);

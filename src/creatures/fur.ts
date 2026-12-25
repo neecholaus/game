@@ -7,9 +7,15 @@ import { shared } from '../render/uniforms';
 /** A part of an animal. `fur` is how long the coat grows there, against the longest. */
 export type Part = Shape & { fur: number };
 
+/** Added to a shell's place in the coat, this makes it a whole skin coloured like the hair at that height, for animals too far off to show any. */
+const SOLID = 2;
+/** The whole coat for something in the distance: a solid middle, and a few stray hairs to break up its edge. */
+export const FROM_AFAR = [0.8, SOLID + 0.55];
+
 /** Fur is drawn as thin shells stacked outwards, each keeping only the hairs that reach it. */
 /** Stack copies of the skin into one mesh, so a whole coat is a single draw. */
-export function coat(skin: BufferGeometry, parts: Part[], SHELLS: number): BufferGeometry {
+export function coat(skin: BufferGeometry, parts: Part[], shells: number | number[]): BufferGeometry {
+  const layers = typeof shells === 'number' ? Array.from({ length: shells }, (_, k) => (shells - 1 - k) / (shells - 1)) : shells, SHELLS = layers.length;
   const position = skin.getAttribute('position'), n = position.count, lengths = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     // Blend the lengths of whichever parts are closest, so the coat never ends in a line.
@@ -33,12 +39,12 @@ export function coat(skin: BufferGeometry, parts: Part[], SHELLS: number): Buffe
   const fur = new Float32Array(n * SHELLS * 2), base = skin.getIndex()!, index: number[] = [];
   // Outermost first, so the hidden skin beneath costs little.
   for (let k = 0; k < SHELLS; k++) {
-    const layer = (SHELLS - 1 - k) / (SHELLS - 1);
+    const layer = layers[k];
     for (let i = 0; i < n; i++) { fur[(k * n + i) * 2] = lengths[i]; fur[(k * n + i) * 2 + 1] = layer; }
     for (let i = 0; i < base.count; i += 3) {
       const [a, b, c] = [base.getX(i), base.getX(i + 1), base.getX(i + 2)];
       // Noses, claws and eyelids are bare.
-      if (layer === 0 || Math.max(lengths[a], lengths[b], lengths[c]) > 0.04) index.push(a + k * n, b + k * n, c + k * n);
+      if (layer === 0 || layer >= SOLID || Math.max(lengths[a], lengths[b], lengths[c]) > 0.04) index.push(a + k * n, b + k * n, c + k * n);
     }
   }
   g.setAttribute('fur', new BufferAttribute(fur, 2));
@@ -57,11 +63,11 @@ export function furMaterial({ longest, snowFrom }: { longest: number; snowFrom: 
       // Hairs lie back along the body, droop, and stir in the wind.
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         {
-          float reach = fur.x * fur.y * ${longest.toFixed(3)};
-          vec3 lie = vec3(0.0, -0.45 - 0.35 * fur.y, -1.0);
-          lie.x += 0.16 * uWind * sin(uTime * 3.1 + position.z * 9.0 + position.y * 6.0) * fur.y;
+          float high = mod(fur.y, 2.0), reach = fur.x * high * ${longest.toFixed(3)};
+          vec3 lie = vec3(0.0, -0.45 - 0.35 * high, -1.0);
+          lie.x += 0.16 * uWind * sin(uTime * 3.1 + position.z * 9.0 + position.y * 6.0) * high;
           lie -= normal * dot(lie, normal);
-          transformed += (normal * (0.75 - 0.2 * fur.y) + lie * 0.75 * fur.y) * reach;
+          transformed += (normal * (0.75 - 0.2 * high) + lie * 0.75 * high) * reach;
         }`)
       .replace('#include <project_vertex>', '#include <project_vertex>\nvRest = position; vFur = fur; vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader
@@ -74,9 +80,9 @@ export function furMaterial({ longest, snowFrom }: { longest: number; snowFrom: 
         }
         varying vec3 vSkinNormal;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        float h = vFur.y, clump = tHairs(vRest, vSkinNormal, 42.0), hair = tHairs(vRest + 3.0, vSkinNormal, 215.0) * 0.72 + clump * 0.5;
+        float h = mod(vFur.y, 2.0), clump = tHairs(vRest, vSkinNormal, 42.0), hair = tHairs(vRest + 3.0, vSkinNormal, 215.0) * 0.72 + clump * 0.5;
         // Fewer hairs reach each shell; the rest of the shell is empty air.
-        if (h > 0.0 && (vFur.x < 0.03 || hair < 0.34 + 0.5 * pow(h, 0.8))) discard;
+        if (h > 0.0 && vFur.y < 1.9 && (vFur.x < 0.03 || hair < 0.34 + 0.5 * pow(h, 0.8))) discard;
         // Grey-black guard hairs over paler underfur, dark down at the roots.
         float band = tFbm(vec2(vRest.z * 7.0 + vRest.x * 3.0, vRest.y * 10.0));
         diffuseColor.rgb *= 0.72 + 0.55 * band;

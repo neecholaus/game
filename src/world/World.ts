@@ -9,6 +9,7 @@ import { createTerrainMaterial } from './terrainMaterial';
 import { Shelters } from './shelters/Shelters';
 import { Tower } from './Tower';
 import { closestOn, type PropInstance } from './scatter';
+import { lens } from '../people/person';
 import type { WorldGen } from './WorldGen';
 
 const SIZE = CONFIG.world.chunkSize;
@@ -105,10 +106,12 @@ export class World {
     this.frustum.setFromProjectionMatrix(this.view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     // Close chunks always count, because their shadows can fall into view from behind.
     const seen = [...this.chunks.values()].filter((c) => !c.far || this.frustum.intersectsSphere(c.bounds));
-    const drawn = seen.map((c) => `${c.cx},${c.cz},${c.far ? 1 : 0},${c.version}`).join(' ');
+    // What is close is drawn in full, so walking a few steps changes the picture too. A scope brings things closer.
+    const { x, z } = this.sea.position, closer = lens.zoom > 1.8 ? 2.5 : 1;
+    const drawn = `${Math.floor(x / 8)},${Math.floor(z / 8)},${closer} ${seen.map((c) => `${c.cx},${c.cz},${c.version}`).join(' ')}`;
     if (drawn === this.drawn) return;
     this.drawn = drawn;
-    this.props.rebuild(seen);
+    this.props.rebuild(seen, x, z, closer);
   }
 
   /** Put a prop into the world for good. */

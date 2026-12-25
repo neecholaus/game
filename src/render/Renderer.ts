@@ -1,5 +1,6 @@
 import { HalfFloatType, PCFShadowMap, RawShaderMaterial, Vector2, WebGLRenderer, WebGLRenderTarget, type PerspectiveCamera, type Scene } from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
+import { CONFIG } from '../config';
 import { Glance } from './Glance';
 import { SEEN_GLSL } from './faceBlur';
 import { shared } from './uniforms';
@@ -36,7 +37,7 @@ export class Renderer {
   readonly gl = new WebGLRenderer({ powerPreference: 'high-performance' });
   /** How bright the picture is where the aim dot sits. */
   readonly glance = new Glance();
-  private frame = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
+  private frame = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: CONFIG.render.smoothing });
   private develop = new RawShaderMaterial({ ...GRADE, depthTest: false, depthWrite: false });
   private screen = new FullScreenQuad(this.develop);
 

@@ -243,7 +243,7 @@ export class Grazers {
     g.rig.object.visible = shown;
     if (!shown && far > 50) { g.rig.object.position.copy(p); return; }
     if (!g.alive && g.time > 6) return;
-    g.rig.caster.visible = far < 70;
+    g.rig.detail(far);
     g.animator.update({ position: p, heading: g.heading, speed: g.speed, turnRate: g.turnRate, gaze: g.gaze, crouch: 0, snarl: 0, leap: null, afraid: b.mode === 'run' && g.delay <= 0, dead: !g.alive, graze: g.eating && g.speed < 0.4 ? 1 : 0, heightAt: (x, z) => this.world.heightAt(x, z) }, dt);
   }
 
