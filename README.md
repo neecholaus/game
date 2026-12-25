@@ -92,6 +92,8 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Cliffs and great boulders: how many, how high, what a fall costs | `crags` in `src/config/land.ts` (`enabled: false` takes them away), `src/world/crags.ts` |
 | Which number brings out what, to begin with | `src/gear/Keys.ts` |
 | Weapon wheel: how long to hold, how much time slows | `wheel` in `src/config/him.ts`, `src/ui/WeaponWheel.ts` |
+| Weapon wheel: its painted look | `paint` in `src/ui/WeaponWheel.ts`, strokes and stains in `src/ui/brush.ts`, `.wheel` in `src/ui/style.css` |
+| Number dial: how many show above and below | `DIAL` in `src/ui/WeaponBar.ts` |
 | Pause menu, its sliders and the list of keys | `src/ui/PauseMenu.ts` |
 | Vaulting: what he does over each kind of thing | `src/player/vault.ts`, `vault` lines under `player` in `src/config/him.ts` |
 | Gullies | `gully` lines under `crags` in `src/config/land.ts`, `src/world/crags.ts` |

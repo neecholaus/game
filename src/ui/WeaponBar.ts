@@ -19,6 +19,8 @@ export const SHAPES: Record<Slot['id'], { path: string; from?: number }> = {
 const DIAL = {
   /** How far up or down the first place is, and each one after it. */
   first: 40, next: 29,
+  /** How many show above the centre and below it. */
+  above: 1, below: 2,
   /** How far the middle of the rim stands out from its ends. */
   bulge: 16,
   /** Higher turns faster. */
@@ -88,13 +90,13 @@ export class WeaponBar {
     if (now === this.drawn) return;
     this.drawn = now;
     // Where the rim goes out of sight at the top, to come back in at the bottom.
-    const top = -Math.floor((n - 1) / 2) - 0.5;
+    const top = -Math.min(DIAL.above, Math.floor((n - 1) / 2)) - 0.5, end = Math.min(top + n, DIAL.below + 0.5);
     this.rows.forEach((row, i) => {
       const place = i - this.turn, p = place - n * Math.floor((place - top) / n), away = Math.abs(p);
       const near = Math.max(0, 1 - away), big = near * near * (3 - 2 * near) * (0.35 + 0.65 * this.held);
       const y = Math.sign(p) * (Math.min(away, 1) * DIAL.first + Math.max(0, away - 1) * DIAL.next);
       const x = -DIAL.bulge * Math.max(0, 1 - (away * away) / 5);
-      const edge = n > 1 ? Math.min(1, 2 * Math.min(p - top, top + n - p)) : 1;
+      const edge = n > 1 ? Math.max(0, Math.min(1, 2 * Math.min(p - top, end - p))) : 1;
       row.style.transform = `translate(${x.toFixed(1)}px, calc(-50% + ${y.toFixed(1)}px))`;
       row.style.opacity = ((1 - 0.17 * Math.min(away, 2)) * edge).toFixed(2);
       row.style.setProperty('--big', big.toFixed(3));
