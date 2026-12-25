@@ -1,17 +1,19 @@
 /**
  * How long a frame takes, thinking and drawing apart, with a crowd in view or without. Dev tool:
  *   const { speed } = await import('/tools/speed.js'); await speed(blackfrost, { crowd: 26 })
+ * Measures outside the cabin, or at `from` looking towards `look`, both {x, z}.
  * Drawing is forced to finish by reading a pixel back, so it counts the graphics card too.
  */
-export async function speed(B, { crowd = 0, hour = 12, frames = 90, width = 1512, height = 860, ratio = 1.75, weather = 'clear' } = {}) {
+export async function speed(B, { crowd = 0, hour = 12, frames = 90, width = 1512, height = 860, ratio = 1.75, weather = 'clear', from = null, look = null } = {}) {
   const was = window.requestAnimationFrame;
   window.requestAnimationFrame = () => 0;
   const Z = B.zombies, P = B.player, gl = B.gl.getContext(), px = new Uint8Array(4), wolves = B.CONFIG.wolves.enabled, scan = Z.scan;
   B.CONFIG.wolves.enabled = false;
-  const s = B.world.shelters.list[0], w = s.toWorld(0, 30), f = B.world.freeSpot(w.x, w.z, 2);
+  const s = B.world.shelters.list[0], w = s.toWorld(0, 30), f = from ?? B.world.freeSpot(w.x, w.z, 2);
   B.goTo(f.x, f.z); B.condition.restore(1); B.clock.hour = hour; B.weather.hold?.(weather);
   Z.scan = () => {};
   for (const z of [...Z.list]) Z.remove(z);
+  if (from && look) P.heading = Math.atan2(look.x - from.x, look.z - from.z);
   const ahead = P.heading;
   B.rig.mode = 'look'; B.rig.aim = ahead + Math.PI;
   for (let i = 0; i < crowd; i++) {
