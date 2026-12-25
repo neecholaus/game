@@ -78,6 +78,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Colours the shelters are painted | `PAINTS` in `src/world/shelters/layout.ts`; the village's huts in the same file |
 | The fishing village and its bell | `placeVillage` in `src/world/landmarks.ts`, `src/world/props/harbour.ts`, `landmarks` in `src/config/land.ts` |
 | The mine: its shape, finds and who waits in it | `MINE` and `placeMine` in `src/world/landmarks.ts`, `src/world/Mine.ts` |
+| The herd: how many, when it sets off, how near home it passes, what turns it | `herd` in `src/config/creatures.ts`, `src/creatures/Herd.ts` |
 | Surprises: which there are, and how many a run is dealt | `LIST` in `src/surprises/Surprises.ts`, one file each beside it, `surprises` in `src/config/land.ts` |
 | His car: how it looks, the seat, the lamps, the battery | `src/car/{carModel,Car}.ts`, `car` in `src/config/land.ts` |
 | What is in the trunk, and in what order it comes out | `PACKED` in `src/car/Trunk.ts`, `src/car/unpacking.ts` |

@@ -282,6 +282,12 @@ export class Zombies implements FoeGroup {
     z.turnTo('check');
     return z;
   }
+  /** One of a herd, already on its feet and walking. */
+  join(key: string, at: Spot, heading: number, look: number): Zombie {
+    const z = this.bring(key, at.x, at.z, heading, look % DEAD.length, 0, createRng(this.world.gen.seed + look * 13));
+    z.thaw = 1; z.roused = 20;
+    return z;
+  }
   /** One of those waiting on the road gets to its feet, and goes to see what is `there`. */
   wake(key: string, there: Spot): boolean {
     this.dozing.delete(key);

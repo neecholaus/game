@@ -333,7 +333,7 @@ an earlier draft of this plan, waits too.
 - [ ] 8. First report
 - [x] 9. The long winter
 - [x] 10. Places worth the walk
-- [ ] 11. A herd
+- [x] 11. A herd
 - [ ] 12. Ice
 - [ ] 13. Hunting
 - [ ] 14. Making a place yours
@@ -469,3 +469,8 @@ every sound.
   them to it: it goes on swinging for about 20 seconds after he lets go. No fire can be lit indoors there, as the huts have no stove.
 - **Mine:** 340 to 770 m away in the hills, with a headframe that shows over the trees. The tunnel is 26 m long. The three in the side passage get up only once he has gone past them.
 - **Shelter colours (asked for by the user):** faded ochre, green, red or blue, dealt by the seed, home included.
+- **Stage 11, the herd:** 28 of them set off about 22 minutes into a run, take 23 minutes to cross, and pass 22 to 60 m from the cabin. The next sets off 43 minutes after one has gone. Only something as
+  loud as a gunshot, the car alarm, the horn or the bell turns all of it, for 45 seconds. The dead frozen in place were already in the village and on the road, so nothing was added for that.
+  The two new kinds (one that calls others, one frozen hard) are left out until the user has met the herd: 28 at once is a lot already.
+- **Speed (24 December 2026, at the sharpest picture, 2646 by 1505):** road by day 18 ms a frame, road with 20 dead at dusk 22, plane at dusk 18, village with 20 dead at dusk 21, mine 10, home at night with
+  28 dead right in front of him 27. Over about 17 ms the game lowers the sharpness a little by itself.

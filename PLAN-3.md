@@ -246,7 +246,7 @@ Driving the car, other cars that run, towns along the road, a second road, looti
 - [x] 5. The cabin, and what follows
 - [x] 6. Touches
 - [x] 7. Surprises (the first five)
-- [ ] 8. Check and report
+- [x] 8. Check and report
 
 ## Waiting for the user
 
@@ -322,3 +322,5 @@ Choices made along the way, newest last: what, why, and where to change it.
 - **The avalanche** needs a slope of about 20 m in 50 and an unsilenced gun. It takes half his health if it reaches him, and everything else in its path is killed.
 - **The generator** runs five minutes. It heats the cabin, and the dead come to it from 170 m. Which cabin is one of the four nearest empty ones.
 - **Setting one off for a look:** in the browser console while developing, `blackfrost.surprises.only('bus')` (or `ice`, `fight`, `avalanche`, `generator`).
+- **Stage 8:** ended early at the user's wish. In five runs of up to 15 minutes he was home in 131 to 179 seconds, two died before 9 minutes, and the shotgun was dry by about minute 10 in the three that lasted,
+  so the rounds in the trunk stay as they are. The scripted player never uses the machine gun, so its 160 rounds are untested. Speeds are at the end of PLAN-2.md.

@@ -118,6 +118,16 @@ export const creatures = {
     tires: 80, // seconds before a pack gives up on someone still on his feet
     toughness: 1, // full axe blows each one takes
   },
+  /** Thirty or so together, crossing the country and passing near home. */
+  herd: {
+    enabled: true, size: 28,
+    first: 1300, every: 2600, // seconds into a run it sets off, and from the end of one crossing to the next
+    from: 420, // metres from home it starts, and as far beyond it that it goes
+    passes: [22, 60], // metres from the cabin at the nearest
+    pace: 0.95, // of a walk
+    turnedBy: 100, drawnFor: 45, // reach of a noise that turns all of it, and seconds before it takes up its line again
+    heardFrom: 170,
+  },
   /** What hunters can hear, see and follow. Distances are metres on a calm day. */
   senses: {
     noise: { crawl: 1.1, sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, pistol: 18, pistolBare: 130, rifle: 320, machinegun: 290, cry: 26, beat: 24, radio: 150, flare: 24, bottle: 26, motor: 240, crank: 34, lid: 12, alarm: 118, horn: 135, bell: 170 },
