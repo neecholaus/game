@@ -13,9 +13,15 @@ export class Input {
   private chopping = false;
   /** Right button held: look closer. */
   aiming = false;
-  private mouseLook = false;
-  /** Esc was pressed: leave the view alone until the next click. */
-  private paused = false;
+  /** This page can never hold the cursor, so the view has to go by where it is over the page. */
+  private barred = false;
+  /** The mouse turns the view: only once it has been handed over, or a loose cursor would drag the view about. */
+  private get steers(): boolean { return !this.paused && (this.locked || this.barred); }
+  /** Still waiting for the first click. */
+  get idle(): boolean { return this.waiting && !this.locked; }
+  private waiting = true;
+  /** Nothing clicked yet, or Esc was pressed: leave the view alone until the next click. */
+  private paused = true;
   /** Cursor position across the window from 0 to 1, or null when it is elsewhere. */
   private cursor: number | null = null;
 
@@ -49,7 +55,7 @@ export class Input {
       if (e.button === 2) this.aiming = true;
       // The click that takes the mouse back does not also swing.
       if (e.button === 0 && !this.paused) this.clicked = this.chopping = true;
-      this.paused = false;
+      this.paused = this.waiting = false;
     });
     addEventListener('mouseup', (e) => {
       if (e.button === 2) this.aiming = false;
@@ -60,18 +66,18 @@ export class Input {
       this.wheel += e.deltaY;
     }, { passive: false });
     // Safari only grants capture from inside a finished click or a key press.
-    surface.addEventListener('click', () => { if (this.mouseLook && !this.locked) this.lock(); });
+    surface.addEventListener('click', () => { if (!this.locked) this.lock(); });
     surface.addEventListener('pointermove', (e) => {
       this.cursor = e.clientX / innerWidth;
       if (this.choosing) { this.nudge.x += e.movementX; this.nudge.y += e.movementY; return; }
-      if (!this.mouseLook || this.paused) return;
+      if (!this.steers) return;
       this.look.x += e.movementX;
       this.look.y += e.movementY;
     });
     surface.addEventListener('pointerleave', () => { this.cursor = null; });
     document.addEventListener('pointerlockchange', () => {
       // Esc frees a captured cursor without sending a key press.
-      if (!this.locked && this.mouseLook && !this.paused) { this.paused = true; this.held.clear(); this.aiming = this.chopping = false; this.onFreed(); }
+      if (!this.locked && !this.paused) { this.paused = true; this.held.clear(); this.aiming = this.chopping = false; this.onFreed(); }
       if (this.locked) this.refusals = 0;
       this.cursor = null;
     });
@@ -80,8 +86,9 @@ export class Input {
 
   /** Free the cursor for a menu, or hand it back to the camera. */
   freeCursor(on: boolean): void {
-    if (!this.mouseLook) return;
     this.paused = on;
+    // Leaving a menu counts as the first click.
+    if (!on) this.waiting = false;
     this.chopping = false;
     if (on && this.locked) document.exitPointerLock();
     if (!on) this.lock();
@@ -89,14 +96,6 @@ export class Input {
 
   /** Run something during the key press itself, for features browsers only allow then. */
   onPress(code: string, action: () => void): void { this.instant.set(code, action); }
-
-  /** Moving the mouse steers, no button needed. Esc frees the cursor; a click takes it back. */
-  setMouseLook(on: boolean): void {
-    this.mouseLook = on;
-    this.paused = false;
-    this.look = { x: 0, y: 0 };
-    if (on) this.lock(); else if (this.locked) document.exitPointerLock();
-  }
 
   /** Screen-relative movement: x is right, y is up. */
   get move(): { x: number; y: number } {
@@ -141,7 +140,7 @@ export class Input {
     const l = this.look;
     this.look = { x: 0, y: 0 };
     // An uncaptured cursor runs out of window, so its sides keep the turn going.
-    if (this.mouseLook && !this.paused && !this.choosing && !this.locked && this.cursor !== null) {
+    if (this.steers && !this.choosing && !this.locked && this.cursor !== null) {
       const push = Math.max(0, this.cursor - (1 - EDGE)) - Math.max(0, EDGE - this.cursor);
       l.x += Math.max(-1, Math.min(1, push / EDGE)) * EDGE_SPEED * dt;
     }
@@ -153,13 +152,14 @@ export class Input {
   private get locked(): boolean { return document.pointerLockElement === this.surface; }
 
   private lock(): void {
-    // Where this is refused, the view still follows the cursor over the page.
+    // Where this is refused for good, the view follows the cursor over the page instead.
     const refused = (e: unknown) => {
       // An embedded page can be barred for good, which browsers report as the wrong document.
       // Just after Escape the browser will not take it back for a second or so.
-      if ((e as Error)?.name !== 'WrongDocumentError' && this.mouseLook && !this.paused && this.refusals++ < 4) return void setTimeout(() => { if (this.mouseLook && !this.paused && !this.locked) this.lock(); }, 420);
+      if ((e as Error)?.name !== 'WrongDocumentError' && !this.paused && this.refusals++ < 4) return void setTimeout(() => { if (!this.paused && !this.locked) this.lock(); }, 420);
       this.refusals = 0;
-      if (this.mouseLook) this.onCaptureRefused((e as Error)?.name !== 'WrongDocumentError');
+      this.barred = (e as Error)?.name === 'WrongDocumentError';
+      this.onCaptureRefused(!this.barred);
     };
     try { void Promise.resolve(this.surface.requestPointerLock()).catch(refused); } catch (e) { refused(e); }
   }

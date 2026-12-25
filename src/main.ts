@@ -787,6 +787,8 @@ function breathe(dt: number): void {
 let fps = 60;
 let last = performance.now();
 let placeTimer = 0;
+/** Seconds it has gone on waiting for a first click. */
+let toldToClick = 0;
 const panel = new TuningPanel({
   seed: startSeed, loadSeed, applyMood, clock, weather,
   senses: sensesView,
@@ -1057,6 +1059,7 @@ function update(dt: number): void {
   placeTimer -= dt;
   if (placeTimer <= 0) {
     placeTimer = 1;
+    if (input.idle && toldToClick++ % 7 === 0) hud.notify('Click to look around');
     const site = world.siteAt(player.position.x, player.position.z);
     charted.update(world, player.position.x, player.position.z);
     sound.setArea(site.biome.name);
@@ -1083,7 +1086,6 @@ resize();
 applyMood(fixedMood);
 const kept = save.read();
 if (kept && (!askedFor() || askedFor() === kept.seed)) resume(kept); else startRun();
-input.setMouseLook(true);
 requestAnimationFrame(frame);
 setTimeout(prepareWolves, 1500);
 setTimeout(() => prepareDeer('elk'), 2300);
