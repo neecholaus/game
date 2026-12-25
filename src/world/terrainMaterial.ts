@@ -3,6 +3,8 @@ import { CLOUD_LIGHT_GLSL, NOISE_GLSL } from '../render/glsl';
 import { shared } from '../render/uniforms';
 
 const HELPERS = /* glsl */ `
+  /** Metres of ground under one pixel. What is finer than that is left out: it could only flicker. */
+  float gPixel;
   float gIce, gRock, gDrift, gGlint, gBare, gShelter, gBend, gPatchy;
   vec2 gRockUv;
 
@@ -11,7 +13,7 @@ const HELPERS = /* glsl */ `
   vec2 tSnowSlope(vec2 p) {
     const vec2 ALONG = vec2(0.83, 0.56), ACROSS = vec2(-0.56, 0.83);
     vec2 q = p * 0.45, slope = 0.3 * 0.45 * (tNoiseD(q).yz * 0.55 + tNoiseD(q * 2.1 + 7.3).yz * (0.28 * 2.1) + tNoiseD(q * 4.3 - 3.1).yz * (0.17 * 4.3));
-    slope += tNoiseD(p * 6.0).yz * 0.072;
+    if (gPixel < 0.14) slope += tNoiseD(p * 6.0).yz * 0.072 * (1.0 - smoothstep(0.07, 0.14, gPixel));
     if (gPatchy > 0.0) {
       vec2 w = vec2(dot(p, ALONG), dot(p, ACROSS));
       vec3 n = tNoiseD(w * vec2(0.3, 0.9));
@@ -68,8 +70,9 @@ export function createTerrainMaterial(): MeshStandardMaterial {
         ${NOISE_GLSL} ${HELPERS}`)
       .replace('#include <color_fragment>', `
         vec2 wp = vWPos.xz;
+        gPixel = length(fwidth(wp));
         float rough = tFbm(wp * 0.9);
-        float fine = tNoise(wp * 5.3);
+        float fine = gPixel < 0.16 ? mix(tNoise(wp * 5.3), 0.5, smoothstep(0.08, 0.16, gPixel)) : 0.5;
         // Steep faces are mapped by height, so rock never smears down a cliff.
         gRockUv = vec2(abs(vWNormal.x) > abs(vWNormal.z) ? wp.y : wp.x, vWPos.y);
         gRock = smoothstep(0.4, 0.56, vSurface.y + (rough - 0.5) * 0.9 + (fine - 0.5) * 0.12);
@@ -82,7 +85,7 @@ export function createTerrainMaterial(): MeshStandardMaterial {
 
         float broad = tFbm(wp * 0.035);
         vec3 snow = mix(vec3(0.70, 0.78, 0.88), vec3(0.90, 0.915, 0.935), smoothstep(0.25, 0.75, broad));
-        snow *= 0.95 + 0.08 * tFbm(wp * 2.3);
+        snow *= gPixel < 0.3 ? 0.95 + 0.08 * mix(tFbm(wp * 2.3), 0.5, smoothstep(0.15, 0.3, gPixel)) : 0.99;
 
         // Thin snow lets frozen earth and flattened grass through, with a crisp melted edge.
         float thin = 1.0 - smoothstep(0.12, 0.36, vSurface.z);

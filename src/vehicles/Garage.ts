@@ -2,6 +2,7 @@ import { Group, Vector3 } from 'three';
 import type { Foe, Foes } from '../combat/Foes';
 import { takes } from '../combat/impact';
 import { CONFIG } from '../config';
+import { scrap } from '../render/scrap';
 import { clamp, lerp } from '../core/math';
 import { createRng } from '../core/random';
 import type { Mark } from '../game/Charted';
@@ -54,7 +55,7 @@ export class Garage {
   /** Stand them where the seed says. */
   enter(world: World): void {
     this.world = world;
-    for (const m of this.list) this.group.remove(m.model.object);
+    for (const m of this.list) scrap(m.model.object);
     this.list = [];
     this.ridden = null;
     this.player.mount = null;

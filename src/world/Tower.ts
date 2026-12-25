@@ -1,5 +1,6 @@
 import { AdditiveBlending, CanvasTexture, Group, PointLight, Sprite, SpriteMaterial, Vector3 } from 'three';
 import { CONFIG } from '../config';
+import { scrap } from '../render/scrap';
 import { clamp, damp } from '../core/math';
 import { createTower, TOWER, type TowerModel } from './towerModel';
 import type { PartId } from './shelters/stock';
@@ -58,6 +59,8 @@ export class Tower {
     const p = this.toLocal(x, z);
     return SOLID.some((b) => Math.hypot(p.x - clamp(p.x, b.x0, b.x1), p.z - clamp(p.z, b.z0, b.z1)) < radius);
   }
+
+  dispose(): void { for (const o of [...this.group.children]) scrap(o); }
 
   /** `thick` is how much of the view the weather takes, 0 to 1. */
   update(eye: Vector3, night: number, thick: number, dt: number): void {

@@ -19,8 +19,9 @@ export const PAINT_GLSL = /* glsl */ `
     float pixel = length(fwidth(p));
     pNear = uPaint * (1.0 - smoothstep(size * 0.35, size * 1.1, pixel));
     pClose = uPaint * (1.0 - smoothstep(size * 0.09, size * 0.3, pixel));
-    pBroad = pStroke(p, grain, size);
-    pFine = pStroke(p + 2.0, grain, size * 0.27);
+    // Too far off to see a stroke, there is no need to work one out.
+    if (pNear > 0.0) pBroad = pStroke(p, grain, size);
+    if (pClose > 0.0) pFine = pStroke(p + 2.0, grain, size * 0.27);
   }
   vec3 paintColour(vec3 c) {
     float wet = smoothstep(0.32, 0.66, pBroad);

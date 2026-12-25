@@ -1,4 +1,5 @@
 import { Color, Group, Matrix4, Vector3, type PerspectiveCamera } from 'three';
+import { scrap } from '../../render/scrap';
 import { CONFIG } from '../../config';
 import { clamp, damp, lerp } from '../../core/math';
 import { MOST_OPENINGS } from '../../render/shelterLight';
@@ -348,5 +349,5 @@ export class Shelters {
     uGlow.value = shared.uLensInside.value ? 0 : best.warmth * clamp(1 - (air.r + air.g + air.b) * 0.8, 0.1, 1) * 0.8;
   }
 
-  dispose(): void { this.group.clear(); }
+  dispose(): void { for (const o of [...this.group.children]) scrap(o); }
 }

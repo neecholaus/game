@@ -6,9 +6,13 @@ import { sculpt } from './sculpt';
 import { createBones, JOINT_NAMES, type Rig } from './skeleton';
 import { dress, type Look } from './wardrobe';
 
-/** Metres between points of the surface: up close for the player, for others, and for anyone far off. */
-const FINE = 0.0135, CLOSE = 0.0185, FAR = 0.034;
-const FAR_FROM = 17;
+/** Metres between points of the surface: up close for the player, for others, and for anyone further off. Triangles smaller than a pixel cost the most and show the least. */
+const FINE = 0.0135, CLOSE = 0.0185, MIDDLE = 0.026, FAR = 0.036;
+/** How far off the plainer two begin. */
+const MIDDLE_FROM = 7, FAR_FROM = 14;
+
+/** How many times closer the camera's zoom brings everyone. Set each frame. */
+export const lens = { zoom: 1 };
 
 const bodies = new Map<Look, Map<number, BufferGeometry>>();
 function body(look: Look, cell: number): BufferGeometry {
@@ -19,7 +23,7 @@ function body(look: Look, cell: number): BufferGeometry {
 }
 /** Sculpting takes a moment, so do a crowd's looks one at a time before they are needed. */
 export function preparePeople(looks: Look[], then?: () => void): void {
-  const jobs = looks.flatMap((l) => [() => body(l, FAR), () => body(l, CLOSE)]);
+  const jobs = looks.flatMap((l) => [() => body(l, FAR), () => body(l, MIDDLE), () => body(l, CLOSE)]);
   const next = () => { const job = jobs.shift(); if (!job) return then?.(); job(); setTimeout(next, 120); };
   next();
 }
@@ -58,7 +62,7 @@ export function createPerson(look: Look, fine = false): Person {
   const object = new Group();
   object.add(mesh);
   const lost = new Set<Part>(), stumps: { part: Part; stump: Object3D }[] = [];
-  let next = 0;
+  let next = 0, cell: number = near;
   return {
     lost,
     sever: (part) => {
@@ -81,9 +85,11 @@ export function createPerson(look: Look, fine = false): Person {
       for (const g of gashes.value) g.set(0, 0, 0, 0);
     },
     object, bones, backpack, load: null, look, frost, char,
-    detail: (distance) => {
-      const far = distance > (mesh.geometry === body(look, near) ? FAR_FROM + 1.5 : FAR_FROM);
-      mesh.geometry = body(look, far ? FAR : near);
+    detail: (metres) => {
+      const distance = metres / lens.zoom;
+      // A little beyond the line before it changes, so nobody flickers standing on it.
+      const past = (from: number, finer: number) => distance > from + (cell <= finer ? 1 : 0), want = past(FAR_FROM, MIDDLE) ? FAR : past(MIDDLE_FROM, near) ? MIDDLE : near;
+      if (want !== cell) mesh.geometry = body(look, (cell = want));
     },
   };
 }

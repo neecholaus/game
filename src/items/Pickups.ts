@@ -51,7 +51,14 @@ LOOKS.mitten = () => lump(wool(0xb03a2c), [[0, 0.028, 0.02, 0.05, 0.9, 0.5, 1.25
 LOOKS.drawing = () => LOOKS.note!();
 const goods = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
 const shapes = new Map<ItemId, BufferGeometry>();
+/** One of each, made the first time it is wanted and copied from then on. */
+const firsts = new Map<FindId, Object3D>();
 function lookOf(what: FindId): Object3D {
+  let first = firsts.get(what);
+  if (!first) firsts.set(what, (first = make(what)));
+  return first.clone();
+}
+function make(what: FindId): Object3D {
   const made = LOOKS[what]?.();
   if (made) return made;
   const id = what as ItemId;
@@ -130,7 +137,7 @@ export class Pickups {
 
   /** With no cabin to leave it in, the backpack waits in a clearing, flagged so it can be seen. */
   private leavePack(world: World, spawn: { x: number; z: number }): void {
-    const spot = findClearing(world, spawn, 45, 75), object = new Group(), pack = createBackpack(false), { pole, ribbon } = createMarker();
+    const spot = findClearing(world, spawn, 45, 75), object = new Group(), pack = lookOf('backpack'), { pole, ribbon } = createMarker();
     pack.rotation.set(-0.16, spot.angle, 0.1, 'YXZ');
     pole.position.set(0.55, 0, 0.1);
     object.add(pack, pole);

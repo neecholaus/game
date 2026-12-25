@@ -212,6 +212,7 @@ export class World {
 
   dispose(): void {
     this.shelters.dispose();
+    this.tower.dispose();
     for (const c of this.chunks.values()) c.dispose();
     this.props.dispose();
     this.material.dispose();

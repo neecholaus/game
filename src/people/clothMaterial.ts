@@ -73,7 +73,7 @@ export function createClothMaterial(frost: { value: number } = BARE, gashes: { v
         {
           vec3 half_ = vec3(abs(vRest.x), vRest.yz);
           // Creases are too small to see on anyone further off than this.
-          float creased = 1.0 - smoothstep(10.0, 15.0, vViewPosition.z), folds = 0.0;
+          float creased = 1.0 - smoothstep(6.0, 9.0, vViewPosition.z), folds = 0.0;
           if (creased > 0.0) folds = tFolds(half_, vec3(0.385, 1.235, 0.03), vec3(0.707, -0.707, 0.0), 0.085) + tFolds(half_, vec3(0.1, 0.5, 0.0), vec3(0.0, 1.0, 0.0), 0.1)
             + tFolds(half_, vec3(0.08, 1.08, 0.12), vec3(0.25, 0.97, 0.0), 0.1) + tFolds(half_, vec3(0.2, 1.36, 0.06), vec3(0.8, 0.6, 0.0), 0.08) + tFolds(half_, vec3(0.09, 1.09, -0.13), vec3(-0.2, 0.98, 0.0), 0.1);
           folds = clamp(folds, 0.0, 1.0) * creased;

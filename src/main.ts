@@ -38,7 +38,7 @@ import { Wolves } from './creatures/Wolves';
 import { Survivors } from './creatures/Survivors';
 import { Zombies } from './creatures/Zombies';
 import { Foes, type Foe } from './combat/Foes';
-import { preparePeople } from './people/person';
+import { lens, preparePeople } from './people/person';
 import { DEAD, SURVIVORS } from './people/looks';
 import { prepareWolves } from './creatures/wolfModel';
 import { Gather } from './items/Gather';
@@ -1066,6 +1066,7 @@ function update(dt: number): void {
   steadyScope(dt);
   rig.update(player.position, player.velocity, player.heading, (px, pz) => world.heightAt(px, pz), dt);
   world.cull(rig.camera);
+  lens.zoom = Math.max(1, Math.tan((CONFIG.camera.fov * Math.PI) / 360) / Math.tan((rig.camera.fov * Math.PI) / 360));
   world.shelters.light(rig.camera, air);
   puffs.resize(drawHeight, rig.camera.fov);
   shared.uPlayerView.value.copy(breast.copy(player.position).setY(player.position.y + 1)).applyMatrix4(rig.camera.matrixWorldInverse);
