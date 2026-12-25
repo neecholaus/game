@@ -6,7 +6,7 @@ import { SHAPES } from './WeaponBar';
 export interface Choice { id: Keyed | 'nothing'; rounds: string; held: boolean }
 
 /** In pixels: the inside and outside of the ring, how far behind the mouse its middle trails, and how far the mouse goes before it counts. */
-const RING = { inner: 104, outer: 208, gap: 2.5, leash: 38, turns: 9 };
+const RING = { inner: 104, outer: 208, gap: 2.5, leash: 20, turns: 4.5 };
 const EMPTY = { path: 'M24 9A8 8 0 1 0 40 9A8 8 0 1 0 24 9ZM26 9A6 6 0 0 1 35.6 4.2L27.2 12.6A6 6 0 0 1 26 9ZM28.6 14A6 6 0 0 0 37 5.6Z', from: 20, wide: 24 };
 
 /** Everything he carries in a ring about the middle of the screen, open for as long as its key is held. Letting go takes what the mouse has moved towards. */
@@ -79,7 +79,7 @@ export class WeaponWheel {
     const shapes = this.list.map(({ id }, i) => {
       const a = this.middle(i), { path, from = 0, width } = id === 'nothing' ? { ...EMPTY, width: EMPTY.wide } : { ...SHAPES[id], width: 64 - (SHAPES[id].from ?? 0) };
       const r = (inner + outer) / 2, scale = Math.min(1.25, (2 * r * Math.sin(Math.min(half, 1.2)) - 14) / 64), x = Math.sin(a) * r, y = -Math.cos(a) * r;
-      return `<path class="shape" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${scale.toFixed(2)}) translate(${-(from + width / 2)} -9)" fill-rule="evenodd" d="${path}"/>`;
+      return `<path class="shape" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${scale.toFixed(2)} ${(scale * (id === 'nothing' ? 1 : SLIM)).toFixed(2)}) translate(${-(from + width / 2)} -9)" fill-rule="evenodd" d="${path}"/>`;
     });
     this.root.innerHTML = `<div><i></i><canvas width="${size * 4}" height="${size * 4}"></canvas><svg viewBox="${-size} ${-size} ${size * 2} ${size * 2}" aria-hidden="true">${WORN}<g filter="url(#worn)">${shapes.join('')}<text text-anchor="middle" dy="0.35em"></text></g></svg></div>`;
   }
@@ -90,14 +90,14 @@ export class WeaponWheel {
     const pale = [214, 210, 200] as const, red = [205, 44, 36] as const, off = half - gap / ((inner + outer) / 2);
     c.setTransform(2, 0, 0, 2, SIZE * 2, SIZE * 2);
     c.clearRect(-SIZE, -SIZE, SIZE * 2, SIZE * 2);
-    washRound(c, { inner, outer, from: 0, to: Math.PI * 2 + 0.001, fill: 'rgb(13 14 13 / 0.27)', rough: 3.4, seed: 3 });
+    washRound(c, { inner, outer, from: 0, to: Math.PI * 2 + 0.001, fill: 'rgb(13 14 13 / 0.18)', rough: 3.4, seed: 3 });
     // Where the brush ran out, at the rim.
-    for (const [i, o] of [[outer - 9, outer + 0.5], [inner - 1, inner + 7]]) brushRound(c, { inner: i, outer: o, from: 0, to: Math.PI * 2, color: [13, 14, 13], cover: 0.3, ragged: 0, bare: 0.5, seed: 8 });
+    for (const [i, o] of [[outer - 9, outer + 0.5], [inner - 1, inner + 7]]) brushRound(c, { inner: i, outer: o, from: 0, to: Math.PI * 2, color: [13, 14, 13], cover: 0.24, ragged: 0, bare: 0.5, seed: 8 });
     stain(c, outer, 70, [0, 0, 0], [150, 148, 138], 0.15, 12);
 
     const a = this.middle(this.over), from = a - off, to = a + off, seed = 31 + this.over * 17;
     const heat = c.createRadialGradient(0, 0, inner, 0, 0, outer);
-    heat.addColorStop(0, 'rgb(60 11 9 / 0.55)'); heat.addColorStop(1, 'rgb(112 21 17 / 0.68)');
+    heat.addColorStop(0, 'rgb(66 12 10 / 0.46)'); heat.addColorStop(1, 'rgb(120 22 18 / 0.58)');
     c.save();
     // Its stains stay its own.
     const wedge = document.createElement('canvas'), w = wedge.getContext('2d')!;
@@ -121,6 +121,8 @@ export class WeaponWheel {
   }
 }
 
+/** How tall the icons are, against how they look on the number dial. */
+const SLIM = 0.78;
 /** Half the width of the picture. */
 const SIZE = RING.outer + 14;
 /** Edges that wander, and paint rubbed away in flecks. */
