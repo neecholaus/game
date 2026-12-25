@@ -207,6 +207,7 @@ const self: Foe = {
     }
     const y = p.y - player.position.y, tall = player.sneaking ? 1.35 : 1.8; return y > 0 && y < tall && Math.hypot(p.x - player.position.x, p.z - player.position.z) < (y > tall - 0.3 ? 0.17 : 0.26); },
   hit: (blow) => {
+    if (player.dodges && blow.by !== 'shot') return;
     condition.hurt(Math.min(0.62, blow.power * CONFIG.survivors.harm * (blow.at.y - player.position.y > 1.5 ? 1.5 : 1)), blow.by === 'shot' ? 'You were shot by someone who lived here.' : 'You were cut down by someone who lived here.');
     blows.bleed(self, wound.copy(player.position).setY(player.position.y + 1.2), blow.from, 0.7);
   },
@@ -479,7 +480,11 @@ player.onLand = (hard) => {
   rig.kick(0.35 * hard);
   senses.make('vault', x, z, 0.6 + 0.4 * hard);
 };
+/** Snow thrown up round his feet. */
+const kickUp = (n: number) => { for (let i = 0; i < n; i++) puffs.emit(at.copy(player.position).setY(player.position.y + 0.12).clone(), new Vector3((Math.random() - 0.5) * 2, 0.5 + Math.random() * 0.9, (Math.random() - 0.5) * 2), 0.8, 0.32, 0.3, undefined, 2.2); };
 player.onThump = (hard) => { playAt('thud', player.position, Math.min(1, 0.25 + hard * 0.12), 16); rig.kick(Math.min(1.6, hard * 0.28)); for (let i = 0; i < 10; i++) puffs.emit(at.copy(player.position).setY(player.position.y + 0.15).clone(), new Vector3((Math.random() - 0.5) * 2.4, 0.6 + Math.random() * 1.2, (Math.random() - 0.5) * 2.4), 0.9, 0.4, 0.35, undefined, 2.2); senses.make('vault', player.position.x, player.position.z, 0.8); };
+player.onDodge = (roll) => { sound.play('cloth', roll ? 1 : 0.8); kickUp(roll ? 3 : 6); rig.kick(0.25); senses.make('vault', player.position.x, player.position.z, CONFIG.dodge.noise); };
+player.onRoll = () => { playAt('thud', player.position, 0.3, 10); kickUp(9); rig.kick(0.45); };
 player.onTrip = (fell) => { sound.play('cloth'); if (!fell) sound.play('thump', 0.4); };
 player.onWhoosh = () => { sound.play('whoosh'); senses.make('swing', player.position.x, player.position.z); };
 loadout.onSwap = (_, out) => sound.play('cloth', out ? 0.8 : 0.6);
@@ -743,7 +748,7 @@ input.onCaptureRefused = (canRetry) => hud.notify(canRetry ? 'Click to capture t
 let breathIn = 2;
 function breathe(dt: number): void {
   const effort = Math.hypot(player.velocity.x, player.velocity.z) / CONFIG.player.runSpeed;
-  breathIn -= dt * (1 + effort * 1.6 + player.shiver * 1.1 + player.frail);
+  breathIn -= dt * (1 + effort * 1.6 + (1 - player.stamina.level) * 2.4 + player.shiver * 1.1 + player.frail);
   if (breathIn > 0) return;
   breathIn = 3.4;
   // No mist in a warm room.
@@ -852,6 +857,7 @@ function update(dt: number): void {
   if (input.wasPressed('KeyV') && !player.down) hands.eat();
   if (rest.asleep && (input.move.x || input.move.y)) rest.wake('');
   if (input.wasPressed('Space')) player.jump();
+  if (input.wasPressed('AltLeft') || input.wasPressed('AltRight')) player.evade();
   if (!player.down && !player.mount) stance(dt);
   lookForCover(dt);
   rig.low = player.low * player.low * (3 - 2 * player.low);
@@ -947,7 +953,7 @@ function update(dt: number): void {
   feel(dt);
   rest.update(`${String(Math.floor(clock.hour)).padStart(2, '0')}:${String(Math.floor((clock.hour % 1) * 60)).padStart(2, '0')}`, dt);
   vignette.health = condition.health;
-  vitals.update({ health: condition.health, warmth: cold.heat }, hands.checking());
+  vitals.update({ health: condition.health, warmth: cold.heat, stamina: player.stamina.level }, hands.checking());
   finish(dt);
   if ((sinceSave += dt) > CONFIG.saveEvery) keepRun();
   hands.handleItems(dt);

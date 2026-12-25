@@ -9,7 +9,7 @@ export class Hud {
     this.place.className = 'place';
     this.help.className = 'help';
     this.help.innerHTML = [
-      ['WASD', 'move'], ['Shift', 'run'], ['Click', 'swing or shoot'], ['Right click', 'zoom or aim'], ['1 2 3 4 6', 'swap'], ['5', 'flare, click to light, again to throw'], ['7', 'molotov, the same'], ['Shift 5', 'flare in the other hand'], ['Space', 'vault'], ['C', 'sneak'], ['Hold C', 'lie down'], ['H', 'treat wounds'], ['G', 'pick up'], ['X', 'put down'], ['E', 'build or feed a fire'], ['R', 'reload or see weapons'], ['T', 'torch'], ['L', 'headlamp'], ['I', 'pack'], ['Scroll', 'zoom'], ['F', 'mouse look'], ['Q', 'other shoulder'], ['Y', 'wait or come'], ['M', 'map'], ['N', 'sound'], ['`', 'tuning'],
+      ['WASD', 'move'], ['Shift', 'run'], ['Click', 'swing or shoot'], ['Right click', 'zoom or aim'], ['1 2 3 4 6', 'swap'], ['5', 'flare, click to light, again to throw'], ['7', 'molotov, the same'], ['Shift 5', 'flare in the other hand'], ['Space', 'vault'], ['Left Alt', 'dodge, or roll at a run'], ['C', 'sneak'], ['Hold C', 'lie down'], ['H', 'treat wounds'], ['G', 'pick up'], ['X', 'put down'], ['E', 'build or feed a fire'], ['R', 'reload or see weapons'], ['T', 'torch'], ['L', 'headlamp'], ['I', 'pack'], ['Scroll', 'zoom'], ['F', 'mouse look'], ['Q', 'other shoulder'], ['Y', 'wait or come'], ['M', 'map'], ['N', 'sound'], ['`', 'tuning'],
     ].map(([k, v]) => `<span><kbd>${k}</kbd>${v}</span>`).join('');
     const corner = document.createElement('div');
     corner.className = 'corner';

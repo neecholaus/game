@@ -45,6 +45,8 @@ export interface MotionState {
   ride?: { position: Vector3; turn: Quaternion; rests: Rests; upright?: boolean; lean: number; pull: number; off: number } | null;
   /** Sitting on the ground with the knees drawn up, 0 to 1. */
   huddle?: number;
+  /** Throwing himself aside: how far through, whether it is a roll, and which way from where he faces. */
+  dodge?: { t: number; roll: boolean; off: number } | null;
   /** In the air: progress from 0 to 1, height right now, and whether it is over an obstacle. */
   leap: { t: number; lift: number; over: boolean } | null;
   heightAt(x: number, z: number): number;
@@ -137,6 +139,8 @@ export class Animator {
   private headTurn = 0;
   private headPitch = 0;
   rootY: number | null = null;
+  private over = new Quaternion();
+  private pivot3 = new Vector3();
   private axis = new Vector3();
 
   constructor(private rig: Rig) { this.lying = new Prone(rig); this.gear = new Carrier(rig.bones, this.swing, this.guns, this.loadout); }
@@ -379,7 +383,19 @@ export class Animator {
       for (const [i, side] of (['L', 'R'] as const).entries()) { const b = ride.rests.board[side], f = feet[i]; f.x = lerp(f.x, b.x, sat); f.y = lerp(f.y, b.y + LEG.ankle, sat); f.z = lerp(f.z, b.z, sat); f.pitch = lerp(f.pitch, 0.05, sat); }
     }
 
-    const curled = s.huddle ?? 0;
+    const dodge = s.dodge ?? null, ball = dodge?.roll ? smoothstep(0.08, 0.32, dodge.t) * (1 - smoothstep(0.7, 0.95, dodge.t)) : 0;
+    const dip = dodge ? Math.sin(Math.PI * clamp(dodge.t)) ** 0.7 * (dodge.roll ? 1 - ball : 1) : 0;
+    if (dip > 0.01) {
+      // Down over the legs, the head kept up and the shoulders thrown the way he goes.
+      const fore = Math.cos(dodge!.off), side = Math.sin(dodge!.off);
+      bones.hips.position.y -= dip * 0.27;
+      bones.hips.position.x += dip * side * 0.1; bones.hips.position.z += dip * fore * 0.1;
+      bones.hips.rotation.x += dip * 0.12; bones.hips.rotation.z -= dip * side * 0.3;
+      bones.spine.rotation.x += dip * (0.4 + fore * 0.12); bones.spine.rotation.z -= dip * side * 0.2;
+      bones.chest.rotation.x += dip * 0.2;
+      bones.head.rotation.x -= dip * 0.45; bones.head.rotation.z += dip * side * 0.3;
+    }
+    const curled = Math.max(s.huddle ?? 0, ball);
     if (curled > 0.01) {
       bones.hips.position.lerp(this.axis.set(0, 0.17, -0.1), curled);
       bones.hips.rotation.x = lerp(bones.hips.rotation.x, -0.12, curled);
@@ -458,7 +474,19 @@ export class Animator {
       flat, eye, above: (place) => { const p = bones.chest.localToWorld(this.placeAt.copy(place)); return p.y - s.heightAt(p.x, p.z); },
     }, this.rig.backpack.visible);
     this.flinch.limbs(bones);
+    if (dodge?.roll) this.goOver(dodge, ball);
     this.swingGear(bob, step, speed, s.turnRate, dt);
+  }
+
+  /** Head over heels about the middle of him, a little across one shoulder. */
+  private goOver(d: { t: number; off: number }, ball: number): void {
+    const { object } = this.rig, round = smoothstep(0.06, 0.88, d.t) * Math.PI * 2, high = lerp(0.62, 0.36, ball);
+    this.axis.set(Math.cos(d.off), 0, -Math.sin(d.off)).addScaledVector(FORWARD, 0.22 * Math.sin(round / 2)).normalize();
+    this.over.setFromAxisAngle(this.axis, round);
+    this.pivot3.set(0, high, 0);
+    const off = this.placeAt.copy(this.pivot3).applyQuaternion(this.over).multiplyScalar(-1).add(this.pivot3).applyQuaternion(object.quaternion);
+    object.position.add(off);
+    object.quaternion.multiply(this.over);
   }
 
   /** Pack, scarf and coat tails react to the body rather than being posed. */

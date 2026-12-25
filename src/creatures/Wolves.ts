@@ -14,7 +14,7 @@ type Mood = 'circle' | 'charge' | 'leap' | 'retreat' | 'flee' | 'dead';
 export type WolfSound = 'howl' | 'growl' | 'snarl' | 'yelp' | 'bite';
 
 /** What the wolves need to know about their quarry. */
-export interface Prey { position: Vector3; velocity: Vector3; heading: number; down: boolean }
+export interface Prey { /** Throwing himself out of the way. */ dodges?: boolean; position: Vector3; velocity: Vector3; heading: number; down: boolean }
 
 const REACH = 1.6; // how close jaws must be to land a bite
 const LEAP_FROM = 3.1, LEAP_SECONDS = 0.55;
@@ -274,7 +274,7 @@ export class Wolves {
     } else if (w.mood === 'leap') {
       face = Math.atan2(w.leapDir.x, w.leapDir.z);
       want = w.time < LEAP_SECONDS * 0.7 ? 6 : 3;
-      if (!w.bitten && w.time > 0.34 && dist < REACH && Math.abs(wrapAngle(toPrey - w.heading)) < 1.2) {
+      if (!w.bitten && w.time > 0.34 && !prey.dodges && dist < REACH && Math.abs(wrapAngle(toPrey - w.heading)) < 1.2) {
         w.bitten = true;
         this.onSound('bite', w.position, 1);
         if (foe) foe.hit({ power: 0.5, from: w.position, at: new Vector3(foe.position.x, foe.position.y + 1, foe.position.z), by: 'teeth' }); else this.onBite(w.position);

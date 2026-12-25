@@ -14,6 +14,24 @@ export const him = {
     // Him: running into something knee-high without vaulting it, and running down something steep.
     trips: true, overThings: 0.65, tripsAbove: 3, steep: 0.42, steepChance: 0.3, falls: 0.3,
   },
+  /** Left Alt. At a run he rolls; otherwise he throws himself a step to that side, or back if he is going nowhere. */
+  dodge: {
+    stepMetres: 2.1, stepSeconds: 0.42,
+    rollMetres: 3.5, rollSeconds: 0.78,
+    evades: 1.1, // times that long in which nothing gets hold of him
+    between: 0.18, // seconds before the next
+    noise: 0.5,
+  },
+  stamina: {
+    enabled: true,
+    runSeconds: 24, // of flat-out running from full to nothing
+    restSeconds: 7, // from nothing to full, standing still
+    walkSeconds: 20, // the same, walking or crawling
+    waits: 0.7, // seconds after the last effort before any comes back
+    runsAgain: 0.3, // how much he needs back before he can run, once he has run out
+    step: 0.16, roll: 0.22, swing: 0.05, vault: 0.05, // what each costs
+    weakCosts: 0.5, // more for running, when badly cold or hurt
+  },
   player: {
     walkSpeed: 1.9,
     runSpeed: 4.7,

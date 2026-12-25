@@ -2,6 +2,7 @@
 const SHOWN = {
   health: { low: 0.3 },
   warmth: { low: 0.3 },
+  stamina: { low: 0 },
 };
 /** Below this a ring comes up by itself. */
 const WORTH_SHOWING = 0.5;

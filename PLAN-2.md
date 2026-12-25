@@ -480,3 +480,5 @@ every sound.
 - **Falls (asked for by the user):** one ragdoll shared by him and the dead. He tumbles when he jumps off a moving snowmobile, is thrown in a crash, or runs into a log without vaulting. A full axe blow the
   dead live through has a 45% chance of putting them down, a hurried one 18%, and more if they were running or struck low. Survivors and wolves still fall the old way.
 - **Snowmobile check:** jumping off at speed used to be a calm step to the side, and open water stopped the machine like a wall. Both are fixed.
+- **Dodge and stamina (asked for by the user):** left Alt throws him a step aside, or rolls him at a run. About 24 seconds of running empties him; 7 standing still or 20 walking fill him again.
+  Swings and vaults cost a little too, which was not asked for and is set in `stamina`.

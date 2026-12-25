@@ -26,7 +26,7 @@ export class Input {
   constructor(private surface: HTMLElement) {
     addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.target instanceof HTMLInputElement) return;
-      if (e.code.startsWith('Arrow') || e.code === 'Space' || e.code === 'Tab') e.preventDefault();
+      if (e.code.startsWith('Arrow') || e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Alt')) e.preventDefault();
       if (e.code === 'Escape' && this.mouseLook) this.paused = true;
       if (!e.repeat) {
         this.pressed.add(e.code);
