@@ -18,7 +18,8 @@ import { Animator, type MotionState } from './Animator';
 import { Dodge } from './Dodge';
 import { Stamina } from './Stamina';
 import type { SwingStyle } from './AxeSwing';
-import { PLAYER } from '../people/looks';
+import { liked } from '../core/liked';
+import { modelLook } from '../people/looks';
 import { createPerson, type Person } from '../people/person';
 
 export interface MoveIntent {
@@ -51,7 +52,7 @@ const STILL = new Vector3();
 export class Player {
   readonly position = new Vector3();
   readonly velocity = new Vector3();
-  readonly rig: Person = createPerson(PLAYER, true);
+  readonly rig: Person = createPerson(modelLook(liked.model), true);
   readonly animator = new Animator(this.rig);
   heading = 0;
   snowDepth = 0;

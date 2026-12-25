@@ -13,8 +13,13 @@ export interface Shape {
   /** Cut off level below this height, for a coat hem or cuff. */
   hem: number;
   /** What it is made of, where that changes how it is painted: waxed canvas, or ribbed knitting. */
-  finish?: 'waxed' | 'knit';
+  finish?: 'waxed' | 'coat' | 'knit';
+  /** Part of one leg only, 1 for the left: below the crotch it never joins or follows the other. */
+  leg?: 1 | -1;
 }
+
+/** Where the legs part, in metres above the ground, and where they are one again. */
+const PARTED = 0.76, JOINED = 0.88;
 
 function distance(s: Shape, x: number, y: number, z: number): number {
   // Squash about the shape's own middle so flattened parts stay in place.
@@ -46,6 +51,9 @@ export function sculpt(shapes: Shape[], boneCount: number, cell = 0.017): Buffer
       max.max(new Vector3(p.x + r, p.y + r, p.z + r));
     }
   }
+  // A column of points runs exactly down the middle, so there is always a gap between the legs however coarse the cells.
+  const split = shapes.some((s) => s.leg);
+  if (split) min.x = Math.floor(min.x / cell) * cell;
   const nx = Math.ceil((max.x - min.x) / cell) + 1;
   const ny = Math.ceil((max.y - min.y) / cell) + 1;
   const nz = Math.ceil((max.z - min.z) / cell) + 1;
@@ -61,6 +69,7 @@ export function sculpt(shapes: Shape[], boneCount: number, cell = 0.017): Buffer
       for (let j = lo('y'); j <= hi('y', ny); j++)
         for (let i = lo('x'); i <= hi('x', nx); i++) {
           const n = at(i, j, k);
+          if (s.leg && (min.x + i * cell) * s.leg < cell * 0.25 && min.y + j * cell < PARTED) continue;
           field[n] = softMin(field[n], distance(s, min.x + i * cell, min.y + j * cell, min.z + k * cell), s.blend);
         }
   }
@@ -120,17 +129,20 @@ export function sculpt(shapes: Shape[], boneCount: number, cell = 0.017): Buffer
   for (let v = 0; v < count; v++) {
     const [x, y, z] = [positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]];
     boneDist.fill(Infinity);
+    // How much the far leg has to say here.
+    const far = split ? smoothstep(PARTED, JOINED, y) : 1;
     let nearest = Infinity;
     for (const s of shapes) {
       const d = distance(s, x, y, z);
-      boneDist[s.bone] = Math.min(boneDist[s.bone], d);
+      const across = s.leg !== undefined && x * s.leg < 0;
+      if (!across || far > 0) boneDist[s.bone] = Math.min(boneDist[s.bone], across ? d + (1 - far) * 0.07 : d);
       // Later shapes win ties, so layers such as cuffs sit on top.
       if (d < nearest + 0.002) { nearest = Math.min(nearest, d); tint.copy(s.color); made = s.finish; if (s.a.distanceToSquared(s.b) > 4e-4) way.subVectors(s.b, s.a).normalize(); else way.set(0, 1, 0); }
     }
     // The brush runs along whatever the shape is, up being the same as down.
     if (way.y < 0) way.negate();
     grain.set([way.x, way.y, way.z], v * 3);
-    finish.set([made === 'waxed' ? 1 : 0, made === 'knit' ? 1 : 0], v * 2);
+    finish.set([made === 'waxed' ? 1 : made === 'coat' ? 2 : 0, made === 'knit' ? 1 : 0], v * 2);
     // Darken creases: a little way out from the surface, is something else close by?
     const reach = 0.05;
     const [ox, oy, oz] = [x + normals.getX(v) * reach, y + normals.getY(v) * reach, z + normals.getZ(v) * reach];

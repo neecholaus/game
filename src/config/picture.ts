@@ -22,7 +22,7 @@ export const picture = {
       ease: 4.5, // how briskly it moves in and out
     },
     /** Looking along a raised gun. */
-    sights: { fov: 40, distance: 1.3, height: 1.58, aside: 0.42, pitch: 3, ease: 8 },
+    sights: { fov: 40, distance: 0.85, height: 1.57, aside: 0.23, pitch: 2, ease: 8 },
     /** Lying down: shares of the usual height, distance and downward angle. */
     prone: { height: 0.5, close: 0.36, distance: 0.7, pitch: 0.7 },
     minDistance: 4.5,
@@ -52,11 +52,14 @@ export const picture = {
     lookSway: 1, // camera movement from walking and running
     windowInner: 0.8, // see-through window around a hidden player, in metres
     windowOuter: 2.1,
-    ridingBack: 0.12, // share further back the camera stands on a snowmobile
+    /** At a run, and at speed on a snowmobile: shares of the usual distance and downward angle, and the height on him the middle
+     *  of the view may come down to, in metres. It is 1.8 otherwise, just over his head. */
+    running: { distance: 0.72, pitch: 0.35, middle: 1.15 },
+    riding: { distance: 0.72, pitch: 0.35, middle: 1.25 },
     ridesAlong: 0.9, // share of a snowmobile's turns that the view goes along with
     startShoulder: 'right' as 'left' | 'right', // the one the camera looks over until Q swaps it
     follow: 5,
-    lookAhead: 0.55,
+    lookAhead: 0.2, // seconds ahead of him it aims. 1 / follow keeps it level with him; more slides it over his head at speed
   },
   render: {
     smoothing: 2, // samples taken along every edge: 4 is smoother and slower, 0 is jagged. Takes a reload

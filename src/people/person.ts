@@ -42,6 +42,8 @@ export interface Person extends Rig {
   gash(x: number, y: number, z: number, size: number): void;
   /** Whole and clean again. */
   mend(): void;
+  /** Change into something else. */
+  wear(look: Look): void;
   /** Swap to a plainer body when far from the camera. */
   detail(distance: number): void;
 }
@@ -84,7 +86,9 @@ export function createPerson(look: Look, fine = false): Person {
       stumps.length = 0; lost.clear(); char.value = 0;
       for (const g of gashes.value) g.set(0, 0, 0, 0);
     },
-    object, bones, backpack, load: null, look, frost, char,
+    object, bones, backpack, load: null, get look() { return look; }, frost,
+    wear: (other) => { if (other === look) return; look = other; mesh.geometry = body(look, cell); },
+    char,
     detail: (metres) => {
       const distance = metres / lens.zoom;
       // A little beyond the line before it changes, so nobody flickers standing on it.

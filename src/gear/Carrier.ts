@@ -78,6 +78,12 @@ export class Carrier {
   /** Nothing left on him to show. */
   hide(): void { for (const id of IDS) this.models[id].visible = false; this.sling.visible = this.shell.visible = this.cartridge.visible = this.holster.visible = this.quiver.visible = false; }
 
+  /** Take what is slung on his back out of the picture, when the camera looks past it along a gun. Lasts until the next `update`. */
+  clearBack(): void {
+    for (const id of IDS) if (id !== this.loadout.inHand && !GEAR[id].slung.belt) this.models[id].visible = false;
+    this.sling.visible = this.quiver.visible = false;
+  }
+
   /** A place on a model, in the world. */
   place(id: GearId, on: Vector3, out = new Vector3()): Vector3 {
     this.models[id].updateWorldMatrix(true, false);

@@ -40,7 +40,7 @@ import { Survivors } from './creatures/Survivors';
 import { Zombies } from './creatures/Zombies';
 import { Foes, type Foe } from './combat/Foes';
 import { lens, preparePeople } from './people/person';
-import { DEAD, SURVIVORS } from './people/looks';
+import { DEAD, SURVIVORS, modelLook } from './people/looks';
 import { Grazers } from './creatures/Grazers';
 import { prepareDeer } from './creatures/deerModel';
 import { prepareWolves } from './creatures/wolfModel';
@@ -757,7 +757,7 @@ const pause = new PauseMenu(document.getElementById('hud')!, {
     input.freeCursor(open);
     sound.hold(open);
   },
-  onLiked: ({ volume, mouse }) => { sound.volume = volume; mouseSpeed(mouse); },
+  onLiked: ({ volume, mouse, model }) => { sound.volume = volume; mouseSpeed(mouse); player.rig.wear(modelLook(model)); renderer.render(); },
   beginAgain: () => beginAgain(),
 });
 input.onFreed = () => { closeWheel(); if (!ending.shown && !rescued) pause.begin(); };
@@ -1052,6 +1052,9 @@ function update(dt: number): void {
   const through = rig.through > 0.55;
   scopeView.update(rig.through);
   player.rig.object.visible = !through;
+  // Along a gun the camera is right behind him, where his pack and slung guns would fill the view.
+  player.rig.bones.pack.visible = rig.sights <= 0.3;
+  if (rig.sights > 0.3) player.animator.gear.clearBack();
   player.eyeAt = through ? scopeEye.setFromMatrixPosition(rig.camera.matrixWorld) : null;
   aimDot.update(!through, renderer.glance.brightness, gunReady(), (guns.bow as Bow).drawn);
   panel.update();

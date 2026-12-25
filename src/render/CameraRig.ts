@@ -63,7 +63,7 @@ export class CameraRig {
   room = 0;
   /** Set to 1 while a gun is up, and how far the camera has come in to look along it. */
   sighting = 0;
-  private sights = 0;
+  sights = 0;
   /** How badly a raised gun wanders, 0 to 1. The view goes with it, so the dot never lies. */
   unsteady = 0;
   /** How hard running jerks the view, 0 to 1, and how far a gun is raised, which he steadies. */
@@ -90,9 +90,11 @@ export class CameraRig {
   /** Looking through a scope: set to 1 to put it to his eye. How far it has got is `through`. */
   scope = 0;
   through = 0;
-  /** Set to 1 on a snowmobile: it stands further back and looks further on. */
+  /** Set to 1 on a snowmobile. */
   riding = 0;
   private ridingNow = 0;
+  /** How far it has come down behind him for going fast, 0 to 1. */
+  private rushed = 0;
   /** Set to 1 at the wheel of the car: closer still, and lower. */
   cab = 0;
   private cabNow = 0;
@@ -207,10 +209,12 @@ export class CameraRig {
       this.camera.near = lerp(0.3, 0.07, room);
       this.camera.updateProjectionMatrix();
     }
-    const reach = lerp((1 + cfg.ridingBack * this.ridingNow) * lerp(1, cfg.prone.distance, this.low) * lerp(this.distance, Math.max(cfg.aimNearest, this.distance * cfg.aimDistance), this.zoom), close.distance * lerp(1, 0.75, this.zoom * (1 - this.sights)), room);
+    const reach = lerp(this.rush('distance') * lerp(1, cfg.prone.distance, this.low) * lerp(this.distance, Math.max(cfg.aimNearest, this.distance * cfg.aimDistance), this.zoom), close.distance * lerp(1, 0.75, this.zoom * (1 - this.sights)), room);
     this.peerNow = damp(this.peerNow, this.peer, 4, dt);
     this.cabNow = damp(this.cabNow, this.cab, 6, dt);
     this.ridingNow = damp(this.ridingNow, this.riding, 2.5, dt);
+    const pace = Math.hypot(velocity.x, velocity.z);
+    this.rushed = damp(this.rushed, this.zooming ? 0 : this.riding ? smoothstep(2, 9, pace) : smoothstep(2, 3, pace), 2.5, dt);
     // A look that carries the view most of the way across him takes him over to the other side, without a stop in the middle.
     if (!this.zooming && !this.sighting && !this.scope && !this.peer && !this.cab) {
       const usual = this.beside + close.aside * room, off = Math.tan(lead) * reach + this.shoulderNow * usual;
@@ -258,7 +262,7 @@ export class CameraRig {
     // Keep the middle of the view above the player's head, so they never cover what is aimed at.
     const level = Math.hypot(this.gaze.x, this.gaze.z);
     const angle = Math.atan2(this.gaze.y, level);
-    const overHead = Math.atan2(this.focus.y + lerp(HEADROOM, 0.75, this.low) - p.y, flat);
+    const overHead = Math.atan2(this.focus.y + lerp(this.rush('middle', HEADROOM), 0.75, this.low) - p.y, flat);
     const raise = Math.max(0, overHead - angle) * (1 - room) + upward;
     if (raise > 0) this.gaze.y = level * Math.tan(Math.min(1.45, angle + raise));
     this.gaze.add(p);
@@ -380,9 +384,12 @@ export class CameraRig {
     this.camera.updateProjectionMatrix();
   }
 
+  /** What is left of a distance or an angle at this speed. */
+  private rush(what: 'distance' | 'pitch' | 'middle', usual = 1): number { const { running, riding } = CONFIG.camera; return lerp(usual, lerp(running[what], riding[what], this.ridingNow), this.rushed); }
+
   private basePitch(): number {
     const cfg = CONFIG.camera;
     const zoom = (this.distance - cfg.minDistance) / (cfg.maxDistance - cfg.minDistance);
-    return lerp(lerp(cfg.pitchNear, cfg.pitchFar, clamp(zoom)), this.close.pitch, this.room) * lerp(1, cfg.prone.pitch, this.low) * DEG;
+    return lerp(lerp(cfg.pitchNear, cfg.pitchFar, clamp(zoom)) * this.rush('pitch'), this.close.pitch, this.room) * lerp(1, cfg.prone.pitch, this.low) * DEG;
   }
 }

@@ -1,8 +1,6 @@
 import { CONFIG } from '../config';
-
-/** What he likes, kept between runs. */
-interface Liked { volume: number; mouse: number }
-const KEY = 'blackfrost.settings';
+import { keepLiked, liked, type Liked } from '../core/liked';
+import { MODELS } from '../people/looks';
 
 /** The controls, in groups. Also what the menu lists, so add new keys here. */
 const CONTROLS: [group: string, keys: [key: string, does: string][]][] = [
@@ -20,12 +18,11 @@ export class PauseMenu {
   private anew = document.createElement('button');
   private since = 0;
   private sure = false;
-  readonly liked: Liked = { volume: 1, mouse: 1 };
+  readonly liked = liked;
   open = false;
 
   /** `onChange` is told when it opens and closes, `onLiked` when a slider moves. */
   constructor(parent: HTMLElement, private hooks: { onChange(open: boolean): void; onLiked(liked: Liked): void; beginAgain(): void }) {
-    try { const kept = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Liked>; for (const k of ['volume', 'mouse'] as const) if (Number.isFinite(kept[k])) this.liked[k] = kept[k]!; } catch { /* as they come */ }
     const { main, controls } = this.pages, title = (text: string) => Object.assign(document.createElement('h1'), { textContent: text });
     const button = (b: HTMLButtonElement, text: string, run: () => void) => { b.type = 'button'; b.textContent = text; b.addEventListener('click', run); return b; };
     this.root.className = 'pause';
@@ -33,7 +30,7 @@ export class PauseMenu {
     this.root.setAttribute('aria-modal', 'true');
     this.root.setAttribute('aria-label', 'Paused');
     main.append(title('Paused'), button(this.resume, 'Resume', () => this.close()), button(document.createElement('button'), 'Controls', () => this.show('controls')),
-      this.slider('Sound', 'volume', 0, 1.5), this.slider('Mouse speed', 'mouse', 0.3, 2.5),
+      this.slider('Sound', 'volume', 0, 1.5), this.slider('Mouse speed', 'mouse', 0.3, 2.5), this.models(),
       button(this.anew, 'Start a new run', () => { if (!this.sure) { this.sure = true; this.anew.textContent = 'Leave this run for good?'; this.anew.classList.add('sure'); return; } this.close(); hooks.beginAgain(); }));
     const lists = document.createElement('div');
     lists.className = 'keys';
@@ -49,13 +46,23 @@ export class PauseMenu {
     hooks.onLiked(this.liked);
   }
 
-  private slider(name: string, what: keyof Liked, min: number, max: number): HTMLLabelElement {
+  private slider(name: string, what: 'volume' | 'mouse', min: number, max: number): HTMLLabelElement {
     const label = document.createElement('label'), range = Object.assign(document.createElement('input'), { type: 'range', min: `${min}`, max: `${max}`, step: '0.05', value: `${this.liked[what]}` }), shown = document.createElement('output');
     const say = () => { shown.textContent = `${Math.round(this.liked[what] * 100)}%`; };
-    range.addEventListener('input', () => { this.liked[what] = Number(range.value); say(); this.hooks.onLiked(this.liked); try { localStorage.setItem(KEY, JSON.stringify(this.liked)); } catch { /* only for now, then */ } });
+    range.addEventListener('input', () => { this.liked[what] = Number(range.value); say(); this.hooks.onLiked(this.liked); keepLiked(); });
     say();
     label.append(Object.assign(document.createElement('span'), { textContent: name }), range, shown);
     return label;
+  }
+
+  /** Who he is: one button that goes round the models there are. */
+  private models(): HTMLButtonElement {
+    const ids = Object.keys(MODELS), b = document.createElement('button');
+    const now = () => Math.max(0, ids.indexOf(this.liked.model)), say = () => { b.textContent = `Outfit: ${MODELS[ids[now()]].name}`; };
+    b.type = 'button';
+    b.addEventListener('click', () => { this.liked.model = ids[(now() + 1) % ids.length]; say(); this.hooks.onLiked(this.liked); keepLiked(); });
+    say();
+    return b;
   }
 
   private show(page: keyof PauseMenu['pages']): void {

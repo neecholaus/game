@@ -6,6 +6,16 @@ export const PLAYER: Look = {
   colors: { coat: 0x946c3c, coatDark: 0x4a3220, hat: 0x7d4a35, scarf: 0x565c4c, trousers: 0x3f454d, patch: 0x4b525b, belt: 0x33251b },
 };
 
+/** The same man in a coat that hangs below the waist. */
+const COAT: Look = { ...PLAYER, coat: 'work', colors: { ...PLAYER.colors, coat: 0x8a6438 } };
+
+/** The models to choose from for the one you play, in the pause menu. Add one by adding an entry; the first is the one a new player gets. */
+export const MODELS: Record<string, { name: string; look: Look }> = {
+  coat: { name: 'Work coat', look: COAT },
+  jacket: { name: 'Short jacket', look: PLAYER },
+};
+export const modelLook = (id: string): Look => (MODELS[id] ?? Object.values(MODELS)[0]).look;
+
 /** People living in other shelters. Told apart by outline first, then colour. */
 export const SURVIVORS: Look[] = [
   { build: 'heavy', coat: 'wool', legs: 'overalls', boots: 'felt', head: 'trapper', scarf: true, colors: { coat: 0x6b3029, coatDark: 0x33201d, trousers: 0x3c4248, scarf: 0x4d4a45, hat: 0x4a3a2c, fur: 0x7d6a55 } },

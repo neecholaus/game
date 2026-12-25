@@ -17,7 +17,7 @@ export type Tint = keyof typeof PALETTE;
 /** One person, put together from the sets below. Mix freely. */
 export interface Look {
   build: 'broad' | 'lean' | 'heavy';
-  coat: 'canvas' | 'parka' | 'wool' | 'quilted' | 'torn';
+  coat: 'canvas' | 'work' | 'parka' | 'wool' | 'quilted' | 'torn';
   legs: 'trousers' | 'overalls' | 'torn';
   boots: 'laced' | 'felt';
   head: 'beanie' | 'hood' | 'trapper' | 'balaclava' | 'wrapped' | 'iced';
@@ -94,6 +94,8 @@ const pocket = (add: Add, s: Parameters<Sided>[1], j: Parameters<Sided>[2]) => {
   add(j('skirt'), s(0.115, 0.945, 0.111), s(0.12, 0.935, 0.111), 0.056, 0.056, 'coatDark', 0.005, 0.7);
 };
 
+/** How low the work coat hangs: the waist is at about 1 metre. */
+const WORK_HEM = 0.835;
 const COATS: Record<Look['coat'], { sides: Sided; body(add: Add): void }> = {
   // A waxed canvas work jacket cut like a denim one: to the waist, corduroy collar, flapped chest pockets.
   // Its seams, stitching and buttons are painted on in clothMaterial.ts, in the places given there.
@@ -122,6 +124,36 @@ const COATS: Record<Look['coat'], { sides: Sided; body(add: Add): void }> = {
       add('hips', v(-0.024, 1.012, 0.001), v(0.024, 1.012, 0.001), 0.147, 0.147, 'coat', 0.006, 0.9, 0.972);
       add('hips', v(-0.02, 0.965), v(0.02, 0.965), 0.136, 0.136, 'belt', 0.006, 0.92);
       add('chest', v(-0.08, 1.525, -0.07), v(0.08, 1.525, -0.07), 0.042, 0.042, 'coatDark', 0.012);
+      add('chest', v(0, 1.5, 0.005), v(0, 1.555, 0.018), 0.082, 0.078, 'scarf', 0.01);
+    },
+  },
+  // The same cloth cut as a coat: straight through the body, hanging clear of the trousers a little below the waist.
+  work: {
+    sides: (add, s, j) => {
+      add(j('arm'), s(0.16, 1.442), s(0.28, 1.335), 0.091, 0.08, 'coat', 0.045);
+      add(j('arm'), s(0.28, 1.335), s(0.385, 1.235), 0.08, 0.07, 'coat', 0.03);
+      add(j('fore'), s(0.385, 1.235), s(0.525, 1.095), 0.071, 0.057, 'coat', 0.025);
+      add(j('fore'), s(0.5, 1.12), s(0.54, 1.08), 0.0615, 0.059, 'coat', 0.004);
+      add('chest', s(0.104, 1.522, -0.045), s(0.086, 1.505, 0.06), 0.039, 0.033, 'coatDark', 0.012);
+      add('chest', s(0.086, 1.505, 0.065), s(0.062, 1.446, 0.136), 0.033, 0.017, 'coatDark', 0.012);
+      add('chest', s(0.066, 1.352, 0.15), s(0.118, 1.352, 0.134), 0.023, 0.023, 'coat', 0.01, 0.7);
+      add('chest', s(0.07, 1.29, 0.151), s(0.112, 1.29, 0.137), 0.04, 0.04, 'coat', 0.02, 0.55);
+      // The skirts, wider at the hem than the legs beneath, and dark inside.
+      add(j('skirt'), s(0.05, 1.0), s(0.088, 0.875, 0.002), 0.134, 0.156, 'coat', 0.014, 0.95, WORK_HEM);
+      add(j('skirt'), s(0.088, 0.875, 0.002), s(0.088, 0.87, 0.002), 0.14, 0.14, 'dark', 0.002, 0.95, WORK_HEM - 0.004);
+      // Big patch pockets low on the front.
+      add(j('skirt'), s(0.098, 0.985, 0.104), s(0.112, 0.92, 0.112), 0.045, 0.05, 'coat', 0.006, 0.7);
+      add(j('skirt'), s(0.08, 1.004, 0.118), s(0.124, 1.004, 0.108), 0.03, 0.03, 'coat', 0.004, 0.8);
+    },
+    body: (add) => {
+      add('chest', v(-0.12, 1.402), v(0.12, 1.402), 0.131, 0.131, 'coat', 0.055, 0.9);
+      add('chest', v(-0.03, 1.32, 0.012), v(-0.026, 1.22, 0.01), 0.16, 0.156, 'coat', 0.05, 0.9);
+      add('chest', v(0.03, 1.32, 0.012), v(0.026, 1.22, 0.01), 0.16, 0.156, 'coat', 0.05, 0.9);
+      add('spine', v(-0.028, 1.19, 0.006), v(-0.034, 1.05, 0.003), 0.156, 0.155, 'coat', 0.045, 0.9);
+      add('spine', v(0.028, 1.19, 0.006), v(0.034, 1.05, 0.003), 0.156, 0.155, 'coat', 0.045, 0.9);
+      add('hips', v(-0.036, 1.02, 0.001), v(-0.044, 0.93, 0.001), 0.157, 0.162, 'coat', 0.04, 0.9, WORK_HEM + 0.01);
+      add('hips', v(0.036, 1.02, 0.001), v(0.044, 0.93, 0.001), 0.157, 0.162, 'coat', 0.04, 0.9, WORK_HEM + 0.01);
+      add('chest', v(-0.082, 1.525, -0.07), v(0.082, 1.525, -0.07), 0.046, 0.046, 'coatDark', 0.012);
       add('chest', v(0, 1.5, 0.005), v(0, 1.555, 0.018), 0.082, 0.078, 'scarf', 0.01);
     },
   },
@@ -272,7 +304,7 @@ const SCARF = (add: Add) => {
 export function dress(look: Look): Shape[] {
   const shapes: Shape[] = [], girth = GIRTH[look.build], colors = { ...PALETTE, ...look.colors };
   const adder = (scale: number): Add => (bone, a, b, ra, rb, color, blend = 0.03, flat = 1, hem = -Infinity) =>
-    shapes.push({ bone: JOINT_NAMES.indexOf(bone), a, b, ra: ra * scale, rb: rb * scale, color: new Color(colors[color]), blend, flat, hem, finish: color === 'hat' ? 'knit' : color === 'coat' && look.coat === 'canvas' ? 'waxed' : undefined });
+    shapes.push({ leg: /^(thigh|shin|foot)/.test(bone) ? (bone.endsWith('L') ? 1 : -1) : undefined, bone: JOINT_NAMES.indexOf(bone), a, b, ra: ra * scale, rb: rb * scale, color: new Color(colors[color]), blend, flat, hem, finish: color === 'hat' ? 'knit' : color === 'coat' && look.coat === 'canvas' ? 'waxed' : color === 'coat' && look.coat === 'work' ? 'coat' : undefined });
   const body = adder(girth.body), limb = adder(girth.limb), plain = adder(1);
   for (const side of [1, -1] as const) {
     const s = (x: number, y: number, z = 0) => v(x * side, y, z), j = (name: string) => `${name}${side > 0 ? 'L' : 'R'}` as JointName;

@@ -34,24 +34,29 @@ export function createClothMaterial(frost: { value: number } = BARE, gashes: { v
           return vec2(1.0 - smoothstep(0.0012, 0.0045, off), (1.0 - smoothstep(0.0009, 0.0021, abs(off - 0.0062))) * step(0.34, fract(t * l / 0.0085)));
         }
         // Every seam of the canvas jacket, placed on the body at rest. y is the thread, z the buttons.
-        vec3 tJacket(vec3 p) {
+        vec3 tJacket(vec3 p, bool coat) {
           vec2 q = vec2(abs(p.x), p.y), s = vec2(0.0);
           float button = 0.0;
-          if (q.x < 0.2) {
+          if (q.x < 0.2 || q.y < 1.0) {
             if (p.z > 0.0) {
               s = max(s, tSeam(q, vec2(0.0, 1.392), vec2(0.17, 1.384)));                 // yoke
-              s = max(s, tSeam(q, vec2(0.024, 0.985), vec2(0.024, 1.46)));                // button front
+              s = max(s, tSeam(q, vec2(0.024, coat ? 0.835 : 0.985), vec2(0.024, 1.46)));              // button front
               s = max(s, tSeam(q, vec2(0.048, 1.334), vec2(0.092, 1.318))); s = max(s, tSeam(q, vec2(0.092, 1.318), vec2(0.136, 1.334))); // flap
               s = max(s, tSeam(q, vec2(0.048, 1.334), vec2(0.048, 1.372))); s = max(s, tSeam(q, vec2(0.136, 1.334), vec2(0.136, 1.372)));
-              s = max(s, tSeam(q, vec2(0.058, 1.322), vec2(0.046, 1.02))); s = max(s, tSeam(q, vec2(0.126, 1.322), vec2(0.098, 1.02)));    // the two long darts
+              if (!coat) { s = max(s, tSeam(q, vec2(0.058, 1.322), vec2(0.046, 1.02))); s = max(s, tSeam(q, vec2(0.126, 1.322), vec2(0.098, 1.02))); }    // the two long darts
               float row = (q.y - 1.0) / 0.074, at = (row - floor(row + 0.5)) * 0.074;
-              button = (1.0 - smoothstep(0.0068, 0.0086, length(vec2(q.x, at)))) * step(-0.3, row) * step(row, 5.6);
+              button = (1.0 - smoothstep(0.0068, 0.0086, length(vec2(q.x, at)))) * step(coat ? -1.3 : -0.3, row) * step(row, 5.6);
               button = max(button, 1.0 - smoothstep(0.0055, 0.0072, length(q - vec2(0.092, 1.332))));
             } else {
               s = max(s, tSeam(q, vec2(0.0, 1.372), vec2(0.17, 1.384)));
               s = max(s, tSeam(q, vec2(0.088, 1.376), vec2(0.05, 1.02)));
+              if (coat) s = max(s, tSeam(q, vec2(0.0, 0.835), vec2(0.0, 0.98)));             // vent
             }
-            s = max(s, tSeam(q, vec2(0.0, 1.026), vec2(0.2, 1.026)));                    // waistband
+            if (coat && p.z > 0.0) {                                                       // low pockets
+              s = max(s, tSeam(q, vec2(0.058, 0.985), vec2(0.158, 0.975))); s = max(s, tSeam(q, vec2(0.058, 0.985), vec2(0.062, 0.888)));
+              s = max(s, tSeam(q, vec2(0.158, 0.975), vec2(0.166, 0.888))); s = max(s, tSeam(q, vec2(0.062, 0.888), vec2(0.166, 0.888)));
+            }
+            s = max(s, coat ? tSeam(vec2(q.x, q.y), vec2(0.0, 0.854), vec2(0.3, 0.854)) : tSeam(q, vec2(0.0, 1.026), vec2(0.2, 1.026)));                  // waistband
           } else {
             // Down the back of the sleeve, round the shoulder and round the cuff.
             float along = dot(q - vec2(0.19, 1.43), vec2(0.707, -0.707)), over = dot(q - vec2(0.19, 1.43), vec2(0.707, 0.707));
@@ -88,7 +93,7 @@ export function createClothMaterial(frost: { value: number } = BARE, gashes: { v
         vec3 jacket = vec3(0.0);
         if (vFinish.x > 0.5) {
           float sharp = 1.0 - smoothstep(0.0025, 0.007, length(fwidth(vRest)));
-          jacket = tJacket(vRest) * vec3(mix(0.45, 1.0, sharp), sharp, sharp);
+          jacket = tJacket(vRest, vFinish.x > 1.5) * vec3(mix(0.45, 1.0, sharp), sharp, sharp);
           diffuseColor.rgb *= 1.0 - 0.62 * jacket.x;
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.36, 0.17), jacket.y * 0.75);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.3, 0.16), jacket.z);
