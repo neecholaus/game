@@ -118,7 +118,7 @@ export const creatures = {
   },
   /** What hunters can hear, see and follow. Distances are metres on a calm day. */
   senses: {
-    noise: { crawl: 1.1, sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, pistol: 18, pistolBare: 130, rifle: 320, machinegun: 290, cry: 26, beat: 24, radio: 150, flare: 24, bottle: 26, motor: 240 },
+    noise: { crawl: 1.1, sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, pistol: 18, pistolBare: 130, rifle: 320, machinegun: 290, cry: 26, beat: 24, radio: 150, flare: 24, bottle: 26, motor: 240, crank: 34, lid: 12 },
     stormCovers: 0.7, // share of a noise lost in the worst storm
     wallsMuffle: 0.45, // share that gets out of a shut building
     seeByDay: 48,

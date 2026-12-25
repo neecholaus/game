@@ -10,7 +10,7 @@ import { isLeg, type Part, type Severed } from '../people/limbs';
 import { createPerson, type Person } from '../people/person';
 import type { Fires } from '../world/Fires';
 import type { Noise, Quarry, Senses } from '../world/Senses';
-import type { Barrier, Shelter } from '../world/shelters/Shelters';
+import type { Barrier, Den } from '../world/shelters/Shelters';
 import type { World } from '../world/World';
 import { Walker, type Spot } from './Walker';
 import { ZombieAnimator } from './ZombieAnimator';
@@ -45,7 +45,7 @@ class Zombie extends Walker implements Foe {
   think = Math.random() * 0.3;
   mumble = 2 + Math.random() * 12;
   way: Barrier | null = null;
-  shelter: Shelter | null = null;
+  shelter: Den | null = null;
   from = new Vector3();
   /** A leg gone: it comes on along the ground. */
   crawls = false;
@@ -100,7 +100,9 @@ export class Zombies implements FoeGroup {
   /** Seconds before any can scream again. */
   private hush = 0;
   onStep: (x: number, z: number, heading: number, dragged: boolean) => void = () => {};
-  onBreak: (shelter: Shelter, barrier: Barrier) => void = () => {};
+  /** A car he may be sitting in, with windows for them to beat on. */
+  cab: (Den & { covers(x: number, z: number): boolean; readonly breached: boolean }) | null = null;
+  onBreak: (shelter: Den, barrier: Barrier) => void = () => {};
   /** Others the dead will go for: wolves, and people in other shelters. */
   prey: FoeGroup[] = [];
   /** Asks whether a place could be seen on screen just now. */
@@ -441,7 +443,7 @@ export class Zombies implements FoeGroup {
         }
         else if (d > c.grabs + 0.4) z.turnTo('chase');
         // Pulls itself in close.
-        else if (d > 0.75) { goal = victim.position; pace = 2.2; }
+        else if (d > (this.cab?.covers(victim.position.x, victim.position.z) ? 1.15 : 0.75)) { goal = victim.position; pace = 2.2; }
         else {
           victim.grabbed = true;
           if (this.biteIn <= 0 && z.time > 0.75 + z.bites * c.biteEvery) { z.bites = Math.floor((z.time - 0.75) / c.biteEvery) + 1; this.biteIn = c.biteGap; this.onSound('bite', at, 1); this.onBite(at); }
@@ -452,7 +454,7 @@ export class Zombies implements FoeGroup {
         else {
           const stand = shelter.beside(way.opening, 0.5), side = Math.atan2(shelter.beside(way.opening, 0).x - at.x, shelter.beside(way.opening, 0).z - at.z);
           goal = stand; pace = 0.7; face = side; beat = 1;
-          if (way.broken) { if (way.isDoor) z.turnTo('chase'); else { z.turnTo('climb'); z.from.copy(at); } }
+          if (way.broken) { if (way.isDoor || shelter === this.cab) z.turnTo('chase'); else { z.turnTo('climb'); z.from.copy(at); } }
           else if (z.time > 0.84) {
             z.time = 0;
             this.onSound('beat', at, way.boards > 0 ? 0.8 : 1);
@@ -527,6 +529,7 @@ export class Zombies implements FoeGroup {
   /** Is there a wall or shut door between them? */
   private walled(z: Zombie, victim: Victim): boolean {
     const a = this.world.shelters.at(z.position.x, z.position.z), b = this.world.shelters.at(victim.position.x, victim.position.z);
+    if (this.cab?.covers(victim.position.x, victim.position.z)) return !this.cab.breached;
     return a !== b && !(a ?? b)!.open;
   }
 
@@ -534,13 +537,15 @@ export class Zombies implements FoeGroup {
   private blocked(z: Zombie, goal: Spot | null): void {
     if (!goal) return;
     const inside = this.world.shelters.at(goal.x, goal.z), here = this.world.shelters.at(z.position.x, z.position.z);
-    const shelter = inside && inside !== here ? inside : here && here !== inside ? here : null;
+    const cab = !here && this.cab?.covers(goal.x, goal.z) ? this.cab : null, shelter: Den | null = cab ?? (inside && inside !== here ? inside : here && here !== inside ? here : null);
+    // Through the hole beside him, if there is one.
+    if (cab?.breached) { z.goal = cab.beside(cab.door.opening, 0.1); return; }
     if (!shelter || shelter.open) return;
     const reach = (b: Barrier) => { const s = shelter.beside(b.opening, 0.5); return Math.hypot(s.x - z.position.x, s.z - z.position.z); };
     // Within arm's length of a window it will do, unless others have it already; most end up at the door.
     const taken = (b: Barrier) => this.list.filter((o) => o !== z && o.way === b && (o.mood === 'beat' || o.mood === 'climb')).length;
-    const ways = here ? [shelter.door] : shelter.barriers.filter((b) => taken(b) < 2);
-    const best = ways.sort((a, b) => reach(a) - reach(b))[0];
+    const ways: readonly Barrier[] = here ? [shelter.door] : shelter.barriers.filter((b) => taken(b) < 2);
+    const best = [...ways].sort((a, b) => reach(a) - reach(b))[0];
     if (best && reach(best) < 1.3) { z.way = best; z.shelter = shelter; z.notice = 1; z.turnTo('beat'); }
     else if (best && !best.isDoor && z.stuck > 0.5) z.goal = shelter.beside(best.opening, 0.4);
   }

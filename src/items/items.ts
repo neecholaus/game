@@ -2,7 +2,7 @@ import { CONFIG } from '../config';
 import type { PropKind } from '../world/props/catalog';
 import type { PartId } from '../world/shelters/stock';
 
-export type ItemId = 'kindling' | 'round' | 'shells' | 'bullets' | 'cartridges' | 'belt' | 'bandage' | 'kit' | 'tin' | 'flare' | 'molotov' | 'bottle' | 'fuel' | 'plug' | PartId;
+export type ItemId = 'kindling' | 'round' | 'shells' | 'bullets' | 'cartridges' | 'belt' | 'bandage' | 'kit' | 'tin' | 'flare' | 'molotov' | 'bottle' | 'fuel' | 'plug' | 'coat' | PartId;
 
 export interface ItemDef {
   name: string;
@@ -30,6 +30,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   belt: { name: 'Machine gun round', weight: 0.02 * AMMO, stows: true, prop: 'belt' },
   fuel: { name: 'Fuel can', weight: 3.2, stows: true, prop: 'fuel' },
   plug: { name: 'Spark plug', weight: 0.08, stows: true, prop: 'plug' },
+  coat: { name: 'Child’s coat', weight: 0.5, stows: true, prop: 'coat' },
   battery: { name: 'Radio battery', weight: 4, stows: true, prop: 'battery' },
   fuse: { name: 'Radio fuse', weight: 0.1, stows: true, prop: 'fuse' },
   handset: { name: 'Radio handset', weight: 0.6, stows: true, prop: 'handset' },

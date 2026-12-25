@@ -6,8 +6,8 @@ import type { GearId } from '../gear/types';
 import { isKeepsake, nameOf, type FindId } from '../items/Pickups';
 import { ITEMS, type ItemId } from '../items/items';
 import { type Fire } from '../world/Fires';
-import type { Shelter } from '../world/shelters/Shelters';
 import type { Parts } from './parts';
+import { createUnpacking } from '../car/unpacking';
 import { Vector3 } from 'three';
 
 /** Things lit and thrown keep one number each, whatever else he finds. */
@@ -16,7 +16,7 @@ type Thrown = 'flare' | 'molotov';
 
 /** Everything he does with his hands besides fighting: picking up, putting down, feeding fires, lighting and throwing, drawing and putting away. */
 export function createHands(g: Parts) {
-  const { player, rig, input, sound, hud, prompt, senses, fires, wildfire, torch, flares, molotovs, sled, garage, family, bag, bagView, gather, pickups, chest, food, cold, loadout, guns, homestead, signal, leaving, notes, reading, shellCount, weaponBar } = g;
+  const { player, rig, input, sound, hud, prompt, senses, fires, wildfire, torch, flares, molotovs, sled, garage, car, family, bag, bagView, gather, pickups, chest, food, cold, loadout, guns, homestead, signal, leaving, notes, reading, shellCount, weaponBar } = g;
   const THROWN = { flare: { key: FLARE_KEY, kit: flares, throws: CONFIG.flare.throws }, molotov: { key: MOLOTOV_KEY, kit: molotovs, throws: CONFIG.molotov.throws } } as const;
   /** The flare or bottle in his left hand, if there is one. */
   const inLeft = (): Thrown | null => (flares.held ? 'flare' : molotovs.held ? 'molotov' : null);
@@ -236,9 +236,11 @@ export function createHands(g: Parts) {
     } };
   }
 
-  let openedChest: Shelter | null = null;
+  type Lidded = { chestOpen: boolean };
+  const trunk: Lidded = { chestOpen: false };
+  let openedChest: Lidded | null = null;
   /** Lift the lid and show what is in it, or shut it again. */
-  function openChest(at: Shelter | null): void {
+  function openChest(at: Lidded | null, chest = g.chest): void {
     if (openedChest === at) return;
     if (openedChest) openedChest.chestOpen = false;
     openedChest = at;
@@ -247,7 +249,8 @@ export function createHands(g: Parts) {
     input.freeCursor(at !== null);
     sound.play('creak', 0.25);
   }
-  chest.onChange = () => bagView.render();
+  chest.onChange = g.boot.onChange = () => bagView.render();
+  const unpack = createUnpacking(g, (open) => { if (open) openChest(trunk, g.boot); else if (openedChest === trunk) openChest(null); });
   homestead.say = (text) => hud.notify(text);
   homestead.onHammer = () => { sound.play('knock'); senses.make('chop', player.position.x, player.position.z, 0.6); };
   homestead.onPull = () => sound.play('creak', 0.7);
@@ -289,7 +292,7 @@ export function createHands(g: Parts) {
     if (atDoor) { if (door.open && door.doorwayBlocked(x, z)) return hud.notify('You are in the way'); door.open = !door.open; sound.play('door', 0.8); senses.make('door', x, z); } else ride?.run();
   }
 
-  function handleItems(): void {
+  function handleItems(dt: number): void {
     if (player.down) return prompt.hide();
     if (input.wasPressed('KeyY')) family.call();
     const off = player.busy ? [] : leaving.actions();
@@ -303,13 +306,19 @@ export function createHands(g: Parts) {
     if (loadWhenOut) player.wantGun();
     if (loadWhenOut && gun && loadout.ready === gunId && gun.idle) { gun.reload(); loadWhenOut = false; }
     if (!gun) loadWhenOut = false;
+    if (car.seated) {
+      const jobs = car.inside();
+      prompt.show(...jobs.map((j): [string, string] => [j.key, j.hint]));
+      return jobs.find((j) => input.wasPressed(j.code))?.run();
+    }
+    if (unpack(dt)) return;
     const letGo = sled.towed && !bag.arms;
     if (input.wasPressed('KeyX') && letGo) { sled.towed = false; sound.play('cloth'); }
     else if (input.wasPressed('KeyX') && gather.putDown(g.world)) sound.play('cloth');
     const take = input.wasPressed('KeyG');
-    if (player.mount) {
+    if (garage.ridden) {
       if (take) return garage.getOff();
-      const m = player.mount, loadable = gun !== null && gun.idle && !gun.full && spare > 0;
+      const m = garage.ridden, loadable = gun !== null && gun.idle && !gun.full && spare > 0;
       if (loadable && input.wasPressed('KeyR')) loadWhenOut = true;
       const hints: [string, string][] = m.running ? [] : [['W', m.trouble ? 'It will not start' : 'Pull the cord']];
       if (!m.running || Math.abs(m.speed) < 0.5) hints.push(['G', 'Get off']);
@@ -321,7 +330,7 @@ export function createHands(g: Parts) {
     const kin = player.busy ? undefined : family.actions()[0];
     if (kin?.urgent) { prompt.show([kin.key, kin.hint]); if (take) kin.run(); return; }
     // Fires have a key to themselves, so nothing else about can get in its way.
-    const rides = garage.actions(), tend = player.busy ? undefined : rides.find((r) => r.key === 'E');
+    const rides = [...garage.actions(), ...car.actions()], tend = player.busy ? undefined : rides.find((r) => r.key === 'E');
     const burn = tend ?? fireAction(), fireHint: [string, string][] = burn?.hint ? [['E', burn.hint]] : [];
     if (input.wasPressed('KeyE') && !player.busy && burn) return burn.run();
     const special = pickups.nearest(player.position.x, player.position.z, player.heading);
@@ -353,7 +362,7 @@ export function createHands(g: Parts) {
       }
     }
     for (const j of jobs) if (input.wasPressed(j.code)) return j.run();
-    if (openedChest && (!roof || !roof.by('chest', player.position.x, player.position.z))) openChest(null);
+    if (openedChest && openedChest !== trunk && (!roof || !roof.by('chest', player.position.x, player.position.z))) openChest(null);
     const door = g.world.shelters.near(player.position.x, player.position.z), indoorJobs = jobs.map((j): [string, string] => [j.key, j.hint]);
     if (jobs.some((j) => j.key === 'G')) return prompt.show(...indoorJobs, ...fireHint);
     if (!door?.layout.doorless && door?.atDoor(player.position.x, player.position.z, player.heading)) {
@@ -405,7 +414,7 @@ export function createHands(g: Parts) {
 
   return {
     litHand, swinging, handFree, checking, handleItems, openChest, eat, keyFor,
-    get openedChest(): Shelter | null { return openedChest; },
+    get openedChest(): Lidded | null { return openedChest; },
     get inLeft(): Thrown | null { return inLeft(); },
     /** What is in his left hand is what a click will light or throw. */
     get flareOut(): boolean { return flareOut; },

@@ -1,6 +1,7 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { CONFIG } from '../config';
 import { clamp, damp, lerp, smoothstep } from '../core/math';
+import type { Mount } from '../player/mount';
 import type { World } from '../world/World';
 import { createSnowmobile, RIDE, type SnowmobileModel } from './snowmobileModel';
 
@@ -9,7 +10,9 @@ const C = CONFIG.snowmobile;
 export interface Drive { throttle: number; steer: number }
 
 /** One machine: how it stands, what is in its tank, and how it moves over the ground. */
-export class Snowmobile {
+export class Snowmobile implements Mount {
+  readonly rests = RIDE;
+  hitched(out: Vector3): Vector3 { return this.place(RIDE.hitch, out); }
   readonly position = new Vector3();
   readonly velocity = new Vector3();
   readonly turn = new Quaternion();

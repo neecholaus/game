@@ -85,7 +85,7 @@ export const him = {
   /** How a run begins. */
   start: {
     shells: 6, bullets: 7, // beside the shotgun and the pistol in the cabin, besides what is already in them
-    armed: true, // while the game is being built. False is a normal run, with only the shotgun and the pistol. True: every gun in the cabin, and `startAmmo` and flares in his pockets. `?armed` in the address does the same
+    armed: true, // while the game is being built: the big piles in `startAmmo` are in the trunk. False is a normal run, with `car.packs`
   },
   /** Rounds in his pockets when he starts armed. */
   startAmmo: { shells: 150, bullets: 250, cartridges: 80, belt: 900 },

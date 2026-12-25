@@ -412,7 +412,7 @@ export class Family implements FoeGroup {
       shiver: clamp((0.45 - m.heat) * 1.8), frail: clamp(1 - m.health) * 0.7, sneaking: how.sneaking ?? false, aim: this.to.set(0, 0, 1), raise: 0, towing: false,
       position: this.own.copy(m.position).divideScalar(s), velocity: this.at.copy(m.velocity).divideScalar(s), heading: m.heading, turnRate: m.turnRate, snowDepth: m.snow / s,
       look: dist < 7 && m.where !== 'held' ? { turn, pitch: 0.12 } : null, carrying: false, kneeling: how.kneeling ?? false, torch: false, pushing: false, leap: null, huddle: m.huddle,
-      ride: how.ride ? { position: how.ride.position.divideScalar(s), turn: how.ride.turn, lean: this.player.leaning, pull: 0, off: 0 } : null,
+      ride: how.ride ? { position: how.ride.position.divideScalar(s), turn: how.ride.turn, lean: this.player.leaning, pull: 0, off: 0, rests: RIDE } : null,
       heightAt: (x, z) => world.heightAt(x * s, z * s) / s,
     }, dt);
     rig.object.position.multiplyScalar(s);

@@ -238,10 +238,10 @@ Driving the car, other cars that run, towns along the road, a second road, looti
 
 ## Progress
 
-- [ ] 0. Clean and quick
-- [ ] 1. The road
-- [ ] 2. The car
-- [ ] 3. The trunk
+- [x] 0. Clean and quick
+- [x] 1. The road
+- [x] 2. The car
+- [x] 3. The trunk
 - [ ] 4. Getting off the road
 - [ ] 5. The cabin, and what follows
 - [ ] 6. Touches
@@ -284,3 +284,9 @@ Choices made along the way, newest last: what, why, and where to change it.
   350 to 500 m assumed, because the coast is close behind it. It is found by trying every line across a strip of land and keeping the cheapest: level, dry, slow to turn.
   Checked in 20 worlds: unbroken, dry, no building within 40 m, a way through to the cabin in each, 15 to 28 vehicles. 14 to 16 ms a frame looking along it at sharpness 1.25.
 - **The slide** is a heap 6 m high with whole trees leaning and lying in it. The bridge has dropped a length of deck on the ice, so the river can still be crossed there.
+- **The car** is a red estate, so the back is one open space with everything in view. It always faces east, so his own door is on the side of the trees.
+  G gets in and out, W tries the engine (six tries, then only a click), L is the lights. His own lamp and the car's share one light, so only one shines on the ground at a time.
+- **In the car** he cannot shoot. The dead cannot see him through it, but once they know, they beat on the glass: four of them got through in about ten seconds.
+- **The trunk** has 16 things in it. Holding G empties it in 6.0 seconds, into 8.6 of the 20 kg the pack holds. The camera leans in over his shoulder while it is open. Empty, it holds things like the chest at home.
+- **The start** is half past five, an hour and a half before dark. The words about the stove and the empty cabin now wait until he first walks in, and so does the visitor at the door.
+- **Saves from before the car** still load. The car stands on the road with its trunk full, since the guns used to be in the cabin.

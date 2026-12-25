@@ -4,6 +4,7 @@ import { CONFIG } from '../config';
 import { clamp, damp, lerp, smoothstep, wrapAngle } from '../core/math';
 import { PROPS } from '../world/props/catalog';
 import { closestOn, type PropInstance } from '../world/scatter';
+import type { Mount } from './mount';
 import type { World } from '../world/World';
 import { AXE_LENGTH } from '../gear/axe';
 import { GEAR } from '../gear/gear';
@@ -14,8 +15,6 @@ import { Animator } from './Animator';
 import type { SwingStyle } from './AxeSwing';
 import { PLAYER } from '../people/looks';
 import { createPerson, type Person } from '../people/person';
-import { RIDE } from '../vehicles/snowmobileModel';
-import type { Snowmobile } from '../vehicles/Snowmobile';
 
 export interface MoveIntent {
   x: number;
@@ -72,8 +71,8 @@ export class Player {
   /** Tied to something that drags: 0 for nothing, 1 for all he can manage. Set by the Sled. */
   drag = 0;
   towing = false;
-  /** The snowmobile he is on. Set by the Garage, through `getOn`. */
-  mount: Snowmobile | null = null;
+  /** What he is sitting on or in. Set through `getOn`. */
+  mount: Mount | null = null;
   /** Leaning into a turn, and hauling at the starting cord, 0 to 1 through a pull. */
   leaning = 0;
   pulling = 0;
@@ -165,7 +164,7 @@ export class Player {
   constructor(private world: World) {}
 
   /** Sit on it. Only a pistol can stay in his hand. */
-  getOn(m: Snowmobile): void {
+  getOn(m: Mount): void {
     this.mount = m;
     this.prone = this.sneaking = false;
     this.low = 0;
@@ -174,7 +173,7 @@ export class Player {
     if (this.loadout.chosen && this.loadout.chosen !== 'pistol') this.loadout.put(null);
     this.follow(m);
   }
-  private follow(m: Snowmobile): void { this.position.copy(m.position); this.velocity.copy(m.velocity); this.heading = wrapAngle(m.heading); }
+  private follow(m: Mount): void { this.position.copy(m.position); this.velocity.copy(m.velocity); this.heading = wrapAngle(m.heading); }
   /** On his own feet, here. */
   stand(x: number, z: number): void {
     this.position.set(x, this.world.heightAt(x, z), z);
@@ -320,7 +319,7 @@ export class Player {
   }
 
   /** Riding: the machine does the moving, and he leans, steers and shoots. */
-  private sit(m: Snowmobile, intent: MoveIntent, dt: number): void {
+  private sit(m: Mount, intent: MoveIntent, dt: number): void {
     this.follow(m);
     this.running = this.pivoting = false;
     this.snowDepth = damp(this.snowDepth, 0, 8, dt);
@@ -335,7 +334,7 @@ export class Player {
       aim: this.aimDir, raise: this.raise, towing: false, position: this.position, velocity: STILL, heading: this.heading, turnRate: 0, snowDepth: 0,
       look: intent.aim && { turn: wrapAngle(intent.aim.heading - this.heading), pitch: intent.aim.pitch },
       carrying: false, kneeling: false, torch: false, pushing: false, leap: null, heightAt: (x, z) => this.world.heightAt(x, z),
-      ride: { position: m.position, turn: m.turn, lean: this.leaning, pull: this.pulling, off: wrapAngle(Math.atan2(this.aimDir.x, this.aimDir.z) - this.heading) },
+      ride: { position: m.position, turn: m.turn, rests: m.rests, upright: m.upright, lean: this.leaning, pull: this.pulling, off: wrapAngle(Math.atan2(this.aimDir.x, this.aimDir.z) - this.heading) },
     }, dt);
   }
 
@@ -459,7 +458,7 @@ export class Player {
 
   /** Where a rope is held: in the left hand, or at the belt when that hand is needed. Call after he has been posed. */
   leftHand(out: Vector3): Vector3 {
-    if (this.mount) return this.mount.place(RIDE.hitch, out);
+    if (this.mount) return this.mount.hitched(out);
     const { inHand } = this.loadout, { bones } = this.rig;
     if (inHand === 'shotgun' || this.torch) { this.rig.object.updateWorldMatrix(true, true); return bones.hips.localToWorld(out.set(0.02, 0.1, -0.2)); }
     return this.leftPalm(out);

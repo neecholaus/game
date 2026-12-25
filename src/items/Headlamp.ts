@@ -15,6 +15,7 @@ export class Headlamp {
   private way = new Vector3(0, 0, 1);
   private want = new Vector3();
   /** The snowmobile's lamp borrows this light while it is on, so there is never one more in the scene. */
+  borrowed = 1;
   lent: { from: Vector3; at: Vector3 } | null = null;
 
   constructor(head: Object3D) {
@@ -43,7 +44,7 @@ export class Headlamp {
     this.glow = damp(this.glow, this.on ? 1 : 0, this.on ? 18 : 26, dt);
     this.lens.emissiveIntensity = this.glow * 7;
     if (this.lent) ({ from: head, at } = this.lent);
-    this.light.intensity = this.lent ? c.light * c.onMachine : this.glow < 0.004 ? 0 : c.light * this.glow;
+    this.light.intensity = this.lent ? c.light * this.borrowed : this.glow < 0.004 ? 0 : c.light * this.glow;
     if (!this.light.intensity) return;
     // It swings a touch behind the eyes.
     this.way.lerp(this.want.copy(at).sub(head).normalize(), 1 - Math.exp(-c.follow * dt)).normalize();

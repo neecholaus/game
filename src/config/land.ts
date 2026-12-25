@@ -61,6 +61,16 @@ export const land = {
     groups: [5, 7], // knots of wrecks, besides the one he stops at
     swept: 0.42, // share of the road the wind keeps bare
   },
+  car: {
+    aside: 5.6, // metres from the middle of the road to where it ran off
+    askew: 0.3, // turned that far towards the trees, in radians
+    /** What a normal run finds in the back, besides what the guns are loaded with. */
+    packs: { shells: 10, bullets: 21, cartridges: 6, belt: 60, flares: 4 },
+    allSeconds: 6, // to empty it by holding G
+    holdAfter: 0.4, // seconds of holding before the next thing comes
+    beams: 2, // how bright its lamps are against the one he wears
+    cold: 0.3, // how much of a warm room it is, with the windows whole
+  },
   tents: {
     count: 26, // little camps in the woods, over the whole map
     firstWithin: 150, // metres from the start, for one of them

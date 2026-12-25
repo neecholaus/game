@@ -28,7 +28,7 @@ export interface SnowmobileModel {
 export const PAINTS = [0x8e2a22, 0x2d4d6e, 0xb8862b, 0x47573f];
 
 /** A profile seen from the side, given in (z, y), made `wide` and rounded over at the edges. */
-function slab(points: [number, number][], wide: number, bevel: number): BufferGeometry {
+export function slab(points: [number, number][], wide: number, bevel: number): BufferGeometry {
   const s = new Shape();
   points.forEach(([z, y], i) => (i ? s.lineTo(z, y) : s.moveTo(z, y)));
   const depth = Math.max(0.001, wide - bevel * 2), g = new ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.7, bevelSegments: 3, curveSegments: 6 });

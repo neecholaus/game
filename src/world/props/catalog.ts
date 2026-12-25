@@ -3,7 +3,8 @@ import type { Rng } from '../../core/random';
 import { buildBirch, buildLog, buildSnag, buildSpruce } from './trees';
 import { buildCampfire, buildCharcoal, buildCharred, buildKindling, buildRound, buildShells, buildStump, buildTimber } from './wood';
 import { lyingBottle, standingBottle } from '../../items/molotovModel';
-import { buildBandage, buildBattery, buildFuel, buildPlug, buildBelt, buildBullets, buildCartridges, buildFlare, buildFuse, buildHandset, buildKit, buildTin } from './goods';
+import { buildBandage, buildBattery, buildFuel, buildPlug, buildBelt, buildBullets, buildCartridges, buildCoat, buildFlare, buildFuse, buildHandset, buildKit, buildTin } from './goods';
+import { MeshBuilder } from './MeshBuilder';
 import { buildVehicle } from './vehicles';
 import { buildGuardrail, buildPole, buildSign, buildSpan } from './roadside';
 import { buildTent } from './tent';
@@ -14,7 +15,7 @@ export type PropKind =
   | 'boulder' | 'stone' | 'twigs' | 'grass'
   | 'timber' | 'pole' | 'poleBirch' | 'stump' | 'stumpBirch' | 'round' | 'kindling' | 'shells' | 'bullets' | 'cartridges' | 'belt' | 'kit' | 'bandage' | 'tin' | 'flare' | 'molotov' | 'bottle' | 'fuel' | 'plug' | 'battery' | 'fuse' | 'handset'
   | 'charred' | 'charcoal' | 'campfireLow' | 'campfire' | 'campfireFull' | 'campfire1' | 'campfire2' | 'campfire3' | 'campfire4' | 'campfire5' | 'campfire6' | 'campfire7' | 'campfire8' | 'ashes' | 'tent' | 'tentDown'
-  | 'sedan' | 'pickup' | 'van' | 'burnt' | 'bus' | 'guardrail' | 'powerPole' | 'poleDown' | 'signDiamond' | 'signGreen' | 'brokenSpan';
+  | 'sedan' | 'pickup' | 'van' | 'burnt' | 'bus' | 'guardrail' | 'powerPole' | 'poleDown' | 'signDiamond' | 'signGreen' | 'brokenSpan' | 'ownCar' | 'coat';
 
 export interface PropDef {
   layer: 'large' | 'cover';
@@ -125,6 +126,9 @@ export const PROPS: Record<PropKind, PropDef> = {
   van: { ...WRECK, variants: 3, radius: 0.98, half: 1.45, height: 1.9, build: (r, far) => buildVehicle(r, far, 'van') },
   burnt: { ...WRECK, variants: 2, radius: 0.9, half: 1.35, height: 1.35, build: (r, far) => buildVehicle(r, far, 'sedan', true) },
   bus: { ...WRECK, variants: 1, radius: 1.28, half: 4.5, height: 2.9, build: (r, far) => buildVehicle(r, far, 'bus') },
+  /** His car draws itself, so this is only what bullets and shoulders meet. */
+  ownCar: { ...WRECK, variants: 1, radius: 0.92, half: 1.45, height: 1.45, castShadow: false, build: () => new MeshBuilder().build() },
+  coat: { ...MADE, variants: 1, radius: 0, build: buildCoat },
   guardrail: { ...WRECK, low: true, variants: 2, radius: 0.13, half: 1.9, vault: 0.76, canopy: 0, build: buildGuardrail },
   powerPole: { ...MADE, layer: 'large', low: false, variants: 3, radius: 0.17, build: (r, far) => buildPole(r, far, false) },
   poleDown: { ...MADE, layer: 'large', variants: 2, radius: 0.18, height: 0.7, build: (r, far) => buildPole(r, far, true) },

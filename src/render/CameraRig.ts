@@ -98,6 +98,12 @@ export class CameraRig {
   /** Set to 1 on a snowmobile: it stands further back and looks further on. */
   riding = 0;
   private ridingNow = 0;
+  /** Set to 1 at the wheel of the car: closer still, and lower. */
+  cab = 0;
+  private cabNow = 0;
+  /** Set to 1 to look down over his shoulder at what is in front of him. */
+  peer = 0;
+  private peerNow = 0;
   /** How flat he is lying, 0 to 1: the camera goes down with him. */
   low = 0;
   /** Height of his eye now. */
@@ -175,7 +181,7 @@ export class CameraRig {
   turnWith(by: number): void { if (this.mode === 'look') this.aim += by * CONFIG.camera.ridesAlong; }
 
   /** Start out already close in. */
-  beginIndoors(): void { this.room = this.space = 1; }
+  beginIndoors(): void { this.room = this.space = 1; this.cabNow = this.cab; }
 
   save() { return { mode: this.mode, aim: this.aim, tilt: this.tiltAim, shoulder: this.shoulder }; }
   load(s: Omit<ReturnType<CameraRig['save']>, 'shoulder'> & { shoulder?: number }): void { if (s.shoulder) this.shoulder = this.shoulderNow = Math.sign(s.shoulder); this.mode = s.mode === 'look' ? 'look' : 'follow'; this.aim = this.yaw = this.steerYaw = s.aim; this.tiltAim = this.tilt = s.tilt; }
@@ -216,7 +222,7 @@ export class CameraRig {
     this.distance = damp(this.distance, this.distanceTarget, 7, dt);
     this.zoom = damp(this.zoom, this.zooming ? 1 : 0, 9, dt);
     this.sights = damp(this.sights, this.sighting, cfg.sights.ease, dt);
-    this.room = damp(this.room, this.walls || this.sighting ? 1 : this.squeezed(), this.sighting ? cfg.sights.ease : cfg.indoors.ease, dt);
+    this.room = damp(this.room, this.walls || this.sighting || this.peer ? 1 : this.squeezed(), this.sighting ? cfg.sights.ease : cfg.indoors.ease, dt);
     if (this.room < 0.002) this.room = 0;
     const { room } = this;
     const close = this.close, fov = lerp(lerp(cfg.fov, cfg.aimFov, this.zoom), lerp(close.fov, close.fov * 0.62, this.zoom * (1 - this.sights)), room);
@@ -226,6 +232,8 @@ export class CameraRig {
       this.camera.updateProjectionMatrix();
     }
     const reach = lerp((1 + cfg.ridingBack * this.ridingNow) * lerp(1, cfg.prone.distance, this.low) * lerp(this.distance, Math.max(cfg.aimNearest, this.distance * cfg.aimDistance), this.zoom), close.distance * lerp(1, 0.75, this.zoom * (1 - this.sights)), room);
+    this.peerNow = damp(this.peerNow, this.peer, 4, dt);
+    this.cabNow = damp(this.cabNow, this.cab, 6, dt);
     this.ridingNow = damp(this.ridingNow, this.riding, 2.5, dt);
     this.shoulderNow = damp(this.shoulderNow, this.shoulder, 7, dt);
     const tall = lerp(lerp(1, 1.45, this.zoom) * lerp(1, cfg.prone.height, this.low), close.height, room), follow = lerp(cfg.follow, 13, room);
@@ -374,6 +382,9 @@ export class CameraRig {
     const { indoors: a, sights: b } = CONFIG.camera, k = this.sights, at = this.framing;
     at.fov = lerp(a.fov, b.fov, k); at.distance = lerp(a.distance, b.distance, k); at.height = lerp(a.height, b.height, k) * lerp(1, CONFIG.camera.prone.close, this.low);
     at.aside = lerp(a.aside, b.aside, k); at.pitch = lerp(a.pitch, b.pitch, k);
+    for (const [c, n] of [[CONFIG.camera.cab, this.cabNow], [CONFIG.camera.peer, this.peerNow]] as const) {
+      at.fov = lerp(at.fov, c.fov, n); at.distance = lerp(at.distance, c.distance, n); at.height = lerp(at.height, c.height, n); at.aside = lerp(at.aside, c.aside, n); at.pitch = lerp(at.pitch, c.pitch, n);
+    }
     return at;
   }
   private framing = { fov: 0, distance: 0, height: 0, aside: 0, pitch: 0 };

@@ -68,6 +68,8 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | The coats, hats, boots and builds to choose from | `src/people/wardrobe.ts` |
 | The highway: its line, the bridge and the slide | `road` in `src/config/land.ts`, `src/world/Road.ts` |
 | The wrecks, rails, poles and signs along it | `src/world/wrecks.ts`, `src/world/props/{vehicles,roadside}.ts` |
+| His car: how it looks, the seat, the lamps, the battery | `src/car/{carModel,Car}.ts`, `car` in `src/config/land.ts` |
+| What is in the trunk, and in what order it comes out | `PACKED` in `src/car/Trunk.ts`, `src/car/unpacking.ts` |
 | The blur over every face | `faceBlur` in `src/config/`, `src/render/faceBlur.ts` |
 | The painted look | `src/render/paint.ts`, `paint` (people, wolves) and `paintWorld` (trees, rocks, buildings) in `src/config/` |
 | Test tools | `tools/bot.js`, `tools/speed.js`, `tools/crowd.js`, `tools/slip.js`, `tools/ride.js`, `tools/home.js` (bringing the family back), `tools/free.js` (freeing them), `tools/chop.js`, `tools/gait.js`; each says how to use it at the top |

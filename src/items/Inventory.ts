@@ -18,8 +18,9 @@ export class Inventory {
 
   count(id: ItemId): number { return this.stowed.get(id) ?? 0; }
 
-  stow(id: ItemId, count = 1): boolean {
-    if (!this.fits(id)) return false;
+  /** `cram` gets it in however full the pack is. */
+  stow(id: ItemId, count = 1, cram = false): boolean {
+    if (!cram && !this.fits(id)) return false;
     this.stowed.set(id, this.count(id) + count);
     this.onChange();
     return true;

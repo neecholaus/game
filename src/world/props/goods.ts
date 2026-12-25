@@ -147,3 +147,11 @@ export function buildFlare(): BufferGeometry {
   m.tube(new Vector3(0.095, y, 0), new Vector3(0.135, y, 0), 0.0138, 0.0138, 9, new Color(0x2a2523));
   return m.build();
 }
+
+/** A small padded coat, folded, with its hood on top. */
+export function buildCoat(_: Rng): BufferGeometry {
+  const m = new MeshBuilder(), blue = 0x2f6f9a;
+  box(m, [0, 0.03, 0], [0.34, 0.06, 0.26], blue); box(m, [0.01, 0.075, 0.005], [0.31, 0.035, 0.23], 0x3a7ba6); box(m, [-0.08, 0.105, 0.02], [0.14, 0.03, 0.17], blue, 0.2);
+  box(m, [-0.08, 0.115, 0.1], [0.16, 0.035, 0.03], 0xcfc3a8, 0.2); box(m, [0.06, 0.095, 0], [0.012, 0.006, 0.23], 0xd8c23a);
+  return m.build();
+}

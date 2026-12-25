@@ -10,6 +10,10 @@ export const picture = {
   camera: {
     fov: 32,
     /** Over the shoulder, inside a shelter. */
+    /** Behind his shoulder in the car. */
+    cab: { fov: 62, distance: 1.1, height: 1.12, aside: 0.17, pitch: 2 },
+    /** Over his shoulder into the back of the car. */
+    peer: { fov: 60, distance: 0.75, height: 1.72, aside: 0.5, pitch: 27 },
     indoors: {
       fov: 56,
       distance: 1.25,

@@ -28,8 +28,11 @@ export class Barrier {
   }
 }
 
+/** Anywhere the dead have to break into to reach somebody. */
+export interface Den { readonly open: boolean; readonly door: Barrier; readonly barriers: readonly Barrier[]; readonly floor: number; beside(o: Opening, out: number): { x: number; z: number } }
+
 /** One building: turns questions about the world into its own space, and answers them there. */
-export class Shelter {
+export class Shelter implements Den {
   readonly layout: Layout;
   readonly floor: number;
   /** The door first, then each window. */

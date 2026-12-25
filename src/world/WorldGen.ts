@@ -3,7 +3,7 @@ import { clamp, lerp, smoothstep } from '../core/math';
 import { Noise } from '../core/noise';
 import { createRng, hashString } from '../core/random';
 import { Road } from './Road';
-import { lineRoad, type Roadside } from './wrecks';
+import { lineRoad, strand, type Roadside } from './wrecks';
 import { placeTents, type Tent } from './tents';
 import type { ShelterKind, ShelterPlan } from './shelters/layout';
 
@@ -41,6 +41,8 @@ export class WorldGen {
   /** The highway, and what stands along it. */
   road?: Road;
   readonly roadside: Roadside[] = [];
+  /** Where his car came to rest. */
+  car = { x: 1e9, z: 0, heading: 0, level: 0 };
   /** Little camps in the woods. */
   readonly tents: Tent[] = [];
   /** The radio tower, on high ground. */
@@ -63,7 +65,9 @@ export class WorldGen {
     this.placeTower();
     // Only now, so that nothing already placed has moved.
     this.road = new Road(this, this.spawn);
-    this.roadside.push(...lineRoad(this.seed, this.road, this.spawn));
+    const spot = strand(this.road, this.spawn);
+    this.car = { ...spot, level: this.road.near(spot.x, spot.z)!.level - 0.3 };
+    this.roadside.push(...lineRoad(this.seed, this.road, this.spawn, this.car));
     this.tents.push(...placeTents(this));
   }
 
@@ -76,6 +80,9 @@ export class WorldGen {
     this.freezeSea(s, x, z);
     this.levelForShelters(s, x, z);
     this.road?.shape(s, x, z);
+    // Level enough where the car stands to sit in it, with its nose a little down in the drift.
+    const d = Math.hypot(x - this.car.x, z - this.car.z);
+    if (this.road && d < 9) s.height = lerp(this.car.level - 0.045 * ((x - this.car.x) * Math.sin(this.car.heading) + (z - this.car.z) * Math.cos(this.car.heading)), s.height, smoothstep(3, 9, d));
     return s;
   }
 

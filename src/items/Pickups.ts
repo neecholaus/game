@@ -1,4 +1,3 @@
-import { CONFIG } from '../config';
 import { createPistol, createRoundsBox } from '../gear/pistolModel';
 import { createAxe } from '../gear/axe';
 import { GEAR } from '../gear/gear';
@@ -53,7 +52,7 @@ const goods = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
 const shapes = new Map<ItemId, BufferGeometry>();
 /** One of each, made the first time it is wanted and copied from then on. */
 const firsts = new Map<FindId, Object3D>();
-function lookOf(what: FindId): Object3D {
+export function lookOf(what: FindId): Object3D {
   let first = firsts.get(what);
   if (!first) firsts.set(what, (first = make(what)));
   return first.clone();
@@ -84,16 +83,6 @@ export const nameOf = (what: FindId, count = 1): string => {
 
 /** Left in the cabin; those marked `armed` only when he starts armed, and `full` is how many there are then. Add a line, and a place for it in the shelter's layout. */
 const SUPPLIES: { what: FindId; count: number; full?: number; armed?: true; place: Exclude<PlaceId, 'start' | 'sled' | 'chest'> }[] = [
-  { what: 'axe', count: 1, place: 'axe' },
-  { what: 'shotgun', count: 1, place: 'gun' },
-  { what: 'shells', count: CONFIG.start.shells, full: CONFIG.shotgun.boxOf, place: 'shells' },
-  { what: 'machinegun', count: 1, armed: true, place: 'heavy' },
-  { what: 'belt', count: CONFIG.machinegun.boxOf, armed: true, place: 'belts' },
-  { what: 'rifle', count: 1, armed: true, place: 'long' },
-  { what: 'pistol', count: 1, place: 'pistol' },
-  { what: 'bullets', count: CONFIG.start.bullets, full: CONFIG.pistol.boxOf, place: 'bullets' },
-  { what: 'flare', count: CONFIG.flare.inCabin, armed: true, place: 'flares' },
-  { what: 'kit', count: 1, armed: true, place: 'kit' },
   { what: 'bandage', count: 2, place: 'cloth' },
   { what: 'kindling', count: 3, place: 'kindling' },
 ];

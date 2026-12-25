@@ -9,9 +9,16 @@ export interface Roadside { kind: PropKind; x: number; z: number; rotation: numb
 
 const CARS: [kind: PropKind, variants: number, share: number, half: number][] = [['sedan', 4, 5, 2.4], ['pickup', 3, 3, 2.7], ['van', 3, 2, 2.6], ['burnt', 2, 2, 2.4]];
 
+/** Off the lane on the side the trees are, short of the jam. He was driving east, so his own door is that side too. */
+export function strand(road: Road, spawn: { x: number }): { x: number; z: number; heading: number } {
+  const p = road.place(spawn.x + 11, -CONFIG.car.aside);
+  return { ...p, heading: p.heading + CONFIG.car.askew };
+}
+
 /** Everything along the highway: wrecks in small groups, rails, poles, signs, and what the slide brought down. From a stream of its own. */
-export function lineRoad(seed: number, road: Road, spawn: { x: number }): Roadside[] {
-  const rng = createRng(seed ^ 0x40ad), c = CONFIG.road, out: Roadside[] = [], { bridge, slide, way } = road, cars: { x: number; z: number; r: number }[] = [];
+export function lineRoad(seed: number, road: Road, spawn: { x: number }, car: { x: number; z: number; heading: number }): Roadside[] {
+  const rng = createRng(seed ^ 0x40ad), c = CONFIG.road, out: Roadside[] = [], { bridge, slide, way } = road, cars: { x: number; z: number; r: number }[] = [{ x: car.x, z: car.z, r: 4.5 }];
+  out.push({ kind: 'ownCar', x: car.x, z: car.z, rotation: car.heading - Math.PI / 2, variant: 0 });
   /** Turns a heading along the road into the turn of a model whose length is its X axis. */
   const lengthways = (heading: number) => heading - Math.PI / 2;
   const park = (x: number, across: number, turn: number, pick?: PropKind): boolean => {
@@ -24,18 +31,18 @@ export function lineRoad(seed: number, road: Road, spawn: { x: number }): Roadsi
   };
   const from = bridge.x + way * 45, to = slide.x - way * 40, span = to - from, groups = c.groups[0] + Math.floor(rng() * (c.groups[1] - c.groups[0] + 1));
   // The one in his way is close to where he stops, and has the bus in it.
-  const knots = [spawn.x + way * 34, ...Array.from({ length: groups }, (_, i) => from + span * ((i + 0.25 + rng() * 0.5) / groups))].filter((x) => (x - from) * way > 0 && (to - x) * way > 0);
+  const knots = [spawn.x + 36, ...Array.from({ length: groups }, (_, i) => from + span * ((i + 0.25 + rng() * 0.5) / groups))].filter((x) => (x - from) * way > 0 && (to - x) * way > 0);
   knots.forEach((x, g) => {
     if (g && Math.abs(x - knots[0]) < 55) return;
     const n = g ? 2 + Math.floor(rng() * 3) : 6;
-    if (!g) park(x, 0.4, way * 0.95, 'bus');
+    if (!g) park(x, 0.4, 0.95, 'bus');
     for (let i = 0; i < n; i++) for (let t = 0; t < 6; t++) {
       const lane = rng() < 0.5 ? 1 : -1, off = rng() < 0.3, across = lane * (off ? 5.2 + rng() * 2.4 : 1.5 + rng() * 0.8);
-      if (park(x + (rng() - 0.5) * (g ? 26 : 34) + (g ? 0 : way * 6), across, (rng() < 0.5 ? Math.PI : 0) + (rng() - 0.5) * (off ? 1.3 : 0.7))) break;
+      if (park(x + (rng() - 0.5) * (g ? 26 : 34) + (g ? 0 : 7), across, (rng() < 0.5 ? Math.PI : 0) + (rng() - 0.5) * (off ? 1.3 : 0.7))) break;
     }
   });
   // Rails where the road stands over the river, and here and there on a bend.
-  const rail = (x: number, side: number) => { const p = road.place(x, side * (c.half + 0.9)); out.push({ kind: 'guardrail', x: p.x, z: p.z, rotation: lengthways(p.heading), variant: Math.floor(rng() * 2) }); };
+  const rail = (x: number, side: number) => { const p = road.place(x, side * (c.half + 0.9)); if (Math.hypot(p.x - car.x, p.z - car.z) < 9) return; out.push({ kind: 'guardrail', x: p.x, z: p.z, rotation: lengthways(p.heading), variant: Math.floor(rng() * 2) }); };
   for (const side of [1, -1]) for (const s of [1, -1]) for (let i = 0; i < 9; i++) if (rng() > 0.12) rail(bridge.x + s * (road.brink + 2.5 + i * 4), side);
   for (let k = 0; k < 4; k++) { const x = from + span * (0.12 + 0.2 * k + rng() * 0.12), side = rng() < 0.5 ? 1 : -1; for (let i = 0; i < 6; i++) if (rng() > 0.15) rail(x + i * 4, side); }
   // The wire has long since come down. Some of the poles are going the same way.
