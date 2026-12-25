@@ -15,7 +15,7 @@ export async function speed(B, { crowd = 0, hour = 12, frames = 90, width = 1512
   for (const z of [...Z.list]) Z.remove(z);
   if (from && look) P.heading = Math.atan2(look.x - from.x, look.z - from.z);
   const ahead = P.heading;
-  B.rig.mode = 'look'; B.rig.aim = ahead + Math.PI;
+  B.rig.aim = ahead + Math.PI;
   for (let i = 0; i < crowd; i++) {
     const a = ahead + ((i % 9) / 8 - 0.5) * 1.1, d = 6 + Math.floor(i / 9) * 4 + (i % 2);
     const z = Z.bring(`+s${i}`, f.x + Math.sin(a) * d, f.z + Math.cos(a) * d, a + Math.PI, i % Z.spare.length, 0, Math.random);

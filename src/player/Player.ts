@@ -70,8 +70,6 @@ export class Player {
   /** How far a gun is up, 0 to 1, and the spot in the world it is pointed at. */
   raise = 0;
   readonly mark3 = new Vector3();
-  /** In the follow camera: he has picked out an animal and turns to it. */
-  locked = false;
   private steady = 0;
   private aimDir = new Vector3(0, 0, 1);
   /** Tied to something that drags: 0 for nothing, 1 for all he can manage. Set by the Sled. */
@@ -376,7 +374,7 @@ export class Player {
     const stays = this.prone && intent.aim !== null && !moving;
     if (this.low > 0 && !this.prone && off > 0.06) this.pivoting = true;
     if (off < 0.06 || moving || stays) this.pivoting = false;
-    const levelled = this.raise > 0.05 && (intent.aim !== null || this.locked);
+    const levelled = this.raise > 0.05 && intent.aim !== null;
     // Going over, he faces the way he rolls.
     if (dodge?.roll) { const before = this.heading; this.heading = wrapAngle(before + wrapAngle(dodge.way - before) * (1 - Math.exp(-22 * dt))); }
     else if (!stays && (moving || striking || this.pivoting || levelled)) {

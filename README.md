@@ -40,9 +40,8 @@ things out.
 | E at a stove | Light it or add wood. It needs kindling to start, then takes logs |
 | Walk into a round | Tip it over and roll it along. It runs away on its own down a slope |
 | I, or tap Tab | Open or close your pack |
-| Mouse | Look around, in mouse look |
-| Q | Look over the other shoulder, in mouse look. It stays there, aiming too, until you press it again |
-| F | Switch between follow camera and mouse look, where you face the way the camera does (Esc frees the cursor) |
+| Mouse | Look around; he faces the way the camera does. Esc frees the cursor |
+| Q | Look over the other shoulder. Turning the view across him does it too, except while aiming |
 | Scroll | Zoom |
 | M | Map |
 | N | Sound on or off |

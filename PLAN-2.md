@@ -491,8 +491,9 @@ every sound.
   He stops at an edge when walking, and goes over it running, rolling or hopping. The dead walk straight off after him; wolves, deer and people go round.
 - **Pause (asked for by the user):** Escape stops time and sound and frees the mouse; Resume takes it back. Two sliders, sound and mouse speed, are kept between runs. Not yet checked with a real captured mouse.
 - **Vaulting (asked for by the user):** four ways over, chosen by height, width and pace, and his speed carries through. Hands and feet meet the real surface.
+- **One camera (asked for by the user):** the follow camera is gone, and F is free.
 - **Gears (asked for by the user):** Space shifts up, a second tap within 0.22 s makes it down. It drops to first when it stops. Top speed 14 to 18.5 m/s.
-- **Shoulders (asked for by the user):** he changes sides when the mouse has carried the view across him by 25 degrees or more; never while aiming. Q still works.
+- **Shoulders (asked for by the user):** he changes sides when the mouse has carried the view most of the way across him, 10 degrees or more; never while aiming. Q still works.
 - **Gullies and jumps (asked for by the user):** 23 to 38 gullies a world, walkable end to end, many of them narrow enough to clear by snowmobile. About 170 jumps, on open ground as well; none drops him more than 5 m.
 - **Bow (asked for by the user):** key 8, with 40 arrows in the trunk for now. Hold to draw, let go to loose. It is heard from 4 m, against 18 for the silenced pistol, but the arrow is heard where it lands, which draws the dead there.
   It does 2.6 times the harm to anyone who has not noticed him. Arrows stay in the snow, in trees and in bodies, and most can be pulled out again; stone breaks them. It cannot be used lying down. A run begun before this finds it in the trunk.

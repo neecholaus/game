@@ -90,7 +90,7 @@ export function createBlows(g: Parts) {
     const foe = hit.target ? null : foes.inReach(player.position, hit.heading, 2.2) ?? underfoot(hit.heading);
     if (foe) {
       // Looking down at someone standing goes for the legs.
-      const low = foe.middle > 1 && rig.mode === 'look' && rig.gazePitch < -0.22, h = hit.heading, across = hit.style === 'side' ? 0.85 : 0.1;
+      const low = foe.middle > 1 && rig.gazePitch < -0.22, h = hit.heading, across = hit.style === 'side' ? 0.85 : 0.1;
       at.copy(foe.position).setY(foe.position.y + (low ? 0.5 : foe.middle * (foe.middle > 1 ? 1.25 : 1)));
       showStrike(at, hit.power, puffs);
       bleed(foe, at, player.position, 0.45 + 0.55 * hit.power);
@@ -115,7 +115,7 @@ export function createBlows(g: Parts) {
   };
 
   let aimedAt: Foe | null = null;/** With his eyes on the ground, a body lying there. */
-  const underfoot = (heading: number): Foe | null => (rig.mode === 'look' && rig.gazePitch < -0.22 ? foes.fallen(player.position, heading, 1.7) : null);
+  const underfoot = (heading: number): Foe | null => (rig.gazePitch < -0.22 ? foes.fallen(player.position, heading, 1.7) : null);
   player.foe = (heading, reach) => (aimedAt = foes.inReach(player.position, heading, reach) ?? underfoot(heading))?.position ?? null;
   player.foeLow = () => (aimedAt?.middle ?? 1) < 0.4;
 

@@ -4,7 +4,7 @@ export async function chop(B, gap = 1.35) {
   const P = B.player, Z = B.zombies, home = B.home.plan, random = Math.random;
   B.CONFIG.wolves.enabled = false; Z.scan = () => {}; B.clock.hour = 11;
   B.goTo(home.x + 40, home.z + 30);
-  B.rig.mode = 'look'; B.rig.tiltAim = 0;
+  B.rig.tiltAim = 0;
   const run = (frames) => { for (let i = 0; i < frames; i++) { B.condition.restore(1); B.cold.heat = 1; B.update(1 / 60); } };
   B.loadout.gain('axe');
   run(90);

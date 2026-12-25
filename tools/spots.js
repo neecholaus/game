@@ -9,7 +9,7 @@ export async function spots(B, ratio = 1.75) {
   for (let i = 0; i < 5; i++) B.update(1 / 60);
   B.input.pressed.add('KeyG'); for (let i = 0; i < 30; i++) B.update(1 / 60);
   B.zombies.scan = () => {}; for (const z of [...B.zombies.list]) B.zombies.remove(z);
-  B.sizeTo(1512, 860, ratio); B.rig.mode = 'look';
+  B.sizeTo(1512, 860, ratio);
   const { draw, think } = bench(B), out = {};
   const at = async (x, z, h) => { B.goTo(x, z); B.player.heading = h; B.rig.aim = h + Math.PI; await think(70); };
   const note = async (name) => { const d = await draw(60); out[name] = [+d.all.toFixed(1), d.calls, Math.round(d.tris / 1000)]; };

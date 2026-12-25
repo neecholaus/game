@@ -7,8 +7,8 @@ export interface FirearmNumbers {
   pellets: number; spread: number; range: number; power: number;
   /** Degrees the aim wanders at his worst, and how hard it jolts the view. */
   sway: number; kick: number;
-  /** Degrees it helps with in the follow camera, and the chance each wolf in earshot runs. */
-  assist: number; frightens: number;
+  /** The chance each wolf in earshot runs. */
+  frightens: number;
   /** Seconds from one shot to the next, for guns that load themselves. */
   cycleSeconds?: number;
   /** How much further it wanders with each shot, and how much its weight slows him. */

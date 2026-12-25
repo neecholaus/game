@@ -19,7 +19,7 @@ export class Bot {
   dist(p) { return Math.hypot(p.x - this.at.x, p.z - this.at.z); }
   hold(code, on) { if (on === this.keys.has(code)) return; on ? this.keys.add(code) : this.keys.delete(code); dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code })); }
   tap(code) { if (this.wait > 0) return; dispatchEvent(new KeyboardEvent('keydown', { code })); this.once = code; this.wait = 0.4; }
-  face(h, tilt = 0) { const r = this.B.rig; r.mode = 'look'; r.aim += wrap(h + Math.PI - r.aim); r.tiltAim = tilt; }
+  face(h, tilt = 0) { const r = this.B.rig; r.aim += wrap(h + Math.PI - r.aim); r.tiltAim = tilt; }
   facing(p) { return Math.abs(wrap(Math.atan2(p.x - this.at.x, p.z - this.at.z) - this.B.player.heading)); }
   still() { for (const k of ['KeyW', 'ShiftLeft', 'KeyA', 'KeyD', 'KeyS']) this.hold(k, false); }
 
@@ -148,7 +148,7 @@ export class Bot {
     if (!g.loaded && g.idle) this.tap('KeyR');
     // Look straight at it: turn the camera by whatever the dot is off.
     if (near.d < (near.f.lookout !== undefined ? 40 : 22)) {
-      B.input.aiming = true; B.rig.mode = 'look';
+      B.input.aiming = true;
       const e = B.rig.camera.matrixWorld.elements, c = { x: e[12], y: e[13], z: e[14] }, to = near.f.position, yaw = Math.atan2(to.x - c.x, to.z - c.z), now = Math.atan2(-e[8], -e[10]);
       const pitch = Math.atan2(to.y + near.f.middle - c.y, Math.hypot(to.x - c.x, to.z - c.z)), tilt = Math.asin(-e[9]);
       const haste = near.d < 8 ? 0.24 : 0.14; B.rig.aim += wrap(yaw - now) * haste; B.rig.tiltAim -= (pitch - tilt) * haste;

@@ -8,7 +8,7 @@
 export async function slip(B, { how = 'sneak', hour = 23, gap = 12, count = 9, flare = false, wary = 9, tries = 12 } = {}) {
   window.requestAnimationFrame = () => 0;
   const Z = B.zombies, P = B.player, V = P.position.constructor, scan = Z.scan, key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code }));
-  Z.scan = () => {}; B.CONFIG.wolves.enabled = false; B.rig.mode = 'look';
+  Z.scan = () => {}; B.CONFIG.wolves.enabled = false;
   const h = B.home.plan, open = (x, z, a) => { for (let d = 0; d < 50; d += 1) { const v = new V(x + Math.sin(a) * d, 0, z + Math.cos(a) * d), q = { x: v.x, z: v.z }; B.world.resolveCollisions(v, 0.45); if (Math.hypot(v.x - q.x, v.z - q.z) > 0.01 || B.world.gen.sample(q.x, q.z).waterDepth > 0) return false; } return true; };
   const lanes = [];
   for (let i = 0; i < 6000 && lanes.length < 4; i++) { const r = 40 + (i % 50), b = i * 2.4, a = i * 1.7, x = h.x + Math.sin(b) * r, z = h.z + Math.cos(b) * r; if (open(x, z, a)) lanes.push({ x, z, a }); }

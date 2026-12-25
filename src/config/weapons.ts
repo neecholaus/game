@@ -38,7 +38,6 @@ export const weapons = {
     power: 0.85,
     unaware: 2.6, // times that, against someone who does not know he is there
     kick: 0.35,
-    assist: 16,
     frightens: 0.02,
     reach: 1.6, // metres, to pull arrows back out
     breaksInBody: 0.25, breaksInWood: 0.2, breaksInSnow: 0.03, // chance each one is no use again
@@ -61,7 +60,6 @@ export const weapons = {
     slows: 0.16, // share of his pace it costs to carry in hand
     power: 0.42,
     kick: 1.5,
-    assist: 14,
     frightens: 0.2, // each shot
   },
   pistol: {
@@ -76,7 +74,6 @@ export const weapons = {
     sway: 1.5,
     power: 0.52,
     kick: 1.5,
-    assist: 20,
     frightens: 0.05, // it has a silencer
   },
   shotgun: {
@@ -92,7 +89,6 @@ export const weapons = {
     sway: 1.1, // degrees the aim wanders when he is at his worst
     power: 0.2, // against an axe blow's 1
     kick: 3.4, // how hard it jolts the view
-    assist: 24, // degrees it helps with in the follow camera, where there is no mouse to aim with
     frightens: 0.55, // chance that each wolf in earshot runs
   },
   rifle: {
@@ -109,7 +105,6 @@ export const weapons = {
     power: 2.4,
     throughWood: 0.6, // share of its power left after one wall
     kick: 5.5,
-    assist: 10,
     frightens: 0.9,
     flight: { speed: 620, zero: 75 }, // metres a second, and metres
   },

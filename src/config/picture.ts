@@ -3,7 +3,6 @@ export const picture = {
   /** Brush strokes and stepped light on people and animals: 0 plain, 1 full. */
   paintWorld: 0.45, // the same on trees, rocks and buildings
   paint: 1,
-  /** Shown in mouse look, where the camera is aimed. */
   /** `color` over anything bright, `onDark` once what is behind it is darker than `darkBelow` (0 black, 1 white). */
   faceBlur: 1, // how far every face is smeared, as on the news. 0 turns it off
   aimDot: { size: 3, line: 1.1, color: '#000000', onDark: '#ffffff', darkBelow: 0.4 },
@@ -33,8 +32,6 @@ export const picture = {
     pitchNear: 11, // degrees below horizontal when zoomed right in
     pitchFar: 30, // and when zoomed right out
     frameAhead: 0.11, // aims past the player, as a share of zoom distance; 0 centres them
-    mode: 'follow' as 'follow' | 'look', // F switches in game
-    followTurn: 1.7, // how briskly it swings
     sensitivity: 0.0024, // mouse look, radians per pixel
     aimDistance: 0.35, // holding right click brings the camera in to this share of its distance
     aimNearest: 2.1, // but no closer than this, in metres
@@ -47,15 +44,16 @@ export const picture = {
     shoulder: 0.1, // how far to one side they may stay afterwards, as the same kind of share
     recentreAfter: 10, // seconds without much sideways looking before they ease back to the middle
     recentreIgnores: 6, // degrees per second that count as not looking round
-    crossAfter: 25, // degrees the mouse must turn the other way before he changes sides
+    crossFrom: 0.6, // share of his usual distance from the middle still left when he sets off for the other side
+    crossAfter: 10, // degrees the mouse must turn the other way before he changes sides
     crossForgets: 0.8, // how soon older turning stops counting towards that
-    crossEase: 6, // how briskly he changes sides
+    crossEase: 8, // how briskly he changes sides
     lookSettle: 2.6, // how briskly they ease back from a big turn
     lookSway: 1, // camera movement from walking and running
     windowInner: 0.8, // see-through window around a hidden player, in metres
     windowOuter: 2.1,
     ridingBack: 0.12, // share further back the camera stands on a snowmobile
-    ridesAlong: 0.9, // share of a snowmobile's turns that mouse look goes along with
+    ridesAlong: 0.9, // share of a snowmobile's turns that the view goes along with
     startShoulder: 'right' as 'left' | 'right', // the one the camera looks over until Q swaps it
     follow: 5,
     lookAhead: 0.55,

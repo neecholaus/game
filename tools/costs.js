@@ -20,7 +20,7 @@ export function bench(B) {
 
 export async function costs(B, { x, z, heading = 0, width = 1512, height = 860, ratio = 1.75 }) {
   const { scene, draw, think } = bench(B), r = (v) => +v.toFixed(2);
-  B.sizeTo(width, height, ratio); B.goTo(x, z); B.player.heading = heading; B.rig.mode = 'look'; B.rig.aim = heading + Math.PI;
+  B.sizeTo(width, height, ratio); B.goTo(x, z); B.player.heading = heading; B.rig.aim = heading + Math.PI;
   await think(60);
   const spent = {}, undo = [];
   const watch = (name, o, key = 'update') => { if (!o || typeof o[key] !== 'function') return; const own = Object.hasOwn(o, key), f = o[key]; spent[name] = 0; o[key] = function (...a) { const t = performance.now(); try { return f.apply(this, a); } finally { spent[name] += performance.now() - t; } }; undo.push(() => { if (own) o[key] = f; else delete o[key]; }); };

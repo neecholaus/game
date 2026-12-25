@@ -5,7 +5,7 @@ export function begin(B) {
   B.input.pressed.add('KeyG');
   for (let i = 0; i < 40; i++) B.update(1 / 60);
   B.zombies.scan = () => {}; B.zombies.list.length = 0; B.wolves.held = true; B.CONFIG.grazers.enabled = false; B.clock.hour = 12;
-  document.getElementById('hud').style.opacity = 0; B.rig.mode = 'look';
+  document.getElementById('hud').style.opacity = 0;
 }
 
 /** A page-sized sheet to put several pictures on. */

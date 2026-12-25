@@ -16,7 +16,7 @@ export async function crowd(B, count, runs, seconds = 12) {
     const a = out + Math.PI + (count > 1 ? (i / (count - 1) - 0.5) * Math.PI * 1.2 : 0), z = Z.bring(`+t${i}`, f.x + Math.sin(a) * 0.95, f.z + Math.cos(a) * 0.95, a + Math.PI, 0, 0, Math.random);
     z.thaw = 1; z.roused = 90; z.goal = { x: f.x, z: f.z }; z.notice = 1; z.turnTo('chase');
   }
-  B.rig.mode = 'look'; B.rig.aim = out + Math.PI;
+  B.rig.aim = out + Math.PI;
   let t = 0, held = 0, bites = 0, hp = 1;
   if (runs) { key('keydown', 'KeyW'); key('keydown', 'ShiftLeft'); }
   for (; t < seconds && !P.down; t += 1 / 60) { B.update(1 / 60); if (P.grabbed) held += 1 / 60; if (B.condition.health < hp - 0.04) { bites++; } hp = B.condition.health; }

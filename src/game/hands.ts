@@ -124,9 +124,9 @@ export function createHands(g: Parts) {
     const { kit, throws } = THROWN[has];
     const { position } = player, floor = (px: number, pz: number) => g.world.heightAt(px, pz);
     rig.sight(position, floor, thrownTo, along);
-    const dx = thrownTo.x - position.x, dz = thrownTo.z - position.z, d = Math.hypot(dx, dz), go = rig.mode === 'look' ? clamp(d, 1.5, throws) : 16;
+    const dx = thrownTo.x - position.x, dz = thrownTo.z - position.z, d = Math.hypot(dx, dz), go = clamp(d, 1.5, throws);
     // Never behind him, however steeply the camera looks down.
-    const a = d > 1.2 && rig.mode === 'look' ? Math.atan2(dx, dz) : player.heading;
+    const a = d > 1.2 ? Math.atan2(dx, dz) : player.heading;
     thrownTo.set(position.x + Math.sin(a) * go, 0, position.z + Math.cos(a) * go);
     kit.throw(thrownTo.setY(floor(thrownTo.x, thrownTo.z)));
     sound.play('whoosh', 0.5);

@@ -12,7 +12,7 @@ export function onSled(B, hour = 12) {
     for (; d < 90; d++) { const x = m.position.x + Math.sin(a) * d, z = m.position.z + Math.cos(a) * d, p = new V(x, 0, z), s = B.world.gen.sample(x, z); B.world.resolveCollisions(p, 1); if (Math.hypot(p.x - x, p.z - z) > 0.001 || (s.waterDepth > 0 && !s.ice)) break; }
     if (d > best) { best = d; way = a; }
   }
-  m.heading = way; m.lay(1); B.garage.getOn(m); B.rig.mode = 'look'; B.rig.aim = way + Math.PI;
+  m.heading = way; m.lay(1); B.garage.getOn(m); B.rig.aim = way + Math.PI;
   while (!m.running) { window.kd('KeyW'); window.go(0.05); window.ku('KeyW'); window.go(1.1); }
   window.m = m;
   return { clear: best, way };

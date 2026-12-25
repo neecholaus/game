@@ -736,7 +736,7 @@ opening.visitor = () => {
 /** Softly light whatever a swing would hit. */
 let marked: PropInstance | null = null;
 function markTarget(dt: number): void {
-  const target = bag.arms || player.busy || loadout.ready !== 'axe' ? null : player.findTarget(rig.mode === 'look' ? rig.heading : player.heading);
+  const target = bag.arms || player.busy || loadout.ready !== 'axe' ? null : player.findTarget(rig.heading);
   const mark = shared.uMark.value;
   if (target !== marked) {
     // Fade the old one out before the new one comes up.
@@ -748,11 +748,6 @@ function markTarget(dt: number): void {
   if (target) mark.z += (CONFIG.targetCue - mark.z) * (1 - Math.exp(-8 * dt));
 }
 
-input.onPress('KeyF', () => {
-  const mode = rig.toggleMode();
-  input.setMouseLook(mode === 'look');
-  hud.notify(mode === 'look' ? 'Mouse look' : 'Follow camera');
-});
 input.onCaptureRefused = (canRetry) => hud.notify(canRetry ? 'Click to capture the mouse' : 'Open in Chrome or Safari to hold the mouse');
 
 const pause = new PauseMenu(document.getElementById('hud')!, {
@@ -943,7 +938,7 @@ function update(dt: number): void {
   mine.update(player.position, dt);
   outset.update(world, world.gen.road?.near(player.position.x, player.position.z, 12) ? null : world.gen.track.near(player.position.x, player.position.z, 40)?.along ?? null, opening.arrived, garage.ridden?.running === true, senses.snow, dt);
   const swinging = hands.swinging() && !rest.asleep && !car.seated;
-  player.update({ raise: input.aiming && !car.seated, ...rig.steer(x, y), run: input.running && !(scopeReady() && !x && !y), swing: swinging, press: swinging && input.click, aim: rig.mode === 'look' ? { heading: rig.heading, pitch: rig.gazePitch } : null }, dt);
+  player.update({ raise: input.aiming && !car.seated, ...rig.steer(x, y), run: input.running && !(scopeReady() && !x && !y), swing: swinging, press: swinging && input.click, aim: { heading: rig.heading, pitch: rig.gazePitch } }, dt);
   world.update(player.position.x, player.position.z, garage.ridden?.running ? CONFIG.snowmobile.buildBudget : undefined);
   world.shelters.update(player.position.x, player.position.z, dt);
   rolling.update(player, puffs, dt);
@@ -1034,7 +1029,7 @@ function update(dt: number): void {
   if (gun) rig.sway = gun.numbers.sway;
   rig.sighting = isFirearm(loadout.ready) && input.aiming && player.raise > 0 ? 1 : 0;
   steadyScope(dt);
-  rig.update(player.position, player.velocity, player.heading, (px, pz) => world.heightAt(px, pz), dt);
+  rig.update(player.position, player.velocity, (px, pz) => world.heightAt(px, pz), dt);
   world.cull(rig.camera);
   lens.zoom = Math.max(1, Math.tan((CONFIG.camera.fov * Math.PI) / 360) / Math.tan((rig.camera.fov * Math.PI) / 360));
   world.shelters.light(rig.camera, air);
@@ -1056,7 +1051,7 @@ function update(dt: number): void {
   scopeView.update(rig.through);
   player.rig.object.visible = !through;
   player.eyeAt = through ? scopeEye.setFromMatrixPosition(rig.camera.matrixWorld) : null;
-  aimDot.update(rig.mode === 'look' && !through, renderer.glance.brightness, gunReady(), (guns.bow as Bow).drawn);
+  aimDot.update(!through, renderer.glance.brightness, gunReady(), (guns.bow as Bow).drawn);
   panel.update();
 
   placeTimer -= dt;
@@ -1088,7 +1083,7 @@ resize();
 applyMood(fixedMood);
 const kept = save.read();
 if (kept && (!askedFor() || askedFor() === kept.seed)) resume(kept); else startRun();
-if (rig.mode === 'look') input.setMouseLook(true);
+input.setMouseLook(true);
 requestAnimationFrame(frame);
 setTimeout(prepareWolves, 1500);
 setTimeout(() => prepareDeer('elk'), 2300);

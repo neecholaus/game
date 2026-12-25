@@ -3,8 +3,6 @@ import { CONFIG } from '../config';
 import type { Input } from '../core/input';
 import { clamp, damp, DEG, lerp, smoothstep, wrapAngle } from '../core/math';
 
-export type CameraMode = 'follow' | 'look';
-
 /** Height of the lens above the player's feet when it is as low as it goes. */
 const LOW_LENS = 0.4;
 /** How gradually it slows down on the way there, in radians. */
@@ -33,14 +31,12 @@ class Drift {
 }
 
 /**
- * Third-person camera with two modes. `follow` stays locked behind the way the player faces.
- * `look` hands it to the mouse, with weight: the view leads and the body of the camera trails,
+ * Third-person camera in the hands of the mouse, with weight: the view leads and the body of the camera trails,
  * so the player slides across the frame during a turn and eases back to the middle after it.
  */
 export class CameraRig {
   readonly camera = new PerspectiveCamera(CONFIG.camera.fov, 1, 0.3, 500);
   readonly focus = new Vector3();
-  mode: CameraMode = CONFIG.camera.mode;
   /** Where the camera is being asked to point, and where it points after smoothing. */
   private aim = 0;
   private yaw = 0;
@@ -61,12 +57,7 @@ export class CameraRig {
   private jolt = 0;
   private joltAge = 9;
   private lead = new Vector3();
-  /** The yaw that movement keys are read against. */
-  private steerYaw = 0;
-  private lastKeys = '';
   private time = 0;
-  /** 0 while following, 1 in mouse look, eased between. */
-  private lookBlend = this.mode === 'look' ? 1 : 0;
   private gaze = new Vector3();
   /** 0 outdoors, 1 over the shoulder inside a shelter. */
   room = 0;
@@ -113,11 +104,6 @@ export class CameraRig {
   /** Height of his eye now. */
   eye = 1.6;
 
-  toggleMode(): CameraMode {
-    this.mode = this.mode === 'follow' ? 'look' : 'follow';
-    return this.mode;
-  }
-
   /** The way the player should face to look at whatever is under the aim point. */
   get heading(): number {
     // They stand to one side of the line of sight, so meet it some way ahead.
@@ -128,7 +114,6 @@ export class CameraRig {
   /** The spot in the world the middle of the view rests on, looking past the player. `level` keeps it from falling at their feet. */
   sight(player: Vector3, heightAt: (x: number, z: number) => number, out: Vector3, dir: Vector3): Vector3 {
     this.camera.getWorldDirection(dir);
-    if (this.mode === 'follow') { dir.y = Math.max(dir.y, -0.09); dir.normalize(); return out.copy(player).addScaledVector(dir, 20).setY(player.y + 1.7 + dir.y * 20); }
     const from = this.camera.position;
     let t = Math.max(0, (player.x - from.x) * dir.x + (player.y + 1.6 - from.y) * dir.y + (player.z - from.z) * dir.z) + 1.5;
     for (let i = 0; i < 16; i++, t *= 1.22) { out.copy(from).addScaledVector(dir, t); if (t > 55 || out.y < heightAt(out.x, out.z)) break; }
@@ -159,62 +144,48 @@ export class CameraRig {
     this.zooming = input.aiming;
     // Finer control while zoomed in.
     const speed = cfg.sensitivity * lerp(1, cfg.aimSensitivity, Math.max(this.zoom, this.sights)) * lerp(1, 0.22, this.through);
-    if (this.mode === 'look') {
-      this.aim -= x * speed;
-      this.swung = this.swung * Math.exp(-cfg.crossForgets * dt) - x * speed;
-      if (input.wasPressed('KeyQ')) { this.shoulder = -this.shoulder; this.swung = 0; }
-      const base = this.basePitch();
-      this.tiltAim = clamp(this.tiltAim + y * speed, -cfg.lookUp * DEG - base, cfg.lookDown * DEG - base);
-    }
+    this.aim -= x * speed;
+    // Turning back the other way soon wipes out what came before.
+    this.swung = this.swung * Math.exp(-(x * this.swung > 0 ? 14 : cfg.crossForgets) * dt) - x * speed;
+    if (input.wasPressed('KeyQ')) { this.shoulder = -this.shoulder; this.swung = 0; }
+    const base = this.basePitch();
+    this.tiltAim = clamp(this.tiltAim + y * speed, -cfg.lookUp * DEG - base, cfg.lookDown * DEG - base);
     this.distanceTarget = clamp(this.distanceTarget * Math.exp(input.takeWheel() * 0.0012), cfg.minDistance, cfg.maxDistance);
   }
 
-  /**
-   * Turn held keys into a world direction. While following, the direction is fixed at the
-   * moment the keys change: otherwise holding "left" would walk in circles as the view turns.
-   */
+  /** Turn held keys into a world direction. */
   steer(x: number, y: number): { x: number; z: number } {
-    const keys = `${x.toFixed(2)},${y.toFixed(2)}`;
-    if (this.mode === 'look') this.steerYaw = this.aim;
-    else if (keys !== this.lastKeys) this.steerYaw = this.yaw;
-    this.lastKeys = keys;
-    const s = Math.sin(this.steerYaw), c = Math.cos(this.steerYaw);
+    const s = Math.sin(this.aim), c = Math.cos(this.aim);
     return { x: x * c - y * s, z: -x * s - y * c };
   }
 
   /** Come round with something he is riding, on top of whatever the mouse asks. */
-  turnWith(by: number): void { if (this.mode === 'look') this.aim += by * CONFIG.camera.ridesAlong; }
+  turnWith(by: number): void { this.aim += by * CONFIG.camera.ridesAlong; }
 
   /** Start out already close in. */
   beginIndoors(): void { this.room = this.space = 1; this.cabNow = this.cab; }
 
-  save() { return { mode: this.mode, aim: this.aim, tilt: this.tiltAim, shoulder: this.shoulder }; }
-  load(s: Omit<ReturnType<CameraRig['save']>, 'shoulder'> & { shoulder?: number }): void { if (s.shoulder) this.shoulder = this.shoulderNow = this.shoulderWay = Math.sign(s.shoulder); this.mode = s.mode === 'look' ? 'look' : 'follow'; this.aim = this.yaw = this.steerYaw = s.aim; this.tiltAim = this.tilt = s.tilt; }
+  save() { return { aim: this.aim, tilt: this.tiltAim, shoulder: this.shoulder }; }
+  load(s: Omit<ReturnType<CameraRig['save']>, 'shoulder'> & { shoulder?: number }): void { if (s.shoulder) this.shoulder = this.shoulderNow = this.shoulderWay = Math.sign(s.shoulder); this.aim = this.yaw = s.aim; this.tiltAim = this.tilt = s.tilt; }
 
   /** Jump straight to a position, behind someone facing `heading`. */
   snapTo(target: Vector3, heading: number): void {
     this.focus.copy(target);
     this.lead.set(0, 0, 0);
-    this.aim = this.yaw = this.steerYaw = heading + Math.PI;
+    this.aim = this.yaw = heading + Math.PI;
     this.tiltAim = this.tilt = 0;
     this.driftX.reset();
     this.driftY.reset();
   }
 
-  update(target: Vector3, velocity: Vector3, heading: number, heightAt: (x: number, z: number) => number, dt: number): void {
+  update(target: Vector3, velocity: Vector3, heightAt: (x: number, z: number) => number, dt: number): void {
     const cfg = CONFIG.camera;
-    const looking = this.mode === 'look';
     this.time += dt;
-    if (!looking) {
-      this.aim += wrapAngle(heading + Math.PI - this.aim) * (1 - Math.exp(-cfg.followTurn * dt));
-      this.tiltAim = damp(this.tiltAim, 0, 3, dt);
-    }
-    const rate = looking ? cfg.lookSmoothing : 6;
     const yawBefore = this.yaw, tiltBefore = this.tilt;
-    this.yaw = damp(this.yaw, this.aim, rate, dt);
-    this.tilt = damp(this.tilt, this.tiltAim, rate, dt);
+    this.yaw = damp(this.yaw, this.aim, cfg.lookSmoothing, dt);
+    this.tilt = damp(this.tilt, this.tiltAim, cfg.lookSmoothing, dt);
     const halfHeight = Math.tan(this.camera.fov * DEG * 0.5);
-    const drift = looking ? Math.atan(cfg.lookDrift * halfHeight * this.camera.aspect) : 0;
+    const drift = Math.atan(cfg.lookDrift * halfHeight * this.camera.aspect);
     // Look left and the player slides right, staying a little to that side until the view comes back over them.
     // After a while without looking round, they drift back to the middle.
     const turning = Math.abs(this.yaw - yawBefore) / Math.max(dt, 1e-3) > cfg.recentreIgnores * DEG;
@@ -222,7 +193,7 @@ export class CameraRig {
     this.kept = this.still > cfg.recentreAfter ? damp(this.kept, 0, 0.7, dt) : Math.min(1, this.kept + dt * 2);
     const rest = Math.atan(cfg.shoulder * halfHeight * this.camera.aspect) * this.kept;
     const lead = (this.aside = this.driftX.update(this.yaw - yawBefore, drift, cfg.lookSettle, dt, rest));
-    const lagY = this.driftY.update(this.tilt - tiltBefore, looking ? Math.atan(cfg.lookDrift * 0.5 * halfHeight) : 0, cfg.lookSettle, dt);
+    const lagY = this.driftY.update(this.tilt - tiltBefore, Math.atan(cfg.lookDrift * 0.5 * halfHeight), cfg.lookSettle, dt);
 
     this.distance = damp(this.distance, this.distanceTarget, 7, dt);
     this.zoom = damp(this.zoom, this.zooming ? 1 : 0, 9, dt);
@@ -240,10 +211,10 @@ export class CameraRig {
     this.peerNow = damp(this.peerNow, this.peer, 4, dt);
     this.cabNow = damp(this.cabNow, this.cab, 6, dt);
     this.ridingNow = damp(this.ridingNow, this.riding, 2.5, dt);
-    // Once a look has carried the view across him, he stays on the side he ended up on.
-    if (looking && !this.zooming && !this.sighting && !this.scope && !this.peer && !this.cab) {
-      const off = Math.tan(lead) * reach + this.shoulderNow * (this.beside + close.aside * room);
-      if (off * this.shoulder < 0 && this.swung * this.shoulder < -cfg.crossAfter * DEG) { this.shoulder = -this.shoulder; this.swung = 0; }
+    // A look that carries the view most of the way across him takes him over to the other side, without a stop in the middle.
+    if (!this.zooming && !this.sighting && !this.scope && !this.peer && !this.cab) {
+      const usual = this.beside + close.aside * room, off = Math.tan(lead) * reach + this.shoulderNow * usual;
+      if (off * this.shoulder < usual * cfg.crossFrom && this.swung * this.shoulder < -cfg.crossAfter * DEG) { this.shoulder = -this.shoulder; this.swung = 0; }
     }
     this.shoulderWay = damp(this.shoulderWay, this.shoulder, cfg.crossEase, dt);
     this.shoulderNow = damp(this.shoulderNow, this.shoulderWay, cfg.crossEase, dt);
@@ -285,11 +256,10 @@ export class CameraRig {
     this.gaze.applyAxisAngle(this.camera.up, lead);
     this.gaze.y -= Math.tan(lagY) * flat;
     // Keep the middle of the view above the player's head, so they never cover what is aimed at.
-    this.lookBlend = damp(this.lookBlend, looking ? 1 : 0, 6, dt);
     const level = Math.hypot(this.gaze.x, this.gaze.z);
     const angle = Math.atan2(this.gaze.y, level);
     const overHead = Math.atan2(this.focus.y + lerp(HEADROOM, 0.75, this.low) - p.y, flat);
-    const raise = Math.max(0, overHead - angle) * this.lookBlend * (1 - room) + upward;
+    const raise = Math.max(0, overHead - angle) * (1 - room) + upward;
     if (raise > 0) this.gaze.y = level * Math.tan(Math.min(1.45, angle + raise));
     this.gaze.add(p);
     // Outdoors too it looks past one shoulder. Positive `shoulderNow` has him right of centre, so the camera goes left.
@@ -325,13 +295,11 @@ export class CameraRig {
     this.joltAge += dt;
     if (this.joltAge < 1) this.camera.rotateX(-this.jolt * 0.007 * Math.sin(this.joltAge * 38) * Math.exp(-this.joltAge * 9));
 
-    if (looking) {
-      // Lean into the turn, and carry a little of each step.
-      const stride = Math.hypot(velocity.x, velocity.z) * cfg.lookSway * 0.001;
-      this.camera.rotateZ(clamp((this.yaw - yawBefore) / Math.max(dt, 1e-3), -3, 3) * 0.006 + Math.sin(this.time * 4.6) * stride);
-      this.camera.rotateX(Math.sin(this.time * 9.2 + 0.6) * stride * 0.7);
-      this.camera.rotateY(Math.sin(this.time * 4.1) * stride * 0.8);
-    }
+    // Lean into the turn, and carry a little of each step.
+    const stride = Math.hypot(velocity.x, velocity.z) * cfg.lookSway * 0.001;
+    this.camera.rotateZ(clamp((this.yaw - yawBefore) / Math.max(dt, 1e-3), -3, 3) * 0.006 + Math.sin(this.time * 4.6) * stride);
+    this.camera.rotateX(Math.sin(this.time * 9.2 + 0.6) * stride * 0.7);
+    this.camera.rotateY(Math.sin(this.time * 4.1) * stride * 0.8);
     this.camera.updateMatrixWorld();
   }
 

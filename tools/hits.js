@@ -8,7 +8,7 @@ export async function hits(B, id, metres, tries = 50, burst = 0, up = 1.2) {
   const Z = B.zombies, P = B.player, V = P.position.constructor, scan = Z.scan, notes = [];
   Z.scan = () => {}; Z.slipping = 1e9; B.CONFIG.wolves.enabled = false; B.clock.hour = 12;
   const run = (n) => { for (let i = 0; i < n; i++) { B.condition.restore(1); B.cold.heat = 1; B.update(1 / 60); } };
-  B.loadout.load({ owned: ['axe', id], chosen: id }); B.rig.mode = 'look'; run(150);
+  B.loadout.load({ owned: ['axe', id], chosen: id }); run(150);
   const gun = B.guns[id], h = B.rig.heading, home = { x: P.position.x, z: P.position.z };
   for (let k = 0; k < tries; k++) {
     for (const z of [...Z.list]) Z.remove(z);
