@@ -18,7 +18,8 @@ things out.
 | 5 | Bring out a flare. Click to light it, and click again to throw it where you look. 5 puts an unlit one away, and so does picking a weapon. With one burning, the axe or pistol comes out in his other hand, and a gun that needs both hands makes him drop it, still lit, where he stands. The dead go to a thrown one, and wolves keep off. Shift and 5 takes it in his left hand and keeps the axe or pistol in his right: the first click lights it, later ones use the weapon, and 5 then makes the next click throw it |
 | 7 | Bring out a molotov: click to light it, click again to throw. Do not hold a lit one for long, or get hit with it in your hand. Whoever it catches burns, and the dead keep coming while they do. In the pack, empty bottles, bandages and a can of fuel make up to three more |
 | Click, or hold the left button | Swing the axe, or fire the gun in hand; the machine gun keeps going while it is held. A full axe blow needs you standing still; on the move it is quick and weak |
-| Right click, held | Zoom in close, or raise and aim the shotgun |
+| Click with a gun | The first click raises it, and the next one fires. It comes down again after a moment |
+| Right click, held | Zoom in close, or raise and aim a gun, so that the first click fires |
 | Hold click with the bow | Draw the bow; let go to loose, R to let it down |
 | Esc | Pause and free the mouse |
 | Space | Vault a log, rock or stump in front of you, or hop if there is nothing there |

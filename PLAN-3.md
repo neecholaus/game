@@ -260,7 +260,7 @@ Choices made along the way, newest last: what, why, and where to change it.
   With six of the dead 14 to 44 m off, a quiet shot dropped the nearest and roused none of the rest; an unsilenced one roused them all. With two guards, the
   second took no notice in six tries out of six, unless he turned and saw the body: then he goes to look (`survivors.findsBody`).
 - **One shot to the head** is enough for anyone living out there who is not yet fighting (`survivors.unawares`), with any gun.
-- **Reloads:** a new click stops the loading and fires what is in the gun. If it is empty, the shotgun and rifle fire the first round to go in; a
+- **Reloads:** a new click stops the loading and raises the gun, and the next fires what is in it (at once, if he is aiming). If it is empty, the shotgun and rifle fire the first round to go in; a
   magazine carries on, since there is nothing to fire. Changing weapon or taking out a flare stops it at once. A quick tap now always fires, even if the
   button is up before the gun is. Rounds were counted for all four guns, empty and part full, early, halfway and late: none lost or doubled.
 - **Molotovs** are on key 7 and work like flares: click to light, click to throw. Lit and held for nine seconds, or if he is hurt, it goes off at his feet.

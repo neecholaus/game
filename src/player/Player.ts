@@ -294,7 +294,7 @@ export class Player {
     if (this.stamina.winded && !this.mount) intent = { ...intent, run: false };
     if (this.down) intent = { x: 0, z: 0, run: false, swing: false, aim: null, raise: false };
     const ready = this.loadout.ready, trigger = intent.swing && ready !== null && GEAR[ready].use === 'shoot';
-    this.shoulder(intent.raise || trigger, trigger, isFirearm(ready), trigger && intent.press === true, dt);
+    this.shoulder(intent.raise, trigger, isFirearm(ready), trigger && intent.press === true, dt);
     if (this.mount) return this.sit(this.mount, intent, dt);
     if (this.prone) {
       if (this.carrying || this.towing || this.grabbed) this.getUp(true);
@@ -440,19 +440,24 @@ export class Player {
     }, dt);
   }
 
-  /** Bring the gun up, fire once it is steady, and keep it there a moment after. */
-  private shoulder(wanted: boolean, trigger: boolean, ready: boolean, press: boolean, dt: number): void {
+  /** The click that brought the gun up, still held. It takes another to fire. */
+  private raising = false;
+  /** Bring the gun up, fire at the next click, and keep it there a moment after. The right button brings it up as well. */
+  private shoulder(aiming: boolean, trigger: boolean, ready: boolean, press: boolean, dt: number): void {
     const able = ready && !this.leap && !this.dodge.now?.roll && !this.task && !(this.torch && GEAR[this.gunId!].twoHanded);
-    // A quick click counts even if the button is up again before the gun is.
-    if (press && able && (this.gun!.breakOff() || (this.gun!.idle && this.gun!.chambered && this.raise <= 0.96))) this.due = 1.5;
+    if (!ready) this.steady = 0;
+    const lowered = !aiming && this.steady <= 0 && this.raise <= 0.96 && !this.bow;
+    if (!trigger) this.raising = false; else if (able && lowered) this.raising = true;
+    // Any click breaks off loading. With the gun on its way up, a quick one counts even if the button is up again first.
+    if (press && able && (this.gun!.breakOff() || (this.gun!.idle && this.gun!.chambered && this.raise <= 0.96)) && !this.raising) this.due = 1.5;
     if (!able || this.grabbed || this.down) this.bow?.letDown();
     if (!able) this.due = 0; else if (!this.gun!.loading) this.due = Math.max(0, this.due - dt);
     this.steady = trigger && able ? CONFIG.player.gunStaysUp : Math.max(0, this.steady - dt);
-    const up = able && (!this.gun!.loading || this.bow !== null) && (wanted || this.steady > 0 || this.due > 0);
+    const up = able && (!this.gun!.loading || this.bow !== null) && (aiming || trigger || this.steady > 0 || this.due > 0);
     this.raise = up ? Math.min(1, this.raise + dt / this.gun!.numbers.raiseSeconds) : Math.max(0, this.raise - dt / 0.35);
     if (!ready) for (const id of FIREARM_IDS) this.guns[id].stop();
     if (!able || this.raise <= 0.96) return;
-    if (this.due > 0 && this.gun!.idle && this.gun!.chambered) { this.due = 0; this.gun!.trigger(); if (this.bow) this.steady = CONFIG.player.gunStaysUp; } else if (trigger) this.gun!.trigger();
+    if (this.due > 0 && this.gun!.idle && this.gun!.chambered) { this.due = 0; this.gun!.trigger(); if (this.bow) this.steady = CONFIG.player.gunStaysUp; } else if (trigger && !this.raising) this.gun!.trigger();
   }
 
   /** Where a place on the gun in his hands is in the world. */
