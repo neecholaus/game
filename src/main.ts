@@ -71,7 +71,9 @@ import { EndScreen, span } from './ui/EndScreen';
 import { Hud } from './ui/Hud';
 import { InventoryView } from './ui/InventoryView';
 import { createBlows } from './game/blows';
-import { createHands, FLARE_KEY, MOLOTOV_KEY } from './game/hands';
+import { createHands } from './game/hands';
+import { WeaponWheel } from './ui/WeaponWheel';
+import { Keys } from './gear/Keys';
 import type { Parts } from './game/parts';
 import { Dashboard } from './car/Dashboard';
 import { Herd } from './creatures/Herd';
@@ -146,7 +148,9 @@ const player = new Player(world);
 const wood = new Woodcutting(world);
 const bag = new Inventory();
 const gather = new Gather(player, bag, wood);
-const bagView = new InventoryView(hudRoot, bag);
+const keys = new Keys();
+const bagView = new InventoryView(hudRoot, bag, keys);
+keys.onChange = () => bagView.render();
 const fires = new Fires(world);
 fires.sparks = puffs;
 const wildfire = new Wildfire(world);
@@ -179,7 +183,7 @@ const raid = new Raid(world, survivors, family);
 const gunfire = new Gunfire(), arrows = new Arrows();
 const blood = new Blood(), limbs = new Limbs();
 const northward = new Compass(hudRoot);
-const shellCount = new ShellCount(hudRoot), weaponBar = new WeaponBar(hudRoot), slots: Slot[] = [];
+const shellCount = new ShellCount(hudRoot), weaponBar = new WeaponBar(hudRoot), wheel = new WeaponWheel(hudRoot), slots: Slot[] = [];
 const { loadout, guns } = player;
 const condition = new Condition();
 const cold = new Cold();
@@ -226,7 +230,7 @@ const parts: Parts = {
   alarm, dash, car, boot,
   get world() { return world; },
   player, rig, input, sound, hud, prompt, playAt, robbed, self, foes, zombies, survivors, birds, senses, gunfire, arrows, puffs, blood, limbs, wood, fires, wildfire, torch, flares, molotovs, sled, garage, family,
-  bag, bagView, gather, pickups, chest, food, cold, loadout, guns, homestead, signal, leaving, notes, reading, shellCount, weaponBar,
+  keys, bag, bagView, gather, pickups, chest, food, cold, loadout, guns, homestead, signal, leaving, notes, reading, shellCount, weaponBar,
   hear, condition, weather, wolves, grazers, spills, alight, rolling, footprints, lightning,
 };
 const herd = new Herd(parts);
@@ -690,7 +694,7 @@ function finish(dt: number): void {
 bagView.state = () => `Day ${clock.day}. ` + [
   condition.bleeding ? 'Bleeding' : condition.health > 0.9 ? 'Unhurt' : condition.health > 0.6 ? 'Hurt' : condition.health > 0.3 ? 'Badly hurt' : 'Close to death',
   cold.heat > 0.6 ? 'warm' : cold.heat > 0.3 ? 'cold' : 'freezing', ...(cold.wet > 0.35 ? ['wet through'] : [])].join(', ');
-bagView.gear = () => loadout.owned.map((id) => [GEAR[id].name, `${isFirearm(id) ? `${guns[id].loaded} loaded, ` : ''}${loadout.inHand === id ? 'in hand' : GEAR[id].slung.belt ? 'on your belt' : 'on your back'}`]);
+bagView.gear = () => loadout.owned.map((id) => [id, GEAR[id].name, `${isFirearm(id) ? `${guns[id].loaded} loaded, ` : ''}${loadout.inHand === id ? 'in hand' : GEAR[id].slung.belt ? 'on your belt' : 'on your back'}`]);
 bag.onChange = () => bagView.render();
 bagView.onDrop = (what) => { if (what === 'arms') gather.putDown(world); else gather.dropStowed(world, what); };
 
@@ -760,8 +764,9 @@ const pause = new PauseMenu(document.getElementById('hud')!, {
   onLiked: ({ volume, mouse }) => { sound.volume = volume; mouseSpeed(mouse); },
   beginAgain: () => beginAgain(),
 });
-input.onFreed = () => { if (!ending.shown && !rescued) pause.begin(); };
+input.onFreed = () => { closeWheel(); if (!ending.shown && !rescued) pause.begin(); };
 input.onPress('Escape', () => {
+  if (wheel.open) return closeWheel();
   // Whatever lies open is put away first.
   if (hands.openedChest) return hands.openChest(null);
   if (bagView.open) return input.freeCursor(bagView.toggle());
@@ -867,9 +872,34 @@ const hoursIn = () => (clock.day - 1) * 24 + clock.hour;
 const breast = new Vector3(), lampAt = new Vector3(), lampTo = new Vector3();
 /** 0 outdoors to 1 inside a shelter, eased. */
 let within = 0;
+/** Seconds Tab has been down: a tap is the pack, and holding it the wheel. */
+let tabbed = -1;
+function closeWheel(): void { wheel.cancel(); input.choose(false); tabbed = -1; }
+/** The weapon wheel, for as long as Tab is held. Gives back how fast the world goes meanwhile. */
+function turnWheel(dt: number): number {
+  const down = input.isHeld('Tab'), able = !player.down && !rest.asleep && !car.seated && !player.grabbed && !hands.openedChest;
+  if (input.wasPressed('Tab')) {
+    if (hands.openedChest) hands.openChest(null); else if (bagView.open) input.freeCursor(bagView.toggle()); else tabbed = 0;
+  }
+  if (tabbed < 0) return 1;
+  if (!able && wheel.open) { closeWheel(); return 1; }
+  tabbed += dt;
+  if (!down) {
+    const tapped = tabbed <= CONFIG.wheel.after + dt, id = wheel.open ? wheel.end() : null;
+    closeWheel();
+    if (id) hands.pick(id); else if (tapped && document.hasFocus()) input.freeCursor(bagView.toggle());
+    return 1;
+  }
+  if (!wheel.open && able && tabbed > CONFIG.wheel.after) { wheel.begin(hands.choices()); input.choose(true); player.bow?.letDown(); }
+  if (!wheel.open) return 1;
+  const { x, y } = input.takeNudge();
+  wheel.steer(x, y, Math.sign(input.takeWheel()));
+  return CONFIG.wheel.slows;
+}
+
 function update(dt: number): void {
   if (rescued) { finish(dt); if (rescued) aloft.update(world, rig.camera, car.position, dt); input.endFrame(); return; }
-  dt = blows.pass(dt);
+  dt = blows.pass(dt * turnWheel(dt));
   shared.uTime.value += dt;
   const look = clock.update(dt);
   season();
@@ -877,8 +907,10 @@ function update(dt: number): void {
   shared.uBlown.value += shared.uWind.value * dt;
   lightning.update(dt);
   storm(dt);
+  // With the pack open and a number waiting to be changed, that is all a number does.
+  if (bagView.changing) { const n = input.takeNumber(); if (n) bagView.give(n); }
   if (input.wasPressed('KeyM')) map.toggle();
-  if (input.wasPressed('KeyI') || input.wasPressed('Tab')) { if (hands.openedChest) hands.openChest(null); else input.freeCursor(bagView.toggle()); }
+  if (input.wasPressed('KeyI')) { if (hands.openedChest) hands.openChest(null); else input.freeCursor(bagView.toggle()); }
   if (input.wasPressed('KeyV') && !player.down) hands.eat();
   if (rest.asleep && (input.move.x || input.move.y)) rest.wake('');
   if (input.wasPressed('Space')) player.jump();
@@ -922,10 +954,11 @@ function update(dt: number): void {
   if (gun && gunId) shellCount.update(loadout.ready === gunId ? FIREARMS[gunId].ammo : null, !gun.idle || player.raise > 0.5, gun.chambered, gun.stored, gun.numbers.holds, bag.count(FIREARMS[gunId].ammo), dt);
   else shellCount.update(null, false, false, 0, 0, 0, dt);
   slots.length = 0;
-  loadout.owned.forEach((id, i) => slots.push({ id, key: hands.keyFor(i) }));
-  if (flares.held || bag.count('flare')) slots.push({ id: 'flare', key: FLARE_KEY });
+  loadout.owned.forEach((id) => slots.push({ id, key: keys.of(id) }));
+  if (flares.held || bag.count('flare')) slots.push({ id: 'flare', key: keys.of('flare') });
   const left = hands.inLeft;
-  if (left === 'molotov' || bag.count('molotov')) slots.push({ id: 'molotov', key: MOLOTOV_KEY });
+  if (left === 'molotov' || bag.count('molotov')) slots.push({ id: 'molotov', key: keys.of('molotov') });
+  slots.sort((a, b) => a.key - b.key);
   weaponBar.update(slots, hands.flareOut && left ? left : loadout.chosen, left && (hands.flareOut ? loadout.chosen : left), dt);
   wood.update(dt);
   wildfire.update(fires.list, puffs, dt);
@@ -1059,4 +1092,4 @@ setTimeout(() => prepareDeer('elk'), 2300);
 setTimeout(() => preparePeople(DEAD, () => preparePeople([...KIN.map((k) => k.look), ...SURVIVORS])), 2200);
 
 // Handy in the browser console: blackfrost.goTo(x, z)
-if (import.meta.env.DEV) Object.assign(window, { blackfrost: { arrows, grazers, herd, mine, landmarks, surprises, dash, trailer, aloft, alarm, outset, car, boot, molotovs, spills, alight, hands, family, raid, leaving, trail, garage, CONFIG, GEAR, puffs, limbs, goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, guns, get gun() { return player.gun; }, torch, wolves, zombies, survivors, foes, birds, senses, sensesView, flares, headlamp, rest, charted, food, chest, opening, homestead, signal, notes, reading, condition, cold, medicine, bag, gather, clock, weather, winter, lightning, rain, applyMood, loadSeed, MOODS, update, save, keepRun, beginAgain, ending, vignette, hud, render: () => renderer.render(), sizeTo: (w: number, h: number, ratio: number) => { drawHeight = renderer.resize(w, h, ratio); rig.camera.aspect = w / h; rig.camera.updateProjectionMatrix(); }, gl: renderer.gl, pause, get world() { return world; }, get home() { return homeCabin(); } } });
+if (import.meta.env.DEV) Object.assign(window, { blackfrost: { wheel, keys, bagView, arrows, grazers, herd, mine, landmarks, surprises, dash, trailer, aloft, alarm, outset, car, boot, molotovs, spills, alight, hands, family, raid, leaving, trail, garage, CONFIG, GEAR, puffs, limbs, goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, guns, get gun() { return player.gun; }, torch, wolves, zombies, survivors, foes, birds, senses, sensesView, flares, headlamp, rest, charted, food, chest, opening, homestead, signal, notes, reading, condition, cold, medicine, bag, gather, clock, weather, winter, lightning, rain, applyMood, loadSeed, MOODS, update, save, keepRun, beginAgain, ending, vignette, hud, render: () => renderer.render(), sizeTo: (w: number, h: number, ratio: number) => { drawHeight = renderer.resize(w, h, ratio); rig.camera.aspect = w / h; rig.camera.updateProjectionMatrix(); }, gl: renderer.gl, pause, get world() { return world; }, get home() { return homeCabin(); } } });

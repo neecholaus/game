@@ -2,7 +2,9 @@ import { CONFIG } from '../config';
 import { clamp } from '../core/math';
 import { FIREARMS, isFirearm } from '../gear/firearms';
 import { GEAR } from '../gear/gear';
+import type { Keyed } from '../gear/Keys';
 import type { GearId } from '../gear/types';
+import type { Choice } from '../ui/WeaponWheel';
 import { isKeepsake, nameOf, type FindId } from '../items/Pickups';
 import { ITEMS, type ItemId } from '../items/items';
 import { type Fire } from '../world/Fires';
@@ -11,14 +13,12 @@ import type { Parts } from './parts';
 import { createUnpacking } from '../car/unpacking';
 import { Vector3 } from 'three';
 
-/** Things lit and thrown keep one number each, whatever else he finds. */
-export const FLARE_KEY = 5, MOLOTOV_KEY = 7;
 type Thrown = 'flare' | 'molotov';
 
 /** Everything he does with his hands besides fighting: picking up, putting down, feeding fires, lighting and throwing, drawing and putting away. */
 export function createHands(g: Parts) {
-  const { player, rig, input, sound, hud, prompt, senses, fires, wildfire, torch, flares, molotovs, sled, garage, car, family, bag, bagView, gather, pickups, chest, food, cold, loadout, guns, homestead, signal, leaving, notes, reading, shellCount, weaponBar } = g;
-  const THROWN = { flare: { key: FLARE_KEY, kit: flares, throws: CONFIG.flare.throws }, molotov: { key: MOLOTOV_KEY, kit: molotovs, throws: CONFIG.molotov.throws } } as const;
+  const { player, rig, input, sound, hud, prompt, senses, fires, wildfire, torch, flares, molotovs, sled, garage, car, family, keys, bag, bagView, gather, pickups, chest, food, cold, loadout, guns, homestead, signal, leaving, notes, reading, shellCount, weaponBar } = g;
+  const THROWN = { flare: { kit: flares, throws: CONFIG.flare.throws }, molotov: { kit: molotovs, throws: CONFIG.molotov.throws } } as const;
   /** The flare or bottle in his left hand, if there is one. */
   const inLeft = (): Thrown | null => (flares.held ? 'flare' : molotovs.held ? 'molotov' : null);
   /** Whether his left hand is taken up with something burning. */
@@ -57,8 +57,6 @@ export function createHands(g: Parts) {
     } };
   }
 
-  /** The number for a place on his back. They step round the flare's. */
-  const keyFor = (place: number) => (place + 1 < FLARE_KEY ? place + 1 : place + 2 < MOLOTOV_KEY ? place + 2 : place + 3);
   /** The flare in his hand is what a click will light, and then throw. */
   let flareOut = false;
   /** A click has been used up on a flare, until the button comes up again. */
@@ -103,10 +101,10 @@ export function createHands(g: Parts) {
     return true;
   }
   function light(): void {
-    const { kit, key } = THROWN[inLeft()!];
+    const what = inLeft()!, { kit } = THROWN[what];
     kit.strike();
     sound.play(kit === flares ? 'fizz' : 'flare', kit === flares ? 0.8 : 0.4);
-    hud.notify(flareOut ? 'Click again to throw it' : `${key}, then click, throws it`);
+    hud.notify(flareOut ? 'Click again to throw it' : `${keys.of(what)}, then click, throws it`);
   }
   function putAside(): void { setAside = loadout.chosen ?? setAside; loadout.put(null); flareOut = true; }
   /** What the mouse button does to a weapon, once what is in his other hand has had first call on it. */
@@ -150,7 +148,7 @@ export function createHands(g: Parts) {
     if (torch.lit) { torch.snuff(); sound.play('hiss', 0.6); }
     else if (ready) { if (loadout.chosen && GEAR[loadout.chosen].twoHanded) loadout.put(null); bag.take('kindling'); torch.ignite(); sound.play('flare', 0.5); }
     else if (bag.arms) hud.notify('Put it down first');
-    else if (inLeft()) { const has = inLeft()!; hud.notify(THROWN[has].kit.held!.lit ? `Throw the ${has} first` : `${THROWN[has].key} puts the ${has} away`); }
+    else if (inLeft()) { const has = inLeft()!; hud.notify(THROWN[has].kit.held!.lit ? `Throw the ${has} first` : `${keys.of(has)} puts the ${has} away`); }
     else hud.notify(kindling > 0 ? 'Light it at a burning fire' : 'A torch needs kindling');
     return null;
   }
@@ -175,25 +173,39 @@ export function createHands(g: Parts) {
         return `Took ${n} ${nameOf(ammo, n)} from it`;
       }
       loadout.gain(id, !(litHand() && GEAR[id].twoHanded));
-      return `${GEAR[id].name}: press ${keyFor(loadout.owned.indexOf(id))} to put away or take out`;
+      return `${GEAR[id].name}: press ${keys.of(id)} to put away or take out`;
     }
     const id = what as ItemId;
     if (!bag.stow(id, count)) { hud.notify(gather.obstacle(id) ?? 'No room'); return null; }
-    return `${count > 1 ? `${count} ` : ''}${nameOf(id, count)}${FOUND[id] ?? ''}`.replace(/^./, (c) => c.toUpperCase());
+    return `${count > 1 ? `${count} ` : ''}${nameOf(id, count)}${id === 'flare' || id === 'molotov' ? `. ${keys.of(id)} takes one out` : FOUND[id] ?? ''}`.replace(/^./, (c) => c.toUpperCase());
   }
-  const FOUND: Partial<Record<ItemId, string>> = { shells: '. R loads the shotgun', bullets: '. R loads the pistol', cartridges: '. R loads the rifle', belt: '. R loads the machine gun', arrow: '. Hold the button to draw the bow, and let go', tin: '. V to eat', molotov: `. ${MOLOTOV_KEY} takes it out`, bottle: '. With fuel and a bandage it makes a molotov', fuel: ' for a snowmobile', plug: ' for a snowmobile', battery: ' for a radio', fuse: ' for a radio', handset: ' for a radio', kit: '. H treats your wounds', bandage: '. H stops bleeding' };
+  const FOUND: Partial<Record<ItemId, string>> = { shells: '. R loads the shotgun', bullets: '. R loads the pistol', cartridges: '. R loads the rifle', belt: '. R loads the machine gun', arrow: '. Hold the button to draw the bow, and let go', tin: '. V to eat', bottle: '. With fuel and a bandage it makes a molotov', fuel: ' for a snowmobile', plug: ' for a snowmobile', battery: ' for a radio', fuse: ' for a radio', handset: ' for a radio', kit: '. H treats your wounds', bandage: '. H stops bleeding' };
 
   /** Whether the display is up: he pressed R or a number, or is loading. */
   function checking(): boolean { return weaponBar.shown || (player.gun?.loading ?? false); }
+
+  /** What the wheel shows: everything he could bring out, by its number, and putting it all away. */
+  function choices(): Choice[] {
+    const left = inLeft(), list: Choice[] = loadout.owned.map((id) => ({ id, rounds: isFirearm(id) ? `${guns[id].loaded} / ${bag.count(FIREARMS[id].ammo)}` : '', held: loadout.chosen === id }));
+    for (const id of ['flare', 'molotov'] as const) { const n = bag.count(id) + (left === id ? 1 : 0); if (n) list.push({ id, rounds: `${n}`, held: left === id }); }
+    list.sort((a, b) => keys.of(a.id as Keyed) - keys.of(b.id as Keyed));
+    return [...list, { id: 'nothing', rounds: '', held: !loadout.chosen && !left }];
+  }
+  /** Bring out what the wheel was left on, just as its number would. What is out already stays out. */
+  function pick(id: Choice['id']): void {
+    const left = inLeft(), press = (what: Keyed) => input.press(`Digit${keys.of(what)}`);
+    if (id === 'nothing') { if (flareOut && left) press(left); else if (loadout.chosen && loadout.inHand) loadout.put(null); else if (left) press(left); return; }
+    if (id === left || (id === loadout.chosen && !flareOut && (!player.prone || loadout.inHand === id))) return;
+    press(id);
+  }
 
   /** Number keys take things off your back and put them away. */
   function handleGear(): void {
     const both = input.running;
     if (input.wasPressed('KeyR')) { weaponBar.show(); player.bow?.letDown(); }
-    for (const what of ['flare', 'molotov'] as const) if (input.wasPressed(`Digit${THROWN[what].key}`) && !player.down) { loadWhenOut = false; weaponBar.show(); takeThrown(what, both); }
-    for (let i = 0; i < loadout.owned.length; i++) {
-      if (!input.wasPressed(`Digit${keyFor(i)}`)) continue;
-      const id = loadout.owned[i];
+    for (const what of ['flare', 'molotov'] as const) if (input.wasPressed(`Digit${keys.of(what)}`) && !player.down) { loadWhenOut = false; weaponBar.show(); takeThrown(what, both); }
+    for (const id of loadout.owned) {
+      if (!input.wasPressed(`Digit${keys.of(id)}`)) continue;
       loadWhenOut = false;
       weaponBar.show();
       // An unlit flare makes way for whatever he picks, unless Shift asks for both. A burning one is dropped if both hands are needed.
@@ -208,7 +220,7 @@ export function createHands(g: Parts) {
       else if (both && loadout.chosen && loadout.chosen !== id && !GEAR[id].twoHanded && !GEAR[loadout.chosen].twoHanded) hud.notify('Those both go in his right hand');
       // Lying down his hands are for crawling, so what he chose last may need bringing out again.
       else {
-        if (loadout.chosen !== id || (!both && (!player.prone || loadout.inHand === id))) loadout.choose(i);
+        if (loadout.chosen !== id || (!both && (!player.prone || loadout.inHand === id))) loadout.choose(id);
         if (loadout.chosen === id) player.wantGun();
         // With a pistol or the axe the flare stays lit in his other hand.
         flareOut = inLeft() !== null && !loadout.chosen;
@@ -290,7 +302,7 @@ export function createHands(g: Parts) {
       if (!n || !bag.take('fuel')) return;
       for (let i = 0; i < n; i++) { bag.take('bottle'); bag.take('bandage'); bag.stow('molotov', 1); }
       sound.play('cloth', 0.6);
-      hud.notify(`${n > 1 ? `${n} molotovs` : 'A molotov'}. ${MOLOTOV_KEY} takes one out`);
+      hud.notify(`${n > 1 ? `${n} molotovs` : 'A molotov'}. ${keys.of('molotov')} takes one out`);
     });
   }
   bagView.makes = (from) => (from === 'bottle' && bag.count('bandage') && bag.count('fuel') ? { text: 'Make molotov', run: makeMolotovs } : null);
@@ -429,7 +441,7 @@ export function createHands(g: Parts) {
 
 
   return {
-    litHand, swinging, handFree, checking, handleItems, openChest, eat, keyFor,
+    choices, pick, litHand, swinging, handFree, checking, handleItems, openChest, eat,
     get openedChest(): Lidded | null { return openedChest; },
     get inLeft(): Thrown | null { return inLeft(); },
     /** What is in his left hand is what a click will light or throw. */

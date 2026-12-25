@@ -1,7 +1,7 @@
 import { GEAR } from './gear';
 import type { GearId } from './types';
 
-/** Always on key 1 once he has it. The rest follow in the order he finds them. */
+/** Listed first once he has it, and the rest in the order he finds them. Their numbers are in Keys.ts. */
 const FIRST: GearId = 'axe';
 
 /** What the player owns, what is wanted in hand, and how far along the change is. No looks in here. */
@@ -27,14 +27,8 @@ export class Loadout {
     this.onChange();
   }
 
-  /** Pick by number. Choosing what is already out puts it away. */
-  choose(slot: number): GearId | null {
-    const id = this.owned[slot];
-    if (!id) return null;
-    this.chosen = this.chosen === id ? null : id;
-    this.onChange();
-    return id;
-  }
+  /** Bring something out. Choosing what is already out puts it away. */
+  choose(id: GearId): void { if (this.has(id)) this.put(this.chosen === id ? null : id); }
   put(id: GearId | null): void { if (this.chosen !== id) { this.chosen = id; this.onChange(); } }
 
   save() { return { owned: [...this.owned], chosen: this.chosen }; }

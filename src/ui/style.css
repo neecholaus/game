@@ -62,7 +62,7 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
 .aim-dot .solid { fill: currentColor; stroke: none; }
 
 .bag {
-  position: absolute; right: 40px; top: 50%; width: min(320px, calc(100vw - 80px)); padding: 18px 22px; box-sizing: border-box;
+  position: absolute; right: 40px; top: 50%; width: min(390px, calc(100vw - 80px)); max-height: calc(100vh - 80px); overflow-y: auto; padding: 18px 22px; box-sizing: border-box;
   background: rgb(18 25 34 / 0.82); border-radius: 6px; font-size: 16px;
   transform: translate(12px, -50%); opacity: 0; visibility: hidden; transition: opacity 0.18s, transform 0.18s, visibility 0.18s;
 }
@@ -129,6 +129,11 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
 .end .again { margin-top: 38px; font-size: 16px; }
 .end kbd { font: inherit; font-weight: 600; color: #eef2f5; margin-right: 10px; }
 .bag .state { margin: 0 0 10px; color: #a9b6c2; }
+.bag li[draggable] { cursor: grab; }
+.bag li.over { box-shadow: 0 0 0 1px #c98a4b; border-radius: 4px; }
+.bag .number { flex: none; width: 26px; height: 26px; padding: 0; font-size: 14px; font-weight: 600; text-align: center; border: 1px solid rgb(228 224 214 / 0.55); border-radius: 2px; background: none; }
+.bag .number.on { background: #e4e0d6; color: #0b0e12; }
+.bag .hint { margin: 8px 0 0; font-size: 14px; color: #a9b6c2; }
 
 .scope { position: absolute; inset: 0; opacity: 0; transition: opacity 0.12s; background: radial-gradient(circle at center, transparent 0, transparent 39vmin, rgb(4 5 7 / 0.75) 42.5vmin, #040507 44vmin); }
 .scope svg { position: absolute; left: 50%; top: 50%; width: 87vmin; height: 87vmin; transform: translate(-50%, -50%); }
@@ -164,3 +169,17 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
 .pause .keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 22px 40px; width: 100%; margin-bottom: 18px; }
 .pause dl { display: grid; grid-template-columns: 130px 1fr; gap: 5px 14px; margin: 0; font-size: 15px; }
 .pause dt { font-weight: 600; } .pause dd { margin: 0; color: #c9d3dc; }
+
+.wheel { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; visibility: hidden; background: radial-gradient(circle at center, rgb(8 11 15 / 0.42) 0, rgb(8 11 15 / 0.3) 220px, transparent 420px); transition: opacity 0.1s, visibility 0.1s; }
+.wheel.open { opacity: 1; visibility: visible; }
+.wheel svg { max-width: 92vmin; max-height: 92vmin; }
+.wheel .slice { fill: rgb(18 25 34 / 0.66); stroke: transparent; stroke-width: 1.5; }
+.wheel .shape { fill: #e4e0d6; }
+.wheel .held .slice { stroke: rgb(228 224 214 / 0.6); }
+.wheel .over .slice { fill: #e4e0d6; }
+.wheel .over .shape { fill: #0b0e12; }
+.wheel text { font-size: 24px; font-weight: 600; fill: #e4e0d6; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .wheel { transition: none; } }
+.wheel { z-index: 1; }
+/* One thing at a time: nothing shows through the open pack, or the middle of the wheel. */
+:has(> .bag.open) > :is(.weapons, .shells), :has(> .wheel.open) > :is(.aim-dot, .weapons, .shells, .reading) { visibility: hidden; }

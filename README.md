@@ -13,12 +13,13 @@ things out.
 | --- | --- |
 | WASD / arrows | Move, relative to the camera |
 | Shift | Run, gun raised or not; aim is a little off while he does |
-| 1 to 4, and 6 | Take out or put away what you carry: the axe first, then guns in the order you found them. 5 is always flares. What you are not holding hangs on your back or belt |
+| 1 to 9 | Take out or put away what you carry. To start with: 1 axe, 2 shotgun, 3 pistol, 4 rifle, 5 flares, 6 machine gun, 7 molotovs, 8 bow. To change them, open your pack and click a number, then press the new one, or drag one thing onto another. Your choice is kept between runs |
+| Tab, held | The weapon wheel: move the mouse towards something, or turn its wheel, and let go. Time slows meanwhile |
 | 5 | Bring out a flare. Click to light it, and click again to throw it where you look. 5 puts an unlit one away, and so does picking a weapon. With one burning, the axe or pistol comes out in his other hand, and a gun that needs both hands makes him drop it, still lit, where he stands. The dead go to a thrown one, and wolves keep off. Shift and 5 takes it in his left hand and keeps the axe or pistol in his right: the first click lights it, later ones use the weapon, and 5 then makes the next click throw it |
 | 7 | Bring out a molotov: click to light it, click again to throw. Do not hold a lit one for long, or get hit with it in your hand. Whoever it catches burns, and the dead keep coming while they do. In the pack, empty bottles, bandages and a can of fuel make up to three more |
 | Click, or hold the left button | Swing the axe, or fire the gun in hand; the machine gun keeps going while it is held. A full axe blow needs you standing still; on the move it is quick and weak |
 | Right click, held | Zoom in close, or raise and aim the shotgun |
-| 8, then hold click | Draw the bow; let go to loose, R to let it down |
+| Hold click with the bow | Draw the bow; let go to loose, R to let it down |
 | Esc | Pause and free the mouse |
 | Space | Vault a log, rock or stump in front of you, or hop if there is nothing there |
 | E | Build a fire from two kindling, or light or feed the one beside you |
@@ -37,7 +38,7 @@ things out.
 | G at a door | Open or close it |
 | E at a stove | Light it or add wood. It needs kindling to start, then takes logs |
 | Walk into a round | Tip it over and roll it along. It runs away on its own down a slope |
-| I or Tab | Open or close your pack |
+| I, or tap Tab | Open or close your pack |
 | Mouse | Look around, in mouse look |
 | Q | Look over the other shoulder, in mouse look. It stays there, aiming too, until you press it again |
 | F | Switch between follow camera and mouse look, where you face the way the camera does (Esc frees the cursor) |
@@ -89,6 +90,8 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Speed against looks: how near things are drawn in full | `detail` in `src/config/land.ts`, `furTo` in `src/config/creatures.ts`, `smoothing` and `maxPixelRatio` under `render` in `src/config/picture.ts` |
 | Timing a frame | `tools/costs.js`, `tools/spots.js` |
 | Cliffs and great boulders: how many, how high, what a fall costs | `crags` in `src/config/land.ts` (`enabled: false` takes them away), `src/world/crags.ts` |
+| Which number brings out what, to begin with | `src/gear/Keys.ts` |
+| Weapon wheel: how long to hold, how much time slows | `wheel` in `src/config/him.ts`, `src/ui/WeaponWheel.ts` |
 | Pause menu, its sliders and the list of keys | `src/ui/PauseMenu.ts` |
 | Vaulting: what he does over each kind of thing | `src/player/vault.ts`, `vault` lines under `player` in `src/config/him.ts` |
 | Gullies | `gully` lines under `crags` in `src/config/land.ts`, `src/world/crags.ts` |

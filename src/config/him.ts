@@ -120,6 +120,11 @@ export const him = {
     shells: 6, bullets: 7, // beside the shotgun and the pistol in the cabin, besides what is already in them
     armed: true, // while the game is being built: the big piles in `startAmmo` are in the trunk. False is a normal run, with `car.packs`
   },
+  /** The weapon wheel. */
+  wheel: {
+    after: 0.14, // seconds Tab is held before it opens; any less is a tap, which opens the pack
+    slows: 0.25, // how fast the world goes while it is open. 1 does not slow it
+  },
   /** Rounds in his pockets when he starts armed. */
   startAmmo: { shells: 150, bullets: 250, cartridges: 80, belt: 900, arrow: 40 },
   food: {

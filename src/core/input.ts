@@ -25,6 +25,9 @@ export class Input {
   onFreed: () => void = () => {};
   /** While on, nothing typed or clicked reaches the game. */
   asleep = false;
+  /** While on, the mouse picks from a wheel, and neither turns the view nor strikes. */
+  choosing = false;
+  private nudge = { x: 0, y: 0 };
   private refusals = 0;
   private instant = new Map<string, () => void>();
 
@@ -60,6 +63,7 @@ export class Input {
     surface.addEventListener('click', () => { if (this.mouseLook && !this.locked) this.lock(); });
     surface.addEventListener('pointermove', (e) => {
       this.cursor = e.clientX / innerWidth;
+      if (this.choosing) { this.nudge.x += e.movementX; this.nudge.y += e.movementY; return; }
       if (!this.mouseLook || this.paused) return;
       this.look.x += e.movementX;
       this.look.y += e.movementY;
@@ -109,15 +113,27 @@ export class Input {
 
   /** Click, or hold the button to keep swinging. */
   get swing(): boolean {
-    return this.clicked || this.chopping;
+    return !this.choosing && (this.clicked || this.chopping);
   }
 
   /** The button went down just now, rather than being held. */
-  get click(): boolean { return this.clicked; }
+  get click(): boolean { return this.clicked && !this.choosing; }
 
   isHeld(code: string): boolean { return this.held.has(code); }
   wasPressed(code: string): boolean {
     return this.pressed.has(code);
+  }
+
+  /** Hand the mouse to a wheel, or back to the view. */
+  choose(on: boolean): void { this.choosing = on; this.nudge = { x: 0, y: 0 }; if (on) this.chopping = false; }
+  takeNudge(): { x: number; y: number } { const n = this.nudge; this.nudge = { x: 0, y: 0 }; return n; }
+  /** As if a key had been pressed. */
+  press(code: string): void { this.pressed.add(code); }
+
+  /** The number key pressed just now, if any, so that nothing else answers to it. */
+  takeNumber(): number | null {
+    for (let n = 1; n <= 9; n++) if (this.pressed.delete(`Digit${n}`)) return n;
+    return null;
   }
 
   takeWheel(): number { const w = this.wheel; this.wheel = 0; return w; }
@@ -125,7 +141,7 @@ export class Input {
     const l = this.look;
     this.look = { x: 0, y: 0 };
     // An uncaptured cursor runs out of window, so its sides keep the turn going.
-    if (this.mouseLook && !this.paused && !this.locked && this.cursor !== null) {
+    if (this.mouseLook && !this.paused && !this.choosing && !this.locked && this.cursor !== null) {
       const push = Math.max(0, this.cursor - (1 - EDGE)) - Math.max(0, EDGE - this.cursor);
       l.x += Math.max(-1, Math.min(1, push / EDGE)) * EDGE_SPEED * dt;
     }

@@ -1,3 +1,4 @@
+import type { Keys } from '../gear/Keys';
 import type { Landmarks } from './Landmarks';
 import type { Surprises } from '../surprises/Surprises';
 import type { Dashboard } from '../car/Dashboard';
@@ -72,7 +73,7 @@ export interface Parts {
   gunfire: Gunfire; arrows: Arrows; puffs: Puffs; blood: Blood; limbs: Limbs;
   wood: Woodcutting; fires: Fires; wildfire: Wildfire; torch: Torch; flares: Flares; molotovs: Molotovs; sled: Sled; garage: Garage; family: Family;
   /** Set once everything it leans on is there. */ surprises: Surprises; landmarks: Landmarks; alarm: Alarm; dash: Dashboard; car: Car; /** What he has put in the back of it himself. */ boot: Chest;
-  bag: Inventory; bagView: InventoryView; gather: Gather; pickups: Pickups; chest: Chest; food: Food; cold: Cold;
+  keys: Keys; bag: Inventory; bagView: InventoryView; gather: Gather; pickups: Pickups; chest: Chest; food: Food; cold: Cold;
   loadout: Loadout; guns: Guns; homestead: Homestead; signal: Signal; leaving: Leaving; notes: Notes; reading: Reading;
   shellCount: ShellCount; weaponBar: WeaponBar;
   condition: Condition; weather: Weather; wolves: Wolves; grazers: Grazers; spills: Spills; alight: Alight; rolling: Rolling; footprints: Footprints; lightning: Lightning;

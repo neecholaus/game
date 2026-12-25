@@ -1,10 +1,10 @@
-import type { GearId } from '../gear/types';
+import type { Keyed } from '../gear/Keys';
 
 /** Something on the dial, and the number that brings it out. */
-export interface Slot { id: GearId | 'flare' | 'molotov'; key: number }
+export interface Slot { id: Keyed; key: number }
 
 /** Side views, muzzle or head to the left, in a box 64 wide and 18 high. A short one gives where it starts, `from`. */
-const SHAPES: Record<Slot['id'], { path: string; from?: number }> = {
+export const SHAPES: Record<Slot['id'], { path: string; from?: number }> = {
   rifle: { path: 'M1 7H27V6H31V4H28V1.5H46V4H42V6H46L49 8L63 7.5V14.5L52 12.5L47 11.5L45 14.5H42.5L43 11H22L20 9H1Z' },
   shotgun: { path: 'M1 5H34V4H46L49 6L63 8V15.5L52 12L47 11L45 14.5H42.5L43 10.5H34V9.5H30V11.5H15V9.5H4V7.5H1Z' },
   pistol: { from: 35, path: 'M36 2.5H60V4L62 5.5L60 7.5L62.5 16.5H54.5L53 11.5H47.5V8.5H36Z' },
@@ -52,7 +52,7 @@ export class WeaponBar {
   get shown(): boolean { return this.left > 0; }
 
   update(slots: readonly Slot[], chosen: Slot['id'] | null, other: Slot['id'] | null, dt: number): void {
-    const n = slots.length, at = slots.findIndex((s) => s.id === chosen), listed = slots.map((s) => s.id).join();
+    const n = slots.length, at = slots.findIndex((s) => s.id === chosen), listed = slots.map((s) => s.id + s.key).join();
     if (listed !== this.listed) {
       this.root.innerHTML = slots.map(({ id, key }) => {
         const { path, from = 0 } = SHAPES[id], wide = 64 - from;

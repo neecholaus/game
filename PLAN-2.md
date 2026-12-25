@@ -494,3 +494,5 @@ every sound.
 - **Gullies and jumps (asked for by the user):** 23 to 38 gullies a world, walkable end to end, many of them narrow enough to clear by snowmobile. About 170 jumps, on open ground as well; none drops him more than 5 m.
 - **Bow (asked for by the user):** key 8, with 40 arrows in the trunk for now. Hold to draw, let go to loose. It is heard from 4 m, against 18 for the silenced pistol, but the arrow is heard where it lands, which draws the dead there.
   It does 2.6 times the harm to anyone who has not noticed him. Arrows stay in the snow, in trees and in bodies, and most can be pulled out again; stone breaks them. It cannot be used lying down. A run begun before this finds it in the trunk.
+- **Numbers and wheel (asked for by the user):** every weapon, flares and molotovs have a number of their own, no longer set by the order they were found. They can be changed in the pack, and are kept in the browser between runs. The axe is still 1 until moved.
+  Holding Tab opens a wheel of everything he carries, at a quarter speed; a tap still opens the pack. Picking what is already out leaves it out.
