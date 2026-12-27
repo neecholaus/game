@@ -49,13 +49,14 @@ export const creatures = {
     roundPeople: 1.6, // extra in the squares round a lived-in one, drawn by its smoke but kept off the doorstep
     appear: 88, // metres off they come into being, and further off they are forgotten
     most: 45,
-    fast: 0.08, // share that can run
+    fast: 0.33, // share that can run
     screams: 0.4, // chance one screams as it sees you; those that run always do
+    runnersLoud: 1.5, // times as loud, from one that runs
     screamGap: 2.6, // seconds between screams, so a crowd does not all go at once
     lying: 0.3, // share found lying down
     walk: 0.65, // metres a second, wandering
     chase: 1.85,
-    run: 3.9,
+    run: 5.4, // those that can; he runs at `runSpeed`, 4.7
     sprints: 14, recovers: 12, // seconds one that runs can keep it up, more or less, and then has to slow for
     toughness: 1.35, // full axe blows to the body; one to the head is enough
     headWorth: 3, // how much more a hit to the head does
@@ -69,6 +70,8 @@ export const creatures = {
     breakFree: 0.85, // seconds of pulling away, which shakes off all of them
     slips: 1.6, // seconds after that before any can take hold again
     forgets: 14, // seconds of searching before it gives up
+    follows: 20, // metres off that one will fall in behind another that is onto something, or behind one already following
+    followsAfter: 0.9, // seconds before it does, give or take
     fireHurts: 0.14, // a second, standing in one
   },
   wolves: {
