@@ -14,7 +14,7 @@ export function createAim(g: Parts, hands: { readonly flareOut: boolean }) {
   /** Seconds of held breath left, and whether he must get it back before holding it again. */
   let breath = CONFIG.scope.breathSeconds, winded = false;
   /** The gun in hand has a scope and he wants to look through it. */
-  function scopeReady(): boolean { const id = loadout.ready; return isFirearm(id) && FIREARMS[id].scope === true && input.aiming && player.raise > 0.92 && !player.down; }
+  function scopeReady(): boolean { const id = loadout.ready; return isFirearm(id) && FIREARMS[id].scope === true && input.aiming && player.lifting && !player.down; }
   /** Bring the scope to his eye, and let him steady it: bent low, or by holding a breath with Shift. */
   function steadyScope(dt: number): void {
     const c = CONFIG.scope, on = scopeReady(), holding = on && input.running && !winded && !input.move.x && !input.move.y;
@@ -36,7 +36,7 @@ export function createAim(g: Parts, hands: { readonly flareOut: boolean }) {
     const { position, mark3 } = player;
     if (!isFirearm(loadout.inHand)) return;
     const { range } = guns[loadout.inHand].numbers;
-    if (rig.through > 0.55) { const e = rig.camera.matrixWorld.elements; mark3.set(-e[8], -e[9], -e[10]).multiplyScalar(range).add(at.setFromMatrixPosition(rig.camera.matrixWorld)); return; }
+    if (rig.scoped) { const e = rig.camera.matrixWorld.elements; mark3.set(-e[8], -e[9], -e[10]).multiplyScalar(range).add(at.setFromMatrixPosition(rig.camera.matrixWorld)); return; }
     const e = rig.camera.matrixWorld.elements, from = at.setFromMatrixPosition(rig.camera.matrixWorld), dir = drift.set(-e[8], -e[9], -e[10]);
     // Start level with him, so nothing behind his back can be aimed at.
     const skip = Math.max(0, wound.copy(position).setY(position.y + 1.4).sub(from).dot(dir)) + 0.5;

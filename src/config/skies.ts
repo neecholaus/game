@@ -3,9 +3,9 @@ export const skies = {
   atmosphere: 'cycle', // or the name of a mood in render/Atmosphere.ts to stay in it
   weather: {
     changes: true, // false keeps whatever weather it is
-    clearMinutes: 6, // between storms, give or take
-    stormMinutes: 3.5,
-    rollIn: 40, // seconds to arrive or clear
+    clearMinutes: 3.5, // between storms, give or take
+    stormMinutes: 2.6,
+    rollIn: 32, // seconds to arrive or clear
     odds: { wind: 3, snow: 4, rain: 2, thunder: 2 }, // how often each comes, against the others
     flash: 1, // brightness of lightning; lower it if the flashes bother you
   },

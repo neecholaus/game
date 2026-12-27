@@ -49,6 +49,8 @@ export const picture = {
     crossForgets: 0.8, // how soon older turning stops counting towards that
     crossEase: 8, // how briskly he changes sides
     lookSettle: 2.6, // how briskly they ease back from a big turn
+    /** Looking down, the camera goes round him rather than sliding him across: from this many degrees below rest to this many, how much of the slide it gives up, and how much further off it stands. */
+    downTurns: { from: 2, full: 34, holds: 0.95, wider: 1.35 },
     lookSway: 1, // camera movement from walking and running
     windowInner: 0.8, // see-through window around a hidden player, in metres
     windowOuter: 2.1,

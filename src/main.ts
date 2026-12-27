@@ -1051,7 +1051,7 @@ function update(dt: number): void {
   arrows.update(world, puffs, dt);
   player.animator.gear.arrows = bag.count('arrow');
   northward.update(rig.camera);
-  const through = rig.through > 0.55;
+  const through = rig.scoped;
   scopeView.update(rig.through);
   player.rig.object.visible = !through;
   // Coming in to look along a gun, the camera ends up in front of his pack and slung guns. Leave them be until it is past them.

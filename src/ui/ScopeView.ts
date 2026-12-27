@@ -1,3 +1,6 @@
+import { CONFIG } from '../config';
+import { lerp, smoothstep } from '../core/math';
+
 /** What is seen through a rifle scope: a bright round picture in the dark, with fine crosshairs. */
 export class ScopeView {
   private root = document.createElement('div');
@@ -10,6 +13,10 @@ export class ScopeView {
 
   /** 0 away from the eye, 1 looking through. */
   update(shown: number): void {
-    this.root.style.opacity = String(shown > 0.55 ? 1 : 0);
+    // The tube closes in from outside the picture as he comes up to it.
+    const k = smoothstep(CONFIG.scope.meets - 0.42, 1, shown);
+    this.root.style.visibility = k > 0 ? 'visible' : 'hidden';
+    this.root.style.opacity = String(Math.min(1, k * 2.5));
+    this.root.style.transform = `scale(${lerp(2.6, 1, k)})`;
   }
 }

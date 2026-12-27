@@ -87,9 +87,16 @@ export class CameraRig {
   /** Asks whether a building outdoors fills a spot, so the camera can stay in front of it. */
   building: ((at: Vector3) => boolean) | null = null;
   private inFront = 1;
+  /** How far down he is looking, as far as the camera's swing goes: 0 level, 1 at his feet. */
+  round = 0;
+  /** The width of the view before the scope started up, so that it only ever narrows. */
+  private fovFrom = 32;
+  private fovBefore = 32;
   /** Looking through a scope: set to 1 to put it to his eye. How far it has got is `through`. */
   scope = 0;
   through = 0;
+  /** Near enough the eyepiece that what is seen is seen through it. */
+  get scoped(): boolean { return this.through > CONFIG.scope.meets; }
   /** Set to 1 on a snowmobile. */
   riding = 0;
   private ridingNow = 0;
@@ -186,6 +193,7 @@ export class CameraRig {
   update(target: Vector3, velocity: Vector3, heightAt: (x: number, z: number) => number, dt: number): void {
     const cfg = CONFIG.camera;
     this.time += dt;
+    this.fovBefore = this.camera.fov;
     const yawBefore = this.yaw, tiltBefore = this.tilt;
     this.yaw = damp(this.yaw, this.aim, cfg.lookSmoothing, dt);
     this.tilt = damp(this.tilt, this.tiltAim, cfg.lookSmoothing, dt);
@@ -197,7 +205,9 @@ export class CameraRig {
     this.still = turning ? 0 : this.still + dt;
     this.kept = this.still > cfg.recentreAfter ? damp(this.kept, 0, 0.7, dt) : Math.min(1, this.kept + dt * 2);
     const rest = Math.atan(cfg.shoulder * halfHeight * this.camera.aspect) * this.kept;
-    const lead = (this.aside = this.driftX.update(this.yaw - yawBefore, drift, cfg.lookSettle, dt, rest));
+    // Level, he slides across the picture and the camera swings after him. The further down he looks, the more it goes round him with the mouse.
+    const down = this.round = smoothstep(cfg.downTurns.from * DEG, cfg.downTurns.full * DEG, this.tilt) * (1 - this.through);
+    const lead = (this.aside = this.driftX.update(this.yaw - yawBefore, drift, cfg.lookSettle, dt, rest) * (1 - cfg.downTurns.holds * down));
     const lagY = this.driftY.update(this.tilt - tiltBefore, Math.atan(cfg.lookDrift * 0.5 * halfHeight), cfg.lookSettle, dt);
 
     this.distance = damp(this.distance, this.distanceTarget, 7, dt);
@@ -214,7 +224,9 @@ export class CameraRig {
       this.camera.near = lerp(0.3, 0.07, room);
       this.camera.updateProjectionMatrix();
     }
-    const reach = lerp(this.rush('distance') * lerp(1, cfg.prone.distance, this.low) * lerp(this.distance, Math.max(cfg.aimNearest, this.distance * cfg.aimDistance), this.zoom), close.distance * lerp(1, 0.75, this.zoom * (1 - this.sights)), room);
+    // Looking steeply down brings the lens in over his head, where it would only spin. Stand further off to keep it going round him.
+    const wide = 1 + (cfg.downTurns.wider - 1) * down;
+    const reach = wide * lerp(this.rush('distance') * lerp(1, cfg.prone.distance, this.low) * lerp(this.distance, Math.max(cfg.aimNearest, this.distance * cfg.aimDistance), this.zoom), close.distance * lerp(1, 0.75, this.zoom * (1 - this.sights)), room);
     this.peerNow = damp(this.peerNow, this.peer, 4, dt);
     this.cabNow = damp(this.cabNow, this.cab, 6, dt);
     this.ridingNow = damp(this.ridingNow, this.riding, 2.5, dt);
@@ -278,13 +290,15 @@ export class CameraRig {
     if (room > 0) this.overShoulder(p, orbit, dt);
     this.stayInFront(p, tall, dt);
     this.camera.lookAt(this.gaze);
-    this.through = this.scope ? Math.min(1, this.through + dt * 5) : Math.max(0, this.through - dt * 7);
-    const scoped = this.through > 0.55;
-    if (scoped) {
-      // Everything else about the view stays; only the lens moves to his eye.
-      p.set(target.x - sin * 0.32, target.y + this.eye, target.z - cos * 0.32);
-      this.camera.fov = CONFIG.scope.fov;
-      this.camera.near = 0.2;
+    if (this.through === 0) this.fovFrom = this.fovBefore;
+    this.through = this.scope ? Math.min(1, this.through + dt / CONFIG.scope.comesIn) : Math.max(0, this.through - dt / CONFIG.scope.goesOut);
+    if (this.through > 0) {
+      // One movement: past his shoulder and on into the eyepiece, the view narrowing all the way.
+      const k = smoothstep(0, 1, this.through);
+      p.lerp(this.reachTo.set(target.x - sin * 0.32, target.y + this.eye, target.z - cos * 0.32), k);
+      const wide = lerp(fov, Math.min(fov, this.fovFrom), this.scope ? 1 : smoothstep(0, 0.12, this.through));
+      this.camera.fov = Math.exp(lerp(Math.log(wide), Math.log(CONFIG.scope.fov), k));
+      this.camera.near = lerp(0.07, 0.2, k);
       this.camera.updateProjectionMatrix();
     }
 

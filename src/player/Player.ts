@@ -456,11 +456,16 @@ export class Player {
     if (!able) this.due = 0; else if (!this.gun!.loading) this.due = Math.max(0, this.due - dt);
     this.steady = trigger && able ? CONFIG.player.gunStaysUp : Math.max(0, this.steady - dt);
     const up = able && (!this.gun!.loading || this.bow !== null) && (aiming || trigger || this.steady > 0 || this.due > 0);
+    this.lifted = up;
     this.raise = up ? Math.min(1, this.raise + dt / this.gun!.numbers.raiseSeconds) : Math.max(0, this.raise - dt / 0.35);
     if (!ready || this.rolling) for (const id of FIREARM_IDS) this.guns[id].stop();
     if (!able || this.raise <= 0.96) return;
     if (this.due > 0 && this.gun!.idle && this.gun!.chambered) { this.due = 0; this.gun!.trigger(); if (this.bow) this.steady = CONFIG.player.gunStaysUp; } else if (trigger && !this.raising) this.gun!.trigger();
   }
+
+  private lifted = false;
+  /** The gun is on its way up, or up already. */
+  get lifting(): boolean { return this.lifted; }
 
   /** Where a place on the gun in his hands is in the world. */
   gunPoint(where: 'muzzle' | 'ejection', out: Vector3): Vector3 { const id = isFirearm(this.loadout.inHand) ? this.loadout.inHand : 'shotgun'; return this.animator.gear.place(id, FIREARMS[id].points[where], out); }

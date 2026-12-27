@@ -110,6 +110,8 @@ export const weapons = {
   },
   scope: {
     fov: 7.5, // degrees seen through it
+    comesIn: 0.4, goesOut: 0.26, // seconds from the shoulder to the eyepiece, in one movement, and back
+    meets: 0.72, // share of the way at which the picture is the scope's
     eye: 1.6, // height above his feet
     crouched: 1.02,
     prone: 0.46,
