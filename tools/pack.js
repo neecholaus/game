@@ -30,3 +30,17 @@ export function knot(B, { count = 9, from = 26, seconds = 25 } = {}) {
   for (let i = 0; i < seconds * 60; i++) { B.condition.restore(1); const t = performance.now(); Z.update(P, 1 / 60); ms += performance.now() - t; n++; if (i % 180 === 0) log.push(list.map((z) => z.mood[0]).join('')); }
   Z.scan = scan; Z.slipping = 0; return { log, near: list.map((z) => Math.round(z.position.distanceTo(P.position))), ms: +(ms / n).toFixed(2) };
 }
+/** One that runs, set after him from `gap` metres while he runs flat out down a clear lane: how long before it has him? */
+export function race(B, { gap = 20, runs = true, seconds = 20 } = {}) {
+  const Z = B.zombies, P = B.player, V = P.position.constructor, home = P.position.clone(), scan = Z.scan; Z.scan = () => {}; B.CONFIG.wolves.enabled = false;
+  for (const z of [...Z.list]) Z.remove(z);
+  const clear = (x, z, a) => { for (let d = -gap; d < 60; d += 0.5) { const v = new V(x + Math.sin(a) * d, 0, z + Math.cos(a) * d), x0 = v.x, z0 = v.z, g = B.world.gen.sample(x0, z0); B.world.resolveCollisions(v, 0.5); if (Math.hypot(v.x - x0, v.z - z0) > 0.01 || g.waterDepth > 0) return false; } return true; };
+  let f = null; for (let i = 0; i < 6000 && !f; i++) { const r = 5 + (i % 60), b = i * 2.4, a = i * 1.7, x = home.x + Math.sin(b) * r, z = home.z + Math.cos(b) * r; if (clear(x, z, a)) f = { x, z, a }; }
+  if (!f) return 'no clear lane';
+  B.goTo(f.x, f.z); B.rig.snapTo(P.position, f.a);
+  const z = Z.bring('+r', f.x - Math.sin(f.a) * gap, f.z - Math.cos(f.a) * gap, f.a, 0, 0, Math.random); z.thaw = 1; z.roused = 1e4; z.fast = true; z.notice = 1; z.goal = { x: P.position.x, z: P.position.z }; z.turnTo('chase');
+  if (runs) { B.input.held.add('KeyW'); B.input.held.add('ShiftLeft'); }
+  let t = 0, top = 0, his = 0; for (; t < seconds && z.mood !== 'grab'; t += 1 / 60) { B.condition.restore(1); B.update(1 / 60); top = Math.max(top, z.speed); his = Math.max(his, Math.hypot(P.velocity.x, P.velocity.z)); }
+  B.input.held.clear(); Z.scan = scan;
+  return { t: +t.toFixed(1), top: +top.toFixed(1), his: +his.toFixed(1), mood: z.mood, gap: +z.position.distanceTo(P.position).toFixed(1), lane: f };
+}

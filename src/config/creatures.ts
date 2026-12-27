@@ -56,7 +56,7 @@ export const creatures = {
     lying: 0.3, // share found lying down
     walk: 0.65, // metres a second, wandering
     chase: 1.85,
-    run: 5.4, // those that can; he runs at `runSpeed`, 4.7
+    run: 6.2, // those that can; he runs at `runSpeed`, 4.7
     sprints: 14, recovers: 12, // seconds one that runs can keep it up, more or less, and then has to slow for
     toughness: 1.35, // full axe blows to the body; one to the head is enough
     headWorth: 3, // how much more a hit to the head does

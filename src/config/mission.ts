@@ -10,15 +10,14 @@ export const mission = {
      * how much is seen at once in degrees, how far it looks up, how far it is turned in towards the hills, and how far in front he lands.
      */
     glade: { along: { x: 0, z: 100, wide: 720, deep: 480, from: [2.55, 3.75] }, wide: 8.5, eye: 1.55, fov: 42, up: 0.1, aside: 0.22, lands: 8 },
-    /** The helicopter going over when a game begins: seconds until he jumps, metres up, metres a second, how far from straight at the camera, and how steeply the camera looks up over the trees before it is in sight, and how far it can be seen through the worst of the weather. */
-    pass: { jumps: 6, above: 55, speed: 20, turned: 0.4, skyline: 0.75, through: 230 },
+    /** The helicopter going over when a game begins: seconds until he jumps, and how long before that the crate goes out, metres up, metres a second on the way and over the clearing, how far from straight at the camera, and how steeply the camera looks up over the trees before it is in sight, and how far it can be seen through the worst of the weather. */
+    pass: { jumps: 7.6, crateLeads: 2.3, above: 55, speed: 20, creeps: 3.5, turned: 0.4, skyline: 0.75, through: 230 },
     /** The far country as one rough picture: metres between points, how far it reaches each way, and how many trees. */
     vista: { cell: 14, west: 2000, north: 2300, south: 1300, trees: 20000 },
-    fallsAt: 26, // as fast as he goes on the way down
-    tumbles: 3.2, // metres a second along the ground when he hits it
+    fallsAt: 30, crateFallsAt: 42, // metres a second at which the air stops him, and the crate, from going any faster
+    tumbles: 3, // metres a second along the ground when he hits it, at least
     calm: 90, // seconds before wolves take an interest
     clear: 75, // metres round where he lands with none of the dead to begin with
-    crateAfter: 2.5, crateFrom: 70, crateFalls: 21, crateAhead: 6, // seconds after he is up, how high it starts, how fast it comes, and how far off
     machine: [110, 170], // how far off a snowmobile stands, towards the lab
   },
   lab: {

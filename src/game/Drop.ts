@@ -1,11 +1,13 @@
 import { Matrix4, Quaternion, Vector3, type PerspectiveCamera } from 'three';
 import { CONFIG } from '../config';
+import { Fall } from '../core/Fall';
 import { clamp, damp, lerp, smoothstep } from '../core/math';
 import { num } from './Save';
 import type { Input } from '../core/input';
 import { JOINT_NAMES, restOf } from '../people/skeleton';
 import type { Player } from '../player/Player';
 import { Helicopter } from '../world/Helicopter';
+import { HELI } from '../world/helicopterModel';
 import type { World } from '../world/World';
 
 /** In a clearing behind the menu, looking up as the helicopter comes, watching him fall, and get up, nothing more to do with it, and going home. */
@@ -24,6 +26,10 @@ export class Drop {
   since = 0;
   /** Where he came down. */
   readonly landed = new Vector3();
+  /** Out goes the crate, from here to there, with its open side that way. */
+  onPush: (from: Vector3, x: number, z: number, heading: number) => void = () => {};
+  /** The crate, while it is something to look at. */
+  crate: { position: Vector3; aloft: boolean } | null = null;
   onJump: () => void = () => {};
   onLand: (at: Vector3) => void = () => {};
   onUp: () => void = () => {};
@@ -34,10 +40,16 @@ export class Drop {
   private time = 0;
   private middle = new Vector3();
   private from = new Vector3();
-  private carry = new Vector3();
   private target = new Vector3();
+  private falling = new Fall(CONFIG.drop.fallsAt, 1.5);
+  /** Where the crate comes down, and what the camera is following and for how long. */
+  private beside = new Vector3();
+  private pushed = false;
+  private shown = -1;
+  private eyed: 'heli' | 'crate' | 'him' = 'heli';
+  private held = 0;
+  private jar = 0;
   private t = 0;
-  private seconds = 1;
   private way = 0;
   private left = 0;
   /** Where he will come down, and the way the helicopter goes over it. */
@@ -66,6 +78,7 @@ export class Drop {
     this.phase = 'menu';
     this.since = this.time = this.left = 0;
     this.lens.k = 1;
+    this.pushed = false; this.shown = -1; this.eyed = 'heli'; this.held = this.jar = 0;
     const { glade, pass } = CONFIG.drop, h = this.heli;
     this.ahead = this.findGlade(world, luck);
     this.eye.y = world.gen.sample(this.eye.x, this.eye.z).height + glade.eye;
@@ -74,8 +87,7 @@ export class Drop {
     this.over = this.ahead + Math.PI + pass.turned;
     h.speed = pass.speed; h.turning = 0; h.heading = this.over;
     h.model.object.visible = false;
-    this.fallsFor(pass.above);
-    this.place(this.eye.x, this.eye.z, pass.jumps);
+    this.place(this.eye.x, this.eye.z);
     h.update(0.016);
     this.player.getOn(h.seat);
   }
@@ -139,71 +151,90 @@ export class Drop {
     this.phase = 'arrive'; this.t = 0;
     this.heli.model.object.visible = true;
     this.landing();
-    this.place(this.below.x, this.below.z, CONFIG.drop.pass.jumps);
+    this.place(this.below.x, this.below.z);
   }
-  /** Put it on its way over a spot, this many seconds before he jumps. */
-  private place(x: number, z: number, before: number): void {
-    const { above, speed } = CONFIG.drop.pass, back = speed * (before + this.seconds / 3);
+  /** How fast it comes over: it slows almost to a stop above the clearing, and once he is out it is off again. */
+  private get paces(): number {
+    const { speed, creeps, jumps, crateLeads } = CONFIG.drop.pass;
+    return this.phase === 'arrive' ? lerp(speed, creeps, smoothstep(jumps - crateLeads - 3.4, jumps - crateLeads, this.t)) : lerp(creeps, speed + 4, smoothstep(0.4, 5, this.left));
+  }
+  /** Put it as far back as it must be to come over a spot just as he jumps. */
+  private place(x: number, z: number): void {
+    const { above, jumps, creeps } = CONFIG.drop.pass, was = this.t;
+    let back = creeps * 3;
+    if (this.phase === 'arrive') for (this.t = 0; this.t < jumps; this.t += 1 / 60) back += this.paces / 60;
+    else back += CONFIG.drop.pass.speed * jumps;
+    this.t = was;
     this.heli.position.set(x - Math.sin(this.over) * back, this.eye.y + above, z - Math.cos(this.over) * back);
   }
 
-  /** In front of the camera, on whatever is most level and has nothing in the way. */
+  /** How bad a place this is to come down: crowded, steep or wet. */
+  private rough(x: number, z: number, room: number): number {
+    const { gen } = this.world, s = gen.sample(x, z);
+    const crowded = this.world.propsNear(x, z, 5).filter((o) => o.radius > 0).reduce((sum, o) => sum + Math.max(0, room - (Math.hypot(o.x - x, o.z - z) - o.radius - o.half)), 0);
+    const steep = Math.max(Math.abs(gen.sample(x + 2, z).height - gen.sample(x - 2, z).height), Math.abs(gen.sample(x, z + 2).height - gen.sample(x, z - 2).height)) / 4;
+    return crowded * 4 + steep * 12 + (s.waterDepth > 0 || s.ice > 0 ? 50 : 0);
+  }
+  /** Both in front of the camera, he on whatever is most level and has nothing in the way, and the crate a few steps to one side of him. */
   private landing(): void {
-    const { gen } = this.world, { glade } = CONFIG.drop, cx = this.eye.x + Math.sin(this.ahead) * glade.lands, cz = this.eye.z + Math.cos(this.ahead) * glade.lands;
+    const { glade } = CONFIG.drop, { eye, ahead } = this, cx = eye.x + Math.sin(ahead) * glade.lands, cz = eye.z + Math.cos(ahead) * glade.lands;
     let least = Infinity;
     for (let i = 0; i < 40; i++) {
-      const off = 0.4 * Math.sqrt(i), x = cx + Math.cos(i * 2.4) * off, z = cz + Math.sin(i * 2.4) * off, s = gen.sample(x, z);
-      const crowded = this.world.propsNear(x, z, 5).filter((o) => o.radius > 0).reduce((sum, o) => sum + Math.max(0, 2.2 - (Math.hypot(o.x - x, o.z - z) - o.radius - o.half)), 0);
-      const steep = Math.max(Math.abs(gen.sample(x + 2, z).height - gen.sample(x - 2, z).height), Math.abs(gen.sample(x, z + 2).height - gen.sample(x, z - 2).height)) / 4, score = off + crowded * 4 + steep * 12 + (s.waterDepth > 0 || s.ice > 0 ? 50 : 0);
+      const off = 0.4 * Math.sqrt(i), x = cx + Math.cos(i * 2.4) * off, z = cz + Math.sin(i * 2.4) * off, score = off + this.rough(x, z, 2.2);
       if (score < least) { least = score; this.below.set(x, this.world.heightAt(x, z), z); }
     }
+    least = Infinity;
+    for (let i = 0; i < 60; i++) {
+      // To the side he will not be sliding from first, then anywhere about him that is not between him and the camera.
+      const a = ahead - 0.95 + (i % 12) * 0.17, d = 4.4 + Math.floor(i / 12) * 0.5, x = this.below.x + Math.sin(a) * d, z = this.below.z + Math.cos(a) * d, score = (i % 12) * 0.12 + (d - 4.4) * 0.5 + this.rough(x, z, 1.8);
+      if (score < least) { least = score; this.beside.set(x, this.world.heightAt(x, z), z); }
+    }
   }
-  /** Works out how long it takes him to come down from this high. */
-  private fallsFor(high: number): void {
-    let y = high, v = -1.5, t = 0;
-    while (y > 0 && t < 30) { v = Math.min(CONFIG.drop.fallsAt, v + 9.81 / 60); y -= v / 60; t += 1 / 60; }
-    this.seconds = Math.max(1, t);
+
+  private push(): void {
+    this.pushed = true;
+    // Out of the door on the far side from his.
+    const out = this.heli.place(this.point.copy(HELI.sill).setX(-HELI.sill.x - 0.7), new Vector3()), { beside: b, below } = this;
+    out.y += HELI.floor;
+    this.onPush(out, b.x, b.z, Math.atan2(below.x - b.x, below.z - b.z));
   }
 
   private jump(): void {
-    const { player: p, heli: h } = this;
+    const { player: p } = this;
     this.from.copy(p.position).y += 0.9;
     this.target.copy(this.below).y += DOWN;
-    // Out sideways, still going as fast as it was.
-    this.carry.set(Math.sin(h.heading) * h.speed + Math.sin(h.seat.heading) * 3, 0, Math.cos(h.heading) * h.speed + Math.cos(h.seat.heading) * 3);
-    this.way = Math.atan2(this.target.x - this.from.x, this.target.z - this.from.z);
-    this.fallsFor(this.from.y - this.target.y);
-    this.t = 0; this.fell = -1.5;
+    this.falling.begin(this.from, this.target, 1.2);
+    this.way = this.over;
+    this.t = 0;
     p.mount = null;
     this.phase = 'fall';
     this.onJump();
   }
-  private fell = 0;
 
   private fall(dt: number): void {
-    const { player: p } = this, at = p.position;
+    const { player: p } = this;
     this.t += dt;
-    this.fell = Math.min(CONFIG.drop.fallsAt, this.fell + 9.81 * dt);
-    const y = Math.max(this.target.y, at.y + (this.t <= dt * 1.5 ? 0.9 : 0) - this.fell * dt), s = clamp(this.t / this.seconds), T = this.seconds;
-    // From how he left it to a standstill over the spot.
-    const h1 = s * s * (3 - 2 * s), h2 = s * (1 - s) ** 2 * T;
-    at.set(this.from.x + (this.target.x - this.from.x) * h1 + this.carry.x * h2, y, this.from.z + (this.target.z - this.from.z) * h1 + this.carry.z * h2);
-    this.pose(s);
-    if (y > this.target.y) return;
-    // He comes down on his front and goes over and over.
-    at.set(this.target.x, this.target.y, this.target.z);
+    const down = this.falling.update(dt), v = this.falling.velocity;
+    p.position.copy(this.falling.position);
+    this.pose(this.t);
+    if (!down) return;
+    // He comes down on his front, bounces, and goes over and over.
+    const { tumbles } = CONFIG.drop;
     p.heading = this.way;
     p.velocity.set(0, 0, 0);
     this.landed.copy(this.below);
-    p.fling(this.way, CONFIG.drop.tumbles, -9);
+    p.fling(this.way, Math.max(tumbles, Math.hypot(v.x, v.z)), v.y * 0.4);
     this.phase = 'down';
     this.since = 0;
+    this.jar = 1;
     this.onLand(this.landed);
   }
 
   /** Spread out on the air, pushed about by it. */
   private pose(s: number): void {
-    const { object, bones } = this.player.rig, t = this.time, over = smoothstep(0, 0.16, s), shake = (a: number, b: number) => 0.07 * Math.sin(t * a + b);
+    // Tipped forward by the jump, he swings past flat and back before the air steadies him.
+    const tipped = 1.36 - 1.2 * Math.cos(s * 3.4) * Math.exp(-s * 1.5);
+    const { object, bones } = this.player.rig, t = this.time, shake = (a: number, b: number) => 0.07 * Math.sin(t * a + b);
     for (const n of JOINT_NAMES) if (n in bones) bones[n].quaternion.slerp(this.lean.identity(), 0.25);
     bones.hips.position.copy(restOf('hips'));
     const put = (n: (typeof JOINT_NAMES)[number], x: number, y: number, z: number) => bones[n].quaternion.slerp(this.lean.setFromEuler(bones[n].rotation.clone().set(x, y, z)), 0.22);
@@ -216,7 +247,7 @@ export class Drop {
     }
     put('spine', -0.16, 0, 0); put('head', -0.55, 0.3 * Math.sin(t * 1.3), 0);
     // Chest to the ground, head first along the way he is going.
-    this.body.setFromAxisAngle(UP, this.way).multiply(this.lean.setFromAxisAngle(this.point.set(1, 0, 0), lerp(0.2, 1.36, over) + shake(3, 0))).multiply(this.lean.setFromAxisAngle(UP, 0.35 * Math.sin(t * 1.1)));
+    this.body.setFromAxisAngle(UP, this.way).multiply(this.lean.setFromAxisAngle(this.point.set(1, 0, 0), tipped + 1.4 * shake(3, 0))).multiply(this.lean.setFromAxisAngle(UP, 0.35 * Math.sin(t * 1.1)));
     object.quaternion.slerp(this.body, 0.2);
     object.position.copy(this.player.position).sub(this.point.set(0, 0.94, 0).applyQuaternion(object.quaternion));
     object.updateMatrixWorld(true);
@@ -224,12 +255,13 @@ export class Drop {
 
   /** Until he is down, and on the way home: carry the camera along. */
   update(input: Input, camera: PerspectiveCamera, dt: number): void {
-    this.time += dt;
+    this.time += dt; this.jar = damp(this.jar, 0, 5, dt);
     this.fly(dt);
     const { player: p, heli: h } = this, look = input.takeLook(dt), wheel = input.takeWheel();
     if (this.phase !== 'fall' && this.phase !== 'menu') p.update({ x: 0, z: 0, run: false, swing: false, aim: null, raise: false }, dt);
     if (this.phase !== 'home') {
-      if (this.phase === 'arrive' && (this.t += dt) >= CONFIG.drop.pass.jumps) this.jump();
+      const { jumps, crateLeads } = CONFIG.drop.pass;
+      if (this.phase === 'arrive') { this.t += dt; if (!this.pushed && this.t >= jumps - crateLeads) this.push(); if (this.t >= jumps) this.jump(); }
       if (this.phase === 'fall') this.fall(dt);
       this.watch(camera, dt);
       const l = this.lens;
@@ -255,13 +287,21 @@ export class Drop {
     this.body.copy(this.gaze).multiply(this.lean.setFromAxisAngle(UP, 0.03 * Math.sin(t * 0.11))).multiply(this.lean.setFromAxisAngle(ACROSS, glade.up));
     if (menu) camera.quaternion.copy(this.body);
     else {
-      // At the sky over the trees until there is something in it.
-      const to = this.point.copy(this.phase === 'arrive' ? this.heli.position : him); if (this.phase !== 'arrive') to.y += this.phase === 'fall' ? 0 : 0.5;
-      const flat = Math.hypot(to.x - at.x, to.z - at.z), open = this.phase === 'arrive' ? smoothstep(0.3, 2.6, this.t) : 1;
-      if (this.phase === 'arrive') to.y = Math.max(to.y, at.y + flat * pass.skyline);
+      // At the sky over the trees until there is something in it; the crate all the way down; then quickly up again for him.
+      const { crate } = this, coming = this.phase === 'arrive';
+      if (crate && this.pushed) this.shown = crate.aloft ? 0 : this.shown + dt;
+      if (crate && this.shown >= 0 && this.shown - dt < 0 && !crate.aloft) this.jar = 0.8;
+      const eyed = this.pushed && this.shown < 0.35 ? 'crate' : coming ? 'heli' : 'him';
+      if (eyed !== this.eyed) { this.eyed = eyed; this.held = 0; }
+      this.held += dt;
+      const to = this.point.copy(eyed === 'crate' && crate ? crate.position : eyed === 'heli' ? this.heli.position : him); if (eyed === 'him' && this.phase !== 'fall') to.y += 0.5;
+      const flat = Math.hypot(to.x - at.x, to.z - at.z), open = coming ? smoothstep(0.3, 2.6, this.t) : 1;
+      if (eyed === 'heli') to.y = Math.max(to.y, at.y + flat * pass.skyline);
       this.lean.setFromRotationMatrix(LOOK.lookAt(at, to, UP));
       this.body.slerp(this.lean, open);
-      camera.quaternion.slerp(this.body, 1 - Math.exp(-(this.phase === 'arrive' ? 4 : 18) * dt));
+      camera.quaternion.slerp(this.body, 1 - Math.exp(-(eyed === 'heli' ? 4 : lerp(3, 18, smoothstep(0, 0.9, this.held))) * dt));
+      // The ground jumps as each of them hits it.
+      if (this.jar > 0.01) camera.quaternion.multiply(this.lean.setFromAxisAngle(ACROSS, 0.012 * this.jar * Math.sin(t * 46)));
     }
     this.through(camera, menu ? glade.fov : damp(camera.fov, this.phase === 'arrive' ? 50 : glade.fov, 1.2, dt));
   }
@@ -285,6 +325,7 @@ export class Drop {
     const h = this.heli;
     if (this.phase === 'home') return this.home(dt);
     if (!h.model.object.visible || this.lent) return;
+    h.speed = this.paces;
     h.position.x += Math.sin(h.heading) * h.speed * dt; h.position.z += Math.cos(h.heading) * h.speed * dt;
     if (this.phase !== 'arrive') h.climb(this.world, CONFIG.drop.pass.above + 20 + this.left * 4, dt);
     h.update(dt);
@@ -299,7 +340,7 @@ export class Drop {
     const l = this.lens;
     if (this.phase === 'down') {
       camera.quaternion.copy(l.turn); camera.fov = l.fov;
-      this.time += dt;
+      this.time += dt; this.jar = damp(this.jar, 0, 5, dt);
       this.watch(camera, dt);
       Object.assign(l, { fov: camera.fov, k: 0 }); l.at.copy(camera.position); l.turn.copy(camera.quaternion);
       if (!this.player.tumbling) { this.phase = 'done'; this.onUp(); }

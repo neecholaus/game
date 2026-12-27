@@ -242,8 +242,6 @@ let fading = 0;
 let rescued = false;
 /** Whether the crate holds far more rounds than he should need. */
 let armed = false;
-/** Seconds until the crate comes down after him, once he is on his feet. */
-let untilCrate = Infinity;
 /** Set out a fresh run in the current world, with the helicopter already in the air behind the menu. */
 /** `again` for a run about to be picked up: everything is cleared, and he is not put anywhere yet. */
 function startRun(full = CONFIG.start.armed || askedArmed, again = false): void {
@@ -258,7 +256,6 @@ function startRun(full = CONFIG.start.armed || askedArmed, again = false): void 
     footprints.clear(); furrow.clear();
   }
   crate.hide();
-  untilCrate = Infinity;
   loadout.clear();
   for (const id of FIREARM_IDS) guns[id].reset();
   gunfire.clear();
@@ -350,25 +347,14 @@ drop.onLand = (at) => {
   zombies.begin(at);
   mission.begin(at);
   birds.enter(world, player.position);
-  untilCrate = Infinity;
   playAt('thud', at, 1.2, 30);
   // Snow thrown out all round him, low down.
   for (let i = 0; i < 22; i++) { const a = Math.random() * 6.28, v = 1.5 + Math.random() * 3; puffs.emit(new Vector3(at.x + Math.sin(a) * 0.5, at.y + 0.1, at.z + Math.cos(a) * 0.5), new Vector3(Math.sin(a) * v, 0.4 + Math.random() * 1.1, Math.cos(a) * v), 0.7, 0.22, 0.28, [air.r * 1.2, air.g * 1.2, air.b * 1.2], 2); }
 };
-drop.onUp = () => { hudRoot.classList.remove('on-the-way'); untilCrate = CONFIG.drop.crateAfter; };
-/** Down it comes, a few steps in front of where he is looking. */
-function dropCrate(): void {
-  const { x, z } = player.position, ahead = CONFIG.drop.crateAhead;
-  for (let i = 0; i < 60; i++) {
-    const a = rig.heading + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.2, d = ahead + (i > 30 ? 4 : 0), px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d, s = world.gen.sample(px, pz);
-    const bad = s.waterDepth > 0 || world.shelters.near(px, pz, 9) || Math.abs(world.gen.sample(px + 1, pz).height - world.gen.sample(px - 1, pz).height) > 0.8 || Math.abs(world.gen.sample(px, pz + 1).height - world.gen.sample(px, pz - 1).height) > 0.8 || world.propsNear(px, pz, 4).some((p) => p.radius > 0 && Math.hypot(p.x - px, p.z - pz) < p.radius + p.half + 1.3);
-    if (bad && i < 59) continue;
-    // Its open side towards him.
-    crate.fall(world, px, pz, a + Math.PI, armed);
-    return;
-  }
-}
-crate.onLand = () => { playAt('thud', crate.position, 1.5, 40); playAt('clunk', crate.position, 0.9, 20); rig.kick(1.1); senses.make('vault', crate.position.x, crate.position.z, 0.6); reading.say('The crate has everything on it. North is the white line.'); };
+drop.onUp = () => { hudRoot.classList.remove('on-the-way'); reading.say('The crate has everything on it. North is the white line.'); };
+drop.crate = crate;
+drop.onPush = (from, x, z, heading) => crate.fall(world, from, x, z, heading, armed);
+crate.onLand = () => { playAt('thud', crate.position, 1.5, 40); playAt('clunk', crate.position, 0.9, 20); rig.kick(1.1); senses.make('vault', crate.position.x, crate.position.z, 0.6); };
 crate.onSound = () => playAt('creak', crate.position, 0.8, 12);
 
 function buildWorld(seed: string): void {
@@ -422,7 +408,7 @@ const save = new Save(slot)
     load: (s: ReturnType<typeof mission.save>) => { mission.load(s); if (s.stands) garage.bring({ x: drop.landed.x, z: drop.landed.z, heading: 0 }); },
   })
   .add('garage', garage).add('car', car).add('alarm', alarm).add('dash', dash).add('surprises', surprises).add('landmarks', landmarks).add('herd', herd).add('grazers', grazers).add('boot', boot)
-  .add('crate', { save: () => crate.save(), load: (s: ReturnType<typeof crate.save>) => { untilCrate = crate.load(s, world, armed) ? Infinity : CONFIG.drop.crateAfter; } });
+  .add('crate', { save: () => crate.save(), load: (s: ReturnType<typeof crate.save>) => crate.load(s ?? { x: player.position.x + 3, z: player.position.z, heading: 0, trunk: { open: false, left: [], packed: [] } }, world, armed) });
 
 /** Pick the last run up again. If any of it is damaged, it is back to the menu with a new world. */
 function resume(file: SaveFile): void {
@@ -522,7 +508,7 @@ player.onLand = (hard) => {
   senses.make('vault', x, z, 0.6 + 0.4 * hard);
 };
 /** Snow thrown up round his feet. */
-const kickUp = (n: number) => { for (let i = 0; i < n; i++) puffs.emit(at.copy(player.position).setY(player.position.y + 0.12).clone(), new Vector3((Math.random() - 0.5) * 2, 0.5 + Math.random() * 0.9, (Math.random() - 0.5) * 2), 0.8, 0.32, 0.3, undefined, 2.2); };
+const kickUp = (n: number) => { for (let i = 0; i < n; i++) puffs.emit(new Vector3(player.position.x + (Math.random() - 0.5) * 1.1, player.position.y + 0.08, player.position.z + (Math.random() - 0.5) * 1.1), new Vector3((Math.random() - 0.5) * 2, 0.5 + Math.random() * 0.9, (Math.random() - 0.5) * 2), 0.8, 0.32, 0.3, undefined, 2.2); };
 player.onThump = (hard) => { playAt('thud', player.position, Math.min(1, 0.25 + hard * 0.12), 16); rig.kick(Math.min(1.6, hard * 0.28)); for (let i = 0; i < 10; i++) puffs.emit(at.copy(player.position).setY(player.position.y + 0.15).clone(), new Vector3((Math.random() - 0.5) * 2.4, 0.6 + Math.random() * 1.2, (Math.random() - 0.5) * 2.4), 0.9, 0.4, 0.35, undefined, 2.2); senses.make('vault', player.position.x, player.position.z, 0.8); };
 player.onPlunge = (high) => { const c = CONFIG.crags; condition.hurt(clamp((high - c.softens) * c.hurts, 0, c.most), 'You went over the edge, and did not get up.'); playAt('thud', player.position, 1, 26); rig.kick(1.6); kickUp(14); senses.make('vault', player.position.x, player.position.z, 1.4); };
 /** Louder and surer the more it takes out of him. */
@@ -865,6 +851,7 @@ function inTheAir(dt: number): void {
   if (input.wasPressed('KeyN')) sound.toggleMute();
   if (input.wasPressed('Backquote')) panel.toggle();
   drop.update(input, rig.camera, dt);
+  crate.update(puffs, rig.camera.position, dt);
   if (drop.phase === 'home') { if (mission.homeward(dt)) ending.show('You got them out', mission.words, true); finish(dt); }
   prompt.hide();
   const { camera } = rig, eye = camera.position, { spot } = drop;
@@ -938,7 +925,6 @@ function update(dt: number): void {
   if (!player.mount) { crate.resolve(player.position, CONFIG.player.radius); mission.resolve(player.position, CONFIG.player.radius); }
   for (const z of zombies.list) { if (z.position.distanceToSquared(crate.position) < 9) crate.resolve(z.position, 0.3); mission.resolve(z.position, 0.3); }
   crate.update(puffs, rig.camera.position, dt);
-  if ((untilCrate -= dt) <= 0) { untilCrate = Infinity; dropCrate(); }
   sound.setRotor(drop.heli.model.object.visible ? hear(drop.heli.position, 90) : 0, drop.heli.position);
   world.update(player.position.x, player.position.z, garage.ridden?.running ? CONFIG.snowmobile.buildBudget : undefined);
   world.shelters.update(player.position.x, player.position.z, dt);
