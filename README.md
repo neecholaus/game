@@ -5,9 +5,8 @@ A small survival game set in a frozen, procedurally generated Alaska. Built with
     npm install
     npm run dev
 
-Open http://localhost:5173. Every run gets a new random world; add `?seed=anything` to choose one and keep it. The game saves
-by itself and carries on when you reload. Dying ends the run and deletes the save. `?slot=test` keeps a separate save for trying
-things out.
+Open http://localhost:5173 and choose New Game. Every game gets a new random world; add `?seed=anything` to choose the first one.
+A game is one sitting of about half an hour. Nothing is saved between games.
 
 | Key | Action |
 | --- | --- |
@@ -31,8 +30,9 @@ things out.
 | G at the sled | Pull it, take a log off, or put on the round you are carrying |
 | G at a snowmobile | Get on, and off again. W pulls the cord until it starts, then drives; S brakes and backs up; A and D steer. Space shifts up, twice shifts down |
 | E at a snowmobile | Fill the tank from a can, or fit a spark plug |
-| G at one of your family | Untie them, or help them up; pick up a child. X puts a child down again |
-| Y | Whoever is with you waits, or comes; calls out a child who has hidden. In the cabin, everyone sets out with you, or stays |
+| Space in the helicopter | Jump |
+| G at the crate | Open it, then take one thing, or hold to take everything |
+| G inside the lab | Call the helicopter, once you have found the team |
 | C | Sneak, bent low. Running stands you up again |
 | H | Treat wounds with the best thing you have. Stand still: moving or being hit stops it, and nothing is used up |
 | X | Put down what you are carrying, or let go of the sled |
@@ -43,16 +43,16 @@ things out.
 | Mouse | Look around; he faces the way the camera does. Esc frees the cursor |
 | Q | Look over the other shoulder. Turning the view across him does it too, except while aiming |
 | Scroll | Zoom |
-| M | Map |
+| M | Map, with the lab marked in gold |
 | N | Sound on or off |
 | ` | Tuning panel |
 
-You are at the wheel of your own car, an hour and a half of light left, on a highway nobody is driving out of. Everything you packed is in the trunk:
-four guns with a little ammunition, an axe, a backpack, bandages, a child's coat. The cabin is north, down an old track that starts at a
-leaning mailbox. The compass in the bottom right corner points north; the car and the cabin are on your map.
+Contact with a remote research lab was lost four days ago. You ride in by helicopter through a storm and jump when you like. A crate
+with every weapon comes down after you. The lab is somewhere new each time, a kilometre or so from where you land: the gold line on the
+compass points to it, the white one north. Find whoever is left, call the helicopter back, hold out until it lands, and get everyone aboard.
 
-**While the game is being built** the trunk holds big piles of ammunition. To turn that off, set `start.armed` to `false` in
-`src/config/him.ts` and begin a new run; `?armed` in the address then turns it on for one run.
+**While the game is being built** the crate holds big piles of ammunition. For fewer, set `start.armed` to `false` in
+`src/config/him.ts`; `?armed` in the address then turns it on again.
 
 Plans and reminders are in [TASKS.md](TASKS.md).
 
@@ -60,7 +60,17 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 
 | To change | Edit |
 | --- | --- |
-| What a run saves | `save` in `src/main.ts`, and `save` and `load` in each module; `src/game/Save.ts` |
+| The flight, jump, crate, lab, waves and pickup: every number | `src/config/mission.ts` |
+| The main menu, and what is on it | `src/ui/MainMenu.ts`, `mainMenu` in `src/main.ts` |
+| The ride in, the fall, the camera on the way | `src/game/Drop.ts` |
+| The helicopter: how it looks, moves and sounds | `src/world/helicopterModel.ts`, `src/world/Helicopter.ts`, `src/audio/RotorBed.ts` |
+| The crate, and what is packed in it | `src/world/Crate.ts`, `PACKED` in `src/car/Trunk.ts` |
+| The mission from landing to flying home | `src/game/Mission.ts` |
+| What happened at the lab: what the team says, and the endings | `src/game/stories.ts` |
+| The team: names, how they run and sit; their clothes | `src/game/Team.ts`, `RESEARCHERS` in `src/people/looks.ts` |
+| Where the lab may stand | `src/world/labSite.ts` |
+| The lab: rooms and walls; benches, mast, tanks | `LAB` in `src/world/shelters/layout.ts`, `src/world/labModel.ts` |
+| The compass: white for north, gold for the lab | `src/ui/Compass.ts`, `.compass` in `src/ui/style.css` |
 | The end screen | `src/ui/EndScreen.ts` |
 | Any number: speeds, camera, density, world size | `src/config/` |
 | Shape of the land, rivers, lakes, sea | `src/world/WorldGen.ts` |
@@ -72,11 +82,9 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | The highway: its line, the bridge and the slide | `road` in `src/config/land.ts`, `src/world/Road.ts` |
 | The wrecks, rails, poles and signs along it | `src/world/wrecks.ts`, `src/world/props/{vehicles,roadside}.ts` |
 | The old track to the cabin and all that stands or lies along it | `src/world/Track.ts`, `track` in `src/config/land.ts` |
-| Who gets up on the road, and when; wolves heard; the getaway; old prints | `src/game/Outset.ts`, `strewn` in `src/world/wrecks.ts` |
 | The car alarm | `src/world/Alarm.ts` |
-| The radio, her message, the horn, the children's things | `src/car/Dashboard.ts` |
+| The radio and the horn | `src/car/Dashboard.ts` |
 | The long trailer; the small scenes among the wrecks | `src/world/Trailer.ts`, `jackknife` and `scenes` in `src/world/wrecks.ts` |
-| The last sight from the plane | `src/game/Aloft.ts` |
 | The crashed plane: where it may come down, what is in it, its light and its wolves | `src/world/landmarks.ts`, `src/world/props/aircraft.ts`, `landmarks` in `src/config/land.ts` |
 | Colours the shelters are painted | `PAINTS` in `src/world/shelters/layout.ts`; the village's huts in the same file |
 | The fishing village and its bell | `placeVillage` in `src/world/landmarks.ts`, `src/world/props/harbour.ts`, `landmarks` in `src/config/land.ts` |
@@ -100,11 +108,11 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Natural jumps for the snowmobile | `leaps` in `src/config/land.ts`, `src/world/leaps.ts` |
 | Bow and arrows: draw, speed, harm to the unaware, how many break | `bow` in `src/config/weapons.ts`, `src/gear/Bow.ts`, `src/gear/BowHold.ts`, `src/gear/bowModel.ts`, `src/combat/Arrows.ts` |
 | Surprises: which there are, and how many a run is dealt | `LIST` in `src/surprises/Surprises.ts`, one file each beside it, `surprises` in `src/config/land.ts` |
-| His car: how it looks, the seat, the lamps, the battery | `src/car/{carModel,Car}.ts`, `car` in `src/config/land.ts` |
-| What is in the trunk, and in what order it comes out | `PACKED` in `src/car/Trunk.ts`, `src/car/unpacking.ts` |
+| The abandoned car: how it looks, the seat, the lamps, the battery | `src/car/{carModel,Car}.ts`, `car` in `src/config/land.ts` |
+| What is in its trunk (`FEW`), and in what order things come out | `PACKED` in `src/car/Trunk.ts`, `src/car/unpacking.ts` |
 | The blur over every face | `faceBlur` in `src/config/`, `src/render/faceBlur.ts` |
 | The painted look | `src/render/paint.ts`, `paint` (people, wolves) and `paintWorld` (trees, rocks, buildings) in `src/config/` |
-| Test tools | `tools/bot.js`, `tools/speed.js`, `tools/crowd.js`, `tools/slip.js`, `tools/ride.js`, `tools/home.js` (bringing the family back), `tools/free.js` (freeing them), `tools/chop.js`, `tools/gait.js`; each says how to use it at the top |
+| Test tools | `tools/bot.js`, `tools/speed.js`, `tools/crowd.js`, `tools/slip.js`, `tools/ride.js`, `tools/drop.js` (the way in), `tools/lab.js` (the lab and the pickup), `tools/trees.js` (what more kinds of tree cost), `tools/chop.js`, `tools/gait.js`; each says how to use it at the top |
 | How far noise carries and how well you are seen | `senses` in `src/config/`, `src/world/Senses.ts`; the tuning panel can draw it |
 | Walk, run and idle motion | `src/player/Animator.ts` |
 | Axe swing poses and timing | `src/player/AxeSwing.ts` |
@@ -117,18 +125,11 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Blood | `blood` in `src/config/`, `src/render/Blood.ts` |
 | The zoom, and the view along the gun | `camera` in `src/config/` (`aim...`, `sights`) |
 | How close the camera stands outdoors, and how far to one side | `startDistance` and `beside` under `camera` in `src/config/` |
-| What you start with, and the names of your family | `start` and `family` in `src/config/`, `SUPPLIES` in `src/items/Pickups.ts` |
+| How much ammunition the crate holds | `start` and `startAmmo` in `src/config/` |
 | What the other shelters hold, and which guns are where | `stock` in `src/config/`, `src/world/shelters/stock.ts` |
-| How home was left, and the tracks leading away | `HOME` in `src/world/shelters/layout.ts`, `lifeOfFour` in `src/world/shelters/cabinModel.ts`, `src/game/Trail.ts` |
 | Snowmobiles: speed, gears, grip, fuel, crashes, how many there are | `snowmobile` in `src/config/`; driving in `src/vehicles/Snowmobile.ts`, finding, riding and saving in `src/vehicles/Garage.ts`, looks in `src/vehicles/snowmobileModel.ts`, sound in `src/audio/EngineBed.ts` |
-| Your family: who they are, their clothes, what they say | `src/family/people.ts` |
-| How they follow, hide, ride, get cold and live at home | `src/family/Family.ts`, `family` in `src/config/` |
-| The band: trips by day, sleep, following your tracks, raids | `band` in `src/config/`; `live`, `trip` and `pursue` in `src/creatures/Survivors.ts`, `src/game/Raid.ts` |
-| The question on the radio, the plane, and the endings | `src/game/Signal.ts`, `src/game/Leaving.ts`, `src/world/planeModel.ts`, `rescue` in `src/config/` |
 | How many of the dead there are, and where | `zombies` in `src/config/` (`farOut`, `roundPeople`, `most`, `knot`) |
-| Where the cabin's supplies and sled are, and where you start | `places` in `src/world/shelters/layout.ts` |
 | The sled: weight, glide, how many logs | `sled` in `src/config/`, `src/world/Sled.ts` |
-| The compass, which points north | `src/ui/Compass.ts` |
 | Items, their weight, what can be stowed | `src/items/items.ts` |
 | Hits to fell a tree and what it gives | `src/world/Woodcutting.ts` |
 | Fires: fuel, light, what frightens wolves | `fire` in `src/config/`, `src/world/Fires.ts` |
@@ -156,8 +157,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Who lives in each shelter and what is there | `src/world/shelters/stock.ts` |
 | People in other shelters | `src/creatures/Survivors.ts`, `survivors` in `src/config/` |
 | Rifle and scope | `rifle` and `scope` in `src/config/`, `src/gear/rifleModel.ts` |
-| Radio tower, siege and rescue | `src/game/Signal.ts`, `src/world/Tower.ts`, `tower` and `rescue` in `src/config/` |
-| Notes left in shelters | `src/game/Notes.ts` |
+| Radio tower | `src/world/Tower.ts`, `tower` in `src/config/` |
 | What counts as something that can be hit | `src/combat/Foes.ts` |
 | The headlamp | `headlamp` in `src/config/`, `src/items/Headlamp.ts` |
 | The jacket's seams, wax and the beanie's knitting | `src/people/clothMaterial.ts` |
@@ -180,10 +180,8 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Rounds in the gun | `src/ui/ShellCount.ts` |
 | Health and warmth marks, and the compass | `src/ui/Vitals.ts`, `src/ui/Compass.ts`; sizes and colours in `src/ui/style.css` |
 | Birds: how many, how often they call | `birds` in `src/config/`, `src/creatures/Birds.ts`, `src/creatures/birdModel.ts` |
-| What lies in the cabin at the start | `SUPPLIES` in `src/items/Pickups.ts` |
 | What can be vaulted | `vault` in `src/world/props/catalog.ts` |
 | Picking up and putting down | `src/items/Gather.ts` |
-| The backpack in the cabin, where it lies | `pack` in `src/world/shelters/layout.ts` |
 | Which swing suits which prop | `chop` in `src/world/props/catalog.ts` |
 | Movement rules and collisions | `src/player/Player.ts` |
 | Light, fog and colour of each mood | `src/render/Atmosphere.ts` |

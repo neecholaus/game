@@ -57,7 +57,7 @@ import { Snowfall } from './render/Snowfall';
 import { shared } from './render/uniforms';
 import { AimDot } from './ui/AimDot';
 import { mouseSpeed, PauseMenu } from './ui/PauseMenu';
-import { EndScreen, span } from './ui/EndScreen';
+import { EndScreen } from './ui/EndScreen';
 import { Hud } from './ui/Hud';
 import { InventoryView } from './ui/InventoryView';
 import { createBlows } from './game/blows';
@@ -556,7 +556,7 @@ let causeOfDeath = '';
 function finish(dt: number): void {
   if (ending.shown) { if (ending.ready && input.wasPressed('Enter')) beginAgain(); return; }
   if (fading <= 0 || (fading -= dt) > 0) return;
-  ending.show('You died', [causeOfDeath, `You lasted ${span(clock.lasted)}.`]);
+  ending.show('You died', [causeOfDeath, `You lasted ${Math.max(1, Math.round(mission.lasted / 60))} min on the ground. The team is still waiting.`]);
 }
 
 bagView.state = () => `Day ${clock.day}. ` + [
