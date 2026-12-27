@@ -7,10 +7,11 @@ import { findLabSite } from '../world/labSite';
 import type { ShelterPlan } from '../world/shelters/layout';
 import type { Shelter } from '../world/shelters/Shelters';
 import type { World } from '../world/World';
-import type { Does } from '../vehicles/Garage';
+import { FIRST, type Does } from '../vehicles/Garage';
 import type { Mark } from './Charted';
 import type { Drop } from './Drop';
 import type { Parts } from './parts';
+import { num } from './Save';
 import { STORIES } from './stories';
 import { Team } from './Team';
 
@@ -75,10 +76,44 @@ export class Mission {
   }
   private get names(): string { const n = this.team.names; return n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` : n[0] ?? ''; }
 
+  /** Build it. For a run picked up again this comes before any land does, so that the ground is level round it. */
+  raise(world: World, plan: ShelterPlan): Shelter {
+    world.gen.shelters.push(plan);
+    return world.shelters.add(plan, { people: 0, goods: [{ what: 'kit', count: 1 }, { what: 'shells', count: 10 }, { what: 'bullets', count: 24 }, { what: 'bandage', count: 2 }, { what: 'cartridges', count: 8 }, { what: 'arrow', count: 6 }], lookout: false, broken: [], ajar: false });
+  }
+
+  /** Those of the crowd still about it. */
+  private crowd(): number { const l = this.lab?.plan; return l ? this.g.zombies.list.filter((z) => z.alive && z.key.startsWith('+') && Math.hypot(z.position.x - l.x, z.position.z - l.z) < 70).length : 0; }
+  save() {
+    return {
+      phase: this.phase, lasted: this.lasted, plan: this.lab?.plan ?? null, story: STORIES.indexOf(this.story), left: this.left, waves: this.waves,
+      machine: this.machine, stands: this.g.garage.list.some((m) => m.n === FIRST), crowd: this.crowded ? this.crowd() : null, team: this.team.save(),
+    };
+  }
+  /** Call with him back where he was. Whoever was being fought off comes on again, and a helicopter already down lands afresh. */
+  load(s: ReturnType<Mission['save']>): void {
+    const { g, world } = this;
+    this.lasted = num(s.lasted);
+    this.story = STORIES[s.story] ?? STORIES[0];
+    if (!s.plan) return this.begin(this.drop.landed);
+    this.search = null;
+    const lab = (this.lab = world.shelters.list[world.shelters.list.length - 1]);
+    g.zombies.spared = { x: lab.plan.x, z: lab.plan.z };
+    this.pad.set(...this.out(CONFIG.lab.pad));
+    this.machine = s.machine;
+    this.phase = s.phase === 'board' ? 'called' : s.phase;
+    this.left = s.phase === 'board' ? 0.01 : num(s.left);
+    this.waves = s.phase === 'board' ? CONFIG.lab.waves.length : Math.max(0, num(s.waves) - 1);
+    this.crowded = s.crowd !== null;
+    if (s.crowd) g.zombies.crowd(s.crowd, lab.plan, 11, 34);
+    if (s.team.length) this.team.gather(world, lab, s.team);
+    if (s.phase !== 'seek') this.team.stand();
+    this.told = false;
+  }
+
   private place(plan: ShelterPlan): void {
     const { g, world } = this;
-    world.gen.shelters.push(plan);
-    this.lab = world.shelters.add(plan, { people: 0, goods: [{ what: 'kit', count: 1 }, { what: 'shells', count: 10 }, { what: 'bullets', count: 24 }, { what: 'bandage', count: 2 }, { what: 'cartridges', count: 8 }, { what: 'arrow', count: 6 }], lookout: false, broken: [], ajar: false });
+    this.lab = this.raise(world, plan);
     g.pickups.supply(this.lab, world.shelters.list.length - 1);
     g.zombies.spared = { x: plan.x, z: plan.z };
     this.pad.set(...this.out(CONFIG.lab.pad));
@@ -135,7 +170,7 @@ export class Mission {
     this.show(lab, d, dt);
     if (this.machine && Math.hypot(this.machine.x - p.x, this.machine.z - p.z) < 6) this.machine = null;
     if (!this.crowded && d < CONFIG.lab.crowdFrom) { this.crowded = true; g.zombies.crowd(CONFIG.lab.crowd, lab.plan, 11, 34); }
-    if (!this.team.list.length && d < 90) { const [least, most] = CONFIG.lab.team; this.team.gather(world, lab, least + Math.floor(Math.random() * (most - least + 1))); }
+    if (!this.team.list.length && d < 90) { const [least, most] = CONFIG.lab.team; this.team.gather(world, lab, Team.pick(least + Math.floor(Math.random() * (most - least + 1)))); }
     if (this.phase === 'seek' && lab.contains(p.x, p.z)) this.meet();
     const { heli } = this.drop;
     if (this.phase === 'called') this.wait(lab, dt);

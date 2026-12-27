@@ -16,6 +16,8 @@ const NAMES = ['Okafor', 'Lindqvist', 'Tran', 'Marsh', 'Petrov', 'Ellery', 'Naka
 const BENCH: Rests[] = [0.55, 0, -0.55].map((x) => ({ seat: v(x, 1.27, -0.6), board: { L: v(x + 0.13, HELI.floor + 0.04, -0.1), R: v(x - 0.13, HELI.floor + 0.04, -0.1) }, grip: { L: v(x + 0.15, 1.36, -0.26), R: v(x - 0.15, 1.36, -0.26) } }));
 const FAR_DOOR = new Quaternion().setFromAxisAngle(v(0, 1, 0), -Math.PI / 2);
 
+export interface Who { name: string; look: number }
+
 class Member extends Walker {
   aboard = false;
   crouch = true;
@@ -23,7 +25,7 @@ class Member extends Walker {
   snow = 0;
   readonly rig: Person;
   readonly animator: Animator;
-  constructor(readonly name: string, readonly n: number, look: (typeof RESEARCHERS)[number]) { super(0.27); this.rig = createPerson(look); this.animator = new Animator(this.rig); }
+  constructor(readonly name: string, readonly n: number, readonly look: number) { super(0.27); this.rig = createPerson(RESEARCHERS[look]); this.animator = new Animator(this.rig); }
 }
 
 /** Whoever is left of the research team: they keep down until someone comes, then run for the helicopter. */
@@ -34,14 +36,18 @@ export class Team {
   private far = new Vector3();
   private turn = new Quaternion();
 
+  save(): Who[] { return this.list.map(({ name, look }) => ({ name, look })); }
   clear(): void { for (const m of this.list) this.group.remove(m.rig.object); this.list.length = 0; }
 
-  /** Put this many in the lab, each in a place of their own. */
-  gather(world: World, lab: Shelter, count: number): void {
+  static pick(count: number): Who[] {
+    const names = [...NAMES].sort(() => Math.random() - 0.5), looks = RESEARCHERS.map((_, i) => i).sort(() => Math.random() - 0.5);
+    return Array.from({ length: count }, (_, i) => ({ name: names[i], look: looks[i % looks.length] }));
+  }
+  /** Put these in the lab, each in a place of their own. */
+  gather(world: World, lab: Shelter, who: Who[]): void {
     this.clear();
-    const names = [...NAMES].sort(() => Math.random() - 0.5), looks = [...RESEARCHERS].sort(() => Math.random() - 0.5);
-    for (let i = 0; i < count; i++) {
-      const post = lab.layout.posts[i % lab.layout.posts.length], at = lab.toWorld(post.x, post.z), m = new Member(names[i], i, looks[i % looks.length]);
+    for (let i = 0; i < who.length; i++) {
+      const post = lab.layout.posts[i % lab.layout.posts.length], at = lab.toWorld(post.x, post.z), m = new Member(String(who[i].name), i, who[i].look % RESEARCHERS.length);
       m.place(world, at.x, at.z, lab.plan.rotation + Math.atan2(lab.layout.door.along - post.x, lab.layout.halfZ - post.z));
       this.list.push(m);
       this.group.add(m.rig.object);

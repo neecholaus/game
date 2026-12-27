@@ -2,7 +2,7 @@ import type { Liked } from '../core/liked';
 import { strokeAcross, wear } from './brush';
 import { controlsList, refreshOptions, settings } from './options';
 
-interface Choice { text: string; about: string; run: () => void }
+interface Choice { id?: string; text: string; about: string; run: () => void }
 /** Keys that do not count as pressing something, for the browser either. */
 const NOT_ANY = /^(Escape|Shift|Control|Alt|Meta|CapsLock|Tab|F\d+)$/;
 type Page = 'main' | 'options' | 'controls';
@@ -14,17 +14,21 @@ export class MainMenu {
   private about = document.createElement('p');
   private keys = document.createElement('p');
   private page: Page = 'main';
+  private named: Record<string, HTMLButtonElement> = {};
+  /** Darkness over everything, for while there is nothing to show. */
+  private dark = document.createElement('div');
   private last: Partial<Record<Page, HTMLElement>> = {};
   /** The one the paint is behind, which Enter presses. */
   private inHand: HTMLElement | null = null;
 
-  constructor(private parent: HTMLElement, hooks: { newGame(): void; onLiked(liked: Liked): void }) {
+  constructor(private parent: HTMLElement, private hooks: { newGame(): void; /** How many minutes in the last run was left, if there is one to go on with. */ minutes(): number | null; goOn(): void; onLiked(liked: Liked): void }) {
     this.root.className = 'main-menu';
     this.root.style.setProperty('--stroke', `url(${strokeAcross(520, 64, 11)})`);
     this.root.style.setProperty('--worn', `url(${wear(512, 256, 5)})`);
     // Add another entry here to put it on the list.
     this.make('main', null, this.list([
-      { text: 'New Game', about: 'Fly in, find the lab, bring them home.', run: hooks.newGame },
+      { id: 'continue', text: 'Continue', about: '', run: hooks.goOn },
+      { id: 'new', text: 'New Game', about: 'Fly in, find the lab, bring them home.', run: hooks.newGame },
       { text: 'Options', about: 'Sound, mouse and outfit.', run: () => this.show('options') },
       { text: 'Controls', about: 'Every key, and what it does.', run: () => this.show('controls') },
     ]));
@@ -34,7 +38,8 @@ export class MainMenu {
     this.about.className = 'about';
     this.keys.className = 'which';
     this.root.append(...Object.values(this.pages), this.about, this.keys);
-    parent.append(this.root);
+    this.dark.className = 'dark';
+    parent.append(this.root, this.dark);
     // Whatever the mouse is over or the keys have reached is the one in hand; there is never none.
     this.root.addEventListener('pointerover', (e) => { const b = (e.target as HTMLElement).closest('button, input'); if (b) this.take(b as HTMLElement); });
     this.root.addEventListener('focusin', (e) => { if (e.target !== this.inHand) this.take(e.target as HTMLElement); });
@@ -51,9 +56,10 @@ export class MainMenu {
   }
   private list(choices: Choice[]): HTMLElement {
     const el = document.createElement('div');
-    for (const { text, about, run } of choices) {
+    for (const { id, text, about, run } of choices) {
       const b = Object.assign(document.createElement('button'), { type: 'button', textContent: text });
       b.dataset.about = about;
+      if (id) this.named[id] = b, b.classList.add(id);
       b.addEventListener('click', () => { if (this.open) run(); });
       el.append(b);
     }
@@ -67,7 +73,7 @@ export class MainMenu {
     if (this.waiting) { if (!NOT_ANY.test(e.key)) { e.preventDefault(); this.wake(); } return; }
     const step = { ArrowDown: 1, KeyS: 1, ArrowUp: -1, KeyW: -1 }[e.code];
     if (step) {
-      const all = [...this.pages[this.page].querySelectorAll<HTMLElement>('button, input')], at = all.indexOf(this.inHand!);
+      const all = [...this.pages[this.page].querySelectorAll<HTMLElement>('button:not([hidden]), input')], at = all.indexOf(this.inHand!);
       this.take(all[(at + step + all.length) % all.length], true);
       e.preventDefault();
     } else if (e.code === 'Enter' && this.inHand instanceof HTMLButtonElement) {
@@ -87,7 +93,7 @@ export class MainMenu {
     this.root.dataset.page = page;
     this.keys.innerHTML = `<kbd>Enter</kbd>Select${page === 'main' ? '' : '<kbd>Esc</kbd>Back'}`;
     this.about.textContent = '';
-    this.take(this.last[page] ?? this.pages[page].querySelector<HTMLElement>('button, input')!);
+    this.take(this.last[page] ?? this.pages[page].querySelector<HTMLElement>('button:not([hidden]), input')!);
   }
   private take(b: HTMLElement, scroll = false): void {
     this.inHand?.classList.remove('in-hand');
@@ -97,10 +103,24 @@ export class MainMenu {
     b.focus({ preventScroll: !scroll });
   }
 
+  /** Going on comes first when there is a run to go on with. */
+  private offer(): void {
+    const minutes = this.hooks.minutes(), { continue: goOn, new: anew } = this.named;
+    goOn.hidden = minutes === null;
+    goOn.dataset.about = `Pick up where you left off, ${minutes} minute${minutes === 1 ? '' : 's'} in.`;
+    anew.dataset.about = `Fly in, find the lab, bring them home.${minutes === null ? '' : ' This replaces the game you left.'}`;
+  }
+  /** Down into the dark, then `then`, or back up out of it. */
+  cover(on: boolean, then?: () => void): void {
+    this.dark.classList.toggle('on', on);
+    // Past the end of the fade, so that the last picture before a long wait is black.
+    if (then) setTimeout(then, 480);
+  }
+
   get open(): boolean { return this.root.classList.contains('on'); }
   toggle(on: boolean): void {
     this.root.classList.toggle('on', on);
     this.parent.classList.toggle('at-menu', on);
-    if (on) { this.last = {}; this.root.classList.toggle('waiting', !navigator.userActivation?.hasBeenActive); this.show('main'); } else (document.activeElement as HTMLElement | null)?.blur();
+    if (on) { this.last = {}; this.offer(); this.root.classList.toggle('waiting', !navigator.userActivation?.hasBeenActive); this.show('main'); } else (document.activeElement as HTMLElement | null)?.blur();
   }
 }

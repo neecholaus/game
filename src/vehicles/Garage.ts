@@ -16,7 +16,7 @@ import { PAINTS } from './snowmobileModel';
 
 const C = CONFIG.snowmobile;
 /** The number of the one by the track. The others go by their shelter's. */
-const FIRST = -1;
+export const FIRST = -1;
 export interface Does { key: string; code: string; hint: string; distance: number; run: () => void }
 export type EngineSound = 'cord' | 'cough' | 'crash' | 'land' | 'pour' | 'fit' | 'stall';
 

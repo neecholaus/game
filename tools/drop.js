@@ -7,7 +7,7 @@ export function drop(B) {
   const calm = () => { for (let n = 0; B.lightning.flash > 0.02 && n < 200; n++) step(1); };
   const s = sheet(B, 3, 3), shot = (i) => { calm(); s(i); }, D = B.drop, out = {};
   step(150); shot(0);
-  document.querySelector('.main-menu nav button').click();
+  document.querySelector('.main-menu .new').click();
   step(150); shot(1); D.pitch = 0.8; step(20); shot(2);
   B.input.pressed.add('Space'); step(1); out.phase = D.phase; out.seconds = D.seconds;
   step(20); s(3); step(60); s(4); step(60); s(5);

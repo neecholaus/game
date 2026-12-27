@@ -1,5 +1,6 @@
 /** The job: how he gets here, what is dropped after him, and the lab he has come for. Units are metres and seconds. */
 export const mission = {
+  saveEvery: 15, // seconds between keeping the run, besides whenever the page is left
   drop: {
     /** The way the helicopter flies round the country, about a middle in metres. */
     round: { x: 0, z: 100, wide: 720, deep: 480 },

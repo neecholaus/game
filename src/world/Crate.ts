@@ -2,6 +2,7 @@ import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Vector3, type Material,
 import { Trunk } from '../car/Trunk';
 import { CONFIG } from '../config';
 import { damp } from '../core/math';
+import { num } from '../game/Save';
 import { fuse } from '../render/fuse';
 import type { Puffs } from '../render/Puffs';
 import { glow } from './Tower';
@@ -57,6 +58,16 @@ export class Crate {
     this.ground = world.heightAt(x, z) - 0.05;
     this.position.set(x, this.ground + CONFIG.drop.crateFrom, z);
     this.object.visible = this.falling = true;
+  }
+
+  save() { return this.landed || this.falling ? { x: this.position.x, z: this.position.z, heading: this.heading, trunk: this.trunk.save() } : null; }
+  /** Straight onto the ground, with whatever was left in it. False if it had not been dropped yet. */
+  load(s: ReturnType<Crate['save']>, world: World, armed: boolean): boolean {
+    if (!s) return false;
+    this.fall(world, num(s.x), num(s.z), num(s.heading), armed);
+    this.position.y = this.ground; this.falling = false; this.landed = true;
+    this.trunk.load({ ...s.trunk, open: false });
+    return true;
   }
 
   /** How near he is to it, facing it, or null. */

@@ -1,11 +1,11 @@
 /** Bump when the shape of anything saved changes. Older saves are then dropped, not guessed at. */
-const VERSION = 6;
+const VERSION = 7;
 
 /** Something that remembers itself. `load` gets back exactly what `save` returned. */
 export interface Part<T = unknown> { save(): T; load(data: T): void }
 export interface SaveFile { version: number; seed: string; parts: Record<string, unknown> }
 
-/** Keeps one run in the browser. `?slot=name` uses a separate one, for trying things out. */
+/** Keeps the last run in the browser, and only that one: a new game takes its place. `?slot=name` uses a separate one, for trying things out. */
 export class Save {
   private key: string;
   private parts = new Map<string, Part<any>>();

@@ -1,6 +1,7 @@
 import { Matrix4, Quaternion, Vector3, type PerspectiveCamera } from 'three';
 import { CONFIG } from '../config';
 import { clamp, damp, lerp, smoothstep, wrapAngle } from '../core/math';
+import { num } from './Save';
 import type { Input } from '../core/input';
 import { JOINT_NAMES, restOf } from '../people/skeleton';
 import type { Player } from '../player/Player';
@@ -268,6 +269,13 @@ export class Drop {
     camera.near = 0.3; camera.far = FAR;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
+  }
+  save() { return { x: this.landed.x, z: this.landed.z, since: this.since }; }
+  /** Down already, some time ago. */
+  load(s: ReturnType<Drop['save']>): void {
+    this.landed.set(num(s.x), 0, num(s.z)); this.since = num(s.since);
+    this.phase = 'done'; this.lent = false; this.lens.k = 1;
+    this.heli.model.object.visible = false;
   }
   /** The way the picture faces, for the usual camera to take over from. */
   get facing(): number { return this.yaw + Math.PI; }

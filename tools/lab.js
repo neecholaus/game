@@ -2,7 +2,7 @@
 import { sheet } from './jumps.js';
 export function land(B) {
   const D = B.drop, step = (n) => { for (let i = 0; i < n; i++) B.update(1 / 60); };
-  if (D.phase === 'menu') document.querySelector('.main-menu nav button').click();
+  if (D.phase === 'menu') document.querySelector('.main-menu .new').click();
   for (let i = 0; i < 700; i++) { step(1); if (D.phase === 'flight') break; }
   B.input.pressed.add('Space'); step(1);
   let n = 0; while (D.phase !== 'done' && n++ < 1500) step(1);

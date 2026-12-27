@@ -202,10 +202,12 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
 }
 .main-menu.on { opacity: 1; visibility: visible; }
 .main-menu:not([data-page="main"]) { background: rgb(6 8 10 / 0.74); }
-.main-menu > [hidden] { display: none; }
+.main-menu > [hidden], .main-menu button[hidden] { display: none; }
 /* The woods come up out of the dark behind the name. */
 .main-menu::before { content: ""; position: absolute; z-index: -1; inset: 0; background: #050608; opacity: 0; }
 .main-menu.on::before { animation: out-of-the-dark 2.4s 0.5s ease-in-out both; }
+.dark { position: absolute; inset: 0; background: #050608; opacity: 0; pointer-events: none; transition: opacity 1.4s; }
+.dark.on { opacity: 1; pointer-events: auto; transition: opacity 0.4s; }
 @keyframes out-of-the-dark { from { opacity: 1; } to { opacity: 0; } }
 .main-menu nav { position: relative; }
 .main-menu nav > div, .main-menu .about, .main-menu .which, .main-menu .any { transition: opacity 0.5s, visibility 0.5s; }
@@ -240,6 +242,6 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
 .main-menu kbd { margin: 0 9px 0 22px; padding: 1px 8px; font: inherit; border: 1px solid rgb(226 221 208 / 0.6); }
 @media (prefers-reduced-motion: reduce) { .main-menu.on::before { animation: none; } .main-menu button.in-hand::before { transition: none; } }
 /* Behind the menu there is only the picture; on the way in, only what helps him choose where to jump. */
-.at-menu > :not(.main-menu):not(.tuning) { display: none; }
-.on-the-way > :not(.prompt):not(.map):not(.compass):not(.pause):not(.notice):not(.end):not(.tuning) { display: none; }
+.at-menu > :not(.main-menu):not(.dark):not(.tuning) { display: none; }
+.on-the-way > :not(.dark):not(.prompt):not(.map):not(.compass):not(.pause):not(.notice):not(.end):not(.tuning) { display: none; }
 #hud:has(.map.open) .corner, #hud:has(.map.open) .reading { opacity: 0; }

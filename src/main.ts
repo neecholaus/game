@@ -13,7 +13,10 @@ import { lerp, clamp, damp, smoothstep, wrapAngle } from './core/math';
 import { surfaceOf } from './audio/Footsteps';
 import { Sound } from './audio/Sound';
 import { CONFIG } from './config';
-import { askedArmed, nextSeed, pin } from './game/Session';
+import { askedArmed, nextSeed, pin, slot } from './game/Session';
+import { num, Save, type SaveFile } from './game/Save';
+import { ITEMS } from './items/items';
+import type { SavedEdits } from './world/World';
 import { Input } from './core/input';
 import { Birds } from './creatures/Birds';
 import { Food } from './items/Food';
@@ -242,12 +245,18 @@ let armed = false;
 /** Seconds until the crate comes down after him, once he is on his feet. */
 let untilCrate = Infinity;
 /** Set out a fresh run in the current world, with the helicopter already in the air behind the menu. */
-function startRun(full = CONFIG.start.armed || askedArmed): void {
+/** `again` for a run about to be picked up: everything is cleared, and he is not put anywhere yet. */
+function startRun(full = CONFIG.start.armed || askedArmed, again = false): void {
   armed = full;
   const spawn = world.gen.findSpawn();
-  drop.begin(world);
-  player.heading = drop.heli.heading;
-  placePlayer(drop.heli.position.x, drop.heli.position.z);
+  if (!again) {
+    drop.begin(world);
+    // The clearing itself is there from the first picture, which takes about a quarter of a second. The rest fills in behind the trees.
+    world.update(drop.spot.x, drop.spot.z, 260);
+    player.heading = drop.heli.heading;
+    player.enter(world, drop.heli.position.x, drop.heli.position.z);
+    footprints.clear(); furrow.clear();
+  }
   crate.hide();
   untilCrate = Infinity;
   loadout.clear();
@@ -306,8 +315,7 @@ function startRun(full = CONFIG.start.armed || askedArmed): void {
   reading.clear();
   ending.hide();
   pickups.reset(world);
-  player.getOn(drop.heli.seat);
-  toMenu();
+  if (!again) { player.getOn(drop.heli.seat); toMenu(); }
   const onTower = world.tower.toWorld(TOWER.onCrate.x, TOWER.onCrate.z);
   pickups.leave('tower:shells', { x: onTower.x, y: world.tower.at.level + TOWER.onCrate.y, z: onTower.z }, 'shells', CONFIG.tower.shells);
 }
@@ -323,20 +331,19 @@ function anySky(): WeatherKind {
 function applyLiked({ volume, mouse, model }: Liked): void { sound.volume = volume; mouseSpeed(mouse); player.rig.wear(modelLook(model)); renderer.render(); }
 
 /** What the game opens on. */
-const mainMenu = new MainMenu(hudRoot, { onLiked: applyLiked, newGame: () => {
+const mainMenu = new MainMenu(hudRoot, { onLiked: applyLiked, minutes: () => { const file = save.read(); return file && Math.max(1, Math.round((file.parts.mission as { lasted: number }).lasted / 60)); }, goOn, newGame: () => {
+  save.erase();
   mainMenu.toggle(false);
   hudRoot.classList.add('on-the-way');
   input.freeCursor(false);
   drop.start();
 } });
 function toMenu(): void {
-  // The clearing itself is there from the first picture, which takes about a quarter of a second. The rest fills in behind the trees.
-  world.update(drop.spot.x, drop.spot.z, 260);
   mainMenu.toggle(true);
   hudRoot.classList.remove('on-the-way');
   input.freeCursor(true);
 }
-mission.onLeave = () => { rescued = true; loadout.put(null); hudRoot.classList.add('on-the-way'); prompt.hide(); reading.clear(); };
+mission.onLeave = () => { rescued = true; save.erase(); loadout.put(null); hudRoot.classList.add('on-the-way'); prompt.hide(); reading.clear(); };
 drop.onJump = () => { prompt.hide(); sound.play('cloth'); senses.enter(world); };
 drop.onLand = (at) => {
   hudRoot.classList.remove('on-the-way');
@@ -379,7 +386,78 @@ function loadSeed(seed: string): void {
 
 
 
+/** The run being played. Loaded in this order. */
+const save = new Save(slot)
+  .add('start', { save: () => ({ armed, glade: world.gen.glade }), load: () => {} }) // read before anything is laid out
+  .add('world', { save: () => world.save([...wood.loose, ...rolling.loose], fires.piles), load: () => {} }) // put back before any land is built
+  .add('clock', clock).add('winter', { save: () => winter.save(), load: (w: ReturnType<Winter['save']>) => winter.load(w, clock.lasted) }).add('weather', weather)
+  .add('doors', { save: () => world.shelters.save(), load: (d: ReturnType<World['shelters']['save']>) => world.shelters.load(d) })
+  .add('player', {
+    save: () => ({ x: player.position.x, z: player.position.z, heading: player.heading }),
+    load: (s: { x: number; z: number; heading: number }) => { player.heading = num(s.heading); placePlayer(num(s.x), num(s.z)); if (world.shelters.at(s.x, s.z)) rig.beginIndoors(); },
+  })
+  .add('fires', fires).add('pickups', { save: () => pickups.save(), load: (s: ReturnType<typeof pickups.save>) => pickups.load(s, world) }).add('gear', loadout)
+  .add('guns', {
+    save: () => Object.fromEntries(FIREARM_IDS.map((id) => [id, guns[id].save()])),
+    load: (s: Record<string, ReturnType<(typeof guns)[(typeof FIREARM_IDS)[number]]['save']>>) => { for (const id of FIREARM_IDS) if (s[id]) guns[id].load(s[id]); else guns[id].reset(); },
+  })
+  .add('bag', {
+    save: () => bag.save(),
+    load: (s: ReturnType<typeof bag.save>) => {
+      bag.load(s);
+      player.rig.backpack.visible = bag.hasPack;
+      if (bag.arms) player.carry(world.mover(ITEMS[bag.arms.id].prop, bag.arms.variant).mesh, bag.arms.scale, ITEMS[bag.arms.id].weight);
+    },
+  })
+  .add('sled', sled).add('torch', torch).add('headlamp', headlamp).add('wolves', wolves).add('survivors', survivors).add('condition', condition).add('cold', cold).add('chest', chest).add('food', food).add('charted', charted).add('camera', rig)
+  .add('flares', { save: () => flares.save(), load: (f: ReturnType<Flares['save']>) => { flares.load(f); hands.flareOut = flares.held !== null && !loadout.chosen; } })
+  .add('molotovs', { save: () => molotovs.save(), load: (f: ReturnType<Molotovs['save']>) => { molotovs.load(f); if (molotovs.held) hands.flareOut = !loadout.chosen; } })
+  .add('drop', drop)
+  .add('zombies', { save: () => zombies.save(), load: (s: ReturnType<typeof zombies.save>) => { zombies.begin(drop.landed); zombies.load(s); } })
+  .add('arrows', arrows)
+  .add('mission', {
+    save: () => mission.save(),
+    load: (s: ReturnType<typeof mission.save>) => { mission.load(s); if (s.stands) garage.bring({ x: drop.landed.x, z: drop.landed.z, heading: 0 }); },
+  })
+  .add('garage', garage).add('car', car).add('alarm', alarm).add('dash', dash).add('surprises', surprises).add('landmarks', landmarks).add('herd', herd).add('grazers', grazers).add('boot', boot)
+  .add('crate', { save: () => crate.save(), load: (s: ReturnType<typeof crate.save>) => { untilCrate = crate.load(s, world, armed) ? Infinity : CONFIG.drop.crateAfter; } });
+
+/** Pick the last run up again. If any of it is damaged, it is back to the menu with a new world. */
+function resume(file: SaveFile): void {
+  try {
+    const start = file.parts.start as { armed?: boolean; glade: typeof world.gen.glade }, { plan } = file.parts.mission as ReturnType<typeof mission.save>;
+    buildWorld(file.seed);
+    world.gen.glade = start.glade;
+    if (plan) mission.raise(world, plan);
+    world.load(file.parts.world as SavedEdits);
+    startRun(start.armed === true, true);
+    save.restore(file);
+    birds.enter(world, player.position);
+    senses.enter(world);
+    hudRoot.classList.remove('on-the-way');
+    prompt.hide();
+  } catch (e) {
+    console.warn('That run could not be picked up', e);
+    save.erase();
+    beginAgain();
+  }
+}
+/** From the menu: into the dark while the land is built again, and out of it where he was. */
+function goOn(): void {
+  const file = save.read();
+  if (!file) return;
+  input.freeCursor(false);
+  mainMenu.cover(true, () => { mainMenu.toggle(false); resume(file); last = performance.now(); mainMenu.cover(false); });
+}
+
+/** There is only something to keep between landing and the end. */
+function keepRun(): void { sinceSave = 0; if ((drop.phase === 'down' || drop.phase === 'done') && !mainMenu.open && !player.down && !rescued) save.write(world.gen.seedText); }
+let sinceSave = 0;
+addEventListener('pagehide', keepRun);
+document.addEventListener('visibilitychange', () => { if (document.hidden) keepRun(); });
+
 function beginAgain(): void {
+  save.erase();
   buildWorld(nextSeed());
   startRun();
 }
@@ -561,6 +639,7 @@ condition.onCollapse = (cause) => {
   causeOfDeath = cause;
   fading = 2.4;
   torch.snuff();
+  save.erase();
 };
 
 let causeOfDeath = '';
@@ -849,6 +928,8 @@ function update(dt: number): void {
   const swinging = hands.swinging() && !rest.asleep && !car.seated;
   player.update({ raise: input.aiming && !car.seated, ...rig.steer(x, y), run: input.running && !(scopeReady() && !x && !y), swing: swinging, press: swinging && input.click, aim: { heading: rig.heading, pitch: rig.gazePitch } }, dt);
   mission.update(dt);
+  // In case the browser goes without a word.
+  if ((sinceSave += dt) > CONFIG.saveEvery) keepRun();
   if (!player.mount) { crate.resolve(player.position, CONFIG.player.radius); mission.resolve(player.position, CONFIG.player.radius); }
   for (const z of zombies.list) { if (z.position.distanceToSquared(crate.position) < 9) crate.resolve(z.position, 0.3); mission.resolve(z.position, 0.3); }
   crate.update(puffs, rig.camera.position, dt);
