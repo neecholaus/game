@@ -19,7 +19,7 @@ export const him = {
     trips: true, overThings: 0.65, tripsAbove: 3, steep: 0.42, steepChance: 0.3, falls: 0.3,
   },
   /** The noise he makes with an effort. `loud` turns it all up or down, 0 is off; the rest are chances of one each time, and `tired` is added as he runs out of breath. */
-  grunts: { loud: 1, foe: 0.95, wood: 0.6, quick: 0.6, dodge: 0.85, tired: 0.4 },
+  grunts: { loud: 1, foe: 0.95, wood: 0.6, quick: 0.85, dodge: 0.85, tired: 0.4 },
   /** Left Alt. At a run he rolls; otherwise he throws himself a step to that side, or back if he is going nowhere. */
   dodge: {
     stepMetres: 2.1, stepSeconds: 0.42,
@@ -61,8 +61,8 @@ export const him = {
     backSpeed: 0.62, // share of normal speed when walking backwards
     sideSpeed: 0.8, // and when stepping sideways
     swingSeconds: 1.7, // longer feels heavier
-    lightSwingSeconds: 0.85, // the quick swing you make while moving
-    lightSwingSpeed: 0.85, // share of normal speed during it
+    lightSwingSeconds: 1.12, // the quick swing you make while moving
+    lightSwingSpeed: 0.85, // share of normal speed during it, before the axe holds him back and drags him on
     headTurn: 1.45, // how far the head turns for how far you look; 1 is true to life
     headLead: 2.4, // the same on the move, where the body soon catches up
     headLimit: 1.5, // the furthest it goes, in radians, shared between neck and chest

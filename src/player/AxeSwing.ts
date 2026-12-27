@@ -73,15 +73,18 @@ const SWINGS: Record<'side' | 'down' | 'light', Swing> = {
       { t: 1, ...REST },
     ],
   },
-  // Thrown from the shoulders while the legs keep walking.
+  // On the move: the head sinks and drags behind, he hauls it up off his back foot, throws all of himself after it, and it pulls him on past.
   light: {
-    contact: 0.52, whoosh: 0.42,
+    contact: 0.57, whoosh: 0.5,
     keys: [
       { t: 0, ...REST },
-      { t: 0.28, hand: [-0.3, 0.1, 0.22], dir: [-0.5, 0.78, -0.2], grip: 0.37, twist: -0.48, lean: -0.03, tilt: 0.08, drop: 0, shift: 0 },
-      { t: 0.44, hand: [-0.2, 0.08, 0.36], dir: [-0.6, 0.45, 0.65], grip: 0.32, twist: -0.12, lean: 0.06, drop: 0.01, shift: 0 },
-      { t: 0.52, hand: [-0.06, -0.06, 0.42], dir: [-0.24, -0.16, 0.95], grip: 0.28, twist: 0.2, lean: 0.12, drop: 0.02, shift: 0 },
-      { t: 0.68, hand: [0.08, -0.22, 0.34], dir: [0.55, -0.55, 0.62], grip: 0.3, twist: 0.42, lean: 0.14, tilt: -0.06, drop: 0.02, shift: 0 },
+      { t: 0.13, hand: [-0.13, -0.25, 0.32], dir: [0.04, -0.48, 0.87], grip: 0.42, twist: 0.24, lean: 0.2, tilt: -0.06, drop: 0.06, shift: 0.02 },
+      { t: 0.35, hand: [-0.34, 0.17, 0.16], dir: [-0.56, 0.74, -0.36], grip: 0.37, twist: -0.92, lean: -0.05, tilt: 0.2, drop: 0.02, shift: -0.07 },
+      { t: 0.46, hand: [-0.34, 0.28, 0.12], dir: [-0.36, 0.86, -0.37], grip: 0.34, twist: -1.14, lean: -0.02, tilt: 0.24, drop: 0.06, shift: -0.08 },
+      { t: 0.53, hand: [-0.22, 0.1, 0.34], dir: [-0.82, 0.4, 0.4], grip: 0.28, twist: -0.4, lean: 0.2, tilt: 0.06, drop: 0.1, shift: 0.03 },
+      { t: 0.57, hand: [-0.06, -0.08, 0.42], dir: [-0.28, -0.12, 0.95], grip: 0.24, twist: 0.26, lean: 0.33, tilt: -0.08, drop: 0.13, shift: 0.09 },
+      { t: 0.68, hand: [0.14, -0.21, 0.33], dir: [0.76, -0.46, 0.46], grip: 0.24, twist: 1, lean: 0.46, tilt: -0.2, drop: 0.14, shift: 0.1 },
+      { t: 0.83, hand: [0.08, -0.28, 0.31], dir: [0.44, -0.74, 0.52], grip: 0.31, twist: 0.6, lean: 0.38, tilt: -0.12, drop: 0.09, shift: 0.04 },
       { t: 1, ...REST },
     ],
   },
@@ -174,6 +177,11 @@ export class AxeSwing {
   /** It struck a body and stuck: wrench it free rather than carry on through. Call as it lands. */
   lodge(): void { if (!this.run.light) this.run.bites = true; }
 
+  /** How a swing on the move changes his pace: held back while he hauls it up, carried on by it as it goes, then slow to recover. */
+  get pull(): number {
+    const { t } = this.run, { contact } = shapeOf(this.run);
+    return 1 - 0.42 * smoothstep(0.05, 0.3, t) + 0.62 * smoothstep(contact - 0.12, contact, t) - 0.6 * smoothstep(contact + 0.04, contact + 0.24, t) + 0.4 * smoothstep(0.86, 1, t);
+  }
   get windingUp(): boolean { return this.active && this.run.t < shapeOf(this.run).contact; }
   /** The blow has landed, so asking for another now counts. */
   get spent(): boolean { return this.active && !this.windingUp; }

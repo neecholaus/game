@@ -295,7 +295,7 @@ export class Animator {
     const hipY = 0.925 + Math.min(0, Math.max(-0.35, lowest)) + bob * lerp(0.024, -0.04, run) * move
       - (run * 0.035 + 0.012) * move + breath * 0.004 * still - Math.abs(rest) * 0.012 - load * (0.035 + 0.02 * move) - kneel * 0.37 - push * 0.27 - crouch * 0.24 - give * 0.13 - over * 0.06
       - (pose.drop * act + 0.035 * planted);
-    bones.hips.position.set((sway * (lerp(0.03, 0.014, run) + load * 0.022) * move) + rest * 0.042, hipY, pose.shift * act * planted + this.load * 0.02);
+    bones.hips.position.set((sway * (lerp(0.03, 0.014, run) + load * 0.022) * move) + rest * 0.042, hipY, pose.shift * act * Math.max(planted, this.swing.light ? 1 : 0) + this.load * 0.02);
     const hipYaw = -step * lerp(0.13, 0.2, run) * move;
     const hipRoll = sway * (lerp(0.055, 0.03, run) + load * 0.03) * move + rest * 0.05;
     bones.hips.rotation.set(leanNow * 0.35 + bob * 0.014 * move, hipYaw + hipTurn, -bank * 0.5 + hipRoll, 'YXZ');
@@ -324,8 +324,8 @@ export class Animator {
     );
 
     const twist = pose.twist * act, hipTwist = pose.hipTwist * act, bow = pose.lean * act, tilt = pose.tilt * act;
-    bones.hips.rotation.y += hipTwist * lerp(0.12, 0.38, planted);
-    bones.hips.rotation.x += bow * lerp(0.05, 0.26, planted);
+    bones.hips.rotation.y += hipTwist * lerp(this.swing.light ? 0.26 : 0.12, 0.38, planted);
+    bones.hips.rotation.x += bow * lerp(this.swing.light ? 0.18 : 0.05, 0.26, planted);
     bones.spine.rotation.y += twist * 0.3;
     bones.spine.rotation.x += bow * 0.38;
     bones.spine.rotation.z -= tilt * 0.6;

@@ -351,7 +351,7 @@ export class Player {
     // Rolled over to look behind, he has to come back round before he gets anywhere.
     if (this.prone && moving && intent.aim !== null) speed *= smoothstep(1.7, 0.9, Math.abs(wrapAngle(intent.aim.heading - this.heading)));
     if (this.stumbling > 0) speed *= 0.45;
-    if (swing.active) speed *= swing.light ? cfg.lightSwingSpeed : cfg.swingMoveSpeed;
+    if (swing.active) speed *= swing.light ? cfg.lightSwingSpeed * swing.pull : cfg.swingMoveSpeed;
     if (moving) speed *= 1 - clamp(this.gradient(intent.x, intent.z), -0.15, 1) * cfg.slopeDrag;
     const pickup = cfg.acceleration * heavy(CONFIG.inventory.carryPickup);
     this.velocity.x = damp(this.velocity.x, intent.x * speed, pickup, dt);
