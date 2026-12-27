@@ -10,6 +10,7 @@ import { AxeSwing } from './AxeSwing';
 import { CRAWL_CYCLE, Prone, type ProneState } from './Prone';
 import { Flinch } from '../people/Flinch';
 import { Jolt } from '../people/Jolt';
+import { poseReach, REST } from '../people/arms';
 import { poseLeg } from '../people/legs';
 import { LEG, type Rig } from '../people/skeleton';
 import type { Rests } from './mount';
@@ -58,9 +59,7 @@ export type FootstepListener = (x: number, z: number, heading: number, side: num
 const ARM_REST = 0.6; // brings the 45-degree rest pose down beside the body
 const X = new Vector3(1, 0, 0), FORWARD = new Vector3(0, 0, 1);
 /** Arm lengths and rest directions, matching the joints in survivor.ts. */
-const UPPER = 0.276, FORE_TO_PALM = 0.318;
 const PALM = { L: new Vector3(0.045, -0.045, 0.012), R: new Vector3(-0.045, -0.045, 0.012) };
-const REST = { L: new Vector3(1, -1, 0).normalize(), R: new Vector3(-1, -1, 0).normalize() };
 /** Hands under a heavy load, in the chest's space. */
 const LOAD_HAND = { L: new Vector3(0.19, -0.27, 0.3), R: new Vector3(-0.19, -0.27, 0.3) };
 const LOAD_AT = new Vector3(0, -0.15, 0.34);
@@ -567,22 +566,9 @@ export class Animator {
 
   /** Two-bone arm IK towards a point in the chest's space, mixed over the current pose. */
   private reach(side: 'L' | 'R', target: Vector3, amount: number, elbow: number | Vector3 = 0): void {
-    const { bones } = this.rig;
-    const arm = bones[`arm${side}`], fore = bones[`fore${side}`];
-    const to = target.clone().sub(arm.position);
-    const dist = clamp(to.length(), 0.12, UPPER + FORE_TO_PALM - 0.004);
-    to.normalize();
     // Elbows hang down and out, or flare up behind, unless told where to point.
     const flare = typeof elbow === 'number' ? elbow : 0;
-    const pole = typeof elbow !== 'number' ? elbow.clone() : new Vector3(side === 'L' ? 0.7 : -0.7, lerp(-1, 0.25, flare), lerp(-0.25, -0.8, flare));
-    pole.addScaledVector(to, -pole.dot(to)).normalize();
-    const bend = Math.acos(clamp((UPPER * UPPER + dist * dist - FORE_TO_PALM * FORE_TO_PALM) / (2 * UPPER * dist), -1, 1));
-    const upper = to.clone().multiplyScalar(Math.cos(bend)).addScaledVector(pole, Math.sin(bend));
-    const lower = to.multiplyScalar(dist).addScaledVector(upper, -UPPER).normalize();
-    const upperTurn = new Quaternion().setFromUnitVectors(REST[side], upper);
-    const lowerTurn = upperTurn.clone().invert().multiply(new Quaternion().setFromUnitVectors(REST[side], lower));
-    arm.quaternion.slerp(upperTurn, amount);
-    fore.quaternion.slerp(lowerTurn, amount);
+    poseReach(this.rig.bones, side, target, amount, typeof elbow !== 'number' ? elbow : new Vector3(side === 'L' ? 0.7 : -0.7, lerp(-1, 0.25, flare), lerp(-0.25, -0.8, flare)));
   }
 
   /** `swing` moves the upper arm; `trail` is the same motion later, so the forearm and hand drag behind. */

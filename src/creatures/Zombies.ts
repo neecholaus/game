@@ -508,7 +508,7 @@ export class Zombies implements FoeGroup {
     const c = CONFIG.zombies, { world } = this, at = z.position, dx = victim.position.x - at.x, dz = victim.position.z - at.z, d = Math.hypot(dx, dz), toHim = Math.atan2(dx, dz);
     z.time += dt;
     z.roused = Math.max(0, z.roused - dt);
-    let goal: Spot | null = null, pace = 0, agility = 2.2, face: number | null = null, reach = 0, grab = 0, beat = 0;
+    let goal: Spot | null = null, pace = 0, goes = false, agility = 2.2, face: number | null = null, reach = 0, grab = 0, beat = 0;
     if (z.alive) {
       // Cold stiffens them over a minute or so. Fire and blows loosen them fast.
       const heat = this.fires.warmthAt(at.x, at.z), warm = z.roused > 0 || heat > 0.12 || (!z.waits && this.mildness > z.hardy);
@@ -600,7 +600,9 @@ export class Zombies implements FoeGroup {
       } else if (z.mood === 'reel') { if (z.time > 1.1) z.turnTo('chase'); if (!z.goal) z.goal = { x: victim.position.x, z: victim.position.z }; }
       pace *= pushOn * (1 - z.stiff);
       agility *= 1 - z.stiff * 0.98;
-      if (z.crawls) { pace = Math.min(pace, CONFIG.gore.crawl); agility = Math.min(agility, 1.6); }
+      z.brisk = z.crawls ? 22 : 5;
+      // It gets no further than its arms have just pulled it.
+      if (z.crawls) { goes = pace > 0.02 && goal !== null; pace = goes ? z.animator.drags.pace * CONFIG.gore.crawl * pushOn : 0; agility = Math.min(agility, 1.6); }
       else if (z.lying) pace = agility = 0;
       if (z.snagged) pace = 0;
     } else if (z.falls !== null) z.heading = wrapAngle(z.heading + wrapAngle(z.falls - z.heading) * (1 - Math.exp(-7 * dt)));
@@ -614,7 +616,7 @@ export class Zombies implements FoeGroup {
     z.rig.frost.value = damp(z.rig.frost.value, z.alive ? z.stiff * 0.62 + (z.lying ? 0.12 : 0) : Math.min(0.45, z.time * 0.004), z.stiff > 0.5 ? 0.6 : 1.4, dt);
     z.animator.update({
       x: at.x, y: at.y, z: at.z, heading: z.heading, speed: z.alive ? z.speed : 0, stagger: z.alive && !z.lying ? z.stagger : 0, reach, grab, beat, reel: z.mood === 'reel' ? 1 - z.time / 1.1 : 0,
-      stiff: z.alive ? z.stiff : 0, lying: z.lying, crawl: z.alive && z.crawls ? 1 : 0, heightAt: (x, y) => z.mood === 'climb' ? at.y : world.heightAt(x, y),
+      stiff: z.alive ? z.stiff : 0, lying: z.lying, crawl: z.alive && z.crawls ? 1 : 0, goes, heightAt: (x, y) => z.mood === 'climb' ? at.y : world.heightAt(x, y),
     }, dt);
     if (z.rag && z.alive) { z.rising += dt / 0.75; if (z.rising >= 1) { z.rag = null; z.rising = 0; } else z.rag.apply(z.rig.object, z.rig.bones, 1 - smoothstep(0, 1, z.rising)); }
     if (z.animator.tripped) { z.animator.tripped = false; if (z.alive && !z.lying && z.speed > 2.2 && Math.random() < CONFIG.falls.theirTrips) { this.fell(z, null, { x: Math.sin(z.heading), z: Math.cos(z.heading) }); } }

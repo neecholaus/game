@@ -18,6 +18,8 @@ export class Walker {
   private next = new Vector3();
   /** Goes over the edge of a cliff after what it wants, instead of looking for a way down. */
   protected heedless = false;
+  /** How soon it is up to speed, and stopped. */
+  brisk = 5;
 
   constructor(readonly radius = 0.29) {}
 
@@ -41,7 +43,7 @@ export class Walker {
     this.dodgeTime -= dt;
     if (this.dodgeTime > 0 && want > 0) way += this.dodge;
     this.heading = wrapAngle(this.heading + wrapAngle((face ?? way) - this.heading) * (1 - Math.exp(-agility * dt)));
-    this.speed = damp(this.speed, want * (face !== null ? 1 : clamp(1.25 - Math.abs(wrapAngle(way - this.heading)) * 0.7, 0.15, 1)), 5, dt);
+    this.speed = damp(this.speed, want * (face !== null ? 1 : clamp(1.25 - Math.abs(wrapAngle(way - this.heading)) * 0.7, 0.15, 1)), this.brisk, dt);
     const { x, z } = this.position, along = face !== null && goal ? way : this.heading, step = this.speed * dt;
     this.next.set(x + Math.sin(along) * step, 0, z + Math.cos(along) * step);
     const ground = step > 1e-4 ? world.gen.sample(this.next.x + Math.sin(along) * 0.4, this.next.z + Math.cos(along) * 0.4) : null;

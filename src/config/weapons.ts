@@ -135,7 +135,7 @@ export const weapons = {
     pieces: 40, // lying about before the oldest go
     flinch: 1.35, // how far the part that was hit snaps back; 0 turns it off
     limbHarm: 0.2, // extra, against a full blow's 1
-    crawl: 0.55, // metres a second, with a leg gone
+    crawl: 1, // how fast one with a leg gone drags itself: 1 is 0.6 metres a second with both arms, 0.3 with one, and less with none
   },
   /**
    * How each weapon's blow is felt. `drives` is metres it throws one of the dead back, `jolts` how hard the view jumps on top of the

@@ -4,6 +4,8 @@ import { Jolt } from '../people/Jolt';
 import { poseLeg } from '../people/legs';
 import type { Person } from '../people/person';
 import { LEG } from '../people/skeleton';
+import { Crawl } from './crawl';
+import { pickStride, STRIDES, type Stride } from './strides';
 
 export interface ZombieMotion {
   x: number; y: number; z: number; heading: number; speed: number; /** Being thrown by a blow, metres a second, ahead or back. */ stagger?: number;
@@ -15,6 +17,8 @@ export interface ZombieMotion {
   lying: number;
   /** Dragging itself along on its front, 0 or 1. */
   crawl: number;
+  /** It is trying to get somewhere. */
+  goes?: boolean;
   heightAt(x: number, z: number): number;
 }
 
@@ -41,6 +45,12 @@ export class ZombieAnimator {
   private move = 0; private reach = 0; private grab = 0; private beat = 0; private reel = 0;
   private lie = 0;
   private crawl = 0;
+  /** How it drags itself, with what limbs it has. `drags.pace` is how fast that carries it at this moment. */
+  readonly drags = new Crawl();
+  /** How it runs. */
+  stride: Stride = pickStride();
+  setStyle(n: number): void { this.stride = STRIDES[n]; }
+  private pivot = 0;
   readonly jolt: Jolt;
   /** Which way it reels: 1 back on its heels, -1 pitched forward. */
   given = 1;
@@ -74,7 +84,7 @@ export class ZombieAnimator {
   constructor(private rig: Person, jolt = new Jolt(), readonly flinch = new Flinch()) { this.jolt = jolt; }
 
   /** Start already down, or already up. */
-  settle(lying: number): void { this.lie = lying; this.rootY = null; }
+  settle(lying: number): void { this.drags.reset(); this.lie = lying; this.rootY = null; }
 
   update(s: ZombieMotion, dt: number): void {
     const { bones, object } = this.rig, awake = dt * (1 - s.stiff);
@@ -113,44 +123,43 @@ export class ZombieAnimator {
     this.cry += dt;
     const cry = smoothstep(0, 0.16, this.cry) * (1 - smoothstep(0.95, 1.6, this.cry));
 
-    const cycle = lerp(lerp(0.72, 1.3, haste), 2.15, run), before = this.phase;
-    this.phase = (((before + (pace * dt) / cycle) % 1) + 1) % 1;
+    // Turning where it stands, it shuffles its feet round under it.
+    this.pivot = damp(this.pivot, clamp(Math.abs(turned) / Math.max(dt, 1e-3) * 0.7 - 0.15) * (1 - this.move) * (1 - down) * (1 - s.stiff), 9, dt);
+    const st = this.stride, much = haste * (1 - reel), cycle = lerp(lerp(0.72, 1.3, haste), 2.15, run) * lerp(1, st.stride, haste), before = this.phase;
+    this.phase = (((before + (pace * dt) / cycle + this.pivot * 1.1 * dt) % 1) + 1) % 1;
     const turn = this.phase * Math.PI * 2, sway = Math.sin(turn), up = 1 - down;
     const sin = Math.sin(s.heading), cos = Math.cos(s.heading);
     const feet = [0, 1].map((i) => {
-      const side = i === 0 ? 1 : -1, dragged = side === bad && haste < 0.5, duty = lerp(lerp(dragged ? 0.45 : 0.62, side === bad ? 0.48 : 0.56, haste), 0.4, run);
+      const side = i === 0 ? 1 : -1, dragged = side === bad && haste < 0.5, stiff = side === bad ? st.stiff * haste : 0, duty = lerp(lerp(dragged ? 0.45 : 0.62, side === bad ? 0.48 : 0.56, haste), 0.4, run);
       const p = (this.phase + i * 0.5) % 1, planted = p < duty, t = planted ? p / duty : (p - duty) / (1 - duty), far = cycle * duty * 0.5;
       const along = (planted ? lerp(far, -far, t) : lerp(-far, far, smoothstep(0, 1, t))) * move * (dragged ? 0.8 : 1) - (dragged ? 0.1 : 0);
-      const lift = planted ? 0 : Math.sin(Math.PI * t) * (dragged ? 0.02 : lerp(lerp(0.09, 0.15, haste), 0.32, run)) * move;
-      const x = side * (LEG.hipWidth + 0.035) + 0.02 * this.twist, z = along + (1 - move) * side * 0.06;
+      const lift = planted ? 0 : Math.sin(Math.PI * t) * (dragged ? 0.02 : lerp(lerp(0.09, 0.15, haste), 0.32, run) * lerp(1, st.lift * (1 - 0.72 * stiff), haste)) * Math.max(move, this.pivot * 0.6);
+      const x = side * (LEG.hipWidth + 0.035 + (planted ? 0 : Math.sin(Math.PI * t) * 0.13 * stiff)) + 0.02 * this.twist, z = along + (1 - move) * side * 0.06;
       const wx = s.x + x * cos + z * sin, wz = s.z - x * sin + z * cos, floor = (s.heightAt(wx, wz) - this.rootY!) * up;
       if (planted && !this.wasDown[i] && move > 0.4 && down < 0.2) this.onStep(wx, wz, s.heading, dragged);
       this.wasDown[i] = planted;
-      return { x, z: z * (1 - down * 0.6), y: floor + lift + LEG.ankle - 0.02, pitch: planted ? smoothstep(0.65, 1, t) * lerp(0.4, 0.75, haste) * move : dragged ? 0.75 * move : lerp(0.25, 0.9 * (1 - t), haste) * move };
+      return { x, z: z * (1 - down * 0.6), y: floor + lift + LEG.ankle - 0.02, pitch: planted ? smoothstep(0.65, 1, t) * lerp(0.4, 0.75, haste) * move : dragged ? 0.75 * move : lerp(0.25, 0.9 * (1 - t), haste) * move * (1 - 0.8 * stiff) };
     });
+    const crawler = { x: s.x, z: s.z, heading: s.heading, goes: s.goes ?? s.speed > 0.05, heightAt: s.heightAt }, { lost } = this.rig;
     const lowest = Math.min(feet[0].y, feet[1].y) - LEG.ankle, slow = Math.sin(this.time * 0.9), breath = Math.sin(this.time * 1.4 + this.twist * 9);
     const lurch = Math.sin(turn + (bad > 0 ? 0 : Math.PI)) * move;
     // Up off each foot and down hard on to the next.
     const bounce = Math.cos(turn * 2 - 0.5), stride = Math.sin(turn);
-    bones.hips.position.set(sway * 0.035 * move + slow * 0.015 * (1 - move) + shake, 0.885 + clamp(lowest, -0.3, 0) - Math.max(0, lurch) * 0.05 - grab * 0.03 - reel * 0.08 + down * 0.03 - haste * 0.055 + bounce * haste * lerp(0.022, 0.045, run) - trip * 0.11, -0.02 * lurch);
-    bones.hips.rotation.set(0.05 + haste * 0.08 + run * 0.1 + trip * 0.12, this.twist * 0.4 + sway * (0.12 * move + 0.16 * haste), 0.09 * lurch + this.tilt * 0.2 - this.bank * 0.5 + stride * haste * 0.05, 'YXZ');
+    bones.hips.position.set(sway * 0.035 * move + slow * 0.015 * (1 - move) + shake, 0.885 + clamp(lowest, -0.3, 0) - Math.max(0, lurch) * 0.05 - grab * 0.03 - reel * 0.08 + down * 0.03 - haste * 0.055 + bounce * haste * lerp(0.022, 0.045, run) * st.bounce - trip * 0.11 - Math.max(0, lurch) * 0.055 * st.stiff * haste, -0.02 * lurch);
+    bones.hips.rotation.set(0.05 + haste * 0.08 + run * 0.1 + trip * 0.12 + st.lean * much, this.twist * 0.4 + sway * (0.12 * move + 0.16 * haste), 0.09 * lurch + this.tilt * 0.2 - this.bank * 0.5 + stride * haste * 0.05 + (lurch * st.stiff - stride * (1 - st.stiff)) * st.roll * haste, 'YXZ');
     const stoop = this.stoop * (1 - reach * 0.45) * up;
-    bones.spine.rotation.set(stoop + 0.1 * move + haste * 0.12 + run * 0.12 + bounce * haste * 0.06 + trip * 0.35 + grab * 0.12 - reel * this.given * 0.13 - cry * 0.2, -this.twist * 0.3 + sway * (0.1 * move - 0.24 * haste), this.tilt * 0.5 - 0.1 * lurch - this.bank * 0.5 - stride * haste * 0.12);
-    bones.chest.rotation.set(stoop * 0.8 + breath * 0.02 + grab * 0.12 - reel * this.given * 0.1 + beat * 0.1 + trip * 0.2 - cry * 0.3, this.twist * 0.5 - sway * (0.16 * move + 0.26 * haste) + reel * 0.4 * bad, this.tilt * 0.4 + shake - stride * haste * 0.1);
+    bones.spine.rotation.set(stoop * (1 - haste * 0.35) + st.stoop * much + 0.1 * move + haste * 0.12 + run * 0.12 + bounce * haste * 0.06 + trip * 0.35 + grab * 0.12 - reel * this.given * 0.13 - cry * 0.2, -this.twist * 0.3 + sway * (0.1 * move - 0.24 * haste * st.twist), this.tilt * 0.5 - 0.1 * lurch - this.bank * 0.5 - stride * haste * 0.12);
+    bones.chest.rotation.set(stoop * 0.8 * (1 - haste * 0.35) + st.stoop * 0.6 * much + breath * 0.02 + grab * 0.12 - reel * this.given * 0.1 + beat * 0.1 + trip * 0.2 - cry * 0.3, this.twist * 0.5 - sway * (0.16 * move + 0.26 * haste * st.twist) + reel * 0.4 * bad, this.tilt * 0.4 + shake - stride * haste * 0.1);
     // The head hangs until there is something to look at, then lolls up at it.
     const bow = this.bow * (1 - Math.max(reach, grab) * 0.95);
     bones.head.rotation.set(bow - stoop * reach * 1.1 - reel * this.given * 0.2 + down * 0.3 - (grab > 0.3 ? 0.18 * Math.sin(this.time * 13) * grab : 0), -this.twist * 0.6 + slow * 0.12, this.tilt * 1.1 + lurch * 0.1 + shake * 2, 'YXZ');
     // Running, its eyes stay on you while the neck lets the head bounce and roll late.
     const nod = this.headNod.step(-bounce * haste * 0.2 + trip * 0.45, awake), roll = this.headRoll.step(stride * haste * 0.26 + this.bank, awake);
-    bones.head.rotation.x += nod - haste * (0.18 + run * 0.2) * (1 - reach * 0.4) - cry * 0.55;
+    // Hurrying, it looks where it is going, however bent the rest of it is.
+    bones.head.rotation.x += nod - (bow * 0.55 + st.head) * haste * (1 - reach) - haste * (0.18 + run * 0.2) * (1 - reach * 0.4) - cry * 0.55;
     bones.head.rotation.z += roll + cry * 0.1 * Math.sin(this.time * 31);
     bones.head.rotation.y += sway * haste * 0.12 + cry * 0.12 * Math.sin(this.time * 24);
-    // Dragging itself: chest up off the snow, head back, eyes on you.
-    bones.spine.rotation.x -= crawl * 0.22;
-    bones.chest.rotation.x -= crawl * 0.24;
-    bones.chest.rotation.y += crawl * sway * 0.16;
-    bones.hips.rotation.z += crawl * sway * 0.1;
-    bones.head.rotation.x = lerp(bones.head.rotation.x, -0.75, crawl);
+    if (crawl > 0.01) this.drags.body(bones, lost, crawler, crawl, dt, feet);
     // Getting up, it doubles over its knees: hauled up by the chest off its back, or pushed up off its hands.
     const heave = s.lying === 0 ? Math.sin(Math.PI * down) ** 0.8 : 0;
     if (heave > 0.01) {
@@ -164,6 +173,7 @@ export class ZombieAnimator {
     this.flinch.body(bones);
     poseLeg(bones, 'L', feet[0], bad > 0 ? 0.5 : 0.1);
     poseLeg(bones, 'R', feet[1], bad < 0 ? 0.5 : 0.1);
+    if (crawl > 0.01) this.drags.legs(bones, lost, crawl);
 
     ([['L', 1], ['R', -1]] as const).forEach(([side, sign], i) => {
       const loose = this.hang[i], swing = Math.sin(turn + (sign > 0 ? Math.PI : 0) + 0.7) * move;
@@ -173,24 +183,21 @@ export class ZombieAnimator {
       const drop = lerp(0.68 - loose * 0.12, 0.72 + grab * 0.12, raise);
       bones[`arm${side}`].rotation.set(-forward + down * 0.5 * (i ? 1 : -1.6), sign * (-0.22 * raise - 0.25 * grab), -sign * (drop - down * 0.45), 'XYZ');
       // Hurrying, each arm is slung from the shoulder: thrown up and ahead to claw, then dragged back past the hip.
-      const throwTo = Math.sin(turn + (sign > 0 ? Math.PI : 0) + 0.2 + loose * 0.7), slung = this.swing[i].step(throwTo * haste, awake), elbow = this.flop[i].step(Math.max(0, -throwTo) * haste, awake);
+      const throwTo = Math.sin(turn + (sign > 0 ? Math.PI : 0) + 0.2 + loose * 0.7), own = sign === bad ? 0 : 1, hold = haste * (1 - raise), slung = this.swing[i].step(throwTo * haste * st.swing[own], awake), elbow = this.flop[i].step(Math.max(0, -throwTo) * haste * st.swing[own], awake);
       const arm_ = bones[`arm${side}`].rotation, claw = lerp(0.75, 0.42, raise);
       arm_.x -= slung * (claw + run * 0.3) + haste * 0.22 * (1 - raise) + trip * 0.5 * (i ? 1 : 0.5) - cry * 0.55 * (1 - raise * 0.4);
+      arm_.x -= st.forward[own] * hold;
       arm_.y += sign * slung * haste * 0.18;
-      arm_.z += sign * (Math.abs(slung) * 0.14 + trip * 0.4 + cry * 0.42 + sign * this.bank * 0.5);
-      const bend = elbow * 0.75 + haste * 0.25 + cry * 0.5 + 0.2 + loose * 0.45 * (1 - raise) + 0.25 * raise + grab * 0.35 - bash * 0.5;
+      arm_.z += sign * (Math.abs(slung) * 0.14 + trip * 0.4 + cry * 0.42 + sign * this.bank * 0.5 + st.out[own] * hold);
+      const bend = st.bend * hold + elbow * 0.75 + haste * 0.25 + cry * 0.5 + 0.2 + loose * 0.45 * (1 - raise) + 0.25 * raise + grab * 0.35 - bash * 0.5;
       bones[`fore${side}`].rotation.set(-bend * 0.75, sign * bend * -0.35, sign * bend * 0.25);
       bones[`hand${side}`].rotation.set(0.5 * raise - 0.2 + (elbow - slung) * 0.45 - cry * 0.5, 0, sign * slung * 0.25);
-      if (crawl > 0.01) {
-        // Hand over hand, reaching ahead and hauling.
-        const pull = Math.sin(turn + (sign > 0 ? 0 : Math.PI)), arm = bones[`arm${side}`].rotation, fore = bones[`fore${side}`].rotation;
-        arm.set(lerp(arm.x, -2.35 - 0.5 * pull * move, crawl), lerp(arm.y, 0, crawl), lerp(arm.z, -sign * 0.55, crawl));
-        fore.set(lerp(fore.x, -0.5 + 0.45 * pull * move, crawl), lerp(fore.y, 0, crawl), lerp(fore.z, 0, crawl));
-      }
+      if (crawl > 0.01 && grab > 0.01) { const arm = bones[`arm${side}`].rotation; arm.set(lerp(arm.x, -2.5 - bash * 0.3, crawl * grab), lerp(arm.y, 0, crawl), lerp(arm.z, -sign * 0.4, crawl * grab)); }
       const leg = bones[`thigh${side}`].rotation;
       bones[`skirt${side}`].rotation.set(leg.x * (leg.x < 0 ? 0.62 : 0.5), 0, leg.z * 0.6);
     });
     if (heave > 0.01) for (const [side, sign] of [['L', 1], ['R', -1]] as const) { const arm = bones[`arm${side}`].rotation; arm.x -= heave * (this.lie < 0 ? (sign === bad ? -0.7 : 0.9) : 1.1); bones[`fore${side}`].rotation.x -= heave * 0.5; }
+    if (crawl > 0.01) this.drags.arms(bones, object, lost, crawler, crawl, grab * 0.85);
     this.jolt.arms(bones);
     this.flinch.limbs(bones);
   }
