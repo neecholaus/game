@@ -6,7 +6,8 @@ A small survival game set in a frozen, procedurally generated Alaska. Built with
     npm run dev
 
 Open http://localhost:5173 and choose New Game. Every game gets a new random world; add `?seed=anything` to choose the first one.
-A game is one sitting of about half an hour. Nothing is saved between games.
+A game is one sitting of about half an hour. The game you are in is kept in the browser, so after closing or reloading
+the page **Continue** on the main menu picks it up. There is only ever the one: a new game replaces it, and dying or getting home clears it.
 
 | Key | Action |
 | --- | --- |
@@ -30,7 +31,6 @@ A game is one sitting of about half an hour. Nothing is saved between games.
 | G at the sled | Pull it, take a log off, or put on the round you are carrying |
 | G at a snowmobile | Get on, and off again. W pulls the cord until it starts, then drives; S brakes and backs up; A and D steer. Space shifts up, twice shifts down |
 | E at a snowmobile | Fill the tank from a can, or fit a spark plug |
-| Space in the helicopter | Jump |
 | G at the crate | Open it, then take one thing, or hold to take everything |
 | G inside the lab | Call the helicopter, once you have found the team |
 | C | Sneak, bent low. Running stands you up again |
@@ -47,7 +47,7 @@ A game is one sitting of about half an hour. Nothing is saved between games.
 | N | Sound on or off |
 | ` | Tuning panel |
 
-Contact with a remote research lab was lost four days ago. A helicopter comes for you in whatever weather there is, and you jump when you like. A crate
+Contact with a remote research lab was lost four days ago. A helicopter flies over a clearing in whatever weather there is, and you jump. A crate
 with every weapon comes down after you. The lab is somewhere new each time, a kilometre or so from where you land: the gold line on the
 compass points to it, the white one north. Find whoever is left, call the helicopter back, hold out until it lands, and get everyone aboard.
 
@@ -60,9 +60,11 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 
 | To change | Edit |
 | --- | --- |
-| The flight, jump, crate, lab, waves and pickup: every number | `src/config/mission.ts` |
+| The jump, crate, lab, waves and pickup: every number | `src/config/mission.ts` |
 | The main menu, and what is on it | `src/ui/MainMenu.ts`, `mainMenu` in `src/main.ts`; `.main-menu` in `src/ui/style.css`, its paint and wear in `src/ui/brush.ts` |
-| What the menu looks out on, and how the helicopter arrives | `view`, `arrival` and `vista` in `src/config/mission.ts`, `src/world/Vista.ts` |
+| The clearing behind the menu, and watching the helicopter come over and the jump | `glade` and `pass` in `src/config/mission.ts`, `src/game/Drop.ts` |
+| The far country seen on the flight home | `vista` in `src/config/mission.ts`, `src/world/Vista.ts` |
+| What is kept of a game across page loads, and how often | `save` in `src/main.ts`, `src/game/Save.ts`, `saveEvery` in `src/config/mission.ts` |
 | What the weather is when a game begins | `skies` in `src/config/mission.ts` |
 | Sound, mouse and outfit settings, and the list of keys, in both menus | `src/ui/options.ts` |
 | Trees in autumn leaf: height, crown, colours | `LEAFY` in `src/world/props/trees.ts` |
@@ -116,7 +118,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | What is in its trunk (`FEW`), and in what order things come out | `PACKED` in `src/car/Trunk.ts`, `src/car/unpacking.ts` |
 | The blur over every face | `faceBlur` in `src/config/`, `src/render/faceBlur.ts` |
 | The painted look | `src/render/paint.ts`, `paint` (people, wolves) and `paintWorld` (trees, rocks, buildings) in `src/config/` |
-| Test tools | `tools/bot.js`, `tools/speed.js`, `tools/crowd.js`, `tools/slip.js`, `tools/ride.js`, `tools/drop.js` (the way in), `tools/lab.js` (the lab and the pickup), `tools/trees.js` (how the trees look and what they cost), `tools/menu.js` (the menu in every weather, and the arrival), `tools/chop.js`, `tools/gait.js`; each says how to use it at the top |
+| Test tools | `tools/bot.js`, `tools/speed.js`, `tools/crowd.js`, `tools/slip.js`, `tools/ride.js`, `tools/drop.js` (the way in), `tools/keep.js` (a game is the same after a reload), `tools/lab.js` (the lab and the pickup), `tools/trees.js` (how the trees look and what they cost), `tools/menu.js` (the menu in every weather, and the arrival), `tools/chop.js`, `tools/gait.js`; each says how to use it at the top |
 | How far noise carries and how well you are seen | `senses` in `src/config/`, `src/world/Senses.ts`; the tuning panel can draw it |
 | Walk, run and idle motion | `src/player/Animator.ts` |
 | Axe swing poses and timing | `src/player/AxeSwing.ts` |

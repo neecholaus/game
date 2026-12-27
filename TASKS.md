@@ -7,7 +7,6 @@ Short list of things to remember. Tick or delete as they land.
 - [ ] The dead take no notice of the research team; they could be made to, so that they need protecting
 - [ ] PLAN-2.md stages 12 to 20 were written for the old family story: keep only what still fits
 - [ ] The crate holds big piles of ammunition while testing: set `start.armed` to `false` in `src/config/him.ts` for a normal amount
-- [ ] A Continue on the main menu, if saving is ever wanted: `save` and `load` are still in most modules, and `src/game/Save.ts`
 - [ ] The other five surprises from stage 7 of PLAN-3.md, once the first five have been played
 - [ ] Play a few whole runs by hand and say what feels unfair: the balance was only set with a scripted player
 - [ ] A little over 60 frames' worth of time with 45 of the dead in view, even at the lowest sharpness

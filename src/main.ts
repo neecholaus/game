@@ -346,14 +346,16 @@ function toMenu(): void {
 mission.onLeave = () => { rescued = true; save.erase(); loadout.put(null); hudRoot.classList.add('on-the-way'); prompt.hide(); reading.clear(); };
 drop.onJump = () => { prompt.hide(); sound.play('cloth'); senses.enter(world); };
 drop.onLand = (at) => {
-  hudRoot.classList.remove('on-the-way');
   rig.snapTo(player.position, drop.facing);
   zombies.begin(at);
   mission.begin(at);
   birds.enter(world, player.position);
   untilCrate = Infinity;
+  playAt('thud', at, 1.2, 30);
+  // Snow thrown out all round him, low down.
+  for (let i = 0; i < 22; i++) { const a = Math.random() * 6.28, v = 1.5 + Math.random() * 3; puffs.emit(new Vector3(at.x + Math.sin(a) * 0.5, at.y + 0.1, at.z + Math.cos(a) * 0.5), new Vector3(Math.sin(a) * v, 0.4 + Math.random() * 1.1, Math.cos(a) * v), 0.7, 0.22, 0.28, [air.r * 1.2, air.g * 1.2, air.b * 1.2], 2); }
 };
-drop.onUp = () => { untilCrate = CONFIG.drop.crateAfter; };
+drop.onUp = () => { hudRoot.classList.remove('on-the-way'); untilCrate = CONFIG.drop.crateAfter; };
 /** Down it comes, a few steps in front of where he is looking. */
 function dropCrate(): void {
   const { x, z } = player.position, ahead = CONFIG.drop.crateAhead;
@@ -845,14 +847,17 @@ function sky(dt: number): void {
   const mood = weather.update(fixedMood ?? look, dt), high = smoothstep(4, 55, rig.camera.position.y - world.heightAt(rig.camera.position.x, rig.camera.position.z));
   // From the air there is the whole country to see, as far as the weather allows.
   const [murk, open] = CONFIG.drop.sees, sees = lerp(murk, open, smoothstep(0.1, 1, weather.now.sight));
-  setLook(high > 0 ? { ...mood, fogNear: lerp(mood.fogNear, sees * 0.06, high), fogFar: lerp(mood.fogFar, sees, high) } : mood);
+  // Looking up for the helicopter, whatever the weather it can just be made out.
+  const up = drop.phase === 'arrive' || drop.phase === 'fall' ? smoothstep(0.3, 0.7, rig.camera.getWorldDirection(at).y) : 0, { through } = CONFIG.drop.pass;
+  if (up > 0) setLook({ ...mood, fogNear: lerp(mood.fogNear, Math.max(mood.fogNear, through * 0.12), up), fogFar: lerp(mood.fogFar, Math.max(mood.fogFar, through), up) });
+  else setLook(high > 0 ? { ...mood, fogNear: lerp(mood.fogNear, sees * 0.06, high), fogFar: lerp(mood.fogFar, sees, high) } : mood);
   world.vista.show(high > 0, rig.camera.position);
   shared.uBlown.value += shared.uWind.value * dt;
   lightning.update(dt);
   storm(dt);
 }
 
-/** In the helicopter, or on the way down. Nothing on the ground has begun yet. */
+/** From the menu until he is on the ground, and on the way home. Nothing on the ground has begun yet. */
 function inTheAir(dt: number): void {
   sky(dt);
   const menu = drop.phase === 'menu';
@@ -861,7 +866,7 @@ function inTheAir(dt: number): void {
   if (input.wasPressed('Backquote')) panel.toggle();
   drop.update(input, rig.camera, dt);
   if (drop.phase === 'home') { if (mission.homeward(dt)) ending.show('You got them out', mission.words, true); finish(dt); }
-  if (drop.phase === 'flight') prompt.show(['Space', 'Jump'], ['M', 'Map']); else prompt.hide();
+  prompt.hide();
   const { camera } = rig, eye = camera.position, { spot } = drop;
   // While the picture is still coming up out of the dark there is time to spare.
   world.update(spot.x, spot.z, menu ? 9 : CONFIG.snowmobile.buildBudget);
@@ -878,10 +883,10 @@ function inTheAir(dt: number): void {
   footprints.update(0, dt); furrow.update(0, dt);
   sound.rain = weather.now.rain;
   if (drop.phase === 'home') zombies.update(player, dt);
-  sound.setRotor(menu ? 0 : (0.5 + 0.5 / (1 + eye.distanceTo(drop.heli.position) / 30)) * drop.nearing, drop.heli.position);
-  sound.setArea(menu ? 'The clearing' : '');
+  sound.setRotor(menu ? 0 : (0.35 + 0.65 / (1 + eye.distanceTo(drop.heli.position) / 45)) * drop.nearing, drop.heli.position);
+  sound.setArea(drop.phase === 'home' ? '' : 'The clearing');
   sound.listen(eye, camera.getWorldDirection(at));
-  sound.update(drop.phase === 'fall' ? 7 : shared.uWind.value, dt);
+  sound.update(shared.uWind.value, dt);
   map.update(player.position.x, player.position.z, drop.heli.heading, menu ? [] : charted.marks(world), mission.notes);
   northward.update(camera, player.position, mission.goal);
   panel.update();
