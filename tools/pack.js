@@ -44,3 +44,29 @@ export function race(B, { gap = 20, runs = true, seconds = 20 } = {}) {
   B.input.held.clear(); Z.scan = scan;
   return { t: +t.toFixed(1), top: +top.toFixed(1), his: +his.toFixed(1), mood: z.mood, gap: +z.position.distanceTo(P.position).toFixed(1), lane: f };
 }
+/** How soon one in the open makes him out, facing him, at each distance: null if not in 12 seconds. */
+export function noticing(B, distances = [15, 25, 35, 45, 55], sneaks = false) {
+  const Z = B.zombies, P = B.player, scan = Z.scan, out = {}; Z.scan = () => {}; B.CONFIG.wolves.enabled = false; Z.slipping = 1e9; P.sneaking = sneaks;
+  const clear = B.senses.clear; B.senses.clear = () => 1;
+  for (const d of distances) {
+    for (const z of [...Z.list]) Z.remove(z);
+    const z = Z.bring('+n' + d, P.position.x, P.position.z - d, 0, 0, 0, Math.random); z.thaw = 1; z.roused = 1e4;
+    // It stands where it is put.
+    const at = z.position.clone(); out[d] = null;
+    for (let i = 0; i < 720; i++) { Z.update(P, 1 / 60); if (z.mood === 'chase') { out[d] = +(i / 60).toFixed(1); break; } z.position.copy(at); z.heading = 0; }
+  }
+  B.senses.clear = clear; Z.scan = scan; Z.slipping = 0; P.sneaking = false; return out;
+}
+/** Six after someone going across in front of them, who is then lost from sight. Where they are against where he is. */
+export function crossing(B, seconds = 6) {
+  const Z = B.zombies, P = B.player, V = P.position.constructor, scan = Z.scan, p = P.position.clone(), clear = B.senses.clear; Z.scan = () => {}; Z.slipping = 1e9;
+  for (const z of [...Z.list]) Z.remove(z);
+  const him = { position: p.clone(), velocity: new V(4.5, 0, 0), sneaking: false, prone: false, down: false, heading: 0, grabbed: false, struggle: 0 };
+  const list = Array.from({ length: 6 }, (_, i) => { const z = Z.bring('+c' + i, p.x + (i - 2.5) * 0.8, p.z - 22, 0, i % 3, 0, Math.random); z.thaw = 1; z.roused = 1e4; z.fast = true; z.notice = 1; z.goal = { x: p.x, z: p.z }; z.turnTo('chase'); return z; });
+  B.senses.clear = () => 1; let nearest = 99;
+  const go = (s) => { for (let i = 0; i < s * 60; i++) { him.position.x += him.velocity.x / 60; him.position.y = B.world.heightAt(him.position.x, him.position.z); Z.update(him, 1 / 60); nearest = Math.min(nearest, ...list.map((z) => z.position.distanceTo(him.position))); } };
+  go(seconds / 2); const xs = list.map((z) => z.position.x), spread = Math.max(...xs) - Math.min(...xs), mid = list.map((z) => Math.round(z.position.distanceTo(him.position)));
+  B.senses.clear = () => 0; const lost = him.position.x; go(5); const on = list.map((z) => Math.round(z.position.x - lost));
+  B.senses.clear = clear; Z.scan = scan; Z.slipping = 0;
+  return { mid, spread: +spread.toFixed(1), nearest: +nearest.toFixed(1), wentOnPastWhereLost: on, moods: list.map((z) => z.mood).join() };
+}

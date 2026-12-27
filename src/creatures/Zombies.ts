@@ -44,6 +44,8 @@ class Zombie extends Walker implements Foe {
   goal: Spot | null = null;
   /** The one it goes after, while it has not found out for itself what that one is after. */
   leader: Zombie | null = null;
+  /** The way he was going when it last saw him, until it has gone on after him. */
+  went: Spot | null = null;
   /** Seconds it will not be taken in by a flare, having found something better. */
   wise = 0;
   lying = 0;
@@ -369,9 +371,9 @@ export class Zombies implements FoeGroup {
   private hear(n: Noise): void {
     for (const z of this.list) {
       if (!z.alive || z.mood === 'grab' || z.mood === 'climb') continue;
-      const d = Math.hypot(z.position.x - n.x, z.position.z - n.z);
-      if (d > n.reach || n.kind === 'beat' && d < 1.5) continue;
-      const plain = 1 - d / n.reach;
+      const d = Math.hypot(z.position.x - n.x, z.position.z - n.z), reach = n.reach * CONFIG.zombies.ears;
+      if (d > reach || n.kind === 'beat' && d < 1.5) continue;
+      const plain = 1 - d / reach;
       // Ice holds them until something is loud and near.
       if (z.stiff > 0.5) { if (plain < 0.55) continue; if (z.roused <= 0) this.onSound('ice', z.position, 0.9); z.roused = 30 + plain * 30; continue; }
       z.roused = Math.max(z.roused, plain * 25);
@@ -618,9 +620,9 @@ export class Zombies implements FoeGroup {
         const track = this.senses.trackNear(at.x, at.z, 3.2);
         if (track && !z.goal) z.goal = { x: track.x, z: track.z };
         else if (!z.goal && Math.random() < dt * 0.5) { const a = z.heading + (Math.random() - 0.5) * 3; z.goal = { x: at.x + Math.sin(a) * 5, z: at.z + Math.cos(a) * 5 }; }
-        goal = z.goal; pace = c.walk * 1.25;
-        if (z.goal && (Math.hypot(z.goal.x - at.x, z.goal.z - at.z) < 0.8 || z.stuck > 1.2)) z.goal = null;
-        if (z.time > c.forgets) { z.notice = 0; z.turnTo('idle'); }
+        goal = z.goal; pace = z.went ? c.chase : c.walk * 1.25;
+        if (z.goal && (Math.hypot(z.goal.x - at.x, z.goal.z - at.z) < 0.8 || z.stuck > 1.2)) z.goal = z.went = null;
+        if (z.time > c.forgets) { z.notice = 0; z.went = null; z.turnTo('idle'); }
       } else if (z.mood === 'chase') {
         const rival = d > 4 ? this.other(z, 6) : null;
         if (rival) {
@@ -628,7 +630,11 @@ export class Zombies implements FoeGroup {
           if (at.distanceTo(rival.position) < 1 + rival.girth && z.time > 1.2) { z.time = 0; rival.hit({ power: 0.3, from: at, at: new Vector3(rival.position.x, rival.position.y + rival.middle, rival.position.z), by: 'teeth' }); this.onSound('bite', at, 0.7); }
         } else {
           goal = z.goal; pace = hurry; agility = 3.4; reach = smoothstep(7, 2.5, d);
-          if (d > 1.4 && (z.goal ? Math.hypot(z.goal.x - at.x, z.goal.z - at.z) < 0.9 : z.time > 1)) { z.goal = null; z.turnTo('search'); }
+          if (d > 1.4 && (z.goal ? Math.hypot(z.goal.x - at.x, z.goal.z - at.z) < 0.9 : z.time > 1)) {
+            // Not there: on the way he was going, then.
+            z.goal = z.went ? { x: at.x + z.went.x * c.presses, z: at.z + z.went.z * c.presses } : null;
+            z.turnTo('search');
+          }
           if (this.slipping <= 0 && !victim.hurtles && d < c.grabs && !victim.down && Math.abs(victim.position.y - at.y) < 1.2 && Math.abs(wrapAngle(toHim - z.heading)) < 0.9 && !this.walled(z, victim)) { z.turnTo('grab'); z.bites = 0; this.onSound('rasp', at, 1); }
           else this.blocked(z, goal);
         }
@@ -706,14 +712,26 @@ export class Zombies implements FoeGroup {
   /** Where the camera is, for how much detail to draw. */
   readonly eye = new Vector3();
 
+  /** Where to make for so as to meet him: ahead of him if he is on the move, and each a little to its own side, closing in as it gets near. */
+  private meet(z: Zombie, victim: Victim): Spot {
+    const c = CONFIG.zombies, { position: p, velocity: v } = victim, dx = p.x - z.position.x, dz = p.z - z.position.z, d = Math.hypot(dx, dz), pace = Math.hypot(v.x, v.z);
+    z.went = pace > 0.8 ? { x: v.x / pace, z: v.z / pace } : null;
+    // In a building or a car there is only the one way to him.
+    if (d < 4 || this.world.shelters.at(p.x, p.z) || this.cab?.covers(p.x, p.z)) return { x: p.x, z: p.z };
+    const near = smoothstep(4, 10, d), lead = Math.min(c.cutsOff * pace, d * 0.4) * near, side = (z.hardy - 0.33) * 4 * c.fansOut * Math.min(d, 20) * near;
+    const to = { x: p.x + (pace > 0.1 ? (v.x / pace) * lead : 0) + (dz / d) * side, z: p.z + (pace > 0.1 ? (v.z / pace) * lead : 0) - (dx / d) * side };
+    const s = this.world.gen.sample(to.x, to.z);
+    return (s.waterDepth > 0 && s.ice === 0) || this.world.shelters.near(to.x, to.z, 2) ? { x: p.x, z: p.z } : to;
+  }
+
   private look(z: Zombie, victim: Victim, dt: number): void {
     if (z.stiff > 0.6 || z.mood === 'grab' || z.mood === 'climb') return;
     const c = CONFIG.zombies;
     const near = Math.hypot(victim.position.x - z.position.x, victim.position.z - z.position.z);
     this.lure(z, near < CONFIG.flare.minds && !victim.down, dt);
-    const seen = victim.down ? 0 : (z.mood === 'lured' && near > CONFIG.flare.minds ? CONFIG.flare.dulls : 1) * this.senses.sees(z.position, 1.5, z.mood === 'chase' ? null : z.heading, victim);
-    z.notice = clamp(z.notice + (seen > 0.05 ? seen * dt * (victim.prone ? 0.35 : victim.sneaking ? 0.4 : 1.7) : -dt * 0.12), 0, 1);
-    if (z.mood === 'chase' || z.mood === 'beat') { if (seen > 0.05) { z.goal = { x: victim.position.x, z: victim.position.z }; z.notice = 1; } return; }
+    const seen = victim.down ? 0 : (z.mood === 'lured' && near > CONFIG.flare.minds ? CONFIG.flare.dulls : 1) * this.senses.sees(z.position, 1.5, z.mood === 'chase' ? null : z.heading, victim, c.eyes);
+    z.notice = clamp(z.notice + (seen > 0.05 ? seen * dt * (victim.prone ? 0.35 : victim.sneaking ? 0.4 : 1.7) * c.spots : -dt * 0.12), 0, 1);
+    if (z.mood === 'chase' || z.mood === 'beat') { if (seen > 0.05) { z.goal = this.meet(z, victim); z.notice = 1; } return; }
     if (z.notice >= 0.55 && seen > 0.05) {
       z.goal = { x: victim.position.x, z: victim.position.z };
       if (z.mood === 'lured') z.wise = 8;

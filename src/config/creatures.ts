@@ -49,7 +49,7 @@ export const creatures = {
     roundPeople: 1.6, // extra in the squares round a lived-in one, drawn by its smoke but kept off the doorstep
     appear: 88, // metres off they come into being, and further off they are forgotten
     most: 45,
-    fast: 0.33, // share that can run
+    fast: 0.42, // share that can run
     screams: 0.4, // chance one screams as it sees you; those that run always do
     runnersLoud: 1.5, // times as loud, from one that runs
     screamGap: 2.6, // seconds between screams, so a crowd does not all go at once
@@ -70,6 +70,11 @@ export const creatures = {
     breakFree: 0.85, // seconds of pulling away, which shakes off all of them
     slips: 1.6, // seconds after that before any can take hold again
     forgets: 14, // seconds of searching before it gives up
+    eyes: 1.2, ears: 1.15, // how far off they see and hear him, times what `senses` says
+    spots: 1.3, // how quickly they make him out once he is in sight
+    cutsOff: 1.1, // seconds ahead of him that they aim for as he runs; 0 and they only follow
+    fansOut: 0.32, // how far to either side they spread as they come on, as a share of how far off he is
+    presses: 14, // metres they go on, the way he went, after losing sight of him
     follows: 20, // metres off that one will fall in behind another that is onto something, or behind one already following
     followsAfter: 0.9, // seconds before it does, give or take
     fireHurts: 0.14, // a second, standing in one
