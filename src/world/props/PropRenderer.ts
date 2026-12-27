@@ -155,7 +155,7 @@ export class PropRenderer {
   }
 }
 
-const SURFACE = { bark: 0, birch: 1, rock: 2, cut: 3, cloth: 4, metal: 5 };
+const SURFACE = { bark: 0, birch: 1, rock: 2, cut: 3, cloth: 4, metal: 5, leaf: 6 };
 
 /** Matte surface that sways in the wind, collects snow, and fades where it hides the player. */
 function createPropMaterial(def: PropDef, wither?: { value: number }, char = { value: 0 }, thaw = { value: 0 }): MeshStandardMaterial {
@@ -190,7 +190,7 @@ function createPropMaterial(def: PropDef, wither?: { value: number }, char = { v
         uniform vec3 uPlayerView; uniform vec2 uWindow; uniform float uTime, uWither, uChar;
         varying float vTint, vMark, vThaw; varying vec3 vFrond; varying vec3 vWPos; varying vec3 vLocal; varying float vUp;
         ${NOISE_GLSL} ${PAINT_WORLD_GLSL}
-        float gOutline, gNeedle;`)
+        float gOutline, gNeedle, gLeaf;`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         {
           vec3 f = -vViewPosition;
@@ -213,6 +213,15 @@ function createPropMaterial(def: PropDef, wither?: { value: number }, char = { v
             gNeedle = abs(fract(vFrond.y * 19.0 - abs(vFrond.x) * 4.0 + vTint) * 2.0 - 1.0);
             if (gOutline > 0.45 + 0.6 * gNeedle) discard;
           }
+          ${surface === 6 ? `if (vFrond.y < -1.5) {
+            // A spray of leaves: one in each square of the card, turned and shifted by chance.
+            vec2 q = (vec2(vFrond.x, vFrond.y + 3.0) + 1.0) * 3.5, id = floor(q);
+            float h = tHash(id + floor(vFrond.z * 97.0)), a = h * 6.2832;
+            vec2 e = fract(q) - 0.5 - 0.16 * vec2(cos(a * 3.0), sin(a * 5.0));
+            e = mat2(cos(a), sin(a), -sin(a), cos(a)) * e;
+            gLeaf = h;
+            if (length(e * vec2(1.0, 1.75)) > 0.5 || length((id + 0.5) / 3.5 - 1.0) > 1.12) discard;
+          }` : ''}
         }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         const vec3 SNOW = vec3(0.76, 0.82, 0.90);
@@ -226,7 +235,7 @@ function createPropMaterial(def: PropDef, wither?: { value: number }, char = { v
         }
         ${SURFACE_GLSL[surface]}
         // Needles are their own brush strokes.
-        if (vFrond.y < 0.0) { paintStrokes(vLocal + vTint * 9.0, ${surface === 2 ? 'vec3(0.6, 0.25, 0.4)' : 'vec3(0.0, 1.0, 0.0)'}, ${surface === 2 ? '0.16' : '0.07'}); diffuseColor.rgb = paintColour(diffuseColor.rgb); }
+        if (vFrond.y < 0.0 && vFrond.y > -1.5) { paintStrokes(vLocal + vTint * 9.0, ${surface === 2 ? 'vec3(0.6, 0.25, 0.4)' : 'vec3(0.0, 1.0, 0.0)'}, ${surface === 2 ? '0.16' : '0.07'}); diffuseColor.rgb = paintColour(diffuseColor.rgb); }
         ${wither ? `{
           // Blackens in patches.
           float patch_ = tNoise(vLocal.xz * 3.0 + vLocal.y * 2.3);
@@ -293,5 +302,13 @@ const SURFACE_GLSL = [
       // Blown against the glass and the sides as well, thinly.
       float stuck = smoothstep(0.62, 0.78, tFbm(vec2(vLocal.x - vLocal.z, vLocal.y) * 2.2 + vTint * 5.0)) * 0.7;
       diffuseColor.rgb = mix(diffuseColor.rgb, SNOW, max(lies, stuck) * (1.0 - vThaw));
+    }`,
+  /* leaf: bark as above, and leaves no two of quite one colour, the light coming through them */ `
+    else if (vFrond.y > -1.5) {
+      float furrow = tNoise(vec2((vLocal.x + vLocal.z) * 26.0, vLocal.y * 2.6));
+      diffuseColor.rgb *= 0.72 + 0.55 * furrow;
+    } else {
+      diffuseColor.rgb *= mix(vec3(0.78, 0.68, 0.7), vec3(1.2, 1.24, 1.05), gLeaf) * (0.9 + 0.2 * vTint);
+      diffuseColor.rgb = mix(diffuseColor.rgb, SNOW, step(0.8, gLeaf) * 0.5 * (1.0 - vThaw));
     }`,
 ];

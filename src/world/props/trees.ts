@@ -134,3 +134,87 @@ export function buildLog(rng: Rng, tint: number): BufferGeometry {
   }
   return m.build();
 }
+
+const LARCH_BARK = new Color(0x57463a), LARCH_TWIG = new Color(0x6a5644), ALDER_BARK = new Color(0x55504b), ALDER_TWIG = new Color(0x4a3430);
+
+/** A tall bare larch: a straight trunk with short, sparse limbs, thinning to a point. There is plenty to see past at eye level. */
+export function buildLarch(rng: Rng, far: boolean, light = far): BufferGeometry {
+  const m = new MeshBuilder(), h = 10, sway = () => (rng() - 0.5) * 0.35, mid = new Vector3(sway(), h * 0.55, sway()), top = new Vector3(mid.x + sway(), h, mid.z + sway());
+  m.tube(new Vector3(0, -0.3, 0), mid, 0.2, 0.12, light ? 4 : 7, LARCH_BARK);
+  m.tube(mid, top, 0.12, 0.015, light ? 3 : 5, LARCH_BARK);
+  const limbs = far ? 16 : light ? 28 : 40;
+  for (let i = 0; i < limbs; i++) {
+    const t = 0.24 + 0.74 * (i / limbs), y = h * t, base = y < mid.y ? new Vector3(0, 0, 0).lerp(mid, y / mid.y) : mid.clone().lerp(top, (y - mid.y) / (h - mid.y));
+    const a = i * 2.4 + rng(), long = (0.35 + 1.5 * (1 - t)) * (0.55 + rng() * 0.6), out = new Vector3(Math.cos(a), 0, Math.sin(a));
+    const elbow = base.clone().addScaledVector(out, long * 0.6).setY(y - long * 0.12), end = base.clone().addScaledVector(out, long).setY(y + long * 0.1);
+    if (light) { m.tube(base, end, 0.035 * (1.3 - t), 0.008, 3, LARCH_TWIG); continue; }
+    m.tube(base, elbow, 0.035 * (1.3 - t), 0.02, 3, LARCH_TWIG, SNOW);
+    m.tube(elbow, end, 0.02, 0.006, 3, LARCH_TWIG);
+    for (const k of [0.45, 0.8]) m.tube(base.clone().lerp(end, k), base.clone().lerp(end, k).add(new Vector3((rng() - 0.5) * long * 0.5, 0.1 + rng() * 0.16, (rng() - 0.5) * long * 0.5)), 0.01, 0.004, 3, LARCH_TWIG);
+  }
+  return m.build();
+}
+
+/** A low bare alder: several crooked stems from one foot, a tangle at the height of his eyes. */
+export function buildAlder(rng: Rng, far: boolean, light = far): BufferGeometry {
+  const m = new MeshBuilder(), stems = 4, children = far ? [4] : light ? [6] : [5, 3];
+  for (let i = 0; i < stems; i++) {
+    const a = (i / stems) * 6.283 + rng(), lean = 0.3 + rng() * 0.4;
+    grow(m, rng, new Vector3(Math.cos(a) * 0.1, -0.2, Math.sin(a) * 0.1), new Vector3(Math.cos(a) * lean, 1, Math.sin(a) * lean).normalize(), 3.3 + rng() * 1.1, 0.075, children.length, { trunk: ALDER_BARK, twig: ALDER_TWIG, levels: children.length, children });
+  }
+  return m.build();
+}
+
+interface Leafy {
+  height: number; trunk: number; bark: number;
+  /** Underside of the crown, and how far it reaches out. */
+  low: number; wide: number;
+  /** Sprays of leaves in the full model, and how big each is. */
+  sprays: number; size: number;
+  hues: number[];
+  stems?: number;
+}
+
+/** What a broadleaf in autumn is made of: some stand clear at eye level, some reach the ground. */
+export const LEAFY = {
+  aspen: { height: 9.5, trunk: 0.15, bark: 0xb9b5a2, low: 3.9, wide: 1.55, sprays: 150, size: 1, hues: [0xd9a521, 0xe0b73a, 0xc78f1e] },
+  maple: { height: 7, trunk: 0.18, bark: 0x4a3f38, low: 1.7, wide: 2.5, sprays: 190, size: 1.15, hues: [0xa8321c, 0xb8431f, 0x8c2618] },
+  rowan: { height: 5, trunk: 0.1, bark: 0x5a4d42, low: 2.1, wide: 1.6, sprays: 105, size: 0.95, hues: [0xc7641d, 0xd47a26, 0xb5501c] },
+  willow: { height: 3.1, trunk: 0.07, bark: 0x5b5138, low: 0.15, wide: 1.45, sprays: 100, size: 0.85, hues: [0x7d8436, 0x98933a, 0x667637], stems: 5 },
+} satisfies Record<string, Leafy>;
+
+/** `tier` 0 has every spray, 1 about half of them, 2 a few large ones. Each spray is one card that the shader cuts into leaves. */
+export function buildLeafy(rng: Rng, tier: 0 | 1 | 2, o: Leafy): BufferGeometry {
+  const m = new MeshBuilder(), bark = new Color(o.bark), stems = o.stems ?? 1, middle = (o.low + o.height) / 2, half = (o.height - o.low) / 2;
+  const limbs = [7, 5, 0][tier];
+  for (let i = 0; i < stems; i++) {
+    const a = (i / stems) * 6.283 + rng(), out = stems > 1 ? o.wide * 0.6 : 0.15, top = new Vector3(Math.cos(a) * out, o.height * 0.86, Math.sin(a) * out);
+    m.tube(new Vector3(0, -0.3, 0), top, o.trunk, o.trunk * 0.15, tier ? 4 : 7, bark);
+    if (stems === 1) for (let k = 0; k < limbs; k++) {
+      const b = k * 2.4 + rng(), from = o.low * 0.85 + (o.height * 0.7 - o.low * 0.85) * (k / limbs);
+      m.tube(new Vector3().lerp(top, from / top.y), new Vector3(Math.cos(b) * o.wide * 0.7, from + half * 0.6, Math.sin(b) * o.wide * 0.7), o.trunk * 0.38, 0.012, 3, bark);
+    }
+  }
+  const count = Math.round(o.sprays * [0.85, 0.4, 0.2][tier]), size = o.size * [1.05, 1.45, 2][tier], n = new Vector3(), u = new Vector3(), v = new Vector3();
+  // Several clumps with gaps between, narrower towards the top, so that no crown is an egg.
+  const clumps = Array.from({ length: 8 }, (_, i) => {
+    const t = (i + 0.5) / 8, a = i * 2.4 + rng(), reach = o.wide * (1.05 - 0.75 * t) * (0.45 + rng() * 0.3);
+    return { at: new Vector3(Math.cos(a) * reach, o.low + (o.height - o.low) * (0.12 + 0.76 * t), Math.sin(a) * reach), r: o.wide * (0.62 - 0.24 * t) * (0.8 + rng() * 0.4), tall: Math.max(0.75, half / o.wide / 1.9) };
+  });
+  for (let i = 0; i < count; i++) {
+    const k = clumps[i % 8], y = 1 - 2 * rng(), a = rng() * 6.283, ring = Math.sqrt(1 - y * y), r = rng() < 0.12 ? 0.5 : 0.85 + rng() * 0.25;
+    const c = new Vector3(k.at.x + Math.cos(a) * ring * k.r * r, Math.max(o.low, k.at.y + y * k.r * k.tall * r), k.at.z + Math.sin(a) * ring * k.r * r);
+    // Lit as part of its clump and of the whole crown.
+    n.set(Math.cos(a) * ring + (c.x / o.wide) * 0.8, y + ((c.y - middle) / half) * 0.6, Math.sin(a) * ring + (c.z / o.wide) * 0.8).normalize();
+    // Facing outwards on the whole, but no two alike.
+    const face = n.clone().add(new Vector3(rng() - 0.5, rng() - 0.3, rng() - 0.5).multiplyScalar(1.3)).normalize();
+    u.set(rng() - 0.5, rng() - 0.5, rng() - 0.5).cross(face).normalize().multiplyScalar(size / 2); v.crossVectors(face, u);
+    // Dark inside and beneath, bright where the sky reaches.
+    const tone = new Color(o.hues[Math.floor(rng() * o.hues.length)]).multiplyScalar((0.55 + 0.45 * r) * (0.8 + 0.2 * n.y) * (0.88 + rng() * 0.24)), shade = n.clone().setY(n.y * 0.7 + 0.35).normalize(), load = rng();
+    const at = (x: number, z: number) => c.clone().addScaledVector(u, x).addScaledVector(v, z), leaf = (x: number, z: number) => [x, -3 + z, load];
+    const A = at(-1, -1), B = at(1, -1), C = at(1, 1), D = at(-1, 1);
+    m.tri([A, B, C], [tone, tone, tone], [shade, shade, shade], [...leaf(-1, -1), ...leaf(1, -1), ...leaf(1, 1)]);
+    m.tri([A, C, D], [tone, tone, tone], [shade, shade, shade], [...leaf(-1, -1), ...leaf(1, 1), ...leaf(-1, 1)]);
+  }
+  return m.build();
+}

@@ -33,21 +33,21 @@ export const BIOMES: Biome[] = [
   {
     name: 'Spruce forest',
     weight: (s) => band(s.north, 0.19, 0.64, 0.04) * smoothstep(0.3, 0.55, s.moisture) * (1 - 0.7 * s.shore),
-    props: { spruceTall: 0.38, spruce: 0.3, spruceYoung: 0.12, snag: 0.035, log: 0.025, boulder: 0.012, twigs: 0.07, stone: 0.02 },
+    props: { spruceTall: 0.38, spruce: 0.3, spruceYoung: 0.12, snag: 0.035, larch: 0.07, alder: 0.03, log: 0.025, boulder: 0.012, twigs: 0.07, stone: 0.02 },
     snow: 0.3,
     mapColor: [112, 134, 128],
   },
   {
     name: 'Open muskeg',
     weight: (s) => band(s.north, 0.18, 0.64, 0.04) * (1 - smoothstep(0.32, 0.52, s.moisture)),
-    props: { spruceYoung: 0.09, snag: 0.035, spruce: 0.02, grass: 0.3, twigs: 0.12 },
+    props: { spruceYoung: 0.09, snag: 0.035, spruce: 0.02, larch: 0.05, alder: 0.07, grass: 0.3, twigs: 0.12 },
     snow: 0.42,
     mapColor: [205, 207, 200],
   },
   {
     name: 'River valley',
     weight: (s) => band(s.north, 0.17, 0.7, 0.04) * s.shore * 1.1,
-    props: { birch: 0.2, spruceYoung: 0.05, spruce: 0.05, log: 0.03, boulder: 0.03, twigs: 0.24, grass: 0.22, stone: 0.05 },
+    props: { birch: 0.17, alder: 0.12, larch: 0.03, spruceYoung: 0.05, spruce: 0.05, log: 0.03, boulder: 0.03, twigs: 0.24, grass: 0.22, stone: 0.05 },
     snow: 0.26,
     mapColor: [176, 180, 168],
   },
@@ -66,10 +66,10 @@ export const BIOMES: Biome[] = [
     mapColor: [240, 244, 250],
   },
   {
-    // Blown and thawed clear. It outweighs whatever country it lies in, which keeps the odd tree.
+    // Blown and thawed clear. It outweighs whatever country it lies in, which keeps the odd spruce among trees in autumn leaf.
     name: 'Bare meadow',
     weight: (s) => s.bare * 4,
-    props: { meadow: 1.7, grass: 0.35, twigs: 0.05, stone: 0.05, boulder: 0.02 },
+    props: { aspen: 0.13, maple: 0.09, rowan: 0.08, willow: 0.1, meadow: 1.7, grass: 0.35, twigs: 0.05, stone: 0.05, boulder: 0.02 },
     snow: 0,
     mapColor: [138, 134, 92],
   },

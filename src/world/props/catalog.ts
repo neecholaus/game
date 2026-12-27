@@ -2,7 +2,7 @@ import { buildBell, buildCreels, buildDinghy, buildFishRack, buildIcehole, build
 import { buildLuggage, buildPlaneEngine, buildPlaneNose, buildPlaneTail, buildPlaneWing } from './aircraft';
 import type { BufferGeometry } from 'three';
 import type { Rng } from '../../core/random';
-import { buildBirch, buildLog, buildSnag, buildSpruce } from './trees';
+import { buildAlder, buildBirch, buildLarch, buildLeafy, buildLog, buildSnag, buildSpruce, LEAFY } from './trees';
 import { buildCampfire, buildCharcoal, buildCharred, buildKindling, buildRound, buildShells, buildStump, buildTimber } from './wood';
 import { lyingBottle, standingBottle } from '../../items/molotovModel';
 import { buildBandage, buildFuel, buildPlug, buildBelt, buildBullets, buildCartridges, buildFlare, buildKit, buildTin } from './goods';
@@ -14,7 +14,7 @@ import { ARROW, buildArrow } from './arrow';
 import { buildGrass, buildMeadow, buildCrag, buildGiant, buildRock, buildTwigs } from './ground';
 
 export type PropKind =
-  | 'spruceTall' | 'spruce' | 'spruceYoung' | 'birch' | 'snag' | 'log' | 'driftwood'
+  | 'spruceTall' | 'spruce' | 'spruceYoung' | 'birch' | 'snag' | 'larch' | 'alder' | 'aspen' | 'maple' | 'rowan' | 'willow' | 'log' | 'driftwood'
   | 'boulder' | 'giant' | 'crag' | 'stone' | 'twigs' | 'grass' | 'meadow'
   | 'timber' | 'pole' | 'poleBirch' | 'stump' | 'stumpBirch' | 'round' | 'kindling' | 'shells' | 'bullets' | 'cartridges' | 'belt' | 'arrow' | 'kit' | 'bandage' | 'tin' | 'flare' | 'molotov' | 'bottle' | 'fuel' | 'plug' 
   | 'charred' | 'charcoal' | 'campfireLow' | 'campfire' | 'campfireFull' | 'campfire1' | 'campfire2' | 'campfire3' | 'campfire4' | 'campfire5' | 'campfire6' | 'campfire7' | 'campfire8' | 'ashes' | 'tent' | 'tentDown'
@@ -41,9 +41,11 @@ export interface PropDef {
   /** Light both faces of each blade alike, for things too thin to have a dark side. */
   thin?: boolean;
   /** Surface pattern drawn by the shader. Plain bark if left out. */
-  surface?: 'birch' | 'rock' | 'cut' | 'cloth' | 'metal';
+  surface?: 'birch' | 'rock' | 'cut' | 'cloth' | 'metal' | 'leaf';
   /** Radius at scale 1 of the shade and bare ground beneath it. */
   canopy?: number;
+  /** Its boughs begin well above his head, so they hide nobody standing beneath. */
+  open?: boolean;
   /** Height at scale 1 that stops a bullet, for low things that cannot be vaulted. Without this or `vault` it is as tall as a tree. */
   height?: number;
   /** Height of its top at scale 1, for things low enough to vault. */
@@ -67,6 +69,8 @@ const THIN = { ...FALLEN, stand: 0.64, dip: -0.25 } as const;
 
 const WRECK = { ...MADE, layer: 'large', low: false, canopy: 1.4, surface: 'metal' } as const;
 
+const BROADLEAF = { layer: 'large', chop: STANDING, sink: 0.1, castShadow: true, surface: 'leaf' } as const;
+
 const HEARTH = { ...MADE, variants: 1, radius: 0.38, height: 0.4 } as const;
 
 /** Add a prop by adding an entry, then list it under a biome in biomes.ts. */
@@ -77,6 +81,14 @@ export const PROPS: Record<PropKind, PropDef> = {
   spruceYoung: { layer: 'large', chop: STANDING, variants: 3, scale: [0.6, 1.3], radius: 0.16, sink: 0.12, maxSlope: 0.9, sway: 1.4, castShadow: true, canopy: 1.2, build: (r, far) => buildSpruce(r, far, 2.9, 0.95, 0.07), lighter: (r) => buildSpruce(r, false, 2.9, 0.95, 0.07, true) },
   birch: { layer: 'large', chop: STANDING, variants: 4, scale: [0.8, 1.2], radius: 0.17, sink: 0.1, maxSlope: 0.6, sway: 1.1, castShadow: true, canopy: 0.7, surface: 'birch', build: buildBirch },
   snag: { layer: 'large', chop: STANDING, variants: 3, scale: [0.8, 1.3], radius: 0.24, sink: 0.1, maxSlope: 0.7, sway: 0.2, castShadow: true, canopy: 0.8, build: buildSnag },
+  // Bare in the snow: one tall and open, one low and tangled.
+  larch: { layer: 'large', chop: STANDING, variants: 2, scale: [0.75, 1.25], radius: 0.22, sink: 0.12, maxSlope: 0.8, sway: 0.7, castShadow: true, canopy: 0.8, open: true, build: (r, far) => buildLarch(r, far), lighter: (r) => buildLarch(r, false, true) },
+  alder: { layer: 'large', chop: STANDING, variants: 2, scale: [0.75, 1.2], radius: 0.24, sink: 0.1, maxSlope: 0.7, sway: 1.2, castShadow: true, canopy: 0.9, build: (r, far) => buildAlder(r, far), lighter: (r) => buildAlder(r, false, true) },
+  // In autumn leaf, where no snow lies.
+  aspen: { ...BROADLEAF, variants: 2, scale: [0.8, 1.25], radius: 0.18, maxSlope: 0.7, sway: 1.1, canopy: 1.5, open: true, build: (r, far) => buildLeafy(r, far ? 2 : 0, LEAFY.aspen), lighter: (r) => buildLeafy(r, 1, LEAFY.aspen) },
+  maple: { ...BROADLEAF, variants: 2, scale: [0.75, 1.25], radius: 0.22, maxSlope: 0.6, sway: 0.8, canopy: 2.3, build: (r, far) => buildLeafy(r, far ? 2 : 0, LEAFY.maple), lighter: (r) => buildLeafy(r, 1, LEAFY.maple) },
+  rowan: { ...BROADLEAF, variants: 2, scale: [0.8, 1.3], radius: 0.13, maxSlope: 0.8, sway: 1.1, canopy: 1.4, open: true, build: (r, far) => buildLeafy(r, far ? 2 : 0, LEAFY.rowan), lighter: (r) => buildLeafy(r, 1, LEAFY.rowan) },
+  willow: { ...BROADLEAF, variants: 2, scale: [0.7, 1.35], radius: 0.26, maxSlope: 0.8, sway: 1.5, canopy: 1.4, build: (r, far) => buildLeafy(r, far ? 2 : 0, LEAFY.willow), lighter: (r) => buildLeafy(r, 1, LEAFY.willow) },
   log: { layer: 'large', vault: 0.42, low: true, chop: FALLEN, variants: 2, scale: [0.8, 1.2], radius: 0.22, half: 1.45, sink: 0.05, maxSlope: 0.4, sway: 0, castShadow: true, canopy: 1.5, build: (r) => buildLog(r, 0x4a3b30) },
   driftwood: { layer: 'large', vault: 0.42, low: true, chop: FALLEN, variants: 2, scale: [0.6, 1], radius: 0.22, half: 1.45, sink: 0.05, maxSlope: 0.4, sway: 0, castShadow: true, build: (r) => buildLog(r, 0x857a6e) },
   boulder: { layer: 'large', vault: 0.55, chop: { style: 'down', material: 'stone', stand: 0.6, dip: -0.5 }, variants: 4, scale: [0.6, 2], radius: 0.85, sink: 0.35, maxSlope: 1.4, sway: 0, castShadow: true, canopy: 1.5, surface: 'rock', build: (r, far) => buildRock(r, far ? 2 : 6) },

@@ -97,7 +97,7 @@ function* fillLayer(
       for (const key in props) {
         const kind = key as PropKind;
         const def = PROPS[kind];
-        if (def.layer !== layer || site.slope > def.maxSlope) continue;
+        if (def.layer !== layer || site.slope > def.maxSlope || (def.surface === 'leaf' && site.bare < 0.35)) continue;
         roll -= props[kind]!;
         if (roll > 0) continue;
         const scale = def.scale[0] + (def.scale[1] - def.scale[0]) * rng();

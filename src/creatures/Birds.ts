@@ -85,7 +85,7 @@ export class Birds {
   }
 
   private trees(x: number, z: number, near: number, far: number): PropInstance[] {
-    return this.world.propsNear(x, z, far).filter((t) => TREES[t.kind] && t.kind !== 'spruceYoung' && Math.hypot(t.x - x, t.z - z) > near);
+    return this.world.propsNear(x, z, far).filter((t) => TREES[t.kind] && t.kind !== 'spruceYoung' && t.kind !== 'willow' && t.kind !== 'alder' && Math.hypot(t.x - x, t.z - z) > near);
   }
 
   /** Come in from out of sight to somewhere near the player. */
@@ -129,7 +129,7 @@ export class Birds {
       const r = 1.6 + Math.random() * 3, spot = this.world.freeSpot(tree.x + Math.cos(a) * r, tree.z + Math.sin(a) * r, 0.1);
       return new Vector3(spot.x, this.world.heightAt(spot.x, spot.z) + 0.01, spot.z);
     }
-    const up = 0.45 + Math.random() * 0.45, bare = tree.kind === 'snag' || tree.kind === 'birch';
+    const up = 0.45 + Math.random() * 0.45, bare = tree.kind === 'snag' || tree.kind === 'birch' || tree.kind === 'larch';
     const out = bare ? 0.12 : (PROPS[tree.kind].canopy ?? 1) * (1 - up) * 0.72;
     return new Vector3(tree.x + Math.cos(a) * out * tree.scale, tree.y + height * up * tree.scale, tree.z + Math.sin(a) * out * tree.scale);
   }

@@ -110,7 +110,7 @@ export class Senses {
       if (def.low) continue;
       if (def.surface === 'rock') { if (line < (def.height ?? 0) * p.scale && off < p.radius * 0.9) return 0; continue; }
       if (off < p.radius * 1.15) left *= 0.25;
-      else if (def.canopy && !def.surface && off < def.canopy * p.scale * 0.6) left *= CONFIG.senses.boughsHide;
+      else if (def.canopy && !def.open && (!def.surface || def.surface === 'leaf') && off < def.canopy * p.scale * 0.6) left *= CONFIG.senses.boughsHide;
       if (left < 0.04) return 0;
     }
     const step = 0.22, near = this.world.shelters.list.filter((s) => Math.hypot(s.plan.x - (a.x + b.x) / 2, s.plan.z - (a.z + b.z) / 2) < d / 2 + 6);

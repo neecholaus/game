@@ -24,6 +24,12 @@ export const TREES: Partial<Record<PropKind, Yield>> = {
   spruce: { hits: 6, cut: 0.65, height: 7.5, trunk: 0.16, stump: 'stump', piece: 'timber', lengths: [0.88, 0.72] },
   snag: { hits: 5, cut: 0.6, height: 5.4, trunk: 0.19, stump: 'stump', piece: 'timber', lengths: [0.9] },
   birch: { hits: 4, cut: 0.55, height: 6.6, trunk: 0.12, stump: 'stumpBirch', piece: 'poleBirch', lengths: [1.1, 0.95] },
+  larch: { hits: 6, cut: 0.65, height: 10, trunk: 0.19, stump: 'stump', piece: 'timber', lengths: [1, 0.85] },
+  alder: { hits: 3, cut: 0.4, height: 4.6, trunk: 0.16, stump: 'stump', piece: 'pole', lengths: [0.95, 0.8] },
+  aspen: { hits: 5, cut: 0.6, height: 9.5, trunk: 0.14, stump: 'stumpBirch', piece: 'poleBirch', lengths: [1.15, 1] },
+  maple: { hits: 7, cut: 0.65, height: 7, trunk: 0.17, stump: 'stump', piece: 'timber', lengths: [0.95, 0.75] },
+  rowan: { hits: 3, cut: 0.5, height: 5, trunk: 0.1, stump: 'stump', piece: 'pole', lengths: [1, 0.85] },
+  willow: { hits: 2, cut: 0.3, height: 3.1, trunk: 0.14, stump: 'stump', piece: 'pole', lengths: [0.8] },
   spruceYoung: { hits: 2, cut: 0.3, height: 2.9, trunk: 0.07, stump: 'stump', piece: 'pole', lengths: [0.75] },
 };
 
