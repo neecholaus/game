@@ -2,7 +2,7 @@
 const SHOWN = {
   health: { low: 0.3, tells: 0.02 }, // `tells`: how much it must change, up or down, to come up for a moment
   warmth: { low: 0.3, tells: Infinity },
-  stamina: { low: 0, tells: Infinity },
+  stamina: { low: 0, tells: 0.02 },
 };
 /** Seconds it stays up after a change. */
 const STAYS = 2.5;
