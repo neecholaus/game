@@ -5,7 +5,7 @@ import { createArrow } from '../gear/bowModel';
 import type { Bow } from '../gear/Bow';
 import type { Puffs } from '../render/Puffs';
 import type { World } from '../world/World';
-import { trace, type Struck } from './Ballistics';
+import { startOf, trace, type Struck } from './Ballistics';
 import type { Foe } from './Foes';
 import type { Shooter } from './Gunfire';
 
@@ -30,8 +30,8 @@ export class Arrows {
   private done(m: Mesh): void { m.removeFromParent(); m.visible = false; this.spare.push(m); }
 
   /** Let one go at what he is aiming at. A short draw sends it slowly and wide. */
-  loose(by: Shooter, bow: Bow): void {
-    const { speed, spread } = bow.numbers, pull = bow.loosed, from = by.shoulderPoint(new Vector3()), aim = by.mark3.clone().sub(from).normalize();
+  loose(by: Shooter, bow: Bow, world: World): void {
+    const { speed, spread } = bow.numbers, pull = bow.loosed, from = startOf(world, by), aim = by.mark3.clone().sub(from).normalize();
     const v = speed * lerp(0.42, 1, pull), wide = spread * lerp(5, 1, pull) * DEG, { zero } = CONFIG.bow;
     aim.add(this.dir.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(2 * wide)).normalize().multiplyScalar(v);
     // Aimed up by what a full draw will have fallen by `zero`.

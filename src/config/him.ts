@@ -6,7 +6,11 @@ export const him = {
     limp: 0.9992, // the same, in the air
     most: 6, // bodies falling at once; past that the dead go down the plain way
     axe: 0.45, light: 0.18, // chance that a full or a hurried swing puts one of the dead on its back
-    running: 0.25, legs: 0.3, // added if it was coming at a run, or was struck low
+    shot: 0.2, // the same for a pistol shot anywhere; each round of a burst has less
+    running: 0.25, legs: 0.75, // added if it was coming at a run, or was struck in the legs
+    legsBelow: 0.88, // metres up that count as legs
+    checks: 0.4, // share of its pace that a blow takes for a moment, if it stays up
+    gives: 0.4, crawlerGives: 0.2, // share of a weapon's `drives` that moves one still on its feet, and one crawling
     guns: 0.55, // times how hard a gun drives them, past a pistol's
     shaken: 0.35, // chance one he breaks free of goes down
     theirTrips: 0.1, // chance that a stumble at a run brings one down by itself

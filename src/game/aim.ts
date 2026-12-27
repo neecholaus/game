@@ -36,11 +36,12 @@ export function createAim(g: Parts, hands: { readonly flareOut: boolean }) {
     const { position, mark3 } = player;
     if (!isFirearm(loadout.inHand)) return;
     const { range } = guns[loadout.inHand].numbers;
-    if (rig.scoped) { const e = rig.camera.matrixWorld.elements; mark3.set(-e[8], -e[9], -e[10]).multiplyScalar(range).add(at.setFromMatrixPosition(rig.camera.matrixWorld)); return; }
+    if (rig.scoped) { player.eyeline.setFromMatrixPosition(rig.camera.matrixWorld); const e = rig.camera.matrixWorld.elements; mark3.set(-e[8], -e[9], -e[10]).multiplyScalar(range).add(at.setFromMatrixPosition(rig.camera.matrixWorld)); return; }
     const e = rig.camera.matrixWorld.elements, from = at.setFromMatrixPosition(rig.camera.matrixWorld), dir = drift.set(-e[8], -e[9], -e[10]);
     // Start level with him, so nothing behind his back can be aimed at.
     const skip = Math.max(0, wound.copy(position).setY(position.y + 1.4).sub(from).dot(dir)) + 0.5;
     from.addScaledVector(dir, skip);
+    player.eyeline.copy(from);
     const hit = trace(g.world, foes, from, dir, Math.min(range, 60));
     mark3.copy(hit ? hit.at : from.addScaledVector(dir, range));
     // Never back at himself.

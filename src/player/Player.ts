@@ -472,6 +472,8 @@ export class Player {
   /** Where shots are measured from: his shoulder, so a muzzle poking through a wall gains nothing. */
   /** Set while his eye is at a scope: shots then leave from there, so they go where it looks. */
   eyeAt: Vector3 | null = null;
+  /** Where the line he looks along passes him. */
+  readonly eyeline = new Vector3();
   private get shoulderHeight(): number { return lerp(1.42, 0.4, this.low); }
   shoulderPoint(out: Vector3): Vector3 { if (this.eyeAt) return out.copy(this.eyeAt); return out.set(this.position.x, this.position.y + this.shoulderHeight, this.position.z); }
 

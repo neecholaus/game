@@ -98,6 +98,8 @@ class Zombie extends Walker implements Foe {
   onBurn: (share: number) => void = () => {};
   burn(share: number): void { this.onBurn(share); }
   turnTo(mood: Mood): void { this.mood = mood; this.time = 0; }
+  /** Staggered by a blow, from 1 down to 0. It comes on all the same. */
+  reeling = 0;
 }
 export type { Zombie };
 
@@ -364,7 +366,7 @@ export class Zombies implements FoeGroup {
   private strike(z: Zombie, blow: Blow): void {
     if (!z.alive) { if (z.remains) this.mangle(z, blow); return; }
     // One of a burst: it is reeling already.
-    const again = z.mood === 'reel' && z.time < 0.35;
+    const again = z.reeling > 0.68;
     const top = blow.at.y - z.position.y > 1.46 && !z.lying, head = blow.by === 'axe' ? z.lying !== 0 || (blow.power > 0.8 && Math.random() > CONFIG.zombies.glances) : blow.by === 'shot' && top;
     const way = landing(z.position, z.heading, blow), low = !z.lying && blow.at.y - z.position.y < 0.7;
     z.health -= blow.power * (head && !low ? CONFIG.zombies.headWorth : 1);
@@ -386,8 +388,7 @@ export class Zombies implements FoeGroup {
     z.thaw = Math.max(z.thaw, 0.4);
     if (blow.power > 0.15 && z.mood !== 'climb') {
       // A burst drives it back a little with each round; anything else in one go.
-      z.knock(way.x, way.z, blow.drives ?? 0.24 + 0.5 * Math.min(1.4, blow.power));
-      z.speed = 0;
+      z.knock(way.x, way.z, (blow.drives ?? 0.24 + 0.5 * Math.min(1.4, blow.power)) * (z.health <= 0.02 ? 1 : z.crawls ? CONFIG.falls.crawlerGives : CONFIG.falls.gives));
     }
     this.onSound('splat', z.position, Math.min(1, 0.4 + blow.power * 0.5));
     const down = z.rag !== null && z.rising === 0;
@@ -400,15 +401,21 @@ export class Zombies implements FoeGroup {
       this.forget(z);
       this.moved.delete(z.key);
       if (!z.rig.lost.has('head') && !blow.quiet) this.onSound('dying', z.position, 1);
-    } else { z.turnTo('reel'); if (down) this.shove(z, blow, way); else { z.lying = z.crawls ? 1 : 0; if (Math.random() < this.topples(z, blow, low)) this.fell(z, blow, way); } if (piece) this.cry(z, 0.7); else if (!again) this.onSound('pained', z.position, 1); }
+    } else {
+      z.reeling = 1;
+      // It loses its hold on him, or its way through a window, but nothing else it had in mind.
+      if (z.mood === 'grab' || z.mood === 'climb') z.turnTo('reel');
+      else if (z.mood !== 'chase' && z.mood !== 'beat') { z.goal = { x: blow.from.x, z: blow.from.z }; z.turnTo('chase'); }
+      if (down) this.shove(z, blow, way); else { z.lying = z.crawls ? 1 : 0; if (Math.random() < this.topples(z, blow, low)) this.fell(z, blow, way); } if (piece) this.cry(z, 0.7); else if (!again) this.onSound('pained', z.position, 1); }
   }
 
   /** How likely a blow it lives through is to put it on the ground. */
-  private topples(z: Zombie, blow: Blow, low: boolean): number {
+  private topples(z: Zombie, blow: Blow, lower: boolean): number {
     const c = CONFIG.falls;
     if (z.lying || z.crawls || z.stiff > 0.5 || z.snagged || z.mood === 'climb') return 0;
-    const plain = blow.by === 'axe' ? ((blow.drives ?? 0) > 1.4 ? 1 : blow.power > 0.8 ? c.axe : c.light) : blow.by === 'shot' ? Math.max(0, (blow.drives ?? 0) - 0.5) * c.guns : 0;
-    return plain && plain + ((this.pace.get(z) ?? 0) > 2 ? c.running : 0) + (low ? c.legs : 0);
+    const low = lower || blow.at.y - z.position.y < c.legsBelow, drives = blow.drives ?? 0;
+    const plain = blow.by === 'axe' ? ((blow.drives ?? 0) > 1.4 ? 1 : blow.power > 0.8 ? c.axe : c.light) : blow.by === 'shot' ? c.shot * Math.min(1, drives / 0.46) + Math.max(0, drives - 0.5) * c.guns : 0;
+    return plain && plain + ((this.pace.get(z) ?? 0) > 2 ? c.running : 0) + (low ? c.legs * Math.min(1, 0.45 + drives) : 0);
   }
   /** How fast each was going before it was struck. */
   private pace = new WeakMap<Zombie, number>();
@@ -463,7 +470,7 @@ export class Zombies implements FoeGroup {
     z.rising = 0.001;
     z.thaw = Math.max(z.thaw, 0.7); z.roused = Math.max(z.roused, 20);
     z.goal = { x: victim.position.x, z: victim.position.z };
-    z.turnTo('reel');
+    z.turnTo('chase');
   }
 
   /** It takes no notice, and comes on until it drops. */
@@ -604,6 +611,10 @@ export class Zombies implements FoeGroup {
       // It gets no further than its arms have just pulled it.
       if (z.crawls) { goes = pace > 0.02 && goal !== null; pace = goes ? z.animator.drags.pace * CONFIG.gore.crawl * pushOn : 0; agility = Math.min(agility, 1.6); }
       else if (z.lying) pace = agility = 0;
+      // Struck, it staggers a step and keeps coming.
+      z.reeling = Math.max(0, z.reeling - dt / 1.1);
+      if (!z.crawls) pace *= 1 - CONFIG.falls.checks * z.reeling;
+      if (z.rag) pace *= z.rising;
       if (z.snagged) pace = 0;
     } else if (z.falls !== null) z.heading = wrapAngle(z.heading + wrapAngle(z.falls - z.heading) * (1 - Math.exp(-7 * dt)));
     if (z.mood !== 'climb') z.slide(world, dt);
@@ -615,7 +626,7 @@ export class Zombies implements FoeGroup {
     z.rig.detail(far);
     z.rig.frost.value = damp(z.rig.frost.value, z.alive ? z.stiff * 0.62 + (z.lying ? 0.12 : 0) : Math.min(0.45, z.time * 0.004), z.stiff > 0.5 ? 0.6 : 1.4, dt);
     z.animator.update({
-      x: at.x, y: at.y, z: at.z, heading: z.heading, speed: z.alive ? z.speed : 0, stagger: z.alive && !z.lying ? z.stagger : 0, reach, grab, beat, reel: z.mood === 'reel' ? 1 - z.time / 1.1 : 0,
+      x: at.x, y: at.y, z: at.z, heading: z.heading, speed: z.alive ? z.speed : 0, stagger: z.alive && !z.lying ? z.stagger : 0, reach, grab, beat, reel: Math.max(z.reeling, z.mood === 'reel' ? 1 - z.time / 1.1 : 0),
       stiff: z.alive ? z.stiff : 0, lying: z.lying, crawl: z.alive && z.crawls ? 1 : 0, goes, heightAt: (x, y) => z.mood === 'climb' ? at.y : world.heightAt(x, y),
     }, dt);
     if (z.rag && z.alive) { z.rising += dt / 0.75; if (z.rising >= 1) { z.rag = null; z.rising = 0; } else z.rag.apply(z.rig.object, z.rig.bones, 1 - smoothstep(0, 1, z.rising)); }

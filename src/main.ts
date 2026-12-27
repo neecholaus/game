@@ -511,7 +511,7 @@ for (const id of FIREARM_IDS) {
     const { reach } = senses.make(noise, x, z);
     rig.kick(kick);
     blows.shook(gun.numbers.wild ?? 0);
-    if (id === 'bow') arrows.loose(player, guns.bow as Bow); else gunfire.fire(id, player, world, puffs);
+    if (id === 'bow') arrows.loose(player, guns.bow as Bow, world); else gunfire.fire(id, player, world, puffs);
     wolves.startle(player.position, frightens);
     birds.startle(x, z, reach / 2);
   };

@@ -6,7 +6,7 @@ import { FIREARMS, type FirearmId } from '../gear/firearms';
 import type { Puffs } from '../render/Puffs';
 import type { World } from '../world/World';
 import type { Foes } from './Foes';
-import { trace, type Struck } from './Ballistics';
+import { startOf, trace, type Struck } from './Ballistics';
 
 const CASES = 24;
 interface Case { at: Vector3; brass: boolean; speed: Vector3; spin: Vector3; turn: Quaternion; rest: boolean }
@@ -19,6 +19,8 @@ export interface Shooter {
   readonly bare?: boolean;
   /** What the shot is meant for. */
   readonly mark3: Vector3;
+  /** A point on the line he looks along, level with him, if he aims by eye. */
+  readonly eyeline?: Vector3 | null;
   /** Everyone this one's shots can hit. */
   readonly foes: Foes;
   shoulderPoint(out: Vector3): Vector3;
@@ -95,7 +97,7 @@ export class Gunfire {
   fire(id: FirearmId, player: Shooter, world: World, puffs: Puffs): void {
     const { foes } = player, { pellets, spread, range } = player.guns[id].numbers;
     const size = (this.size = (player.bare && FIREARMS[id].bare?.flash) || FIREARMS[id].flash), smoke = player.bare && FIREARMS[id].bare ? 1 : FIREARMS[id].smoke ?? 1;
-    const from = player.shoulderPoint(new Vector3());
+    const from = startOf(world, player);
     const aim = player.mark3.clone().sub(from).normalize();
     const across = new Vector3(aim.z, 0, -aim.x).normalize(), up = across.clone().cross(aim).negate();
     const hits: Struck[] = [];
