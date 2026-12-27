@@ -344,7 +344,7 @@ export function createHands(g: Parts) {
     }
     const roof = g.world.shelters.at(player.position.x, player.position.z), jobs = homestead.actions(roof);
     // Fires have a key to themselves, so nothing else about can get in its way.
-    const rides = [...garage.actions(), ...car.actions(), ...g.surprises.actions(), ...g.landmarks.actions(), ...arrowsBack()], tend = player.busy ? undefined : rides.find((r) => r.key === 'E');
+    const rides = [...garage.actions(), ...car.actions(), ...g.surprises.actions(), ...g.landmarks.actions(), ...g.mission.actions(), ...arrowsBack()], tend = player.busy ? undefined : rides.find((r) => r.key === 'E');
     const burn = tend ?? fireAction(), fireHint: [string, string][] = burn?.hint ? [['E', burn.hint]] : [];
     if (input.wasPressed('KeyE') && !player.busy && burn) return burn.run();
     const special = pickups.nearest(player.position.x, player.position.z, player.heading);

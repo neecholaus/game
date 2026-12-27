@@ -275,6 +275,9 @@ export class Shelters {
     return new Shelter(p, stocks[i], p.village ? layout : { ...layout, paint: PAINTS[(i * 3 + gen.seed) % PAINTS.length] });
   }); }
 
+  /** Put one up after the rest, somewhere nothing has been built yet. */
+  add(plan: ShelterPlan, stock: Stock): Shelter { const s = new Shelter(plan, stock); this.list.push(s); return s; }
+
   /** The one whose surroundings include this spot, if any. */
   near(x: number, z: number, reach = 7): Shelter | null {
     return this.list.find((s) => Math.abs(s.plan.x - x) < reach && Math.abs(s.plan.z - z) < reach) ?? null;

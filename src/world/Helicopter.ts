@@ -54,6 +54,14 @@ export class Helicopter {
     s.velocity.set(Math.sin(this.heading) * this.speed, 0, Math.cos(this.heading) * this.speed);
   }
 
+  /** Keep someone out of its body while it stands there. */
+  resolve(p: Vector3, radius: number): void {
+    const s = Math.sin(this.heading), c = Math.cos(this.heading), dx = p.x - this.position.x, dz = p.z - this.position.z, x = dx * c - dz * s, z = dx * s + dz * c, X = 1.15 + radius, back = -2.6 - radius, front = 2.8 + radius;
+    if (Math.abs(x) >= X || z <= back || z >= front) return;
+    const side = X - Math.abs(x), end = Math.min(z - back, front - z), a = side < end ? Math.sign(x || 1) * X : x, b = side < end ? z : z - back < front - z ? back : front;
+    p.x = this.position.x + a * c + b * s; p.z = this.position.z - a * s + b * c;
+  }
+
   /** Keeps clear of the ground below and ahead. */
   climb(world: World, above: number, dt: number): void {
     let top = -Infinity;

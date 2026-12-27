@@ -7,8 +7,8 @@ import type { Player } from '../player/Player';
 import { Helicopter } from '../world/Helicopter';
 import type { World } from '../world/World';
 
-/** Behind the menu, in the door over the country, on the way down, getting up, and nothing more to do with it. */
-export type DropPhase = 'menu' | 'flight' | 'fall' | 'down' | 'done';
+/** Behind the menu, in the door over the country, on the way down, getting up, nothing more to do with it, and going home. */
+export type DropPhase = 'menu' | 'flight' | 'fall' | 'down' | 'done' | 'home';
 interface Spot { x: number; z: number }
 
 const DOWN = 1.15; // metres off the ground at which he stops flying and starts tumbling
@@ -47,13 +47,14 @@ export class Drop {
   constructor(private player: Player) {}
 
   /** In the air, rather than on his own feet. */
-  get aloft(): boolean { return this.phase === 'menu' || this.phase === 'flight' || this.phase === 'fall'; }
+  get aloft(): boolean { return this.phase === 'menu' || this.phase === 'flight' || this.phase === 'fall' || this.phase === 'home'; }
   /** The middle of what is on screen. */
-  get spot(): Vector3 { return this.phase === 'menu' ? this.heli.position : this.player.position; }
+  get spot(): Vector3 { return this.phase === 'menu' || this.phase === 'home' ? this.heli.position : this.player.position; }
 
   /** Up in the air over a new world, with him in the door. */
   begin(world: World, luck = Math.random()): void {
     this.world = world;
+    this.lent = false;
     this.phase = 'menu';
     this.since = this.time = this.left = 0;
     this.around = luck * Math.PI * 2;
@@ -67,6 +68,28 @@ export class Drop {
     this.yaw = h.heading + 1.1; this.pitch = 0.1; this.near = 17;
     this.middle.copy(h.position);
     this.player.getOn(h.seat);
+  }
+  /** Someone else is flying it now. */
+  borrow(): void { this.lent = true; }
+  private lent = false;
+  /** Up and away with everyone in it, looking back at what they leave. */
+  leave(from: Spot): void {
+    const h = this.heli, { x, z } = h.position;
+    this.phase = 'home';
+    this.t = 0;
+    this.middle.copy(h.position).y += 1.5;
+    this.yaw = Math.atan2(x - from.x, z - from.z); this.pitch = 0.2; this.near = 9;
+    h.speed = 0;
+  }
+  private home(dt: number): void {
+    const h = this.heli, up = smoothstep(0, 5, this.t += dt);
+    h.speed = 24 * smoothstep(2.5, 11, this.t);
+    h.turning = 0.05 * smoothstep(3, 8, this.t);
+    h.heading += h.turning * dt;
+    h.position.x += Math.sin(h.heading) * h.speed * dt; h.position.z += Math.cos(h.heading) * h.speed * dt;
+    // Gently at first, and never into a hillside.
+    h.position.y += Math.max(6.5 * up * (1 - smoothstep(10, 22, this.t)), 1.5 * (this.world.heightAt(h.position.x, h.position.z) + 30 * up - h.position.y) * up) * dt;
+    h.update(dt);
   }
   /** Out of the menu and into the door. */
   start(): void { this.phase = 'flight'; this.yaw = wrapAngle(this.heli.heading + 1.9); this.pitch = 0.16; }
@@ -171,10 +194,10 @@ export class Drop {
     if (this.phase === 'fall') { this.fall(dt); this.pitch = damp(this.pitch, 0.62, 0.8, dt); }
     // Round whatever it is looking at, and carried round with it.
     if (menu) { this.yaw = h.heading + 2.5 + 0.5 * Math.sin(this.time * 0.06); this.pitch = 0.36 + 0.07 * Math.sin(this.time * 0.11); } else if (this.phase === 'flight') this.yaw += h.turning * dt;
-    const far = damp(this.near, menu ? 15 : this.phase === 'flight' ? 8.5 : 6.5, 1.2, dt);
+    const far = damp(this.near, menu ? 15 : this.phase === 'home' ? 24 : this.phase === 'flight' ? 8.5 : 6.5, 1.2, dt);
     this.near = far;
-    const want = menu ? this.point.copy(h.position).setY(h.position.y + 1.9) : this.phase === 'flight' ? this.point.copy(p.position).lerp(h.position, 0.35).setY(p.position.y + 1.7) : this.point.copy(p.position);
-    if (menu || this.phase === 'flight') { this.middle.x += h.seat.velocity.x * dt; this.middle.z += h.seat.velocity.z * dt; }
+    const want = menu || this.phase === 'home' ? this.point.copy(h.position).setY(h.position.y + 1.9) : this.phase === 'flight' ? this.point.copy(p.position).lerp(h.position, 0.35).setY(p.position.y + 1.7) : this.point.copy(p.position);
+    if (this.phase !== 'fall') { this.middle.x += h.seat.velocity.x * dt; this.middle.z += h.seat.velocity.z * dt; }
     this.middle.lerp(want, 1 - Math.exp(-(this.phase === 'fall' ? 14 : 5) * dt));
     const flat = Math.cos(this.pitch) * far, at = camera.position.set(this.middle.x + Math.sin(this.yaw) * flat, this.middle.y + Math.sin(this.pitch) * far, this.middle.z + Math.cos(this.yaw) * flat);
     at.y = Math.max(at.y, this.world.heightAt(at.x, at.z) + 0.7);
@@ -192,7 +215,8 @@ export class Drop {
   /** It flies on without him until it is out of sight. */
   private fly(dt: number): void {
     const h = this.heli;
-    if (!h.model.object.visible) return;
+    if (this.phase === 'home') return this.home(dt);
+    if (!h.model.object.visible || this.lent) return;
     this.steer(dt);
     h.climb(this.world, CONFIG.drop.above + this.left * 4, dt);
     h.update(dt);

@@ -84,20 +84,23 @@ export class Pickups {
   /** The key of everything laid out at the start of this run. */
   private laid: string[] = [];
 
+  /** Put a shelter's things in their places. */
+  supply(s: Shelter, n: number): void {
+    const all = s.stock.goods, long = all.findIndex((g) => g.what in LONG);
+    all.forEach(({ what, count }, i) => {
+      // One long gun gets a place to itself.
+      if (i === long) return this.lay(s, `${n}:${i}`, onSide(s.layout.rack, what), what, count);
+      const at = s.layout.spots[i % s.layout.spots.length], shift = Math.floor(i / s.layout.spots.length) * 0.22;
+      this.lay(s, `${n}:${i}`, onSide({ ...at, x: at.x + shift }, what), what, count);
+    });
+  }
+
   /** Lay out the items for a fresh start. The surrounding chunks must already be loaded. */
   reset(world: World): void {
     this.items.forEach((i) => this.group.remove(i.object));
     this.items = [];
     // Then whatever the seed left everywhere else, the best of it in the best places.
-    world.shelters.list.forEach((s, n) => {
-      const all = s.stock.goods, long = all.findIndex((g) => g.what in LONG);
-      all.forEach(({ what, count }, i) => {
-        // One long gun gets a place to itself.
-        if (i === long) return this.lay(s, `${n}:${i}`, onSide(s.layout.rack, what), what, count);
-        const at = s.layout.spots[i % s.layout.spots.length], shift = Math.floor(i / s.layout.spots.length) * 0.22;
-        this.lay(s, `${n}:${i}`, onSide({ ...at, x: at.x + shift }, what), what, count);
-      });
-    });
+    world.shelters.list.forEach((s, n) => this.supply(s, n));
     world.gen.tents.forEach((t, n) => t.goods.forEach((g, i) => this.strew(world, `tent${n}:${i}`, g.x, g.z, g.what, g.count, t.rotation + i * 2.1)));
     for (const g of world.gen.track.goods) this.strew(world, `track:${g.key}`, g.x, g.z, g.what, g.count, g.turn);
     for (const l of world.gen.landmarks) l.goods.forEach((g, i) => this.strew(world, `${l.id}:${i}`, g.x, g.z, g.what, g.count, g.turn));

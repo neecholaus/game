@@ -144,10 +144,13 @@ export class Zombies implements FoeGroup {
     this.gone.clear();
     this.moved.clear();
     this.dozing.clear();
+    this.spared = null;
     this.home = world.gen.findSpawn();
     this.cellAt = '';
     this.extra = 0;
   }
+  /** Somewhere the land itself brings few of them. */
+  spared: Spot | null = null;
   /** Where he starts from. It is quiet round there to begin with, and there are more of them the further he goes. */
   begin(at: Spot): void { for (const z of [...this.list]) this.remove(z); this.home = { x: at.x, z: at.z }; this.cellAt = ''; }
 
@@ -172,6 +175,8 @@ export class Zombies implements FoeGroup {
     if (!by && this.world.shelters.list.some((s) => s.stock.people && Math.hypot(s.plan.x - mx, s.plan.z - mz) < size * 2.1)) wanted += c.roundPeople;
     // People keep the ground around them clear.
     if (by?.stock.people) wanted *= 0.25;
+    // Whoever is about the lab has been put there, and the rest come when they are called.
+    if (this.spared && Math.hypot(this.spared.x - mx, this.spared.z - mz) < 150) wanted *= 0.2;
     wanted *= 0.4 + rng() * 1.2;
     // Now and then a whole knot of them.
     if (far > c.knotsFrom && !by?.stock.people && rng() < 0.06) wanted += c.knot + rng() * c.knot;
@@ -221,6 +226,16 @@ export class Zombies implements FoeGroup {
       }
     }
     return made;
+  }
+
+  /** Some standing about round a place, none the wiser. */
+  crowd(count: number, around: Spot, from: number, to: number): void {
+    for (let i = 0; i < count; i++) for (let tries = 0; tries < 12; tries++) {
+      const a = Math.random() * 6.28, d = from + Math.random() * (to - from), x = around.x + Math.sin(a) * d, z = around.z + Math.cos(a) * d, s = this.world.gen.sample(x, z);
+      if ((s.waterDepth > 0 && s.ice === 0) || this.world.shelters.near(x, z, 6)) continue;
+      this.bring(`+${this.extra++}`, x, z, Math.random() * 6.28, Math.floor(Math.random() * DEAD.length), 0, Math.random);
+      break;
+    }
   }
 
   /** A piece has come off one. `way` is where the blow was going. */

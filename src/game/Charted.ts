@@ -1,7 +1,7 @@
 import { CONFIG } from '../config';
 import type { World } from '../world/World';
 
-export interface Mark { x: number; z: number; label: string; kind: 'home' | 'shelter' | 'tower' | 'rescue' | 'machine' | 'kin' }
+export interface Mark { x: number; z: number; label: string; kind: 'home' | 'shelter' | 'tower' | 'rescue' | 'machine' | 'kin' | 'goal' }
 
 /** Which places he has come close enough to put on his map. */
 export class Charted {

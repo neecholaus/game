@@ -153,7 +153,7 @@ export class WorldGen {
     if (this.tower && Math.hypot(this.tower.x - x, this.tower.z - z) < (tall ? 11 : 4.5)) return true;
     for (const s of this.shelters) {
       const d = Math.hypot(s.x - x, s.z - z);
-      if (d < (tall ? 9.5 : 5.2)) return true;
+      if (d < (tall ? s.clear ?? 9.5 : s.clear ? 9 : 5.2)) return true;
       // Keep a lane open in front of the door.
       const sin = Math.sin(s.rotation), cos = Math.cos(s.rotation), out = (x - s.x) * sin + (z - s.z) * cos;
       if (tall && out > 0 && out < 17 && Math.abs((x - s.x) * cos - (z - s.z) * sin) < 4) return true;
@@ -250,7 +250,8 @@ export class WorldGen {
     }
     for (const h of this.shelters) {
       const d = Math.hypot(h.x - x, h.z - z);
-      if (d < 12 && s.ice === 0) s.height = lerp(h.level, s.height, smoothstep(5.6, 12, d));
+      const flat = h.flat ?? 5.6, edge = h.flat ? h.flat * 1.8 : 12;
+      if (d < edge && s.ice === 0) s.height = lerp(h.level, s.height, smoothstep(flat, edge, d));
     }
   }
 

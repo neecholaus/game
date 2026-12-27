@@ -175,13 +175,32 @@ const FISHING_HUT: Layout = {
 export const PAINTS = [0x8c7644, 0x59684f, 0x7a4238, 0x5c6c72];
 
 
-export const LAYOUTS = { trapperCabin: TRAPPER_CABIN, rangerHut: RANGER_HUT, huntingBlind: HUNTING_BLIND, leanTo: LEAN_TO, fallenCabin: FALLEN_CABIN, fishingHutRed: FISHING_HUT, fishingHutBlue: { ...FISHING_HUT, paint: 0x35566e }, fishingHutOchre: { ...FISHING_HUT, paint: 0x9a7430 } };
+/** Where the research team was. Long, pale and full of benches; what stands outside it is in labModel.ts. */
+export const LAB = {
+  name: 'The research lab',
+  halfX: 4.9, halfZ: 3.1, wallThick: 0.18, wallTop: 2.5, rise: 0.95, eaves: 0.45, step: 0.22, walls: 'boards', paint: 0xa9a99c,
+  door: front(0.6, 1.15, 2.05),
+  windows: [pane('front', -2.4, 1.5), pane('front', 3.1, 1.3), pane('back', -2.9, 1, 1.25, 0.6), pane('back', 2.2, 1.4, 1.25, 0.6), pane('left', 1, 1.1), pane('right', -1.7, 1)],
+  stove: null,
+  bunk: { x0: -4.78, x1: -3.82, z0: -2.96, z1: -0.96 },
+  table: { x0: 4.02, x1: 4.78, z0: -0.7, z1: 1.2 },
+  furniture: [{ x0: -4.78, x1: -3.82, z0: -2.96, z1: -0.96 }, { x0: 4.02, x1: 4.78, z0: -0.7, z1: 1.2 }, { x0: -1.5, x1: 3.5, z0: -2.98, z1: -2.3 }, { x0: -4.78, x1: -4, z0: 1.9, z1: 2.96 }],
+  places: {},
+  rack: { x: 4.4, y: 0.785, z: 0.2, turn: [0, 0.05, 0] },
+  spots: [
+    { x: 4.35, y: 0.785, z: -0.35, turn: [0, 0.3, 0] }, { x: 4.45, y: 0.785, z: 0.35, turn: [0, -0.4, 0] }, { x: 4.35, y: 0.785, z: 0.9, turn: [0, 0.8, 0] },
+    { x: -0.6, y: 0.93, z: -2.55, turn: [0, 0.2, 0] }, { x: 0.9, y: 0.93, z: -2.5, turn: [0, -0.3, 0] }, { x: 3.1, y: 0.93, z: -2.55, turn: [0, 0.6, 0] },
+  ],
+  posts: [{ x: -2.9, z: -1.7 }, { x: -1.7, z: -1.5 }, { x: 2.7, z: -1.6 }, { x: -3.1, z: 0.4 }],
+} satisfies Layout;
+
+export const LAYOUTS = { lab: LAB as Layout, trapperCabin: TRAPPER_CABIN, rangerHut: RANGER_HUT, huntingBlind: HUNTING_BLIND, leanTo: LEAN_TO, fallenCabin: FALLEN_CABIN, fishingHutRed: FISHING_HUT, fishingHutBlue: { ...FISHING_HUT, paint: 0x35566e }, fishingHutOchre: { ...FISHING_HUT, paint: 0x9a7430 } };
 export type ShelterKind = keyof typeof LAYOUTS;
 /** The ones someone could spend a winter in. */
 export const LIVABLE: ShelterKind[] = ['trapperCabin', 'rangerHut'];
 
 /** Where one stands. Decided by the map generator. */
-export interface ShelterPlan { kind: ShelterKind; x: number; z: number; rotation: number; /** Height of the levelled ground. */ level: number; /** One of the huts of the fishing village, which has rules of its own. */ village?: true }
+export interface ShelterPlan { kind: ShelterKind; x: number; z: number; rotation: number; /** Height of the levelled ground. */ level: number; /** One of the huts of the fishing village, which has rules of its own. */ village?: true; /** Metres of level ground round it, and clear of trees, if more than usual. */ flat?: number; clear?: number }
 
 /** Underside of the roof. */
 export const ceilingAt = (l: Layout, z: number) => l.wallTop + l.rise * (1 - Math.abs(z) / l.halfZ);
