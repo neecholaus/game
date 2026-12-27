@@ -195,14 +195,42 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
 .gears .in { font-size: 21px; color: #fff; }
 
 .main-menu {
-  position: absolute; inset: 0; box-sizing: border-box; padding: 0 0 13vh 8vw; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 22px;
-  pointer-events: auto; cursor: default; background: linear-gradient(to right, rgb(5 8 12 / 0.62), transparent 55%); opacity: 0; visibility: hidden; transition: opacity 0.7s, visibility 0.7s;
+  --bone: #e2ddd0; position: absolute; inset: 0; box-sizing: border-box; padding: 0 5vw 9vh 7vw; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start;
+  font-family: "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", "Avenir Next", sans-serif; color: var(--bone); text-transform: uppercase; letter-spacing: 0.14em;
+  pointer-events: auto; cursor: default; opacity: 0; visibility: hidden; transition: opacity 0.7s, visibility 0.7s;
+  background: radial-gradient(ellipse 120% 110% at 62% 42%, transparent 45%, rgb(6 8 10 / 0.6)), linear-gradient(to right, rgb(6 8 10 / 0.78), rgb(6 8 10 / 0.42) 30%, transparent 62%), linear-gradient(to top, rgb(6 8 10 / 0.62), transparent 46%);
 }
 .main-menu.on { opacity: 1; visibility: visible; }
-.main-menu h1 { margin: 0; font-size: clamp(48px, 8vw, 104px); font-weight: 300; line-height: 1; text-shadow: 0 2px 24px rgb(0 0 0 / 0.55); }
-.main-menu button { font: inherit; font-size: 26px; color: #dfe6ec; background: none; border: 0; padding: 6px 0; cursor: pointer; text-shadow: 0 1px 10px rgb(0 0 0 / 0.7); }
-.main-menu button:hover { color: #fff; }
-.main-menu button:focus-visible { outline: 2px solid rgb(238 242 245 / 0.6); outline-offset: 6px; border-radius: 2px; }
+.main-menu:not([data-page="main"]) { background: rgb(6 8 10 / 0.74); }
+.main-menu > [hidden] { display: none; }
+.main-menu h1 { margin: 0 0 5vh -0.04em; font-size: clamp(54px, 9.4vw, 148px); font-weight: 500; line-height: 0.9; letter-spacing: 0.09em; mask: var(--worn) 0 0 / 520px 260px; }
+.main-menu h2 { margin: 0 0 3vh; font-size: clamp(34px, 4.4vw, 60px); font-weight: 500; line-height: 1; mask: var(--worn) 0 0 / 520px 260px; }
+.main-menu nav > div, .main-menu section > div:last-child { display: flex; flex-direction: column; align-items: flex-start; }
+.main-menu button {
+  position: relative; box-sizing: border-box; min-width: 300px; margin-left: -22px; padding: 8px 60px 8px 22px; font: inherit; font-size: 25px; font-weight: 500; line-height: 1.25; letter-spacing: inherit; text-transform: inherit; text-align: left;
+  color: rgb(226 221 208 / 0.68); background: none; border: 0; cursor: pointer; isolation: isolate; text-shadow: 0 1px 6px rgb(0 0 0 / 0.55); transition: color 0.12s;
+}
+.main-menu button::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--stroke) 0 50% / 100% 100% no-repeat; clip-path: inset(0 100% 0 0); }
+.main-menu button.in-hand { color: #fff; } .main-menu button:focus { outline: none; }
+.main-menu button.in-hand::before { clip-path: inset(0); transition: clip-path 0.16s ease-out; }
+.main-menu label { display: grid; grid-template-columns: 210px 300px 60px; align-items: center; gap: 16px; padding: 11px 0; font-size: 20px; color: rgb(226 221 208 / 0.58); }
+.main-menu label:has(.in-hand) { color: #fff; }
+.main-menu input { width: 100%; height: 20px; margin: 0; appearance: none; background: linear-gradient(rgb(226 221 208 / 0.45), rgb(226 221 208 / 0.45)) 0 50% / 100% 2px no-repeat; cursor: pointer; }
+.main-menu input:focus { outline: none; }
+.main-menu input.in-hand { background-image: linear-gradient(var(--bone), var(--bone)); }
+.main-menu input::-webkit-slider-thumb { appearance: none; width: 5px; height: 20px; background: var(--bone); }
+.main-menu input::-moz-range-thumb { width: 5px; height: 20px; border: 0; border-radius: 0; background: var(--bone); }
+.main-menu output { font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
+.main-menu .options > div:last-child, .main-menu .controls > div:last-child { margin-top: 3vh; }
+.main-menu .controls { width: 100%; max-height: 84vh; overflow: auto; }
+.main-menu .keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 24px 56px; text-transform: none; letter-spacing: 0.02em; font-size: 17px; }
+.main-menu .keys h2 { margin: 0 0 8px; font-size: 19px; letter-spacing: 0.14em; text-transform: uppercase; mask: none; }
+.main-menu dl { display: grid; grid-template-columns: 140px 1fr; gap: 4px 14px; margin: 0; }
+.main-menu dt { font-weight: 600; } .main-menu dd { margin: 0; color: rgb(226 221 208 / 0.78); }
+.main-menu .about { min-height: 1.4em; margin: 3.4vh 0 0; font-size: 18px; letter-spacing: 0.03em; text-transform: none; color: rgb(226 221 208 / 0.85); text-shadow: 0 1px 6px rgb(0 0 0 / 0.7); }
+.main-menu .which { position: absolute; right: 5vw; bottom: 9vh; margin: 0; font-size: 15px; text-shadow: 0 1px 6px rgb(0 0 0 / 0.7); }
+.main-menu kbd { margin: 0 9px 0 22px; padding: 1px 8px; font: inherit; border: 1px solid rgb(226 221 208 / 0.6); }
+@media (prefers-reduced-motion: reduce) { .main-menu button.in-hand::before { transition: none; } }
 /* Behind the menu there is only the picture; on the way in, only what helps him choose where to jump. */
 .at-menu > :not(.main-menu):not(.tuning) { display: none; }
 .on-the-way > :not(.prompt):not(.map):not(.compass):not(.pause):not(.notice):not(.end):not(.tuning) { display: none; }

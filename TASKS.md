@@ -3,7 +3,6 @@
 Short list of things to remember. Tick or delete as they land.
 
 ## Next up
-- [ ] Tree variety: decide how much, from the costs measured with `tools/trees.js` (6 kinds about 0.2 to 0.4 ms a frame, 10 about 1.1 ms)
 - [ ] Play the whole mission by hand: is it about half an hour, and are the waves at the lab fair? (`src/config/mission.ts`)
 - [ ] The dead take no notice of the research team; they could be made to, so that they need protecting
 - [ ] PLAN-2.md stages 12 to 20 were written for the old family story: keep only what still fits

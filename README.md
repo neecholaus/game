@@ -47,7 +47,7 @@ A game is one sitting of about half an hour. Nothing is saved between games.
 | N | Sound on or off |
 | ` | Tuning panel |
 
-Contact with a remote research lab was lost four days ago. You ride in by helicopter through a storm and jump when you like. A crate
+Contact with a remote research lab was lost four days ago. A helicopter comes for you in whatever weather there is, and you jump when you like. A crate
 with every weapon comes down after you. The lab is somewhere new each time, a kilometre or so from where you land: the gold line on the
 compass points to it, the white one north. Find whoever is left, call the helicopter back, hold out until it lands, and get everyone aboard.
 
@@ -61,7 +61,11 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | To change | Edit |
 | --- | --- |
 | The flight, jump, crate, lab, waves and pickup: every number | `src/config/mission.ts` |
-| The main menu, and what is on it | `src/ui/MainMenu.ts`, `mainMenu` in `src/main.ts` |
+| The main menu, and what is on it | `src/ui/MainMenu.ts`, `mainMenu` in `src/main.ts`; `.main-menu` in `src/ui/style.css`, its paint and wear in `src/ui/brush.ts` |
+| What the menu looks out on, and how the helicopter arrives | `view`, `arrival` and `vista` in `src/config/mission.ts`, `src/world/Vista.ts` |
+| What the weather is when a game begins | `skies` in `src/config/mission.ts` |
+| Sound, mouse and outfit settings, and the list of keys, in both menus | `src/ui/options.ts` |
+| Trees in autumn leaf: height, crown, colours | `LEAFY` in `src/world/props/trees.ts` |
 | The ride in, the fall, the camera on the way | `src/game/Drop.ts` |
 | The helicopter: how it looks, moves and sounds | `src/world/helicopterModel.ts`, `src/world/Helicopter.ts`, `src/audio/RotorBed.ts` |
 | The crate, and what is packed in it | `src/world/Crate.ts`, `PACKED` in `src/car/Trunk.ts` |
@@ -102,7 +106,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Weapon wheel: how long to hold, how much time slows | `wheel` in `src/config/him.ts`, `src/ui/WeaponWheel.ts` |
 | Weapon wheel: its painted look | `paint` in `src/ui/WeaponWheel.ts`, strokes and stains in `src/ui/brush.ts`, `.wheel` in `src/ui/style.css` |
 | Number dial: how many show above and below | `DIAL` in `src/ui/WeaponBar.ts` |
-| Pause menu, its sliders and the list of keys | `src/ui/PauseMenu.ts` |
+| Pause menu | `src/ui/PauseMenu.ts` |
 | Vaulting: what he does over each kind of thing | `src/player/vault.ts`, `vault` lines under `player` in `src/config/him.ts` |
 | Gullies | `gully` lines under `crags` in `src/config/land.ts`, `src/world/crags.ts` |
 | Natural jumps for the snowmobile | `leaps` in `src/config/land.ts`, `src/world/leaps.ts` |
@@ -112,7 +116,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | What is in its trunk (`FEW`), and in what order things come out | `PACKED` in `src/car/Trunk.ts`, `src/car/unpacking.ts` |
 | The blur over every face | `faceBlur` in `src/config/`, `src/render/faceBlur.ts` |
 | The painted look | `src/render/paint.ts`, `paint` (people, wolves) and `paintWorld` (trees, rocks, buildings) in `src/config/` |
-| Test tools | `tools/bot.js`, `tools/speed.js`, `tools/crowd.js`, `tools/slip.js`, `tools/ride.js`, `tools/drop.js` (the way in), `tools/lab.js` (the lab and the pickup), `tools/trees.js` (what more kinds of tree cost), `tools/chop.js`, `tools/gait.js`; each says how to use it at the top |
+| Test tools | `tools/bot.js`, `tools/speed.js`, `tools/crowd.js`, `tools/slip.js`, `tools/ride.js`, `tools/drop.js` (the way in), `tools/lab.js` (the lab and the pickup), `tools/trees.js` (how the trees look and what they cost), `tools/menu.js` (the menu in every weather, and the arrival), `tools/chop.js`, `tools/gait.js`; each says how to use it at the top |
 | How far noise carries and how well you are seen | `senses` in `src/config/`, `src/world/Senses.ts`; the tuning panel can draw it |
 | Walk, run and idle motion | `src/player/Animator.ts` |
 | Axe swing poses and timing | `src/player/AxeSwing.ts` |

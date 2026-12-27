@@ -1,4 +1,4 @@
-import { Quaternion, Vector3, type PerspectiveCamera } from 'three';
+import { Matrix4, Quaternion, Vector3, type PerspectiveCamera } from 'three';
 import { CONFIG } from '../config';
 import { clamp, damp, lerp, smoothstep, wrapAngle } from '../core/math';
 import type { Input } from '../core/input';
@@ -7,12 +7,13 @@ import type { Player } from '../player/Player';
 import { Helicopter } from '../world/Helicopter';
 import type { World } from '../world/World';
 
-/** Behind the menu, in the door over the country, on the way down, getting up, nothing more to do with it, and going home. */
-export type DropPhase = 'menu' | 'flight' | 'fall' | 'down' | 'done' | 'home';
+/** Looking out over the country behind the menu, being joined by the helicopter, in its door, on the way down, getting up, nothing more to do with it, and going home. */
+export type DropPhase = 'menu' | 'arrive' | 'flight' | 'fall' | 'down' | 'done' | 'home';
 interface Spot { x: number; z: number }
 
 const DOWN = 1.15; // metres off the ground at which he stops flying and starts tumbling
-const UP = new Vector3(0, 1, 0);
+const UP = new Vector3(0, 1, 0), LOOK = new Matrix4();
+const FAR = 4200; // metres the camera can see from the air, when the weather lets it
 
 /** How he gets here: a ride round the country, a jump whenever he likes, and a hard landing that does him no harm. */
 export class Drop {
@@ -47,9 +48,11 @@ export class Drop {
   constructor(private player: Player) {}
 
   /** In the air, rather than on his own feet. */
-  get aloft(): boolean { return this.phase === 'menu' || this.phase === 'flight' || this.phase === 'fall' || this.phase === 'home'; }
+  get aloft(): boolean { return this.phase === 'menu' || this.phase === 'arrive' || this.phase === 'flight' || this.phase === 'fall' || this.phase === 'home'; }
   /** The middle of what is on screen. */
-  get spot(): Vector3 { return this.phase === 'menu' || this.phase === 'home' ? this.heli.position : this.player.position; }
+  get spot(): Vector3 { return this.phase === 'menu' || this.phase === 'arrive' ? this.eye : this.phase === 'home' ? this.heli.position : this.player.position; }
+  /** 0 to 1 as it comes within hearing on its way in. */
+  get nearing(): number { return this.phase === 'arrive' ? smoothstep(-0.5, 2.6, this.t) : 1; }
 
   /** Up in the air over a new world, with him in the door. */
   begin(world: World, luck = Math.random()): void {
@@ -57,21 +60,32 @@ export class Drop {
     this.lent = false;
     this.phase = 'menu';
     this.since = this.time = this.left = 0;
-    this.around = luck * Math.PI * 2;
-    const h = this.heli;
-    h.speed = CONFIG.drop.speed;
+    const { round, speed, view, arrival } = CONFIG.drop, h = this.heli;
+    this.around = lerp(view.from[0], view.from[1], luck);
+    h.speed = speed; h.turning = 0;
     this.steer(0.001);
-    h.position.y = world.gen.sample(h.position.x, h.position.z).height + CONFIG.drop.above;
-    h.climb(world, CONFIG.drop.above, 60);
-    h.model.object.visible = true;
+    // Beside the way it will come, over the highest ground close by, looking up the country to the mountains.
+    const side = h.heading - Math.PI / 2;
+    this.eye.set(h.position.x + Math.sin(side) * arrival.off, 0, h.position.z + Math.cos(side) * arrival.off);
+    let top = 0;
+    for (let i = 0; i < 40; i++) { const a = i * 2.4, r = 6 * Math.sqrt(i) * 1.6; top = Math.max(top, world.gen.sample(this.eye.x + Math.sin(a) * r, this.eye.z + Math.cos(a) * r).height); }
+    this.eye.y = top + view.above;
+    const way = h.heading - view.aside;
+    this.gaze.setFromRotationMatrix(LOOK.lookAt(this.eye, this.point.set(this.eye.x + Math.sin(way), this.eye.y + view.up, this.eye.z + Math.cos(way)), UP));
+    // It waits out of sight behind.
+    this.around -= arrival.behind / Math.hypot(Math.sin(this.around) * round.wide, Math.cos(this.around) * round.deep);
+    this.steer(0.001);
+    h.position.y = this.eye.y + 5;
+    h.model.object.visible = false;
     h.update(0.016);
-    this.yaw = h.heading + 1.1; this.pitch = 0.1; this.near = 17;
-    this.middle.copy(h.position);
     this.player.getOn(h.seat);
   }
   /** Someone else is flying it now. */
   borrow(): void { this.lent = true; }
   private lent = false;
+  /** Where the menu looks from, and which way. */
+  private eye = new Vector3();
+  private gaze = new Quaternion();
   /** Up and away with everyone in it, looking back at what they leave. */
   leave(from: Spot): void {
     const h = this.heli, { x, z } = h.position;
@@ -91,8 +105,13 @@ export class Drop {
     h.position.y += Math.max(6.5 * up * (1 - smoothstep(10, 22, this.t)), 1.5 * (this.world.heightAt(h.position.x, h.position.z) + 30 * up - h.position.y) * up) * dt;
     h.update(dt);
   }
-  /** Out of the menu and into the door. */
-  start(): void { this.phase = 'flight'; this.yaw = wrapAngle(this.heli.heading + 1.9); this.pitch = 0.16; }
+  /** Out of the menu: here it comes, past the camera, which then goes after it. */
+  start(): void {
+    this.phase = 'arrive'; this.t = 0; this.near = 11;
+    this.heli.model.object.visible = true;
+    this.yaw = wrapAngle(this.heli.heading + 2.5); this.pitch = 0.16;
+    this.middle.copy(this.heli.position);
+  }
 
   /** Round the country in a great ring. */
   private steer(dt: number): void {
@@ -186,28 +205,41 @@ export class Drop {
   update(input: Input, camera: PerspectiveCamera, dt: number): void {
     this.time += dt;
     this.fly(dt);
-    const { player: p, heli: h } = this, look = input.takeLook(dt), menu = this.phase === 'menu';
-    if (!menu) { this.yaw -= look.x * CONFIG.camera.sensitivity; this.pitch = clamp(this.pitch + look.y * CONFIG.camera.sensitivity, -0.5, 1.25); }
+    const { player: p, heli: h } = this, look = input.takeLook(dt);
+    if (this.phase === 'menu') return this.outlook(camera, 0);
+    if (this.phase === 'arrive' && (this.t += dt) >= CONFIG.drop.arrival.joins) this.phase = 'flight';
+    const riding = this.phase === 'flight' || this.phase === 'arrive';
+    { this.yaw -= look.x * CONFIG.camera.sensitivity; this.pitch = clamp(this.pitch + look.y * CONFIG.camera.sensitivity, -0.5, 1.25); }
     this.near = clamp(this.near * Math.exp(input.takeWheel() * 0.0008), 6, 22);
     if (this.phase !== 'fall') p.update({ x: 0, z: 0, run: false, swing: false, aim: null, raise: false }, dt);
     if (this.phase === 'flight' && input.wasPressed('Space')) this.jump();
     if (this.phase === 'fall') { this.fall(dt); this.pitch = damp(this.pitch, 0.62, 0.8, dt); }
     // Round whatever it is looking at, and carried round with it.
-    if (menu) { this.yaw = h.heading + 2.5 + 0.5 * Math.sin(this.time * 0.06); this.pitch = 0.36 + 0.07 * Math.sin(this.time * 0.11); } else if (this.phase === 'flight') this.yaw += h.turning * dt;
-    const far = damp(this.near, menu ? 15 : this.phase === 'home' ? 24 : this.phase === 'flight' ? 8.5 : 6.5, 1.2, dt);
+    if (riding) this.yaw += h.turning * dt;
+    const far = damp(this.near, this.phase === 'home' ? 24 : riding ? 8.5 : 6.5, 1.2, dt);
     this.near = far;
-    const want = menu || this.phase === 'home' ? this.point.copy(h.position).setY(h.position.y + 1.9) : this.phase === 'flight' ? this.point.copy(p.position).lerp(h.position, 0.35).setY(p.position.y + 1.7) : this.point.copy(p.position);
+    const want = this.phase === 'home' ? this.point.copy(h.position).setY(h.position.y + 1.9) : riding ? this.point.copy(p.position).lerp(h.position, 0.35).setY(p.position.y + 1.7) : this.point.copy(p.position);
     if (this.phase !== 'fall') { this.middle.x += h.seat.velocity.x * dt; this.middle.z += h.seat.velocity.z * dt; }
     this.middle.lerp(want, 1 - Math.exp(-(this.phase === 'fall' ? 14 : 5) * dt));
     const flat = Math.cos(this.pitch) * far, at = camera.position.set(this.middle.x + Math.sin(this.yaw) * flat, this.middle.y + Math.sin(this.pitch) * far, this.middle.z + Math.cos(this.yaw) * flat);
     at.y = Math.max(at.y, this.world.heightAt(at.x, at.z) + 0.7);
-    // The menu stands on the left, so it looks a little that way.
-    const aside = menu ? -3.4 : 0;
-    camera.lookAt(this.middle.x + Math.cos(this.yaw) * aside, this.middle.y, this.middle.z - Math.sin(this.yaw) * aside);
+    camera.lookAt(this.middle);
     const fov = damp(camera.fov, this.phase === 'fall' ? 62 : 48, 2.5, dt), near = 0.3;
-    if (Math.abs(fov - camera.fov) > 1e-3 || camera.near !== near) { camera.fov = fov; camera.near = near; camera.updateProjectionMatrix(); }
+    if (Math.abs(fov - camera.fov) > 1e-3 || camera.near !== near || camera.far !== FAR) { camera.fov = fov; camera.near = near; camera.far = FAR; camera.updateProjectionMatrix(); }
     camera.updateMatrixWorld();
+    if (this.phase === 'arrive') this.outlook(camera, smoothstep(CONFIG.drop.arrival.follows, CONFIG.drop.arrival.joins, this.t));
     if (this.phase === 'down') Object.assign(this.lens, { at: camera.position.clone(), turn: camera.quaternion.clone(), fov: camera.fov, k: 0 });
+  }
+  /** The view from the menu, with a breath of movement in it, going over to wherever the camera has been put as `k` goes from 0 to 1. */
+  private outlook(camera: PerspectiveCamera, k: number): void {
+    const t = this.time, at = this.point.copy(this.eye);
+    at.y += 0.5 * Math.sin(t * 0.21); at.x += 0.8 * Math.sin(t * 0.13);
+    this.body.copy(this.gaze).multiply(this.lean.setFromAxisAngle(UP, 0.02 * Math.sin(t * 0.09)));
+    if (k <= 0) { camera.position.copy(at); camera.quaternion.copy(this.body); } else { camera.position.lerpVectors(at, camera.position, k); camera.quaternion.slerpQuaternions(this.body, this.lean.copy(camera.quaternion), k); }
+    camera.fov = k <= 0 ? CONFIG.drop.view.fov : lerp(CONFIG.drop.view.fov, 48, k);
+    camera.near = 0.3; camera.far = FAR;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
   }
   /** The way the picture faces, for the usual camera to take over from. */
   get facing(): number { return this.yaw + Math.PI; }
@@ -218,7 +250,8 @@ export class Drop {
     if (this.phase === 'home') return this.home(dt);
     if (!h.model.object.visible || this.lent) return;
     this.steer(dt);
-    h.climb(this.world, CONFIG.drop.above + this.left * 4, dt);
+    // Level with the camera until it is well past, then up to its proper height.
+    if (this.phase === 'arrive') { h.climb(this.world, CONFIG.drop.above, dt * smoothstep(6.4, 9, this.t)); h.position.y = Math.max(h.position.y, this.world.gen.sample(h.position.x, h.position.z).height + 14); } else h.climb(this.world, CONFIG.drop.above + this.left * 4, dt);
     h.update(dt);
     if (this.aloft && this.phase !== 'fall') return;
     if ((this.left += dt) > 24) h.model.object.visible = false;
@@ -227,6 +260,7 @@ export class Drop {
   /** On the ground: bring the usual camera in from where this one was, and give him time to get up. */
   ground(camera: PerspectiveCamera, dt: number): void {
     this.since += dt;
+    camera.far = 500;
     this.fly(dt);
     if (this.phase === 'down' && !this.player.tumbling) { this.phase = 'done'; this.onUp(); }
     const l = this.lens;

@@ -2,8 +2,9 @@
 import { sheet } from './jumps.js';
 export function land(B) {
   const D = B.drop, step = (n) => { for (let i = 0; i < n; i++) B.update(1 / 60); };
-  if (D.phase === 'menu') document.querySelector('.main-menu button').click();
-  step(5); B.input.pressed.add('Space'); step(1);
+  if (D.phase === 'menu') document.querySelector('.main-menu nav button').click();
+  for (let i = 0; i < 700; i++) { step(1); if (D.phase === 'flight') break; }
+  B.input.pressed.add('Space'); step(1);
   let n = 0; while (D.phase !== 'done' && n++ < 1500) step(1);
   n = 0; let worst = 0; while (!B.mission.lab && n++ < 1500) { const t = performance.now(); step(1); worst = Math.max(worst, performance.now() - t); }
   const l = B.mission.lab?.plan, p = B.player.position;

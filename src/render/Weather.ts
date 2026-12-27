@@ -60,17 +60,14 @@ export class Weather {
   private look: Mood | null = null;
   private tints = Object.fromEntries(TINTS.map((k) => [k, new Color()])) as Record<(typeof TINTS)[number], Color>;
 
-  /** Times as much lightning as there would be. */
-  often = 1;
-
-  /** Already in the thick of it, and kept there until `hold(null)`. */
+  /** Already in the thick of it, for as long as such weather lasts. */
   begin(kind: WeatherKind): void {
-    this.held = true; this.scripted = false;
+    this.held = this.scripted = false; this.left = this.spell(kind);
     this.kind = kind; this.before = { ...FRONTS[kind] }; this.t = 1; this.untilStrike = 2.5;
   }
 
   reset(): void {
-    this.held = false; this.often = 1;
+    this.held = false;
     this.kind = 'clear';
     this.before = { ...FRONTS.clear };
     this.t = 1;
@@ -126,7 +123,7 @@ export class Weather {
       if (key !== 'notice') now[key] = lerp(this.before[key], to[key], k);
     }
     if (now.strikes > 0.5 && (this.untilStrike -= dt) <= 0) {
-      this.untilStrike = (60 / (now.strikes * this.often)) * (0.35 + Math.random() * 1.3);
+      this.untilStrike = (60 / now.strikes) * (0.35 + Math.random() * 1.3);
       this.onStrike(180 + Math.random() ** 1.6 * 2600);
     }
     // Storm wind comes in surges.

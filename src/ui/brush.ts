@@ -89,3 +89,44 @@ export function lineOut(c: CanvasRenderingContext2D, a: number, inner: number, o
     c.beginPath(); c.moveTo(Math.sin(x(r)) * r, -Math.cos(x(r)) * r); c.lineTo(Math.sin(x(r + 2.2)) * (r + 2.2), -Math.cos(x(r + 2.2)) * (r + 2.2)); c.stroke();
   }
 }
+
+const canvas = (w: number, h: number): CanvasRenderingContext2D => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c.getContext('2d')!; };
+
+/** One dry stroke from left to right, thick where the brush came down and streaked where it left, as a picture address. */
+export function strokeAcross(w: number, h: number, seed: number): string {
+  const c = canvas(w, h), rng = createRng(seed), bow = wander(seed + 1);
+  let load = 0.8;
+  for (let y = h * 0.1; y < h * 0.9; y += 0.7 + rng() * 0.6) {
+    load = Math.min(1, Math.max(0.15, load + (rng() - 0.5) * 0.5));
+    const edge = Math.min(1, (y - h * 0.1 + 2) / 9, (h * 0.9 - y + 2) / 9);
+    let x = rng() * 16 * (1.4 - edge);
+    const end = w * (0.6 + 0.4 * load * edge) - rng() * w * 0.16;
+    while (x < end) {
+      const stop = Math.min(end, x + 20 + rng() * w * 0.5), along = x / w, dry = rng() < 0.12 + 0.55 * along;
+      c.strokeStyle = `rgb(226 221 208 / ${((dry ? 0.12 : 0.5) * (0.5 + 0.5 * load) * (1 - 0.65 * along)).toFixed(3)})`;
+      c.lineWidth = 0.8 + rng() * 1.1;
+      c.beginPath(); c.moveTo(x, y + bow(x * 0.004) * 3); c.lineTo(stop, y + bow(stop * 0.004) * 3); c.stroke();
+      x = stop;
+    }
+  }
+  return c.canvas.toDataURL();
+}
+
+/** A mask of print that has been rubbed and scratched: solid, with chips and hairlines missing. */
+export function wear(w: number, h: number, seed: number): string {
+  const c = canvas(w, h), rng = createRng(seed);
+  c.fillStyle = '#000'; c.fillRect(0, 0, w, h);
+  c.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 2200; i++) {
+    // Chips gather in patches.
+    const px = Math.floor(rng() * 14) * (w / 14) + rng() * 46, py = rng() * h, r = 0.35 + rng() ** 5 * 2;
+    c.fillStyle = `rgb(0 0 0 / ${(0.35 + rng() * 0.65).toFixed(2)})`;
+    c.beginPath(); c.ellipse(px, py, r * (1 + rng()), r, rng() * 3, 0, 7); c.fill();
+  }
+  for (let i = 0; i < 46; i++) {
+    const x = rng() * w, y = rng() * h, a = -0.35 + rng() * 0.5, long = 20 + rng() * 110;
+    c.strokeStyle = `rgb(0 0 0 / ${(0.3 + rng() * 0.5).toFixed(2)})`; c.lineWidth = 0.4 + rng() * 0.9;
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * long, y + Math.sin(a) * long); c.stroke();
+  }
+  return c.canvas.toDataURL();
+}

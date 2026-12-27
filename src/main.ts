@@ -46,7 +46,7 @@ import { AdaptiveResolution } from './render/AdaptiveResolution';
 import { DayCycle } from './render/DayCycle';
 import { Lightning } from './render/Lightning';
 import { Rain } from './render/Rain';
-import { Weather } from './render/Weather';
+import { Weather, type WeatherKind } from './render/Weather';
 import { Atmosphere, MOODS, type Mood } from './render/Atmosphere';
 import { CameraRig } from './render/CameraRig';
 import { Footprints, GROOVE } from './render/Footprints';
@@ -56,6 +56,7 @@ import { Renderer } from './render/Renderer';
 import { Snowfall } from './render/Snowfall';
 import { shared } from './render/uniforms';
 import { AimDot } from './ui/AimDot';
+import type { Liked } from './core/liked';
 import { mouseSpeed, PauseMenu } from './ui/PauseMenu';
 import { EndScreen } from './ui/EndScreen';
 import { Hud } from './ui/Hud';
@@ -298,8 +299,7 @@ function startRun(full = CONFIG.start.armed || askedArmed): void {
   cold.restore();
   clock.reset();
   weather.reset();
-  weather.begin('thunder');
-  weather.often = CONFIG.drop.strikes;
+  weather.begin(anySky());
   winter.reset(world.gen.seed);
   fading = 0;
   rescued = player.down = false;
@@ -312,15 +312,25 @@ function startRun(full = CONFIG.start.armed || askedArmed): void {
   pickups.leave('tower:shells', { x: onTower.x, y: world.tower.at.level + TOWER.onCrate.y, z: onTower.z }, 'shells', CONFIG.tower.shells);
 }
 
+/** Any weather at all to begin with. */
+function anySky(): WeatherKind {
+  const odds = Object.entries(CONFIG.drop.skies) as [WeatherKind, number][];
+  let roll = Math.random() * odds.reduce((sum, [, n]) => sum + n, 0);
+  return odds.find(([, n]) => (roll -= n) <= 0)?.[0] ?? 'clear';
+}
+
+/** Settings changed in either menu. */
+function applyLiked({ volume, mouse, model }: Liked): void { sound.volume = volume; mouseSpeed(mouse); player.rig.wear(modelLook(model)); renderer.render(); }
+
 /** What the game opens on. */
-const mainMenu = new MainMenu(hudRoot, [['New Game', () => {
-  mainMenu.show(false);
+const mainMenu = new MainMenu(hudRoot, { onLiked: applyLiked, newGame: () => {
+  mainMenu.toggle(false);
   hudRoot.classList.add('on-the-way');
   input.freeCursor(false);
   drop.start();
-}]]);
+} });
 function toMenu(): void {
-  mainMenu.show(true);
+  mainMenu.toggle(true);
   hudRoot.classList.remove('on-the-way');
   input.freeCursor(true);
 }
@@ -613,7 +623,7 @@ const pause = new PauseMenu(document.getElementById('hud')!, {
     input.freeCursor(open);
     sound.hold(open);
   },
-  onLiked: ({ volume, mouse, model }) => { sound.volume = volume; mouseSpeed(mouse); player.rig.wear(modelLook(model)); renderer.render(); },
+  onLiked: applyLiked,
   beginAgain: () => beginAgain(),
 });
 input.onFreed = () => { closeWheel(); if (!ending.shown && !rescued && !mainMenu.open) pause.begin(); };
@@ -752,8 +762,10 @@ function sky(dt: number): void {
   const look = clock.update(dt);
   season();
   const mood = weather.update(fixedMood ?? look, dt), high = smoothstep(4, 55, rig.camera.position.y - world.heightAt(rig.camera.position.x, rig.camera.position.z));
-  // From the air the land shows through the murk, as far as there is any.
-  setLook(high > 0 ? { ...mood, fogNear: lerp(mood.fogNear, 45, high), fogFar: lerp(mood.fogFar, CONFIG.drop.sees, high) } : mood);
+  // From the air there is the whole country to see, as far as the weather allows.
+  const [murk, open] = CONFIG.drop.sees, sees = lerp(murk, open, smoothstep(0.1, 1, weather.now.sight));
+  setLook(high > 0 ? { ...mood, fogNear: lerp(mood.fogNear, sees * 0.06, high), fogFar: lerp(mood.fogFar, sees, high) } : mood);
+  world.vista.show(high > 0, rig.camera.position);
   shared.uBlown.value += shared.uWind.value * dt;
   lightning.update(dt);
   storm(dt);
@@ -784,7 +796,7 @@ function inTheAir(dt: number): void {
   footprints.update(0, dt); furrow.update(0, dt);
   sound.rain = weather.now.rain;
   if (drop.phase === 'home') zombies.update(player, dt);
-  sound.setRotor(0.5 + 0.5 / (1 + eye.distanceTo(drop.heli.position) / 30), drop.heli.position);
+  sound.setRotor(menu ? 0 : (0.5 + 0.5 / (1 + eye.distanceTo(drop.heli.position) / 30)) * drop.nearing, drop.heli.position);
   sound.setArea('');
   sound.listen(eye, camera.getWorldDirection(at));
   sound.update(drop.phase === 'fall' ? 7 : shared.uWind.value, dt);
@@ -838,7 +850,6 @@ function update(dt: number): void {
   for (const z of zombies.list) { if (z.position.distanceToSquared(crate.position) < 9) crate.resolve(z.position, 0.3); mission.resolve(z.position, 0.3); }
   crate.update(puffs, rig.camera.position, dt);
   if ((untilCrate -= dt) <= 0) { untilCrate = Infinity; dropCrate(); }
-  if (weather.often > 1 && drop.since > CONFIG.drop.stormLasts) { weather.often = 1; weather.hold(null); }
   sound.setRotor(drop.heli.model.object.visible ? hear(drop.heli.position, 90) : 0, drop.heli.position);
   world.update(player.position.x, player.position.z, garage.ridden?.running ? CONFIG.snowmobile.buildBudget : undefined);
   world.shelters.update(player.position.x, player.position.z, dt);

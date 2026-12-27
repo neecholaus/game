@@ -4,11 +4,17 @@ export const mission = {
     /** The way the helicopter flies round the country, about a middle in metres. */
     round: { x: 0, z: 100, wide: 720, deep: 480 },
     speed: 27, above: 85, // metres a second, and metres over the ground
-    sees: 235, // metres through the storm from up there
+    sees: [420, 3000], // metres from up there, in the thickest weather and in clear air
+    /** What the sky is doing when a game begins, and how likely each is. */
+    skies: { clear: 3, wind: 1.6, snow: 1.8, rain: 1.6, thunder: 1.6 },
+    /** What the menu looks out on: where on the round, how high, how much is seen at once in degrees, and how far it is tilted up and turned in towards the hills. */
+    view: { from: [2.7, 3.5], above: 34, fov: 40, up: 0.045, aside: 0.22 },
+    /** The helicopter comes past the camera from this far behind; the camera sets off after it, and has caught up, this many seconds in. */
+    arrival: { behind: 74, off: -13, follows: 4.6, joins: 8.4 },
+    /** The far country as one rough picture: metres between points, how far it reaches each way, and how many trees. */
+    vista: { cell: 14, west: 2000, north: 2300, south: 1300, trees: 20000 },
     fallsAt: 26, // as fast as he goes on the way down
     comesDown: 65, // about how far ahead of where he jumped
-    stormLasts: 60, // seconds after he lands before the storm begins to clear
-    strikes: 2.6, // times as much lightning as an ordinary storm, until then
     calm: 90, // seconds before wolves take an interest
     clear: 75, // metres round where he lands with none of the dead to begin with
     crateAfter: 2.5, crateFrom: 70, crateFalls: 21, crateAhead: 9, // seconds after he is up, how high it starts, how fast it comes, and how far off

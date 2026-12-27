@@ -2,6 +2,7 @@ import { Frustum, Group, Matrix4, Mesh, PlaneGeometry, type Material, type Persp
 import { CONFIG } from '../config';
 import { buildChunk, type Chunk } from './Chunk';
 import { describeGround, type Ground, type Site } from './biomes';
+import { Vista } from './Vista';
 import { PROPS, type PropKind } from './props/catalog';
 import { PropRenderer, type Mover } from './props/PropRenderer';
 import { createSeaMaterial } from './seaMaterial';
@@ -30,6 +31,7 @@ export class World {
   private material: Material = createTerrainMaterial();
   private props: PropRenderer;
   private sea: Mesh;
+  readonly vista: Vista;
   private centre = '';
   private building: { key: string; work: ReturnType<typeof buildChunk> } | null = null;
   /** Things put down so recently that the player may still be standing in them. */
@@ -48,7 +50,8 @@ export class World {
       createSeaMaterial(),
     );
     this.sea.position.y = -0.35;
-    this.group.add(this.props.group, this.sea, this.shelters.group, this.tower.group);
+    this.vista = new Vista(gen);
+    this.group.add(this.vista.group, this.props.group, this.sea, this.shelters.group, this.tower.group);
   }
 
   /** Call every frame. Builds missing chunks nearest first, spending about `budget` milliseconds. */
@@ -237,6 +240,7 @@ export class World {
   dispose(): void {
     this.shelters.dispose();
     this.tower.dispose();
+    this.vista.dispose();
     for (const c of this.chunks.values()) c.dispose();
     this.props.dispose();
     this.material.dispose();
