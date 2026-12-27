@@ -12,7 +12,7 @@ export function createStorm(g: Parts, air: Color) {
   weather.onStrike = (distance) => {
     // Most strikes fall somewhere in view, where they can be enjoyed.
     const off = (Math.random() - 0.5) * (Math.random() < 0.65 ? 1.2 : 6);
-    lightning.strike(player.position, rig.heading + off, distance);
+    lightning.strike(at.copy(player.position).setY(Math.min(player.position.y, g.world.heightAt(player.position.x, player.position.z) + 3)), rig.heading + off, distance);
     thunder.push({ wait: distance / 343, distance, way: rig.heading + off });
   };
 

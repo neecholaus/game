@@ -28,7 +28,7 @@ export const skies = {
   },
   time: {
     dayMinutes: 30, // real minutes for a whole day and night
-    startHour: 17.5, // an hour and a half before dark; 9 is mid-morning
+    startHour: 13, // seven or eight minutes of daylight, then the whole night; 9 is mid-morning
     sunrise: 7,
     sunset: 19,
     sunHeight: 28, // degrees above the horizon at its highest

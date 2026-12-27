@@ -219,6 +219,8 @@ export class Player {
   }
   /** Down and rolling, or getting up from it. */
   private tumble: { rag: Ragdoll; rising: number } | null = null;
+  /** From going over until he is back on his feet. */
+  get tumbling(): boolean { return this.tumble !== null; }
   get fallen(): boolean { return this.tumble !== null && this.tumble.rising === 0; }
   /** Came down on something, metres a second. */
   onThump: (hard: number) => void = () => {};

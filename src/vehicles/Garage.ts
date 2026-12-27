@@ -83,6 +83,12 @@ export class Garage {
       }));
     }
   }
+  /** Leave one that will go somewhere he can find it, in place of the one by the old track. */
+  bring(at: { x: number; z: number; heading: number }): void {
+    const old = this.list.find((m) => m.n === FIRST);
+    if (old) { scrap(old.model.object); this.list.splice(this.list.indexOf(old), 1); }
+    this.stand(new Snowmobile(FIRST, this.world, { ...at, paint: PAINTS[0], fuel: C.firstTank, plug: true }));
+  }
   private stand(m: Snowmobile): void {
     m.onLand = (hard) => { if (hard > 2.2) { this.onSound('land', m.position, Math.min(1, hard / 7)); this.spray(m, 1); } };
     this.list.push(m);

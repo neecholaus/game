@@ -190,3 +190,16 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
 .gears { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); display: flex; align-items: baseline; gap: 11px; height: 24px; opacity: 0; transition: opacity 0.3s; font-family: 'DIN Alternate', Bahnschrift, 'Arial Narrow', sans-serif; font-size: 13px; color: rgb(255 255 255 / 0.45); text-shadow: 0 0 5px rgb(0 0 0 / 0.75); }
 .gears.on { opacity: 1; }
 .gears .in { font-size: 21px; color: #fff; }
+
+.main-menu {
+  position: absolute; inset: 0; box-sizing: border-box; padding: 0 0 13vh 8vw; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 22px;
+  pointer-events: auto; cursor: default; background: linear-gradient(to right, rgb(5 8 12 / 0.62), transparent 55%); opacity: 0; visibility: hidden; transition: opacity 0.7s, visibility 0.7s;
+}
+.main-menu.on { opacity: 1; visibility: visible; }
+.main-menu h1 { margin: 0; font-size: clamp(48px, 8vw, 104px); font-weight: 300; line-height: 1; text-shadow: 0 2px 24px rgb(0 0 0 / 0.55); }
+.main-menu button { font: inherit; font-size: 26px; color: #dfe6ec; background: none; border: 0; padding: 6px 0; cursor: pointer; text-shadow: 0 1px 10px rgb(0 0 0 / 0.7); }
+.main-menu button:hover { color: #fff; }
+.main-menu button:focus-visible { outline: 2px solid rgb(238 242 245 / 0.6); outline-offset: 6px; border-radius: 2px; }
+/* Behind the menu there is only the picture; on the way in, only what helps him choose where to jump. */
+.at-menu > :not(.main-menu):not(.tuning) { display: none; }
+.on-the-way > :not(.prompt):not(.map):not(.compass):not(.pause):not(.notice):not(.tuning) { display: none; }

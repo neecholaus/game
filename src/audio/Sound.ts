@@ -1,5 +1,6 @@
 import { CONFIG } from '../config';
 import { EngineBed } from './EngineBed';
+import { RotorBed } from './RotorBed';
 import { FireBed } from './FireBed';
 import { Foley, type FoleySound } from './Foley';
 import { Footsteps, type Surface } from './Footsteps';
@@ -26,6 +27,8 @@ export class Sound {
   private flareAt: Spot = { x: 0, z: 0 };
   private rainBed!: RainBed;
   private engine!: EngineBed;
+  private rotor!: RotorBed;
+  private blades = { level: 0, at: { x: 0, z: 0 } as Spot };
   private motor = { level: 0, revs: 0, pace: 0, at: { x: 0, z: 0 } as Spot };
   /** How hard it is raining, 0 to 1. */
   rain = 0;
@@ -78,6 +81,9 @@ export class Sound {
   /** The engine he is riding on. */
   setEngine(level: number, revs: number, pace: number, at: Spot): void { this.motor = { level, revs, pace, at }; }
 
+  /** The helicopter, from wherever it is. */
+  setRotor(level: number, at: Spot): void { this.blades = { level, at }; }
+
   play(name: FoleySound, loudness = 1, from?: Spot, follow = false): void {
     if (this.ctx?.state === 'running') this.foley.play(name, loudness, from, follow);
   }
@@ -103,6 +109,7 @@ export class Sound {
     this.fire.update(this.fireLevel * fire, this.fireAt, dt);
     this.flare.update(this.flareLevel * fire, this.flareAt, dt);
     this.engine.update(this.motor.level * CONFIG.audio.engine, this.motor.revs, this.motor.pace, this.motor.at, dt);
+    this.rotor.update(this.blades.level * CONFIG.audio.engine, this.blades.at);
   }
 
   private build(): void {
@@ -116,6 +123,7 @@ export class Sound {
     this.flare = new FireBed(ctx, this.space, true);
     this.rainBed = new RainBed(ctx);
     this.engine = new EngineBed(ctx, this.space);
+    this.rotor = new RotorBed(ctx, this.space);
     this.master = ctx.createGain();
     this.master.gain.value = 0;
     const limiter = ctx.createDynamicsCompressor();
@@ -130,6 +138,7 @@ export class Sound {
     this.fire.output.connect(this.master);
     this.flare.output.connect(this.master);
     this.engine.output.connect(this.master);
+    this.rotor.output.connect(this.master);
     this.rainBed.output.connect(this.outside);
     this.steps.output.connect(this.master);
     this.foley.output.connect(this.master);

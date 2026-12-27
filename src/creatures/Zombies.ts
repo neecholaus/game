@@ -144,11 +144,12 @@ export class Zombies implements FoeGroup {
     this.gone.clear();
     this.moved.clear();
     this.dozing.clear();
-    const s = world.shelters.list[0]?.plan;
-    this.home = s ? { x: s.x, z: s.z } : world.gen.findSpawn();
+    this.home = world.gen.findSpawn();
     this.cellAt = '';
     this.extra = 0;
   }
+  /** Where he starts from. It is quiet round there to begin with, and there are more of them the further he goes. */
+  begin(at: Spot): void { for (const z of [...this.list]) this.remove(z); this.home = { x: at.x, z: at.z }; this.cellAt = ''; }
 
   save() {
     for (const z of this.list) if (z.alive && !z.key.startsWith('+')) this.moved.set(z.key, { x: z.position.x, z: z.position.z, heading: z.heading });
@@ -178,7 +179,7 @@ export class Zombies implements FoeGroup {
     for (let i = 0; i < n; i++) {
       const loose = n > 3 ? 0.3 : 1, x = (cx + clamp(hub.x + (rng() - 0.5) * loose, 0.02, 0.98)) * size, z = (cz + clamp(hub.z + (rng() - 0.5) * loose, 0.02, 0.98)) * size;
       const heading = rng() * 6.28, look = Math.floor(rng() * DEAD.length), lying = rng() < c.lying ? (rng() < 0.7 ? 1 : -1) : 0, own = createRng(Math.floor(rng() * 1e9));
-      if (Math.abs(x) > half || Math.abs(z) > half || Math.hypot(x - this.home.x, z - this.home.z) < 32 || Math.hypot(x - this.world.gen.car.x, z - this.world.gen.car.z) < CONFIG.road.clearFor) continue;
+      if (Math.abs(x) > half || Math.abs(z) > half || Math.hypot(x - this.home.x, z - this.home.z) < CONFIG.drop.clear || Math.hypot(x - this.world.gen.car.x, z - this.world.gen.car.z) < CONFIG.road.clearFor) continue;
       const s = this.world.gen.sample(x, z);
       if ((s.waterDepth > 0 && s.ice === 0) || this.world.shelters.near(x, z, 6)) continue;
       out.push({ key: `${cx},${cz},${i}`, x, z, heading, look, lying, rng: own });

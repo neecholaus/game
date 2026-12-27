@@ -11,7 +11,7 @@ const HALF = Math.PI / 2;
 /** Every weapon there is, so that a new one cannot be left without a name. */
 const GUNS: Record<GearId, string> = { shotgun: 'shotgun', rifle: 'rifle', pistol: 'pistol', machinegun: 'machine gun', bow: 'bow', axe: 'axe' };
 
-/** What is in the back, in the order he takes it. The pack comes first, so there is always room for the rest. */
+/** What there may be, in the order he takes it. The pack comes first, so there is always room for the rest. */
 const PACKED: [key: string, what: FindId, count: (armed: boolean) => number, x: number, y: number, z: number, turn: Spin, sound: FoleySound][] = [
   ['pack', 'backpack', () => 1, -0.47, 0.02, -1.42, [-1.35, 0.25, 0], 'cloth'],
   ['kit', 'kit', () => 1, 0.52, 0, -1.36, [0, 0.2, 0], 'clunk'],
@@ -33,7 +33,9 @@ const PACKED: [key: string, what: FindId, count: (armed: boolean) => number, x: 
 ];
 const amount = (id: 'shells' | 'bullets' | 'cartridges' | 'belt' | 'arrow', armed: boolean): number => (armed ? CONFIG.startAmmo : CONFIG.car.packs)[id];
 
-/** Everything he packed, lying where it can be seen. */
+const FEW = ['kit', 'bandage', 'flares', 'tins'];
+
+/** A box or a car boot with things lying in it where they can be seen. */
 export class Trunk {
   open = false;
   private lots: Lot[] = [];
@@ -44,9 +46,11 @@ export class Trunk {
   constructor(private bed: Group) {}
 
   get list(): readonly Lot[] { return this.lots; }
-  fill(armed: boolean): void {
+  /** `all` is every weapon there is and rounds for them; `few` only what anyone might have in the back of a car. */
+  fill(armed: boolean, which: 'all' | 'few'): void {
     this.clear();
     for (const [key, what, count, x, y, z, turn, sound] of PACKED) {
+      if (which === 'few' && !FEW.includes(key)) continue;
       const n = count(armed), model = new Group(), show = what === 'flare' ? Math.min(6, n) : what === 'molotov' || what === 'tin' || what === 'bandage' ? Math.min(3, n) : what === 'arrow' ? Math.min(7, n) : 1;
       if (n <= 0) continue;
       for (let i = 0; i < show; i++) { const one = lookOf(what); one.position.set(what === 'flare' ? (i % 3) * 0.034 : what === 'arrow' ? (i - 3) * 0.022 : i * 0.105, what === 'flare' ? Math.floor(i / 3) * 0.028 : 0, i && what !== 'flare' ? ((i * 3) % 4) * 0.02 : 0); model.add(one); }

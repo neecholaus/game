@@ -1,0 +1,218 @@
+import { Quaternion, Vector3, type PerspectiveCamera } from 'three';
+import { CONFIG } from '../config';
+import { clamp, damp, lerp, smoothstep, wrapAngle } from '../core/math';
+import type { Input } from '../core/input';
+import { JOINT_NAMES, restOf } from '../people/skeleton';
+import type { Player } from '../player/Player';
+import { Helicopter } from '../world/Helicopter';
+import type { World } from '../world/World';
+
+/** Behind the menu, in the door over the country, on the way down, getting up, and nothing more to do with it. */
+export type DropPhase = 'menu' | 'flight' | 'fall' | 'down' | 'done';
+interface Spot { x: number; z: number }
+
+const DOWN = 1.15; // metres off the ground at which he stops flying and starts tumbling
+const UP = new Vector3(0, 1, 0);
+
+/** How he gets here: a ride round the country, a jump whenever he likes, and a hard landing that does him no harm. */
+export class Drop {
+  readonly heli = new Helicopter();
+  phase: DropPhase = 'done';
+  /** Seconds since he came down. */
+  since = 0;
+  /** Where he came down. */
+  readonly landed = new Vector3();
+  onJump: () => void = () => {};
+  onLand: (at: Vector3) => void = () => {};
+  onUp: () => void = () => {};
+  private world!: World;
+  private around = 0;
+  private yaw = 0;
+  private pitch = 0.2;
+  private near = 9;
+  private time = 0;
+  private middle = new Vector3();
+  private from = new Vector3();
+  private carry = new Vector3();
+  private target = new Vector3();
+  private t = 0;
+  private seconds = 1;
+  private way = 0;
+  private left = 0;
+  private lens = { at: new Vector3(), turn: new Quaternion(), fov: 40, k: 1 };
+  private body = new Quaternion();
+  private lean = new Quaternion();
+  private point = new Vector3();
+
+  constructor(private player: Player) {}
+
+  /** In the air, rather than on his own feet. */
+  get aloft(): boolean { return this.phase === 'menu' || this.phase === 'flight' || this.phase === 'fall'; }
+  /** The middle of what is on screen. */
+  get spot(): Vector3 { return this.phase === 'menu' ? this.heli.position : this.player.position; }
+
+  /** Up in the air over a new world, with him in the door. */
+  begin(world: World, luck = Math.random()): void {
+    this.world = world;
+    this.phase = 'menu';
+    this.since = this.time = this.left = 0;
+    this.around = luck * Math.PI * 2;
+    const h = this.heli;
+    h.speed = CONFIG.drop.speed;
+    this.steer(0.001);
+    h.position.y = world.gen.sample(h.position.x, h.position.z).height + CONFIG.drop.above;
+    h.climb(world, CONFIG.drop.above, 60);
+    h.model.object.visible = true;
+    h.update(0.016);
+    this.yaw = h.heading + 1.1; this.pitch = 0.1; this.near = 17;
+    this.middle.copy(h.position);
+    this.player.getOn(h.seat);
+  }
+  /** Out of the menu and into the door. */
+  start(): void { this.phase = 'flight'; this.yaw = wrapAngle(this.heli.heading + 1.9); this.pitch = 0.16; }
+
+  /** Round the country in a great ring. */
+  private steer(dt: number): void {
+    const { x, z, wide, deep } = CONFIG.drop.round, h = this.heli, a = this.around, dx = -Math.sin(a) * wide, dz = Math.cos(a) * deep;
+    this.around += (h.speed * dt) / Math.hypot(dx, dz);
+    h.position.x = x + Math.cos(this.around) * wide;
+    h.position.z = z + Math.sin(this.around) * deep;
+    const heading = Math.atan2(dx, dz), by = wrapAngle(heading - h.heading);
+    if (dt > 0.002) h.turning = damp(h.turning, clamp(by / dt, -0.3, 0.3), 2, dt);
+    h.heading = heading;
+  }
+
+  /** Somewhere below that a man could land: level, dry, and nothing in the way. */
+  private below(): Spot {
+    const { gen } = this.world, h = this.heli.heading, p = this.player.position, half = CONFIG.world.size / 2 - 60;
+    let best: Spot = { x: p.x, z: p.z }, least = Infinity;
+    for (let i = 0; i < 260; i++) {
+      const off = i < 90 ? 0.42 * Math.sqrt(i) * 3 : 0.42 * Math.sqrt(i) * 7, a = i * 2.4, x = clamp(p.x + Math.sin(h) * CONFIG.drop.comesDown + Math.cos(a) * off, -half, half), z = clamp(p.z + Math.cos(h) * CONFIG.drop.comesDown + Math.sin(a) * off, -half, half), s = gen.sample(x, z);
+      if (s.waterDepth > 0 || s.ice > 0 || gen.crags?.near(x, z, 9) || this.world.shelters.near(x, z, 12) || this.world.tower.distance({ x, z }) < 14) continue;
+      // Not on top of anything, and better still with some sky over him.
+      const by = this.world.propsNear(x, z, 8).filter((o) => o.radius > 0).map((o) => Math.hypot(o.x - x, o.z - z) - o.radius - o.half);
+      if (by.some((d) => d < 1.7)) continue;
+      const crowded = by.reduce((sum, d) => sum + Math.max(0, 8 - d), 0);
+      const steep = Math.max(Math.abs(gen.sample(x + 3, z).height - gen.sample(x - 3, z).height), Math.abs(gen.sample(x, z + 3).height - gen.sample(x, z - 3).height)) / 6, score = steep * 60 + off * 0.3 + crowded * 1.6;
+      if (score < least) { least = score; best = { x, z }; }
+    }
+    return best;
+  }
+
+  private jump(): void {
+    const { player: p, heli: h } = this, spot = this.below();
+    this.from.copy(p.position).y += 0.9;
+    this.target.set(spot.x, this.world.heightAt(spot.x, spot.z) + DOWN, spot.z);
+    // Out sideways, still going as fast as it was.
+    this.carry.set(Math.sin(h.heading) * h.speed + Math.sin(h.seat.heading) * 3, 0, Math.cos(h.heading) * h.speed + Math.cos(h.seat.heading) * 3);
+    this.way = Math.atan2(spot.x - this.from.x, spot.z - this.from.z);
+    // How long the drop takes.
+    let y = this.from.y, v = -1.5, t = 0;
+    while (y > this.target.y && t < 30) { v = Math.min(CONFIG.drop.fallsAt, v + 9.81 / 60); y -= v / 60; t += 1 / 60; }
+    this.seconds = Math.max(1, t);
+    this.t = 0; this.fell = -1.5;
+    p.mount = null;
+    this.phase = 'fall';
+    this.onJump();
+  }
+  private fell = 0;
+
+  private fall(dt: number): void {
+    const { player: p } = this, at = p.position;
+    this.t += dt;
+    this.fell = Math.min(CONFIG.drop.fallsAt, this.fell + 9.81 * dt);
+    const y = Math.max(this.target.y, at.y + (this.t <= dt * 1.5 ? 0.9 : 0) - this.fell * dt), s = clamp(this.t / this.seconds), T = this.seconds;
+    // From how he left it to a standstill over the spot.
+    const h1 = s * s * (3 - 2 * s), h2 = s * (1 - s) ** 2 * T;
+    at.set(this.from.x + (this.target.x - this.from.x) * h1 + this.carry.x * h2, y, this.from.z + (this.target.z - this.from.z) * h1 + this.carry.z * h2);
+    this.pose(s);
+    if (y > this.target.y) return;
+    // He comes down on his front and goes over and over.
+    at.set(this.target.x, this.target.y, this.target.z);
+    p.heading = this.way;
+    p.velocity.set(0, 0, 0);
+    this.landed.set(at.x, this.world.heightAt(at.x, at.z), at.z);
+    p.fling(this.way, 5.5, -9);
+    this.phase = 'down';
+    this.since = 0;
+    this.onLand(this.landed);
+  }
+
+  /** Spread out on the air, pushed about by it. */
+  private pose(s: number): void {
+    const { object, bones } = this.player.rig, t = this.time, over = smoothstep(0, 0.16, s), shake = (a: number, b: number) => 0.07 * Math.sin(t * a + b);
+    for (const n of JOINT_NAMES) if (n in bones) bones[n].quaternion.slerp(this.lean.identity(), 0.25);
+    bones.hips.position.copy(restOf('hips'));
+    const put = (n: (typeof JOINT_NAMES)[number], x: number, y: number, z: number) => bones[n].quaternion.slerp(this.lean.setFromEuler(bones[n].rotation.clone().set(x, y, z)), 0.22);
+    for (const [side, w] of [['L', 1], ['R', -1]] as const) {
+      put(`arm${side}`, -0.35 + shake(9, w), 0, w * (0.95 + shake(7.3, w * 2)));
+      put(`fore${side}`, -0.5 + shake(12, w), 0, w * 0.7);
+      put(`thigh${side}`, 0.12 + shake(8, w * 3), 0, w * (0.26 + shake(6, w)));
+      put(`shin${side}`, 0.75 + 2 * shake(10, w), 0, 0);
+      put(`foot${side}`, 0.5, 0, 0);
+    }
+    put('spine', -0.16, 0, 0); put('head', -0.55, 0.3 * Math.sin(t * 1.3), 0);
+    // Chest to the ground, head first along the way he is going.
+    this.body.setFromAxisAngle(UP, this.way).multiply(this.lean.setFromAxisAngle(this.point.set(1, 0, 0), lerp(0.2, 1.36, over) + shake(3, 0))).multiply(this.lean.setFromAxisAngle(UP, 0.35 * Math.sin(t * 1.1)));
+    object.quaternion.slerp(this.body, 0.2);
+    object.position.copy(this.player.position).sub(this.point.set(0, 0.94, 0).applyQuaternion(object.quaternion));
+    object.updateMatrixWorld(true);
+  }
+
+  /** While he is in the air: fly, or fall, and carry the camera along. */
+  update(input: Input, camera: PerspectiveCamera, dt: number): void {
+    this.time += dt;
+    this.fly(dt);
+    const { player: p, heli: h } = this, look = input.takeLook(dt), menu = this.phase === 'menu';
+    if (!menu) { this.yaw -= look.x * CONFIG.camera.sensitivity; this.pitch = clamp(this.pitch + look.y * CONFIG.camera.sensitivity, -0.5, 1.25); }
+    this.near = clamp(this.near * Math.exp(input.takeWheel() * 0.0008), 6, 22);
+    if (this.phase !== 'fall') p.update({ x: 0, z: 0, run: false, swing: false, aim: null, raise: false }, dt);
+    if (this.phase === 'flight' && input.wasPressed('Space')) this.jump();
+    if (this.phase === 'fall') { this.fall(dt); this.pitch = damp(this.pitch, 0.62, 0.8, dt); }
+    // Round whatever it is looking at, and carried round with it.
+    if (menu) { this.yaw = h.heading + 2.5 + 0.5 * Math.sin(this.time * 0.06); this.pitch = 0.36 + 0.07 * Math.sin(this.time * 0.11); } else if (this.phase === 'flight') this.yaw += h.turning * dt;
+    const far = damp(this.near, menu ? 15 : this.phase === 'flight' ? 8.5 : 6.5, 1.2, dt);
+    this.near = far;
+    const want = menu ? this.point.copy(h.position).setY(h.position.y + 1.9) : this.phase === 'flight' ? this.point.copy(p.position).lerp(h.position, 0.35).setY(p.position.y + 1.7) : this.point.copy(p.position);
+    if (menu || this.phase === 'flight') { this.middle.x += h.seat.velocity.x * dt; this.middle.z += h.seat.velocity.z * dt; }
+    this.middle.lerp(want, 1 - Math.exp(-(this.phase === 'fall' ? 14 : 5) * dt));
+    const flat = Math.cos(this.pitch) * far, at = camera.position.set(this.middle.x + Math.sin(this.yaw) * flat, this.middle.y + Math.sin(this.pitch) * far, this.middle.z + Math.cos(this.yaw) * flat);
+    at.y = Math.max(at.y, this.world.heightAt(at.x, at.z) + 0.7);
+    // The menu stands on the left, so it looks a little that way.
+    const aside = menu ? -3.4 : 0;
+    camera.lookAt(this.middle.x + Math.cos(this.yaw) * aside, this.middle.y, this.middle.z - Math.sin(this.yaw) * aside);
+    const fov = damp(camera.fov, this.phase === 'fall' ? 62 : 48, 2.5, dt), near = 0.3;
+    if (Math.abs(fov - camera.fov) > 1e-3 || camera.near !== near) { camera.fov = fov; camera.near = near; camera.updateProjectionMatrix(); }
+    camera.updateMatrixWorld();
+    if (this.phase === 'down') Object.assign(this.lens, { at: camera.position.clone(), turn: camera.quaternion.clone(), fov: camera.fov, k: 0 });
+  }
+  /** The way the picture faces, for the usual camera to take over from. */
+  get facing(): number { return this.yaw + Math.PI; }
+
+  /** It flies on without him until it is out of sight. */
+  private fly(dt: number): void {
+    const h = this.heli;
+    if (!h.model.object.visible) return;
+    this.steer(dt);
+    h.climb(this.world, CONFIG.drop.above + this.left * 4, dt);
+    h.update(dt);
+    if (this.aloft && this.phase !== 'fall') return;
+    if ((this.left += dt) > 24) h.model.object.visible = false;
+  }
+
+  /** On the ground: bring the usual camera in from where this one was, and give him time to get up. */
+  ground(camera: PerspectiveCamera, dt: number): void {
+    this.since += dt;
+    this.fly(dt);
+    if (this.phase === 'down' && !this.player.tumbling) { this.phase = 'done'; this.onUp(); }
+    const l = this.lens;
+    if (l.k >= 1) return;
+    l.k = Math.min(1, l.k + dt / 1.6);
+    const k = 1 - smoothstep(0, 1, l.k), fov = lerp(camera.fov, l.fov, k);
+    camera.position.lerp(l.at, k);
+    camera.quaternion.slerp(l.turn, k);
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+  }
+}

@@ -34,6 +34,7 @@ import type { Senses } from '../world/Senses';
 import type { Sled } from '../world/Sled';
 import type { Shelter } from '../world/shelters/Shelters';
 import type { Car } from '../car/Car';
+import type { Crate } from '../world/Crate';
 import type { Garage } from '../vehicles/Garage';
 import type { Wildfire } from '../world/Wildfire';
 import type { Woodcutting } from '../world/Woodcutting';
@@ -68,7 +69,7 @@ export interface Parts {
   foes: Foes; zombies: Zombies; survivors: Survivors; birds: Birds; senses: Senses;
   gunfire: Gunfire; arrows: Arrows; puffs: Puffs; blood: Blood; limbs: Limbs;
   wood: Woodcutting; fires: Fires; wildfire: Wildfire; torch: Torch; flares: Flares; molotovs: Molotovs; sled: Sled; garage: Garage;
-  /** Set once everything it leans on is there. */ surprises: Surprises; landmarks: Landmarks; alarm: Alarm; dash: Dashboard; car: Car; /** What he has put in the back of it himself. */ boot: Chest;
+  /** Set once everything it leans on is there. */ surprises: Surprises; landmarks: Landmarks; alarm: Alarm; dash: Dashboard; car: Car; crate: Crate; /** What he has put in the back of it himself. */ boot: Chest;
   keys: Keys; bag: Inventory; bagView: InventoryView; gather: Gather; pickups: Pickups; chest: Chest; food: Food; cold: Cold;
   loadout: Loadout; guns: Guns; homestead: Homestead; reading: Reading;
   shellCount: ShellCount; weaponBar: WeaponBar;

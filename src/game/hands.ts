@@ -278,7 +278,10 @@ export function createHands(g: Parts) {
     sound.play('creak', 0.25);
   }
   chest.onChange = g.boot.onChange = () => bagView.render();
-  const unpack = createUnpacking(g, (open) => { if (open) openChest(trunk, g.boot); else if (openedChest === trunk) openChest(null); });
+  const unpack = createUnpacking(g, [
+    { trunk: car.trunk, name: 'trunk', near: () => car.behind(), openLid: (on) => car.openLid(on), keeps: true },
+    { trunk: g.crate.trunk, name: 'crate', near: () => g.crate.behind(player.position, player.heading), openLid: (on) => g.crate.openLid(on), keeps: false },
+  ], (open) => { if (open) openChest(trunk, g.boot); else if (openedChest === trunk) openChest(null); });
   homestead.say = (text) => hud.notify(text);
   homestead.onHammer = () => { sound.play('knock'); senses.make('chop', player.position.x, player.position.z, 0.6); };
   homestead.onPull = () => sound.play('creak', 0.7);

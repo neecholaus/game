@@ -189,7 +189,7 @@ export class Car implements Den {
     const p = this.place(CAR.bulb, BULB);
     return { x: p.x, y: p.y, z: p.z, heat: 0.75 * this.battery, power: 0.32, lamp: p };
   }
-  marks(): Mark[] { return [{ x: this.position.x, z: this.position.z, label: 'Your car', kind: 'machine' }]; }
+  marks(): Mark[] { return [{ x: this.position.x, z: this.position.z, label: 'A car', kind: 'machine' }]; }
 
   save() { return { seated: this.seated, lights: this.lights, battery: this.battery, ajar: this.ajar, panes: this.barriers.map((b) => b.body), trunk: this.trunk.save() }; }
   load(s: ReturnType<Car['save']> | null): void {
