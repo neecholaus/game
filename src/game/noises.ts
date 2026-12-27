@@ -7,7 +7,7 @@ import { surfaceOf } from '../audio/Footsteps';
 
 /** What everything sounds like from where he stands, and the prints it leaves in the snow. */
 export function createNoises(g: Parts) {
-  const { player, sound, hud, playAt, zombies, survivors, birds, gunfire, puffs, fires, wildfire, torch, flares, sled, family, hear, wolves, grazers, spills, alight, rolling, footprints } = g;
+  const { player, sound, hud, playAt, zombies, survivors, birds, gunfire, puffs, fires, wildfire, torch, flares, sled, hear, wolves, grazers, spills, alight, rolling, footprints } = g;
 
   /** Shut doors and walls between him and it take the edge off a sound. */
   sound.muffled = (spot) => {
@@ -74,12 +74,6 @@ export function createNoises(g: Parts) {
     if (what) playAt(what, who.position, 0.8, 7);
   };
   survivors.onDoor = (where, broken) => { playAt(broken ? 'beat' : 'door', where, broken ? 1.3 : 0.8, 12); if (broken) hud.notify('The door has given way'); };
-  family.onSound = (what, where, loudness) => playAt(({ knock: 'knock', cloth: 'cloth', door: 'door', shove: 'thud', hurt: 'splat' } as const)[what], where, loudness, what === 'knock' ? 14 : 9);
-  family.onStep = (x, z, heading, size) => {
-    const d = Math.hypot(x - player.position.x, z - player.position.z), site = g.world.siteAt(x, z);
-    if (d < 18) sound.footstep(surfaceOf(site), 0.5 * size * hear({ x, z }, 6), 0, { x, z });
-    if (d < 40 && site.snowDepth > 0.07 && !g.world.shelters.at(x, z)) { footprints.add(x, z, heading, 0.36 * size, (px, pz) => g.world.heightAt(px, pz)); }
-  };
   sled.onGlide = (where, speed) => playAt('sled', where, clamp(speed * 0.4, 0.15, 0.9), 7);
 
   return { hearFire };

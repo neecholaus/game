@@ -14,8 +14,6 @@ export class Winter {
   next = 0;
   private count = 0;
   private seed = 0;
-  /** Asked before a warning begins: whether it had better come another day. */
-  waits: () => boolean = () => false;
 
   reset(seed: number): void {
     this.seed = seed;
@@ -41,7 +39,6 @@ export class Winter {
     this.depth = t < 1 ? t : 1 + c.creeps * (1 - Math.exp(-(t - 1)));
     const g = c.great;
     if (hours >= this.next + g.lasts) { this.count++; this.next = this.byDay(hours + this.after(this.count)); }
-    if (!this.storm && hours >= this.next - g.warns && this.waits()) this.next = this.byDay(hours + g.warns + g.putOff);
     this.storm = hours >= this.next ? 'great' : hours >= this.next - g.warns ? 'hush' : null;
   }
 

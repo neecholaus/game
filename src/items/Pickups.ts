@@ -7,23 +7,20 @@ import { createCartridgeBox, createRifle } from '../gear/rifleModel';
 import { createBow } from '../gear/bowModel';
 import { createAmmoCan, createMachinegun } from '../gear/machinegunModel';
 import type { Shelter } from '../world/shelters/Shelters';
-import type { Place, PlaceId } from '../world/shelters/layout';
-import { CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SphereGeometry, type BufferGeometry, type Object3D } from 'three';
+import type { Place } from '../world/shelters/layout';
+import { Group, Mesh, MeshStandardMaterial, type BufferGeometry, type Object3D } from 'three';
 import { createRng } from '../core/random';
-import { shared } from '../render/uniforms';
 import type { World } from '../world/World';
 import { PROPS } from '../world/props/catalog';
 import { createBackpack } from './backpack';
 import { ITEMS, type ItemId } from './items';
 
 /** Anything that can be found: something to wield, something to stow, or the backpack. */
-export type KeepsakeId = 'scarf' | 'drawing' | 'mitten';
-export const isKeepsake = (what: string): what is KeepsakeId => what === 'scarf' || what === 'drawing' || what === 'mitten';
-export type FindId = 'backpack' | 'note' | KeepsakeId | GearId | ItemId;
+export type FindId = 'backpack' | GearId | ItemId;
 export interface Pickup {
   /** Unique in this world, so a save knows which are gone. */
   key: string;
-  what: FindId; count: number; name: string; x: number; z: number; object: Object3D; /** What goes when it is taken. */ taken: Object3D[]; ribbon?: Object3D; /** Left there during the run rather than by the seed. */ dropped?: boolean; /** Laid out before the ground under it was built, and still to be set down on it. */ unsettled?: number;
+  what: FindId; count: number; name: string; x: number; z: number; object: Object3D; /** What goes when it is taken. */ taken: Object3D[]; /** Left there during the run rather than by the seed. */ dropped?: boolean; /** Laid out before the ground under it was built, and still to be set down on it. */ unsettled?: number;
 }
 
 /** How things look lying about, when that is not simply their prop. */
@@ -39,17 +36,7 @@ const LOOKS: Partial<Record<FindId, () => Object3D>> = {
   machinegun: createMachinegun,
   bow: () => createBow(false),
   belt: createAmmoCan,
-  note: () => { const m = new Mesh(new PlaneGeometry(0.15, 0.2, 3, 3).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: 0xd8cfb8, roughness: 1, side: DoubleSide })), p = m.geometry.getAttribute('position'); for (let i = 0; i < p.count; i++) p.setY(i, 0.006 + 0.012 * ((i * 7) % 5) / 5); m.geometry.computeVertexNormals(); const g = new Group(); g.add(m); return g; },
 };
-const wool = (color: number) => new MeshStandardMaterial({ color, roughness: 1 });
-const lump = (material: MeshStandardMaterial, parts: [x: number, y: number, z: number, r: number, sx: number, sy: number, sz: number][]): Object3D => {
-  const g = new Group();
-  for (const [x, y, z, r, sx, sy, sz] of parts) { const m = new Mesh(new SphereGeometry(r, 14, 10), material); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = m.receiveShadow = true; g.add(m); }
-  return g;
-};
-LOOKS.scarf = () => lump(wool(0x6f7a52), Array.from({ length: 15 }, (_, i): [number, number, number, number, number, number, number] => [i * 0.055 - 0.38, 0.03 + 0.012 * Math.sin(i * 2.1), 0.11 * Math.sin(i * 0.62), 0.055, 1.15, 0.42, 1.25]));
-LOOKS.mitten = () => lump(wool(0xb03a2c), [[0, 0.028, 0.02, 0.05, 0.9, 0.5, 1.25], [0.045, 0.026, -0.005, 0.022, 1.5, 0.8, 0.9], [0, 0.028, -0.055, 0.04, 0.95, 0.6, 0.7]]);
-LOOKS.drawing = () => LOOKS.note!();
 const goods = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
 const shapes = new Map<ItemId, BufferGeometry>();
 /** One of each, made the first time it is wanted and copied from then on. */
@@ -77,17 +64,11 @@ function stack(what: FindId, count: number): Object3D {
   return pile;
 }
 export const nameOf = (what: FindId, count = 1): string => {
-  if (what === 'backpack' || what === 'note') return what;
-  if (isKeepsake(what)) return { scarf: 'scarf', drawing: 'folded drawing', mitten: 'small mitten' }[what];
+  if (what === 'backpack') return what;
   const name = (what in GEAR ? GEAR[what as GearId].name : ITEMS[what as ItemId].name).toLowerCase();
   return count > 1 ? `${name}s` : name;
 };
 
-/** Left in the cabin; those marked `armed` only when he starts armed, and `full` is how many there are then. Add a line, and a place for it in the shelter's layout. */
-const SUPPLIES: { what: FindId; count: number; full?: number; armed?: true; place: Exclude<PlaceId, 'start' | 'sled' | 'chest'> }[] = [
-  { what: 'bandage', count: 2, place: 'cloth' },
-  { what: 'kindling', count: 3, place: 'kindling' },
-];
 
 /** Half the thickness of each long gun, and of the pistol. */
 const LONG: Partial<Record<FindId, number>> = { shotgun: 0.023, rifle: 0.025, machinegun: 0.05, bow: 0.02 }, SLIM: Partial<Record<FindId, number>> = { ...LONG, pistol: 0.013 };
@@ -104,16 +85,12 @@ export class Pickups {
   private laid: string[] = [];
 
   /** Lay out the items for a fresh start. The surrounding chunks must already be loaded. */
-  reset(world: World, spawn: { x: number; z: number }, home: Shelter | null, armed: boolean): void {
+  reset(world: World): void {
     this.items.forEach((i) => this.group.remove(i.object));
     this.items = [];
-    // His own pack is in the trunk. Only a world without a road leaves one lying about.
-    if (!world.gen.road) this.leavePack(world, spawn);
-    if (home) for (const { what, count, full, place, armed: extra } of SUPPLIES) { if (extra && !armed) continue; const at = home.layout.places[place]; if (at) this.lay(home, `home:${place}`, at, what, armed ? full ?? count : count); }
     // Then whatever the seed left everywhere else, the best of it in the best places.
     world.shelters.list.forEach((s, n) => {
-      if (s === home) return;
-      const { goods, part } = s.stock, all = part ? [{ what: part as FindId, count: 1 }, ...goods] : goods, long = all.findIndex((g) => g.what in LONG);
+      const all = s.stock.goods, long = all.findIndex((g) => g.what in LONG);
       all.forEach(({ what, count }, i) => {
         // One long gun gets a place to itself.
         if (i === long) return this.lay(s, `${n}:${i}`, onSide(s.layout.rack, what), what, count);
@@ -125,17 +102,6 @@ export class Pickups {
     for (const g of world.gen.track.goods) this.strew(world, `track:${g.key}`, g.x, g.z, g.what, g.count, g.turn);
     for (const l of world.gen.landmarks) l.goods.forEach((g, i) => this.strew(world, `${l.id}:${i}`, g.x, g.z, g.what, g.count, g.turn));
     this.laid = this.items.map((i) => i.key);
-  }
-
-  /** With no cabin to leave it in, the backpack waits in a clearing, flagged so it can be seen. */
-  private leavePack(world: World, spawn: { x: number; z: number }): void {
-    const spot = findClearing(world, spawn, 45, 75), object = new Group(), pack = lookOf('backpack'), { pole, ribbon } = createMarker();
-    pack.rotation.set(-0.16, spot.angle, 0.1, 'YXZ');
-    pole.position.set(0.55, 0, 0.1);
-    object.add(pack, pole);
-    object.position.set(spot.x, world.heightAt(spot.x, spot.z) - 0.05, spot.z);
-    this.group.add(object);
-    this.items.push({ key: 'backpack', what: 'backpack', count: 1, name: 'backpack', x: spot.x, z: spot.z, object, taken: [pack, ribbon], ribbon });
   }
 
   /** Something the seed left out of doors, at an exact place. */
@@ -190,12 +156,6 @@ export class Pickups {
       i.object.visible = d < 70;
       if (i.unsettled !== undefined && d < 40) { i.object.position.y = world.heightAt(i.x, i.z) + i.unsettled; i.unsettled = undefined; }
     }
-    const t = shared.uTime.value, wind = shared.uWind.value;
-    for (const { ribbon } of this.items) {
-      if (!ribbon) continue;
-      ribbon.rotation.y = -0.5 + Math.sin(t * 1.3) * 0.3 + Math.sin(t * 6.1) * 0.1 * wind;
-      ribbon.rotation.z = -0.35 / (0.5 + wind) + Math.sin(t * 5.3) * 0.12;
-    }
   }
 
   /** The one nearest to hand and most in front. */
@@ -220,39 +180,3 @@ export class Pickups {
   get list(): readonly Pickup[] { return this.items; }
 }
 
-/** Open, level ground within walking distance, clear of trees. Same seed, same spot. */
-function findClearing(world: World, from: { x: number; z: number }, near: number, far: number) {
-  const rng = createRng(world.gen.seed ^ 0xbac4);
-  let best = { x: from.x + 3, z: from.z, angle: 0 };
-  let bestScore = -Infinity;
-  for (let i = 0; i < 80; i++) {
-    const a = rng() * Math.PI * 2, d = near + rng() * (far - near);
-    const x = from.x + Math.cos(a) * d, z = from.z + Math.sin(a) * d;
-    const site = world.siteAt(x, z);
-    if (site.ice > 0 || site.waterDepth > 0 || site.slope > 0.35) continue;
-    if (world.shelters.near(x, z, 9)) continue;
-    if (world.propsNear(x, z, 2.5).some((p) => p.radius > 0)) continue;
-    const score = -site.slope * 3 - world.gen.clump(x, z);
-    if (score > bestScore) { bestScore = score; best = { x, z, angle: rng() * Math.PI * 2 }; }
-  }
-  return best;
-}
-
-/** A trekking pole with a strip of orange cloth, so a find can be spotted from a distance. */
-function createMarker() {
-  const pole = new Group();
-  const stick = new Mesh(new CylinderGeometry(0.013, 0.01, 1.9, 6), new MeshStandardMaterial({ color: 0x4d443c, roughness: 0.8 }));
-  stick.position.y = 0.8;
-  const cloth = new PlaneGeometry(0.62, 0.17, 8, 1).translate(0.31, 0, 0);
-  const p = cloth.getAttribute('position');
-  for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 11) * 0.05 * p.getX(i) * 2);
-  cloth.computeVertexNormals();
-  const flag = new Mesh(cloth, new MeshStandardMaterial({ color: 0xd2591f, roughness: 0.9, side: DoubleSide }));
-  const ribbon = new Group();
-  ribbon.position.y = 1.62;
-  ribbon.add(flag);
-  stick.castShadow = flag.castShadow = true;
-  pole.add(stick, ribbon);
-  pole.rotation.z = -0.09;
-  return { pole, ribbon };
-}

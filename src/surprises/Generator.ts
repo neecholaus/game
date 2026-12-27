@@ -28,7 +28,7 @@ export class Generator implements Surprise {
   enter(g: Parts, rng: Rng, dealt: boolean): void {
     this.object.clear(); this.home = null; this.on = this.begun = false; this.fuel = CONFIG.surprises.generatorLasts; this.bulbs = [];
     if (!dealt) return;
-    const start = g.world.gen.findSpawn(), far = (s: Shelter) => Math.hypot(s.plan.x - start.x, s.plan.z - start.z), empty = g.world.shelters.list.slice(1).filter((s) => !s.stock.people && !s.plan.village && !s.layout.doorless && !s.layout.ruined && s.layout.halfX > 2.5).sort((a, b) => far(a) - far(b));
+    const start = g.world.gen.findSpawn(), far = (s: Shelter) => Math.hypot(s.plan.x - start.x, s.plan.z - start.z), empty = g.world.shelters.list.filter((s) => !s.stock.people && !s.plan.village && !s.layout.doorless && !s.layout.ruined && s.layout.halfX > 2.5).sort((a, b) => far(a) - far(b));
     const s = empty[Math.min(empty.length - 1, Math.floor(rng() * 4))];
     if (!s) return;
     this.home = s;

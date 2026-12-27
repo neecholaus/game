@@ -18,8 +18,8 @@ export const land = {
     mountainHeight: 190,
   },
   shelters: {
-    nearSpawn: 1, // cabins within sight of where you start
-    elsewhere: 15, // and scattered over the country around
+    nearSpawn: 0, // cabins within sight of where you start
+    elsewhere: 16, // and scattered over the country around
     apart: 170, // metres between any two of those
     furthest: 1000, // metres from the start
     seenFrom: 210,
@@ -30,24 +30,7 @@ export const land = {
     fromShelters: 90,
     height: 32,
     beaconSeen: 1100, // how far the red light carries on a clear night
-    warmUp: 180, // seconds the set takes once it is started
-    stayWithin: 22, // metres; any further off and it stops warming up
-    waves: [2, 2, 2, 3, 3, 3], // how many of the dead come each time, spread over the warm up
-    comeFrom: 62, // metres
     shells: 6, // left in the crate beside it
-    warms: 0.6, // heat off the running generator, as a share of a good fire's
-    warmsWithin: 7, // metres
-  },
-  rescue: {
-    fromTower: 480, // metres, as near as the lakes allow
-    notBefore: 6, // hours after the call, at least
-    at: 8, // o'clock
-    waits: 3, // hours they will look for you
-    landing: 16, // seconds from first hearing the engine until it stands on the ice
-    waitsTruth: 210, waitsLie: 45, persuadedFor: 75, // seconds it stands there: told the truth, told a lie, and talked into staying
-    reach: 5.5, boards: 16, // metres from it he can get on, and that the others can be and still come with him
-    againAfter: 24, // more hours before they come a second time
-    band: 4, bandEarly: 1.5, // how many others come to the lake if he told the truth, and hours before the plane
   },
   /** Cliffs, and chains of great boulders: things to find a way round. */
   crags: {
@@ -126,7 +109,6 @@ export const land = {
     allSeconds: 6, // to empty it by holding G
     holdAfter: 0.4, // seconds of holding before the next thing comes
     beams: 2, // how bright its lamps are against the one he wears
-    phoneLasts: 600, // seconds of charge left in the phone
     hornLasts: 75, // seconds, wedged down with a tin
     draws: 46, // metres from which its headlights draw the dead in the dark
     cold: 0.3, // how much of a warm room it is, with the windows whole
@@ -145,9 +127,6 @@ export const land = {
     arrows: 0.3, // chance of three to seven arrows
     fuel: 0.4, plug: 0.2, // chance of a can, and of a spark plug, in each shelter
     suppliesWithin: 420, // metres from home that a second kit and a few shells lie; with no other shelter that near, they are in the first
-  },
-  opening: {
-    visitorAt: 150, // seconds before the first of the dead comes to the door
   },
   home: {
     boardCost: 2, // kindling for each board

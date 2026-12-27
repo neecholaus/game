@@ -5,7 +5,7 @@ import type { Rng } from '../../core/random';
 import { buildBirch, buildLog, buildSnag, buildSpruce } from './trees';
 import { buildCampfire, buildCharcoal, buildCharred, buildKindling, buildRound, buildShells, buildStump, buildTimber } from './wood';
 import { lyingBottle, standingBottle } from '../../items/molotovModel';
-import { buildBandage, buildBattery, buildFuel, buildPlug, buildBelt, buildBullets, buildCartridges, buildCoat, buildFlare, buildFuse, buildHandset, buildKit, buildTin } from './goods';
+import { buildBandage, buildFuel, buildPlug, buildBelt, buildBullets, buildCartridges, buildFlare, buildKit, buildTin } from './goods';
 import { MeshBuilder } from './MeshBuilder';
 import { buildVehicle } from './vehicles';
 import { buildBlaze, buildBlind, buildCases, buildFence, buildLeash, buildTractor, buildTrailer, buildWedding, buildGuardrail, buildMailbox, buildPole, buildSign, buildSpan, buildTrailPost } from './roadside';
@@ -16,9 +16,9 @@ import { buildGrass, buildMeadow, buildCrag, buildGiant, buildRock, buildTwigs }
 export type PropKind =
   | 'spruceTall' | 'spruce' | 'spruceYoung' | 'birch' | 'snag' | 'log' | 'driftwood'
   | 'boulder' | 'giant' | 'crag' | 'stone' | 'twigs' | 'grass' | 'meadow'
-  | 'timber' | 'pole' | 'poleBirch' | 'stump' | 'stumpBirch' | 'round' | 'kindling' | 'shells' | 'bullets' | 'cartridges' | 'belt' | 'arrow' | 'kit' | 'bandage' | 'tin' | 'flare' | 'molotov' | 'bottle' | 'fuel' | 'plug' | 'battery' | 'fuse' | 'handset'
+  | 'timber' | 'pole' | 'poleBirch' | 'stump' | 'stumpBirch' | 'round' | 'kindling' | 'shells' | 'bullets' | 'cartridges' | 'belt' | 'arrow' | 'kit' | 'bandage' | 'tin' | 'flare' | 'molotov' | 'bottle' | 'fuel' | 'plug' 
   | 'charred' | 'charcoal' | 'campfireLow' | 'campfire' | 'campfireFull' | 'campfire1' | 'campfire2' | 'campfire3' | 'campfire4' | 'campfire5' | 'campfire6' | 'campfire7' | 'campfire8' | 'ashes' | 'tent' | 'tentDown'
-  | 'sedan' | 'pickup' | 'van' | 'burnt' | 'bus' | 'planeNose' | 'planeTail' | 'planeWing' | 'planeEngine' | 'luggage' | 'jetty' | 'trawler' | 'dinghy' | 'fishRack' | 'creels' | 'icehole' | 'bell' | 'guardrail' | 'powerPole' | 'poleDown' | 'signDiamond' | 'signGreen' | 'brokenSpan' | 'ownCar' | 'coat' | 'mailbox' | 'trailPost' | 'postMitten' | 'blaze' | 'fence' | 'blind' | 'trailer' | 'trailerInside' | 'trailerSide' | 'trailerEnd' | 'trailerDoor' | 'tractor' | 'cases' | 'leash' | 'wedding';
+  | 'sedan' | 'pickup' | 'van' | 'burnt' | 'bus' | 'planeNose' | 'planeTail' | 'planeWing' | 'planeEngine' | 'luggage' | 'jetty' | 'trawler' | 'dinghy' | 'fishRack' | 'creels' | 'icehole' | 'bell' | 'guardrail' | 'powerPole' | 'poleDown' | 'signDiamond' | 'signGreen' | 'brokenSpan' | 'ownCar' | 'mailbox' | 'trailPost' | 'blaze' | 'fence' | 'blind' | 'trailer' | 'trailerInside' | 'trailerSide' | 'trailerEnd' | 'trailerDoor' | 'tractor' | 'cases' | 'leash' | 'wedding';
 
 export interface PropDef {
   layer: 'large' | 'cover';
@@ -107,9 +107,6 @@ export const PROPS: Record<PropKind, PropDef> = {
   bottle: { ...MADE, variants: 1, radius: 0, build: lyingBottle },
   fuel: { ...MADE, variants: 1, radius: 0, build: buildFuel },
   plug: { ...MADE, variants: 1, radius: 0, build: buildPlug },
-  battery: { ...MADE, variants: 1, radius: 0, build: buildBattery },
-  fuse: { ...MADE, variants: 1, radius: 0, build: buildFuse },
-  handset: { ...MADE, variants: 1, radius: 0, build: buildHandset },
   kit: { ...MADE, variants: 1, radius: 0, build: buildKit },
   bandage: { ...MADE, variants: 1, radius: 0, build: buildBandage },
   charred: { ...MADE, low: false, layer: 'large', variants: 2, radius: 0.15, build: buildCharred },
@@ -153,7 +150,6 @@ export const PROPS: Record<PropKind, PropDef> = {
   bell: { ...WRECK, low: true, variants: 1, radius: 0.16, height: 2.6, canopy: 0, build: buildBell },
   /** His car draws itself, so this is only what bullets and shoulders meet. */
   ownCar: { ...WRECK, variants: 1, radius: 0.92, half: 1.45, height: 1.45, castShadow: false, build: () => new MeshBuilder().build() },
-  coat: { ...MADE, variants: 1, radius: 0, build: buildCoat },
   guardrail: { ...WRECK, low: true, variants: 2, radius: 0.13, half: 1.9, vault: 0.76, canopy: 0, build: buildGuardrail },
   powerPole: { ...MADE, layer: 'large', low: false, variants: 3, radius: 0.17, build: (r, far) => buildPole(r, far, false) },
   poleDown: { ...MADE, layer: 'large', variants: 2, radius: 0.18, height: 0.7, build: (r, far) => buildPole(r, far, true) },
@@ -162,7 +158,6 @@ export const PROPS: Record<PropKind, PropDef> = {
   // Along the old track to the cabin. See Track.ts.
   mailbox: { ...WRECK, low: true, variants: 1, radius: 0.12, height: 1, canopy: 0, build: buildMailbox },
   trailPost: { ...WRECK, low: true, variants: 2, radius: 0.08, height: 0.9, canopy: 0, build: (r) => buildTrailPost(r) },
-  postMitten: { ...WRECK, low: true, variants: 1, radius: 0.08, height: 0.9, canopy: 0, build: (r) => buildTrailPost(r, true) },
   blaze: { ...WRECK, variants: 2, radius: 0.17, height: 2.6, canopy: 0, build: buildBlaze },
   fence: { ...WRECK, low: true, variants: 2, radius: 0.1, half: 1.15, vault: 0.9, canopy: 0, build: buildFence },
   blind: { ...WRECK, low: true, variants: 1, radius: 0, canopy: 0, build: buildBlind },

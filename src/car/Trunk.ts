@@ -30,7 +30,6 @@ const PACKED: [key: string, what: FindId, count: (armed: boolean) => number, x: 
   ['flares', 'flare', (a) => (a ? CONFIG.flare.atStart : CONFIG.car.packs.flares), -0.02, 0.01, -1.6, [0, 0.2, 0], 'cloth'],
   ['molotovs', 'molotov', (a) => (a ? CONFIG.molotov.whenArmed : CONFIG.molotov.atStart), 0.1, 0, -1.42, [0, 0, 0], 'clunk'],
   ['tins', 'tin', () => 2, -0.12, 0, -1.44, [0, 0, 0], 'clunk'],
-  ['coat', 'coat', () => 1, -0.46, 0.005, -2.0, [0, 0.35, 0], 'cloth'],
 ];
 const amount = (id: 'shells' | 'bullets' | 'cartridges' | 'belt' | 'arrow', armed: boolean): number => (armed ? CONFIG.startAmmo : CONFIG.car.packs)[id];
 

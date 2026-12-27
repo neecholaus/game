@@ -1,45 +1,31 @@
-import { AdditiveBlending, CanvasTexture, Group, PointLight, Sprite, SpriteMaterial, Vector3 } from 'three';
+import { AdditiveBlending, CanvasTexture, Group, Sprite, SpriteMaterial, Vector3 } from 'three';
 import { CONFIG } from '../config';
 import { scrap } from '../render/scrap';
-import { clamp, damp } from '../core/math';
+import { clamp } from '../core/math';
 import { createTower, TOWER, type TowerModel } from './towerModel';
-import type { PartId } from './shelters/stock';
 import type { WorldGen } from './WorldGen';
 
 /** The radio tower as a thing standing in the world: what it blocks, how it looks, and its red light. */
 export class Tower {
   readonly group = new Group();
   readonly at: { x: number; z: number; level: number; rotation: number };
-  /** Which parts are in place, and how far it has come to life, 0 to 1. Set by the story. */
-  fitted: ReadonlySet<PartId> = new Set();
-  power = 0;
   private model: TowerModel | null = null;
   private beacon = glow(0xff2414);
-  private light = new PointLight(0xffdca8, 0, 34, 1.5);
   private sin: number;
   private cos: number;
   private to = new Vector3();
-  private lit = 0;
   private time = 0;
 
   constructor(gen: WorldGen) {
     this.at = gen.tower!;
     this.sin = Math.sin(this.at.rotation);
     this.cos = Math.cos(this.at.rotation);
-    const l = this.toWorld(TOWER.lamp.x, TOWER.lamp.z + 0.5);
-    this.light.position.set(l.x, this.at.level + TOWER.lamp.y - 0.1, l.z);
-    this.group.add(this.beacon, this.light);
+    this.group.add(this.beacon);
   }
 
   toWorld(x: number, z: number): { x: number; z: number } { return { x: this.at.x + x * this.cos + z * this.sin, z: this.at.z - x * this.sin + z * this.cos }; }
   toLocal(x: number, z: number): { x: number; z: number } { const dx = x - this.at.x, dz = z - this.at.z; return { x: dx * this.cos - dz * this.sin, z: dx * this.sin + dz * this.cos }; }
   distance(p: { x: number; z: number }): number { return Math.hypot(p.x - this.at.x, p.z - this.at.z); }
-
-  /** In front of the set and facing it. */
-  within(x: number, z: number, heading: number): boolean {
-    const p = this.toLocal(x, z);
-    return Math.hypot(p.x - TOWER.stand.x, p.z - TOWER.stand.z) < 1.15 && Math.cos(heading - this.at.rotation - Math.PI) > 0.3;
-  }
 
   /** Push a circle out of the legs, the cabinet and the crate. */
   resolve(pos: Vector3, radius: number): void {
@@ -72,18 +58,7 @@ export class Tower {
       this.model.object.rotation.y = this.at.rotation;
       this.group.add(this.model.object);
     }
-    this.lit = damp(this.lit, this.power > 0 ? 1 : 0, 3, dt);
-    // The lamp flickers until the set has settled.
-    const steady = this.power >= 1 ? 1 : 0.82 + 0.18 * Math.sin(this.time * 31) * Math.sin(this.time * 7.3);
-    this.light.intensity = 46 * this.lit * steady;
-    if (this.model) {
-      const { object, parts, dials, bulb } = this.model;
-      object.visible = d < 260;
-      for (const id of Object.keys(parts) as PartId[]) parts[id].visible = this.fitted.has(id);
-      (['battery', 'fuse', 'handset'] as PartId[]).forEach((id, i) => { dials[i].emissiveIntensity = this.fitted.has('battery') && this.fitted.has(id) ? 2.5 : 0; });
-      dials[3].emissiveIntensity = 2.4 * this.lit * (this.power >= 1 ? 1 : 0.3 + 0.7 * this.power);
-      bulb.emissiveIntensity = 6 * this.lit * steady;
-    }
+    if (this.model) this.model.object.visible = d < 260;
     // Slow red blink. Beyond what is drawn it hangs in the right direction, the same size to the eye.
     const beat = this.time % 2.6, on = clamp(Math.min(beat * 6, (1.3 - beat) * 4)), seen = clamp((1 - d / beaconSeen) * 4) * (1 - 0.92 * thick) * (0.12 + 0.88 * night);
     this.beacon.visible = on * seen > 0.01;

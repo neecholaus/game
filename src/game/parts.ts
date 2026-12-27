@@ -33,7 +33,6 @@ import type { Fires } from '../world/Fires';
 import type { Senses } from '../world/Senses';
 import type { Sled } from '../world/Sled';
 import type { Shelter } from '../world/shelters/Shelters';
-import type { Family } from '../family/Family';
 import type { Car } from '../car/Car';
 import type { Garage } from '../vehicles/Garage';
 import type { Wildfire } from '../world/Wildfire';
@@ -52,10 +51,7 @@ import type { Spills } from '../world/Spills';
 import type { Cold } from '../player/Cold';
 import type { Food } from '../items/Food';
 import type { Homestead } from './Homestead';
-import type { Notes } from './Notes';
 import type { Reading } from '../ui/Reading';
-import type { Signal } from './Signal';
-import type { Leaving } from './Leaving';
 
 /** Everything a piece of the game may lean on. Made once in main.ts; only the world is ever swapped for another. */
 export interface Parts {
@@ -71,10 +67,10 @@ export interface Parts {
   self: Foe;
   foes: Foes; zombies: Zombies; survivors: Survivors; birds: Birds; senses: Senses;
   gunfire: Gunfire; arrows: Arrows; puffs: Puffs; blood: Blood; limbs: Limbs;
-  wood: Woodcutting; fires: Fires; wildfire: Wildfire; torch: Torch; flares: Flares; molotovs: Molotovs; sled: Sled; garage: Garage; family: Family;
+  wood: Woodcutting; fires: Fires; wildfire: Wildfire; torch: Torch; flares: Flares; molotovs: Molotovs; sled: Sled; garage: Garage;
   /** Set once everything it leans on is there. */ surprises: Surprises; landmarks: Landmarks; alarm: Alarm; dash: Dashboard; car: Car; /** What he has put in the back of it himself. */ boot: Chest;
   keys: Keys; bag: Inventory; bagView: InventoryView; gather: Gather; pickups: Pickups; chest: Chest; food: Food; cold: Cold;
-  loadout: Loadout; guns: Guns; homestead: Homestead; signal: Signal; leaving: Leaving; notes: Notes; reading: Reading;
+  loadout: Loadout; guns: Guns; homestead: Homestead; reading: Reading;
   shellCount: ShellCount; weaponBar: WeaponBar;
   condition: Condition; weather: Weather; wolves: Wolves; grazers: Grazers; spills: Spills; alight: Alight; rolling: Rolling; footprints: Footprints; lightning: Lightning;
 }

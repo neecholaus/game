@@ -1,28 +1,5 @@
 /** Everyone and everything else alive, or nearly. Units are metres, seconds and degrees. */
 export const creatures = {
-  /** Who he is looking for. */
-  family: {
-    enabled: true, // false for a run about the tower alone
-    partner: 'Ruth', children: ['Ada', 'Tom'],
-    walk: 1.5, run: 4.3, childRun: 3.7, sneak: 1.1, // metres a second
-    freeSeconds: 3, helpSeconds: 2.5,
-    knocksCarry: 22, // metres from the wall that someone held can be heard
-    tokenOut: 48, // metres from where they are held that something of theirs lies
-    hears: 40, // metres a call carries to them
-    scaredWithin: 11, // metres at which children run and hide
-    leash: 38, // metres behind before they come up out of his sight
-    stepsCarry: 0.55, // of the noise he makes himself
-    childWeight: 30, // of a load, against a log's
-    pushedWithin: 60, // metres from where they are held that gunfire has them shoved into the back
-    boardsWithin: 9, // metres from the snowmobile they get on from
-    braveWith: 0.55, // share of the usual distance at which a child bolts, with something of its own to hold
-    coatKeeps: 0.45, // share of the usual cold that gets to a child in the coat from the trunk
-    coldMinutes: 9, warmsSeconds: 35, // from warm to frozen on a calm day, and back by a fire
-    harm: 0.9, // share of a blow his partner feels
-    shove: 0.03, shoveEvery: 4.5, // strength of a shove, and seconds between them
-    barsBeyond: 16, // metres from home at which his partner bars the door
-    appear: 75,
-  },
   survivors: {
     enabled: true,
     appear: 150, // metres from a shelter before its people are there
@@ -54,20 +31,12 @@ export const creatures = {
   },
   /** How the people who took them live, and what they do about being robbed. */
   band: {
-    outings: true, raids: true,
+    outings: true,
     staysIn: [100, 240], staysOut: [90, 170], // seconds between trips out by day, and how long they last
     leavesOne: 0.45, // chance someone is left behind
     wanders: [34, 60], // metres from the door they go
     sleepers: 0.4, // how far a noise reaches someone asleep, against awake
     follows: 420, // metres from home they will follow a robber's tracks
-    trailLasts: 9, // hours his way home can be followed
-    snowCovers: 170, // seconds of heavy snow that hide it
-    waits: [3, 7], // hours before they come and look
-    signBefore: 1.6, // hours between the sign and the raid
-    party: 3,
-    seizeSeconds: 5,
-    takesUnseen: 0.4, // chance they get someone while he is away, less for every board
-    boardsHold: 4, // boards on doors and windows at which they never do
   },
   zombies: {
     enabled: true,

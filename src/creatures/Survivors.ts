@@ -68,9 +68,8 @@ class Survivor extends Walker implements Foe, Shooter {
   kneeling = false;
   asleep = false;
   huddle = 0;
-  /** Come to take somebody back: the door he makes for, and where to once it is done. */
-  raids: Shelter | null = null;
-  leaves: Spot | null = null;
+  /** Caught out in the open: once it is quiet he makes for here, and is not forgotten on the way. */
+  bound: Spot | null = null;
   turnRate = 0;
   frail = 0;
   /** Longest he has ever been held up, for tests. */
@@ -175,29 +174,14 @@ export class Survivors implements FoeGroup {
 
   /** Something has been taken from here. */
   robbed(shelter: Shelter): void { if (this.living(shelter)) this.missing.add(shelter); }
-  /** One of them turns up, bound for his door. */
-  send(key: string, from: Shelter, to: Shelter, way: number, i: number): Survivor {
-    this.gone.delete(key);
-    const s = this.bring(key, from, this.world.shelters.list.indexOf(from), i + 5);
-    for (let d = 62; d > 20; d -= 6) {
-      const a = way + (i - 1) * 0.12, x = to.plan.x + Math.sin(a) * d, z = to.plan.z + Math.cos(a) * d, site = this.world.gen.sample(x, z);
-      if (site.waterDepth > 0 && !site.ice) continue;
-      const spot = this.world.freeSpot(x, z, 0.4);
-      s.place(this.world, spot.x, spot.z, a + Math.PI);
-      break;
-    }
-    s.raids = to;
-    return s;
-  }
   /** One of them out in the open somewhere, unless he has fallen already. */
   post(key: string, from: Shelter, at: Spot, i: number): Survivor | null {
     if (this.gone.has(key)) return null;
     const s = this.bring(key, from, this.world.shelters.list.indexOf(from), i + 9), spot = this.world.freeSpot(at.x, at.z, 0.4);
     s.place(this.world, spot.x, spot.z, 0);
-    s.raids = from;
+    s.bound = from.plan;
     return s;
   }
-  dismiss(s: Survivor): void { this.group.remove(s.rig.object); this.list.splice(this.list.indexOf(s), 1); }
 
   /** Bring in the people of any shelter close enough to matter, and forget those left far behind. */
   private gather(at: Vector3): void {
@@ -213,7 +197,7 @@ export class Survivors implements FoeGroup {
     });
     for (let i = this.list.length - 1; i >= 0; i--) {
       const s = this.list[i];
-      if (s.raids && s.alive) continue;
+      if (s.bound && s.alive) continue;
       if (Math.hypot(s.position.x - at.x, s.position.z - at.z) < c.appear + 40 || Math.hypot(s.home.plan.x - at.x, s.home.plan.z - at.z) < c.appear + 20) continue;
       this.group.remove(s.rig.object);
       this.list.splice(i, 1);
@@ -422,7 +406,7 @@ export class Survivors implements FoeGroup {
     let goal: Spot | null = null, pace = c.walk, aim = false, fire = false, sneaking = false;
     const armed = s.mood !== 'calm';
 
-    if (s.mood === 'calm' && s.raids) { goal = this.raid(s); pace = s.leaves ? c.walk : c.walk * 1.2; }
+    if (s.mood === 'calm' && s.bound) goal = s.bound;
     else if (s.mood === 'calm') ({ goal } = this.live(s, dt));
     else if (s.mood === 'wary') {
       // Stands and looks, then goes to see.
@@ -441,7 +425,7 @@ export class Survivors implements FoeGroup {
         else if (Math.random() < dt * 0.7) { const a = Math.random() * 6.28; s.goal = world.freeSpot(s.position.x + Math.sin(a) * 5, s.position.z + Math.cos(a) * 5, 0.4); s.stuck = 0; }
         else { goal = null; s.face = s.heading + Math.sin(s.time * 1.1) * 0.9 * dt * 2; }
       }
-      if (s.time > (s.raids ? c.searches * 0.3 : c.searches)) { s.angry = false; s.notice = 0; s.goal = null; s.left = 0; s.turnTo('calm'); }
+      if (s.time > c.searches) { s.angry = false; s.notice = 0; s.goal = null; s.left = 0; s.turnTo('calm'); }
     } else ({ goal, pace, aim, fire } = this.battle(s, quarry, dt));
 
     // Nobody walks through flames, and someone alight thinks of nothing else.
@@ -487,7 +471,7 @@ export class Survivors implements FoeGroup {
 
   /** An ordinary day: the stove, a place to stand, a walk round the house, some wood to split. */
   private live(s: Survivor, dt: number): { goal: Spot | null } {
-    const { home } = s, l = home.layout, mine = this.list.filter((o) => o.alive && o.home === home && !o.raids), first = mine[0] === s, trip = this.trip(home, dt / Math.max(1, mine.length));
+    const { home } = s, l = home.layout, mine = this.list.filter((o) => o.alive && o.home === home && !o.bound), first = mine[0] === s, trip = this.trip(home, dt / Math.max(1, mine.length));
     // At night all but one sleep, and one alone sleeps too.
     const sleeps = this.night > 0.6 && !s.lookout && (this.living(home) < 2 || !first);
     if (sleeps !== s.asleep && (sleeps || this.night < 0.45)) { s.asleep = sleeps; s.left = 0; }
@@ -546,12 +530,6 @@ export class Survivors implements FoeGroup {
       s.time = -40;
     });
     this.onSound('shout', who[0].position, 0.8);
-  }
-  /** To his door, in, and away again with whoever they came for. */
-  private raid(s: Survivor): Spot {
-    if (s.leaves) return s.leaves;
-    const l = s.raids!.layout, p = l.posts[s.order % l.posts.length];
-    return s.raids!.toWorld(p.x, p.z);
   }
   /** Somewhere dry and fairly level a few steps from the house. */
   private outside(s: Survivor, reach: number): Spot | null {

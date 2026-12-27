@@ -4,16 +4,12 @@ import type { FindId } from '../../items/Pickups';
 import type { WorldGen } from '../WorldGen';
 import { LAYOUTS, LIVABLE } from './layout';
 
-/** What the radio tower is missing. */
-export const PARTS = ['battery', 'fuse', 'handset'] as const;
-export type PartId = (typeof PARTS)[number];
 
 /** Who lives in a shelter and what can be found there, all decided by the seed. */
 export interface Stock {
   /** How many people live here. None for most. */
   people: number;
   goods: { what: FindId; count: number }[];
-  part: PartId | null;
   /** One of them has the hunting rifle and keeps watch with it. */
   lookout: boolean;
   /** Windows long since broken, by number, and a door left standing open. */
@@ -25,16 +21,13 @@ export interface Stock {
 export function stockShelters(gen: WorldGen): Stock[] {
   const rng = createRng(gen.seed ^ 0x3c91), c = CONFIG.stock, homes = CONFIG.shelters.nearSpawn > 0 ? 1 : 0;
   const single = gen.shelters.filter((p) => !p.village), all = single.map((p): Stock & { far: number; livable: boolean } => ({
-    people: 0, goods: [], part: null, lookout: false, broken: [], ajar: false, far: Math.hypot(p.x - gen.findSpawn().x, p.z - gen.findSpawn().z), livable: LIVABLE.includes(p.kind),
+    people: 0, goods: [], lookout: false, broken: [], ajar: false, far: Math.hypot(p.x - gen.findSpawn().x, p.z - gen.findSpawn().z), livable: LIVABLE.includes(p.kind),
   }));
   const shuffle = <T>(list: T[]): T[] => { for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; };
   const others = all.slice(homes).sort((a, b) => a.far - b.far), livable = others.filter((s) => s.livable);
   // The one nearest home stands empty, to be found first and easily.
   const lived = shuffle(livable.slice(1)).slice(0, Math.max(4, Math.round(others.length * c.lived))).sort((a, b) => a.far - b.far);
   lived.forEach((s, i) => { s.people = Math.min(3, 1 + Math.floor(rng() * (i === 0 ? 1.4 : 2.4))); });
-  // Tower parts go to three different homes, never the nearest one lived in.
-  const holders = shuffle(lived.slice(lived.length > 3 ? 1 : 0));
-  PARTS.forEach((part, i) => { if (holders[i]) holders[i].part = part; });
   shuffle([...lived]).slice(0, Math.max(2, Math.round(lived.length / 2))).forEach((s) => s.goods.push({ what: 'kit', count: 1 }));
   const some = (low: number, high: number) => low + Math.floor(rng() * (high - low + 1));
   // Every gun is in the trunk of his car. The nearest empty place always has a kit and rounds, so the first walk is worth it.
@@ -89,10 +82,10 @@ export function stockShelters(gen: WorldGen): Stock[] {
   return [...all, ...stockVillage(gen, gen.shelters.length - single.length)];
 }
 
-/** The best place for food and rounds. Nobody lives there, and nothing the story needs is there. */
+/** The best place for food and rounds. Nobody lives there. */
 function stockVillage(gen: WorldGen, huts: number): Stock[] {
   const rng = createRng(gen.seed ^ 0x1f15), some = (low: number, high: number) => low + Math.floor(rng() * (high - low + 1));
   const best: Stock['goods'][] = [[{ what: 'shells', count: some(6, 9) }], [{ what: 'bullets', count: some(12, 18) }, { what: 'bandage', count: 1 }], [{ what: 'kit', count: 1 }], [{ what: 'cartridges', count: some(5, 8) }], [{ what: 'fuel', count: 1 }, { what: 'molotov', count: 1 }], [{ what: 'flare', count: 3 }]];
   const turn = Math.floor(rng() * best.length);
-  return Array.from({ length: huts }, (_, i) => ({ people: 0, goods: [...best[(i + turn) % best.length], { what: 'tin' as FindId, count: some(1, 3) }], part: null, lookout: false, broken: [0, 1, 2].filter(() => rng() < 0.35), ajar: rng() < 0.5 }));
+  return Array.from({ length: huts }, (_, i) => ({ people: 0, goods: [...best[(i + turn) % best.length], { what: 'tin' as FindId, count: some(1, 3) }], lookout: false, broken: [0, 1, 2].filter(() => rng() < 0.35), ajar: rng() < 0.5 }));
 }

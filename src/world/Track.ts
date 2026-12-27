@@ -33,11 +33,10 @@ export class Track {
     // Where it leaves the road.
     const gate = beside(1.5, 2.1); put('mailbox', gate, gate.heading + 0.5, { pitch: 0.16 });
     // Marks, close enough together to follow by, if he looks for them.
-    let side = sides(), n = 0, mitten = false;
+    let side = sides(), n = 0;
     for (let d = 15; d < far - 16; d += c.marks[0] + rng() * (c.marks[1] - c.marks[0]), n++, side = -side) {
-      const p = beside(d, side * (1.9 + rng() * 0.5)), late: boolean = !mitten && d > far * 0.32;
-      put(late ? 'postMitten' : n % 3 === 1 ? 'blaze' : 'trailPost', p, p.heading + (rng() - 0.5) * 0.8, { variant: Math.floor(rng() * 2), pitch: (rng() - 0.5) * 0.3 });
-      mitten ||= late;
+      const p = beside(d, side * (1.9 + rng() * 0.5));
+      put(n % 3 === 1 ? 'blaze' : 'trailPost', p, p.heading + (rng() - 0.5) * 0.8, { variant: Math.floor(rng() * 2), pitch: (rng() - 0.5) * 0.3 });
     }
     // The machine, nose out of a drift.
     const along = clamp(far * c.machineAt, Math.min(150, far * 0.7), 230), s = sides(), m = beside(along, s * 3.4);

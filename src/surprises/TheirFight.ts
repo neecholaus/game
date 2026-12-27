@@ -24,7 +24,7 @@ export class TheirFight implements Surprise {
       this.done = true;
       for (let i = 0; i < 3; i++) {
         const b = (i / 3) * 6.28, one = survivors.post(`road.${i}`, homes[i % homes.length], { x: x + Math.sin(b) * 2.4, z: z + Math.cos(b) * 2.4 }, i);
-        if (one) one.leaves = { x: x - Math.sin(a) * 25, z: z - Math.cos(a) * 25 };
+        if (one) one.bound = { x: x - Math.sin(a) * 25, z: z - Math.cos(a) * 25 };
       }
       // Already close about them when he first hears it.
       for (let i = 0; i < CONFIG.surprises.fightDead; i++) {

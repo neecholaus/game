@@ -61,12 +61,11 @@ export function buildMailbox(_: Rng): BufferGeometry {
   box(m, [0.01, 1.1, 0.36], [0.2, 0.012, 0.15], tin, 0.1); box(m, [0.125, 1.38, 0.05], [0.012, 0.2, 0.02], 0xa32a1c); box(m, [0.125, 1.46, 0.09], [0.012, 0.06, 0.1], 0xa32a1c);
   return m.build();
 }
-/** An old fence post marking the way, with a twist of wire. `mitten` puts a child's red one on top. */
-export function buildTrailPost(rng: Rng, mitten = false): BufferGeometry {
-  const m = new MeshBuilder(), wood = new Color(0x5d5044), h = mitten ? 1.05 : 1 + rng() * 0.25;
+/** An old fence post marking the way, with a twist of wire. */
+export function buildTrailPost(rng: Rng): BufferGeometry {
+  const m = new MeshBuilder(), wood = new Color(0x5d5044), h = 1 + rng() * 0.25;
   m.tube(new Vector3(0, -0.3, 0), new Vector3(0.02, h, 0.01), 0.075, 0.062, 7, wood); m.tube(new Vector3(0.02, h, 0.01), new Vector3(0.02, h + 0.02, 0.01), 0.062, 0.001, 7, new Color(0x8c7d6c));
   let p = new Vector3(0.07, h * 0.7, 0); for (let i = 1; i < 9; i++) { const a = i * 1.1, q = new Vector3(Math.cos(a) * (0.075 + i * 0.012), h * 0.7 - i * 0.03, Math.sin(a) * (0.075 + i * 0.012)); m.tube(p, q, 0.005, 0.005, 3, new Color(0x3d3a38)); p = q; }
-  if (mitten) { const red = new Color(0xb8291c); m.tube(new Vector3(0.02, h - 0.1, 0.01), new Vector3(0.02, h + 0.1, 0.01), 0.078, 0.06, 9, red); m.tube(new Vector3(0.02, h + 0.1, 0.01), new Vector3(0.02, h + 0.135, 0.01), 0.06, 0.02, 9, red); m.tube(new Vector3(0.07, h - 0.02, 0.01), new Vector3(0.13, h + 0.06, 0.01), 0.026, 0.02, 7, red); m.tube(new Vector3(0.02, h - 0.12, 0.01), new Vector3(0.02, h - 0.08, 0.01), 0.083, 0.083, 9, new Color(0xe0d6c4)); }
   return m.build();
 }
 /** A dead trunk with a pale mark cut into it at head height. */

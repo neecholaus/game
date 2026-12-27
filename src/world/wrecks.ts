@@ -110,7 +110,7 @@ export function strewn(seed: number, road: Road, list: Roadside[], car: { x: num
     // The nearest is up first. Any further off than `appear` would not be there to get up.
     const x = car.x + (rng() < 0.5 ? -1 : 1) * (clearFor * 0.8 + rng() * 32), p = road.place(x, (rng() - 0.5) * 7), far = Math.hypot(p.x - car.x, p.z - car.z), least = clearFor + 1 + out.length * 2.2;
     if ((x - bridge.x) * (x - slide.x) > 0 || Math.abs(x - bridge.x) < road.brink + 6 || Math.abs(x - slide.x) < 26 || far < least || far > Math.min(clearFor + 15, least + 9) || list.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < 3.4) || out.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < 4)) continue;
-    out.push({ key: `road${out.length}`, x: p.x, z: p.z, heading: rng() * 6.28, look: Math.floor(rng() * 8), lying: rng() < 0.6 ? 1 : -1, stirs: true, waits: true });
+    out.push({ key: `road${out.length}`, x: p.x, z: p.z, heading: rng() * 6.28, look: Math.floor(rng() * 8), lying: rng() < 0.6 ? 1 : -1, stirs: true });
   }
   return out;
 }

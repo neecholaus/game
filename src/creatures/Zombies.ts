@@ -166,7 +166,7 @@ export class Zombies implements FoeGroup {
   private dealt(cx: number, cz: number): { key: string; x: number; z: number; heading: number; look: number; lying: number; rng: () => number }[] {
     const c = CONFIG.zombies, rng = createRng(cellSeed(this.world.gen.seed, cx, cz, 77)), size = c.cell, mx = (cx + 0.5) * size, mz = (cz + 0.5) * size;
     const w = Math.min(1, this.winter), far = Math.min(Math.hypot(mx - this.home.x, mz - this.home.z), Math.hypot(mx - this.world.gen.car.x, mz - this.world.gen.car.z), this.world.gen.track.near(mx, mz, 200)?.off ?? 999), half = CONFIG.world.size / 2 - 20;
-    const by = this.world.shelters.list.slice(1).find((s) => Math.hypot(s.plan.x - mx, s.plan.z - mz) < size * 0.9);
+    const by = this.world.shelters.list.find((s) => Math.hypot(s.plan.x - mx, s.plan.z - mz) < size * 0.9);
     let wanted = lerp(lerp(c.nearHome, CONFIG.winter.nearHome, w), c.farOut, smoothstep(lerp(c.gentleTo, CONFIG.winter.gentleTo, w), c.farFrom, far)) + (by && !by.stock.people ? c.byShelters : 0);
     if (!by && this.world.shelters.list.some((s) => s.stock.people && Math.hypot(s.plan.x - mx, s.plan.z - mz) < size * 2.1)) wanted += c.roundPeople;
     // People keep the ground around them clear.

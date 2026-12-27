@@ -43,8 +43,6 @@ export interface Layout {
   /** Tins on shelves in the back right corner, and snowshoes by the door. */
   shelves?: boolean; snowshoes?: boolean;
   places: Partial<Record<PlaceId, Place>>;
-  /** Home as he wakes to it: turned over, with signs of three others. */
-  upset?: boolean;
   /** Where a long gun lies on its side. */
   rack: Place;
   /** Where things may be found, best first. */
@@ -176,8 +174,6 @@ const FISHING_HUT: Layout = {
 /** What people had left in the shed to paint with, long since faded: ochre, green, red and blue. Each shelter gets one from the seed. */
 export const PAINTS = [0x8c7644, 0x59684f, 0x7a4238, 0x5c6c72];
 
-/** The cabin he wakes in. */
-export const HOME: Layout = { ...TRAPPER_CABIN, name: 'Home', upset: true };
 
 export const LAYOUTS = { trapperCabin: TRAPPER_CABIN, rangerHut: RANGER_HUT, huntingBlind: HUNTING_BLIND, leanTo: LEAN_TO, fallenCabin: FALLEN_CABIN, fishingHutRed: FISHING_HUT, fishingHutBlue: { ...FISHING_HUT, paint: 0x35566e }, fishingHutOchre: { ...FISHING_HUT, paint: 0x9a7430 } };
 export type ShelterKind = keyof typeof LAYOUTS;

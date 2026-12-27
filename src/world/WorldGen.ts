@@ -68,7 +68,6 @@ export class WorldGen {
   /** The radio tower, on high ground. */
   tower?: { x: number; z: number; level: number; rotation: number };
   /** The frozen lake they will land on. */
-  rescue?: Lake;
   private spawn: { x: number; z: number };
   private noise: Noise;
   private detail: Noise;
@@ -217,7 +216,7 @@ export class WorldGen {
     this.shelters.push(...chosen);
   }
 
-  /** One tower, standing proud of the country around it, and a lake within reach of it to be fetched from. */
+  /** One tower, standing proud of the country around it. */
   private placeTower(): void {
     const rng = createRng(this.seed ^ 0x70e3), { nearest, furthest, fromShelters } = CONFIG.tower, { x: sx, z: sz } = this.spawn, edge = this.half * 0.82;
     let best = { x: sx, z: sz }, bestScore = -Infinity;
@@ -238,10 +237,9 @@ export class WorldGen {
       const rough = this.roughness(x, z);
       if (rough !== null && rough < 3.5) { bestScore = score; best = { x, z }; }
     }
-    const { x, z } = best, away = (l: Lake) => Math.abs(Math.hypot(l.x - x, l.z - z) - CONFIG.rescue.fromTower) - l.radius * 2;
+    const { x, z } = best;
     const level = this.sample(x, z).height;
     this.tower = { x, z, level, rotation: rng() * Math.PI * 2 };
-    this.rescue = [...this.lakes].sort((a, b) => away(a) - away(b))[0];
   }
 
   /** Dig a flat pad out of the slope. */

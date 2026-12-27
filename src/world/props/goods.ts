@@ -85,17 +85,6 @@ export function buildTin(rng: Rng): BufferGeometry {
   return m.build();
 }
 
-/** A squat grey battery with two posts, red and black. */
-export function buildBattery(): BufferGeometry {
-  const m = new MeshBuilder();
-  box(m, [0, 0.085, 0], [0.26, 0.17, 0.16], 0x3b4046);
-  box(m, [0, 0.175, 0], [0.27, 0.02, 0.17], 0x24272b);
-  box(m, [0, 0.09, 0.081], [0.16, 0.07, 0.003], 0xc2a24a);
-  m.tube(new Vector3(-0.08, 0.18, 0), new Vector3(-0.08, 0.215, 0), 0.016, 0.014, 8, new Color(0x9e2f26));
-  m.tube(new Vector3(0.08, 0.18, 0), new Vector3(0.08, 0.215, 0), 0.016, 0.014, 8, new Color(0x15171a));
-  box(m, [0, 0.205, 0], [0.09, 0.012, 0.02], 0x6d5a42);
-  return m.build();
-}
 
 /** A dented red can with a spout and a handle. */
 export function buildFuel(): BufferGeometry {
@@ -120,25 +109,7 @@ export function buildPlug(): BufferGeometry {
   return m.build();
 }
 
-/** A fat glass fuse with brass ends. */
-export function buildFuse(): BufferGeometry {
-  const m = new MeshBuilder(), brass = new Color(0xc09a4c), y = 0.022;
-  m.tube(new Vector3(-0.07, y, 0), new Vector3(-0.045, y, 0), 0.021, 0.021, 10, brass);
-  m.tube(new Vector3(-0.045, y, 0), new Vector3(0.045, y, 0), 0.0175, 0.0175, 10, new Color(0x9fb8b8));
-  m.tube(new Vector3(0.045, y, 0), new Vector3(0.07, y, 0), 0.021, 0.021, 10, brass);
-  box(m, [0, y, 0.0178], [0.05, 0.018, 0.002], 0xb23a2e);
-  return m.build();
-}
 
-/** A telephone-shaped handset with its cord coiled under it. */
-export function buildHandset(): BufferGeometry {
-  const m = new MeshBuilder(), black = new Color(0x1d1f22), cord = new Color(0x33363a);
-  m.tube(new Vector3(-0.08, 0.045, 0), new Vector3(0.08, 0.045, 0), 0.016, 0.016, 8, black);
-  for (const s of [-1, 1]) m.tube(new Vector3(s * 0.085, 0.052, 0), new Vector3(s * 0.085, 0.008, 0), 0.024, 0.032, 10, black);
-  const at = (t: number) => new Vector3(Math.cos(t * 14) * 0.03 + 0.02, 0.008 + 0.003 * Math.sin(t * 40), 0.055 + Math.sin(t * 14) * 0.03 + t * 0.03);
-  for (let i = 0; i < 26; i++) m.tube(at(i / 26), at((i + 1) / 26), 0.005, 0.005, 5, cord);
-  return m.build();
-}
 
 /** A road flare that has not been struck, lying on its side. */
 export function buildFlare(): BufferGeometry {
@@ -148,10 +119,3 @@ export function buildFlare(): BufferGeometry {
   return m.build();
 }
 
-/** A small padded coat, folded, with its hood on top. */
-export function buildCoat(_: Rng): BufferGeometry {
-  const m = new MeshBuilder(), blue = 0x2f6f9a;
-  box(m, [0, 0.03, 0], [0.34, 0.06, 0.26], blue); box(m, [0.01, 0.075, 0.005], [0.31, 0.035, 0.23], 0x3a7ba6); box(m, [-0.08, 0.105, 0.02], [0.14, 0.03, 0.17], blue, 0.2);
-  box(m, [-0.08, 0.115, 0.1], [0.16, 0.035, 0.03], 0xcfc3a8, 0.2); box(m, [0.06, 0.095, 0], [0.012, 0.006, 0.23], 0xd8c23a);
-  return m.build();
-}

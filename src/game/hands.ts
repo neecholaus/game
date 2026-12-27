@@ -5,7 +5,7 @@ import { GEAR } from '../gear/gear';
 import type { Keyed } from '../gear/Keys';
 import type { GearId } from '../gear/types';
 import type { Choice } from '../ui/WeaponWheel';
-import { isKeepsake, nameOf, type FindId } from '../items/Pickups';
+import { nameOf, type FindId } from '../items/Pickups';
 import { ITEMS, type ItemId } from '../items/items';
 import { type Fire } from '../world/Fires';
 import type { Does } from '../vehicles/Garage';
@@ -17,7 +17,7 @@ type Thrown = 'flare' | 'molotov';
 
 /** Everything he does with his hands besides fighting: picking up, putting down, feeding fires, lighting and throwing, drawing and putting away. */
 export function createHands(g: Parts) {
-  const { player, rig, input, sound, hud, prompt, senses, fires, wildfire, torch, flares, molotovs, sled, garage, car, family, keys, bag, bagView, gather, pickups, chest, food, cold, loadout, guns, homestead, signal, leaving, notes, reading, shellCount, weaponBar } = g;
+  const { player, rig, input, sound, hud, prompt, senses, fires, wildfire, torch, flares, molotovs, sled, garage, car, keys, bag, bagView, gather, pickups, chest, food, cold, loadout, guns, homestead, shellCount, weaponBar } = g;
   const THROWN = { flare: { kit: flares, throws: CONFIG.flare.throws }, molotov: { kit: molotovs, throws: CONFIG.molotov.throws } } as const;
   /** The flare or bottle in his left hand, if there is one. */
   const inLeft = (): Thrown | null => (flares.held ? 'flare' : molotovs.held ? 'molotov' : null);
@@ -179,7 +179,7 @@ export function createHands(g: Parts) {
     if (!bag.stow(id, count)) { hud.notify(gather.obstacle(id) ?? 'No room'); return null; }
     return `${count > 1 ? `${count} ` : ''}${nameOf(id, count)}${id === 'flare' || id === 'molotov' ? `. ${keys.of(id)} takes one out` : FOUND[id] ?? ''}`.replace(/^./, (c) => c.toUpperCase());
   }
-  const FOUND: Partial<Record<ItemId, string>> = { shells: '. R loads the shotgun', bullets: '. R loads the pistol', cartridges: '. R loads the rifle', belt: '. R loads the machine gun', arrow: '. Hold the button to draw the bow, and let go', tin: '. V to eat', bottle: '. With fuel and a bandage it makes a molotov', fuel: ' for a snowmobile', plug: ' for a snowmobile', battery: ' for a radio', fuse: ' for a radio', handset: ' for a radio', kit: '. H treats your wounds', bandage: '. H stops bleeding' };
+  const FOUND: Partial<Record<ItemId, string>> = { shells: '. R loads the shotgun', bullets: '. R loads the pistol', cartridges: '. R loads the rifle', belt: '. R loads the machine gun', arrow: '. Hold the button to draw the bow, and let go', tin: '. V to eat', bottle: '. With fuel and a bandage it makes a molotov', fuel: ' for a snowmobile', plug: ' for a snowmobile', kit: '. H treats your wounds', bandage: '. H stops bleeding' };
 
   /** Whether the display is up: he pressed R or a number, or is loading. */
   function checking(): boolean { return weaponBar.shown || (player.gun?.loading ?? false); }
@@ -309,24 +309,9 @@ export function createHands(g: Parts) {
 
   /** Keys that take, put down and burn. The prompt always names what will happen. */
   let toldAboutFire = false, loadWhenOut = false;
-  /** With a child in his arms he can only walk, open a door, get on the machine or put them down. */
-  function whileCarrying(name: string): void {
-    const { x, z } = player.position, door = g.world.shelters.near(x, z), hints: [string, string][] = [['X', `Put ${name} down`]];
-    const ride = garage.actions().find((r) => r.key === 'G'), atDoor = door && !door.layout.doorless && door.atDoor(x, z, player.heading) && !(door.door.boards > 0) && !door.door.broken;
-    if (atDoor) hints.push(['G', door.open ? 'Close door' : 'Open door']); else if (ride) hints.push(['G', ride.hint]);
-    prompt.show(...hints);
-    if (input.wasPressed('KeyX')) return family.putDown();
-    if (!input.wasPressed('KeyG')) return;
-    if (atDoor) { if (door.open && door.doorwayBlocked(x, z)) return hud.notify('You are in the way'); door.open = !door.open; sound.play('door', 0.8); senses.make('door', x, z); } else ride?.run();
-  }
 
   function handleItems(dt: number): void {
     if (player.down) return prompt.hide();
-    if (input.wasPressed('KeyY')) family.call();
-    const off = player.busy ? [] : leaving.actions();
-    if (off.length) { prompt.show(...off.map((j): [string, string] => [j.key, j.hint])); if (input.wasPressed('KeyG')) return off[0].run(); }
-    if (off.length && !input.wasPressed('KeyX')) return handleGear();
-    if (family.inArms && !player.mount) return whileCarrying(family.inArms.kin.name);
     handleGear();
     // Asked for while the gun was still coming off his back.
     const { gun, gunId } = player, spare = gunId ? bag.count(FIREARMS[gunId].ammo) : 0;
@@ -355,8 +340,6 @@ export function createHands(g: Parts) {
       return;
     }
     const roof = g.world.shelters.at(player.position.x, player.position.z), jobs = homestead.actions(roof);
-    const kin = player.busy ? undefined : family.actions()[0];
-    if (kin?.urgent) { prompt.show([kin.key, kin.hint]); if (take) kin.run(); return; }
     // Fires have a key to themselves, so nothing else about can get in its way.
     const rides = [...garage.actions(), ...car.actions(), ...g.surprises.actions(), ...g.landmarks.actions(), ...arrowsBack()], tend = player.busy ? undefined : rides.find((r) => r.key === 'E');
     const burn = tend ?? fireAction(), fireHint: [string, string][] = burn?.hint ? [['E', burn.hint]] : [];
@@ -365,11 +348,9 @@ export function createHands(g: Parts) {
     if (special && !bag.arms) {
       // G goes to what can be picked up; anything on another key can still be done here.
       const besides = jobs.filter((j) => j.key !== 'G');
-      prompt.show(['G', `${special.what === 'note' ? 'Read' : isKeepsake(special.what) ? 'Look at' : 'Take'} ${special.name}`], ...besides.map((j): [string, string] => [j.key, j.hint]), ...fireHint);
+      prompt.show(['G', `Take ${special.name}`], ...besides.map((j): [string, string] => [j.key, j.hint]), ...fireHint);
       for (const j of besides) if (input.wasPressed(j.code)) return j.run();
       if (!take) return;
-      if (special.what === 'note') { pickups.take(special); sound.play('cloth', 0.5); reading.say(notes.read(special.key)); if (!notes.known[1]) hud.notify('Kept with your map'); return; }
-      if (isKeepsake(special.what)) { pickups.take(special); sound.play('cloth', 0.5); reading.say(family.pickUp(special.key)); hud.notify('Kept with your map'); return; }
       const said = collect(special.what, special.count);
       if (!said) return;
       pickups.take(special);
@@ -377,17 +358,6 @@ export function createHands(g: Parts) {
       sound.play('cloth');
       hud.notify(said);
       return;
-    }
-    if (!bag.arms && !player.busy && g.world.tower.within(player.position.x, player.position.z, player.heading)) {
-      const todo = signal.actions(g.world);
-      if (todo.length) {
-        prompt.show(...todo.map((j): [string, string] => [j.key, j.hint]));
-        // Loading still matters here, with company on the way.
-        const said = todo.find((j) => j.code && input.wasPressed(j.code));
-        if (said) return said.run();
-        if (gun && spare && gun.idle && !gun.full && input.wasPressed('KeyR')) loadWhenOut = true;
-        return;
-      }
     }
     for (const j of jobs) if (input.wasPressed(j.code)) return j.run();
     if (openedChest && openedChest !== trunk && (!roof || !roof.by('chest', player.position.x, player.position.z))) openChest(null);
@@ -433,8 +403,7 @@ export function createHands(g: Parts) {
           hud.notify('Press E to build a fire');
         }
       }
-    } else if (kin && !bag.arms && !litHand()) { hints.push([kin.key, kin.hint]); if (take) kin.run(); }
-    else if (bag.arms) hints.push(['X', `Put down ${ITEMS[bag.arms.id].name.toLowerCase()}`]);
+    } else if (bag.arms) hints.push(['X', `Put down ${ITEMS[bag.arms.id].name.toLowerCase()}`]);
     else if (problem) hints.push(['', problem]);
     if (hints.length) prompt.show(...hints); else prompt.hide();
   }
