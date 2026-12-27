@@ -103,7 +103,7 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
 .warmth .level { stroke: #e4dfd2; }
 .warmth.low .level { stroke: #7fa3bd; }
 .warmth svg { filter: drop-shadow(0 0 1px rgb(8 11 15 / 0.6)); }
-.stamina .level { stroke: #9aa88a; }
+.stamina .level { stroke: #4fa89c; }
 .vital.low { animation: low 1.1s steps(2, jump-none) infinite; }
 @keyframes low { to { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) { .vital.low { animation: none; } }

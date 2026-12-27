@@ -987,7 +987,7 @@ function update(dt: number): void {
   feel(dt);
   rest.update(`${String(Math.floor(clock.hour)).padStart(2, '0')}:${String(Math.floor((clock.hour % 1) * 60)).padStart(2, '0')}`, dt);
   vignette.health = condition.health;
-  vitals.update({ health: condition.health, warmth: cold.heat, stamina: player.stamina.level }, hands.checking());
+  vitals.update({ health: condition.health, warmth: cold.heat, stamina: player.stamina.level }, hands.checking(), dt);
   finish(dt);
   hands.handleItems(dt);
   markTarget(dt);
