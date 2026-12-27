@@ -330,6 +330,8 @@ const mainMenu = new MainMenu(hudRoot, { onLiked: applyLiked, newGame: () => {
   drop.start();
 } });
 function toMenu(): void {
+  // The clearing itself is there from the first picture, which takes about a quarter of a second. The rest fills in behind the trees.
+  world.update(drop.spot.x, drop.spot.z, 260);
   mainMenu.toggle(true);
   hudRoot.classList.remove('on-the-way');
   input.freeCursor(true);
@@ -782,7 +784,8 @@ function inTheAir(dt: number): void {
   if (drop.phase === 'home') { if (mission.homeward(dt)) ending.show('You got them out', mission.words, true); finish(dt); }
   if (drop.phase === 'flight') prompt.show(['Space', 'Jump'], ['M', 'Map']); else prompt.hide();
   const { camera } = rig, eye = camera.position, { spot } = drop;
-  world.update(spot.x, spot.z, CONFIG.snowmobile.buildBudget);
+  // While the picture is still coming up out of the dark there is time to spare.
+  world.update(spot.x, spot.z, menu ? 9 : CONFIG.snowmobile.buildBudget);
   world.shelters.update(spot.x, spot.z, dt);
   world.tower.update(eye, clock.night, stormy(), dt);
   world.cull(camera);
@@ -797,7 +800,7 @@ function inTheAir(dt: number): void {
   sound.rain = weather.now.rain;
   if (drop.phase === 'home') zombies.update(player, dt);
   sound.setRotor(menu ? 0 : (0.5 + 0.5 / (1 + eye.distanceTo(drop.heli.position) / 30)) * drop.nearing, drop.heli.position);
-  sound.setArea('');
+  sound.setArea(menu ? 'The clearing' : '');
   sound.listen(eye, camera.getWorldDirection(at));
   sound.update(drop.phase === 'fall' ? 7 : shared.uWind.value, dt);
   map.update(player.position.x, player.position.z, drop.heli.heading, menu ? [] : charted.marks(world), mission.notes);

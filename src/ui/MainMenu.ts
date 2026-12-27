@@ -3,9 +3,11 @@ import { strokeAcross, wear } from './brush';
 import { controlsList, refreshOptions, settings } from './options';
 
 interface Choice { text: string; about: string; run: () => void }
+/** Keys that do not count as pressing something, for the browser either. */
+const NOT_ANY = /^(Escape|Shift|Control|Alt|Meta|CapsLock|Tab|F\d+)$/;
 type Page = 'main' | 'options' | 'controls';
 
-/** What the game opens on, over the far country: worn capitals, and a stroke of paint behind the one in hand. */
+/** What the game opens on, over a clearing in the woods: worn capitals, and a stroke of paint behind the one in hand. */
 export class MainMenu {
   private root = document.createElement('div');
   private pages = {} as Record<Page, HTMLElement>;
@@ -26,6 +28,7 @@ export class MainMenu {
       { text: 'Options', about: 'Sound, mouse and outfit.', run: () => this.show('options') },
       { text: 'Controls', about: 'Every key, and what it does.', run: () => this.show('controls') },
     ]));
+    this.pages.main.append(Object.assign(document.createElement('p'), { className: 'any', textContent: 'Press any key' }));
     this.make('options', 'Options', ...settings(hooks.onLiked), this.back());
     this.make('controls', 'Controls', controlsList(), this.back());
     this.about.className = 'about';
@@ -36,6 +39,7 @@ export class MainMenu {
     this.root.addEventListener('pointerover', (e) => { const b = (e.target as HTMLElement).closest('button, input'); if (b) this.take(b as HTMLElement); });
     this.root.addEventListener('focusin', (e) => { if (e.target !== this.inHand) this.take(e.target as HTMLElement); });
     this.root.addEventListener('pointerdown', (e) => { if (!(e.target as HTMLElement).closest('button, input')) e.preventDefault(); });
+    this.root.addEventListener('pointerdown', () => this.wake());
     addEventListener('keydown', (e) => this.press(e), true);
   }
 
@@ -60,6 +64,7 @@ export class MainMenu {
   /** Up and down go round the list, Enter presses, Escape goes back. The sliders look after themselves. */
   private press(e: KeyboardEvent): void {
     if (!this.open) return;
+    if (this.waiting) { if (!NOT_ANY.test(e.key)) { e.preventDefault(); this.wake(); } return; }
     const step = { ArrowDown: 1, KeyS: 1, ArrowUp: -1, KeyW: -1 }[e.code];
     if (step) {
       const all = [...this.pages[this.page].querySelectorAll<HTMLElement>('button, input')], at = all.indexOf(this.inHand!);
@@ -70,6 +75,10 @@ export class MainMenu {
       if (!e.repeat) this.inHand.click();
     } else if (e.code === 'Escape' && this.page !== 'main') this.show('main');
   }
+
+  /** Browsers keep quiet until something is pressed, so the wind starts with this. */
+  private get waiting(): boolean { return this.root.classList.contains('waiting'); }
+  private wake(): void { this.root.classList.remove('waiting'); }
 
   private show(page: Page): void {
     this.page = page;
@@ -92,6 +101,6 @@ export class MainMenu {
   toggle(on: boolean): void {
     this.root.classList.toggle('on', on);
     this.parent.classList.toggle('at-menu', on);
-    if (on) { this.last = {}; this.show('main'); } else (document.activeElement as HTMLElement | null)?.blur();
+    if (on) { this.last = {}; this.root.classList.toggle('waiting', !navigator.userActivation?.hasBeenActive); this.show('main'); } else (document.activeElement as HTMLElement | null)?.blur();
   }
 }

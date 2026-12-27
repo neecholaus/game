@@ -144,10 +144,13 @@ export class WorldGen {
     return clamp(0.5 + 0.75 * this.detail.fbm(x / 48, z / 48, 2));
   }
 
+  /** Open ground among the trees for the menu to look across, once somebody has chosen where. */
+  glade: { x: number; z: number } | null = null;
+
   findSpawn(): { x: number; z: number } { return this.spawn; }
 
   /** Whether something growing here would be in the way of a shelter, or of the view to it from the start. */
-  isCleared(x: number, z: number, tall: boolean): boolean { return this.isTaken(x, z, tall) || !!this.crags?.holds(x, z, tall) || !!this.leaps?.clears(x, z, tall); }
+  isCleared(x: number, z: number, tall: boolean): boolean { return (tall && !!this.glade && Math.hypot(this.glade.x - x, this.glade.z - z) < CONFIG.drop.glade.wide * (0.8 + 0.4 * this.clump(x * 6, z * 6))) || this.isTaken(x, z, tall) || !!this.crags?.holds(x, z, tall) || !!this.leaps?.clears(x, z, tall); }
   /** The same, but for cliffs and boulders. */
   isTaken(x: number, z: number, tall: boolean): boolean {
     if (this.tower && Math.hypot(this.tower.x - x, this.tower.z - z) < (tall ? 11 : 4.5)) return true;

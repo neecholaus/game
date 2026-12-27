@@ -7,12 +7,12 @@ import type { Player } from '../player/Player';
 import { Helicopter } from '../world/Helicopter';
 import type { World } from '../world/World';
 
-/** Looking out over the country behind the menu, being joined by the helicopter, in its door, on the way down, getting up, nothing more to do with it, and going home. */
+/** In a clearing behind the menu, up out of it and being joined by the helicopter, in its door, on the way down, getting up, nothing more to do with it, and going home. */
 export type DropPhase = 'menu' | 'arrive' | 'flight' | 'fall' | 'down' | 'done' | 'home';
 interface Spot { x: number; z: number }
 
 const DOWN = 1.15; // metres off the ground at which he stops flying and starts tumbling
-const UP = new Vector3(0, 1, 0), LOOK = new Matrix4();
+const UP = new Vector3(0, 1, 0), ACROSS = new Vector3(1, 0, 0), LOOK = new Matrix4();
 const FAR = 4200; // metres the camera can see from the air, when the weather lets it
 
 /** How he gets here: a ride round the country, a jump whenever he likes, and a hard landing that does him no harm. */
@@ -50,9 +50,9 @@ export class Drop {
   /** In the air, rather than on his own feet. */
   get aloft(): boolean { return this.phase === 'menu' || this.phase === 'arrive' || this.phase === 'flight' || this.phase === 'fall' || this.phase === 'home'; }
   /** The middle of what is on screen. */
-  get spot(): Vector3 { return this.phase === 'menu' || this.phase === 'arrive' ? this.eye : this.phase === 'home' ? this.heli.position : this.player.position; }
+  get spot(): Vector3 { return this.phase === 'menu' || this.phase === 'arrive' ? this.seen : this.phase === 'home' ? this.heli.position : this.player.position; }
   /** 0 to 1 as it comes within hearing on its way in. */
-  get nearing(): number { return this.phase === 'arrive' ? smoothstep(-0.5, 2.6, this.t) : 1; }
+  get nearing(): number { return this.phase === 'arrive' ? smoothstep(0.8, CONFIG.drop.arrival.passes, this.t) : 1; }
 
   /** Up in the air over a new world, with him in the door. */
   begin(world: World, luck = Math.random()): void {
@@ -60,32 +60,56 @@ export class Drop {
     this.lent = false;
     this.phase = 'menu';
     this.since = this.time = this.left = 0;
-    const { round, speed, view, arrival } = CONFIG.drop, h = this.heli;
-    this.around = lerp(view.from[0], view.from[1], luck);
+    const { round, speed, rise, arrival } = CONFIG.drop, h = this.heli;
+    this.around = this.findGlade(world, luck);
     h.speed = speed; h.turning = 0;
-    this.steer(0.001);
-    // Beside the way it will come, over the highest ground close by, looking up the country to the mountains.
-    const side = h.heading - Math.PI / 2;
-    this.eye.set(h.position.x + Math.sin(side) * arrival.off, 0, h.position.z + Math.cos(side) * arrival.off);
-    let top = 0;
-    for (let i = 0; i < 40; i++) { const a = i * 2.4, r = 6 * Math.sqrt(i) * 1.6; top = Math.max(top, world.gen.sample(this.eye.x + Math.sin(a) * r, this.eye.z + Math.cos(a) * r).height); }
-    this.eye.y = top + view.above;
-    const way = h.heading - view.aside;
-    this.gaze.setFromRotationMatrix(LOOK.lookAt(this.eye, this.point.set(this.eye.x + Math.sin(way), this.eye.y + view.up, this.eye.z + Math.cos(way)), UP));
     // It waits out of sight behind.
-    this.around -= arrival.behind / Math.hypot(Math.sin(this.around) * round.wide, Math.cos(this.around) * round.deep);
+    this.around -= (arrival.passes * speed) / Math.hypot(Math.sin(this.around) * round.wide, Math.cos(this.around) * round.deep);
     this.steer(0.001);
+    this.eye.y = world.gen.sample(this.eye.x, this.eye.z).height + rise.above;
     h.position.y = this.eye.y + 5;
+    this.seen.copy(this.eye);
     h.model.object.visible = false;
     h.update(0.016);
     this.player.getOn(h.seat);
   }
+  /** A place in thick woods beside the way it will come, level, dry and out of sight of anything built. Leaves `eye` over it and `gaze` looking up the country, and gives how far round it is. */
+  private findGlade(world: World, luck: number): number {
+    const { arrival, glade } = CONFIG.drop, { gen } = world, h = this.heli, found: { a: number; score: number }[] = [], [from, to] = glade.from;
+    const stand = (a: number) => {
+      this.around = a; this.steer(0.001);
+      const side = h.heading - Math.PI / 2;
+      this.eye.set(h.position.x + Math.sin(side) * arrival.off, 0, h.position.z + Math.cos(side) * arrival.off);
+      return h.heading - glade.aside;
+    };
+    for (let i = 0; i < 160; i++) {
+      const a = from + ((to - from) * i) / 160, way = stand(a), { x, z } = this.eye, here = gen.sample(x, z);
+      if (here.ice > 0 || here.waterDepth > 0 || here.road > 0.05 || gen.isTaken(x, z, true) || gen.crags?.near(x, z, 16)) continue;
+      let score = 0, autumn = 0;
+      for (let k = 0; k < 40; k++) {
+        // Mostly what lies ahead.
+        const off = (k % 8 - 3.5) * 0.16 + way, d = 9 + Math.floor(k / 8) * 8, px = x + Math.sin(off) * d, pz = z + Math.cos(off) * d, s = gen.sample(px, pz);
+        const rises = Math.abs(s.height - here.height) / d;
+        score += (s.ice > 0 || s.waterDepth > 0 ? -1.5 : 0) + gen.clump(px, pz) * smoothstep(0.35, 0.6, s.moisture) * 2 - Math.max(0, rises - 0.12) * 6 - s.road * 2;
+        autumn += s.bare;
+      }
+      // A little colour among the dark trees.
+      found.push({ a, score: score + 14 * Math.min(autumn / 40, 0.3) - Math.max(0, autumn / 40 - 0.5) * 30 - here.bare * 4 });
+    }
+    found.sort((p, q) => q.score - p.score);
+    const a = found[Math.floor(luck * Math.min(6, found.length))]?.a ?? Math.PI, way = stand(a);
+    gen.glade = { x: this.eye.x + Math.sin(way) * glade.wide * 0.7, z: this.eye.z + Math.cos(way) * glade.wide * 0.7 };
+    this.gaze.setFromRotationMatrix(LOOK.lookAt(this.point.set(0, 0, 0), this.from.set(Math.sin(way), 0, Math.cos(way)), UP));
+    return a;
+  }
   /** Someone else is flying it now. */
   borrow(): void { this.lent = true; }
   private lent = false;
-  /** Where the menu looks from, and which way. */
+  /** The top of the way up from the menu's clearing, and the way it looks. */
   private eye = new Vector3();
   private gaze = new Quaternion();
+  /** Where the camera is now, while that is what matters. */
+  private seen = new Vector3();
   /** Up and away with everyone in it, looking back at what they leave. */
   leave(from: Spot): void {
     const h = this.heli, { x, z } = h.position;
@@ -230,13 +254,17 @@ export class Drop {
     if (this.phase === 'arrive') this.outlook(camera, smoothstep(CONFIG.drop.arrival.follows, CONFIG.drop.arrival.joins, this.t));
     if (this.phase === 'down') Object.assign(this.lens, { at: camera.position.clone(), turn: camera.quaternion.clone(), fov: camera.fov, k: 0 });
   }
-  /** The view from the menu, with a breath of movement in it, going over to wherever the camera has been put as `k` goes from 0 to 1. */
+  /** The view from the clearing, then up through the trees with the sky opening overhead, then level, and over to wherever the camera has been put as `k` goes from 0 to 1. */
   private outlook(camera: PerspectiveCamera, k: number): void {
-    const t = this.time, at = this.point.copy(this.eye);
-    at.y += 0.5 * Math.sin(t * 0.21); at.x += 0.8 * Math.sin(t * 0.13);
-    this.body.copy(this.gaze).multiply(this.lean.setFromAxisAngle(UP, 0.02 * Math.sin(t * 0.09)));
+    const { rise, glade } = CONFIG.drop, t = this.time, gone = this.phase === 'arrive' ? clamp(this.t / rise.seconds) : 0, up = smoothstep(0, 1, gone), at = this.seen.copy(this.eye);
+    at.y = lerp(this.eye.y - rise.above + glade.eye, this.eye.y, up * (0.35 + 0.65 * gone));
+    // Barely a breath on the ground, and more in the open air.
+    const breath = 0.05 + 0.95 * up;
+    at.y += 0.4 * breath * Math.sin(t * 0.31); at.x += 0.7 * breath * Math.sin(t * 0.17);
+    const tilt = lerp(glade.up, 0.045, up) + (rise.up - glade.up) * Math.sin(Math.PI * gone ** 0.8) ** 2;
+    this.body.copy(this.gaze).multiply(this.lean.setFromAxisAngle(UP, 0.03 * Math.sin(t * 0.11))).multiply(this.lean.setFromAxisAngle(ACROSS, tilt));
     if (k <= 0) { camera.position.copy(at); camera.quaternion.copy(this.body); } else { camera.position.lerpVectors(at, camera.position, k); camera.quaternion.slerpQuaternions(this.body, this.lean.copy(camera.quaternion), k); }
-    camera.fov = k <= 0 ? CONFIG.drop.view.fov : lerp(CONFIG.drop.view.fov, 48, k);
+    camera.fov = lerp(glade.fov, 48, k);
     camera.near = 0.3; camera.far = FAR;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
@@ -251,7 +279,7 @@ export class Drop {
     if (!h.model.object.visible || this.lent) return;
     this.steer(dt);
     // Level with the camera until it is well past, then up to its proper height.
-    if (this.phase === 'arrive') { h.climb(this.world, CONFIG.drop.above, dt * smoothstep(6.4, 9, this.t)); h.position.y = Math.max(h.position.y, this.world.gen.sample(h.position.x, h.position.z).height + 14); } else h.climb(this.world, CONFIG.drop.above + this.left * 4, dt);
+    if (this.phase === 'arrive') { h.climb(this.world, CONFIG.drop.above, dt * smoothstep(CONFIG.drop.arrival.joins - 2, CONFIG.drop.arrival.joins + 0.6, this.t)); h.position.y = Math.max(h.position.y, this.world.gen.sample(h.position.x, h.position.z).height + 14); } else h.climb(this.world, CONFIG.drop.above + this.left * 4, dt);
     h.update(dt);
     if (this.aloft && this.phase !== 'fall') return;
     if ((this.left += dt) > 24) h.model.object.visible = false;
