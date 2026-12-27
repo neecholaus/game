@@ -75,6 +75,7 @@ export const creatures = {
     cutsOff: 1.1, // seconds ahead of him that they aim for as he runs; 0 and they only follow
     fansOut: 0.32, // how far to either side they spread as they come on, as a share of how far off he is
     presses: 14, // metres they go on, the way he went, after losing sight of him
+    climbs: true, haulsIn: 1.25, // whether they get over fences, logs and rocks, and seconds to drag themselves on to a fence; those that run take less
     follows: 20, // metres off that one will fall in behind another that is onto something, or behind one already following
     followsAfter: 0.9, // seconds before it does, give or take
     fireHurts: 0.14, // a second, standing in one

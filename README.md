@@ -118,7 +118,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | What is in its trunk (`FEW`), and in what order things come out | `PACKED` in `src/car/Trunk.ts`, `src/car/unpacking.ts` |
 | The blur over every face | `faceBlur` in `src/config/`, `src/render/faceBlur.ts` |
 | The painted look | `src/render/paint.ts`, `paint` (people, wolves) and `paintWorld` (trees, rocks, buildings) in `src/config/` |
-| Test tools | `tools/bot.js`, `tools/speed.js`, `tools/crowd.js`, `tools/slip.js`, `tools/ride.js`, `tools/drop.js` (the way in), `tools/keep.js` (a game is the same after a reload), `tools/pack.js` (the dead following each other, and running him down), `tools/swing.js` (the axe on the move), `tools/lab.js` (the lab and the pickup), `tools/trees.js` (how the trees look and what they cost), `tools/menu.js` (the menu in every weather, and the arrival), `tools/chop.js`, `tools/gait.js`; each says how to use it at the top |
+| Test tools | `tools/bot.js`, `tools/speed.js`, `tools/crowd.js`, `tools/slip.js`, `tools/ride.js`, `tools/drop.js` (the way in), `tools/keep.js` (a game is the same after a reload), `tools/pack.js` (the dead following each other, and running him down), `tools/swing.js` (the axe on the move), `tools/fence.js` (the dead getting over things), `tools/lab.js` (the lab and the pickup), `tools/trees.js` (how the trees look and what they cost), `tools/menu.js` (the menu in every weather, and the arrival), `tools/chop.js`, `tools/gait.js`; each says how to use it at the top |
 | How far noise carries and how well you are seen | `senses` in `src/config/`, `src/world/Senses.ts`; the tuning panel can draw it |
 | Walk, run and idle motion | `src/player/Animator.ts` |
 | Axe swing poses and timing | `src/player/AxeSwing.ts` |
@@ -155,7 +155,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | The pistol's silencer, and how loud it is without | `pistol` and `pistolBare` in `src/config/` |
 | Flares | `src/items/Flares.ts`, `flare` in `src/config/` |
 | Recorded zombie voices | `src/audio/voices` (drop files in; see its README) |
-| The dead: how many, how fast, how many run and scream (`fast`, `run`), how readily they follow each other (`follows`, `followsAfter`), how hard they bite | `zombies` in `src/config/`, `src/creatures/Zombies.ts` |
+| The dead: how many, how fast, how many run and scream (`fast`, `run`), how well they see and hear (`eyes`, `ears`, `spots`), how they hunt (`cutsOff`, `fansOut`, `presses`), getting over fences (`climbs`, `haulsIn`; poses in `src/creatures/haul.ts`), how readily they follow each other (`follows`, `followsAfter`), how hard they bite | `zombies` in `src/config/`, `src/creatures/Zombies.ts` |
 | How the dead move | `src/creatures/ZombieAnimator.ts` |
 | How long doors, windows and boards hold | `home` in `src/config/` |
 | Finding a way on foot, round and into buildings | `src/creatures/Walker.ts`, `way` in `src/world/shelters/Shelters.ts` |

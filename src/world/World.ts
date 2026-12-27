@@ -196,12 +196,13 @@ export class World {
     this.tower.resolve(pos, radius);
   }
 
-  /** As `resolveCollisions`, for part of a falling body: it goes over low things, and can lie on them. */
-  resolveBody(p: Vector3, radius: number): void {
+  /** As `resolveCollisions`, for part of a falling body: it goes over low things, and can lie on them. `not` are things it is past being stopped by. */
+  resolveBody(p: Vector3, radius: number, not?: Set<PropInstance>): void {
     // Going over a cliff it falls clear of the rock, and never hangs up on it.
     const over = this.gen.crags?.face(p.x, p.z);
     if (over) { p.x -= over.ux * 0.001; p.z -= over.uz * 0.001; }
     for (const chunk of this.chunksNear(p.x, p.z, 4)) for (const s of chunk.solids) {
+      if (not?.has(s)) continue;
       const c = closestOn(s, p.x, p.z), dx = p.x - c.x, dz = p.z - c.z, min = s.radius + radius, d = Math.hypot(dx, dz);
       if (d >= min || d === 0 || (s.kind === 'crag' && (over || this.heightAt(p.x, p.z) > s.y + 1.6))) continue;
       const low = PROPS[s.kind].vault ?? PROPS[s.kind].height, top = low === undefined ? Infinity : this.heightAt(s.x, s.z) + low * s.scale * (s.stretch?.[1] ?? 1) + radius;

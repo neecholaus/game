@@ -5,6 +5,7 @@ import { poseLeg } from '../people/legs';
 import type { Person } from '../people/person';
 import { LEG } from '../people/skeleton';
 import { Crawl } from './crawl';
+import { poseHaul, poseHaulArms, type Haul } from './haul';
 import { pickStride, STRIDES, type Stride } from './strides';
 
 export interface ZombieMotion {
@@ -17,6 +18,8 @@ export interface ZombieMotion {
   lying: number;
   /** Dragging itself along on its front, 0 or 1. */
   crawl: number;
+  /** Dragging itself over a fence. */
+  haul?: Haul | null;
   /** It is trying to get somewhere. */
   goes?: boolean;
   heightAt(x: number, z: number): number;
@@ -83,6 +86,8 @@ export class ZombieAnimator {
 
   constructor(private rig: Person, jolt = new Jolt(), readonly flinch = new Flinch()) { this.jolt = jolt; }
 
+  /** How soon it is up off the ground: slowly when it has lain there for days, and not after a fall. */
+  rises = 1.7;
   /** Start already down, or already up. */
   settle(lying: number): void { this.drags.reset(); this.lie = lying; this.rootY = null; }
 
@@ -96,7 +101,7 @@ export class ZombieAnimator {
     this.grab = damp(this.grab, s.grab, 9, awake);
     this.beat = damp(this.beat, s.beat, 6, awake);
     this.reel = damp(this.reel, s.reel, s.reel > this.reel ? 22 : 5, dt);
-    this.lie = damp(this.lie, s.lying, s.lying === 0 ? 1.7 : 5.5, dt);
+    this.lie = damp(this.lie, s.lying, s.lying === 0 ? this.rises : 5.5, dt);
     this.crawl = damp(this.crawl, s.crawl, 4, dt);
     this.jolt.update(dt);
     this.flinch.update(dt);
@@ -171,6 +176,7 @@ export class ZombieAnimator {
     }
     this.jolt.body(bones);
     this.flinch.body(bones);
+    if (s.haul) poseHaul(bones, feet, s.haul, this.time);
     poseLeg(bones, 'L', feet[0], bad > 0 ? 0.5 : 0.1);
     poseLeg(bones, 'R', feet[1], bad < 0 ? 0.5 : 0.1);
     if (crawl > 0.01) this.drags.legs(bones, lost, crawl);
@@ -198,6 +204,7 @@ export class ZombieAnimator {
     });
     if (heave > 0.01) for (const [side, sign] of [['L', 1], ['R', -1]] as const) { const arm = bones[`arm${side}`].rotation; arm.x -= heave * (this.lie < 0 ? (sign === bad ? -0.7 : 0.9) : 1.1); bones[`fore${side}`].rotation.x -= heave * 0.5; }
     if (crawl > 0.01) this.drags.arms(bones, object, lost, crawler, crawl, grab * 0.85);
+    if (s.haul) poseHaulArms(bones, s.haul, this.time);
     this.jolt.arms(bones);
     this.flinch.limbs(bones);
   }

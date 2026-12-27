@@ -14,7 +14,8 @@ export const him = {
     guns: 0.55, // times how hard a gun drives them, past a pistol's
     shaken: 0.35, // chance one he breaks free of goes down
     theirTrips: 0.1, // chance that a stumble at a run brings one down by itself
-    lieFor: [0.5, 1.6], // seconds before one starts to get up
+    lieFor: [0.1, 0.5], risesIn: 0.55, // seconds before one starts to get up, and that the first of getting up takes
+    settles: 1.4, // seconds after which it starts to get up even if it has not stopped sliding
     // Him: running into something knee-high without vaulting it, and running down something steep.
     trips: true, overThings: 0.65, tripsAbove: 3, steep: 0.42, steepChance: 0.3, falls: 0.3,
   },
