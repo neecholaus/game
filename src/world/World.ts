@@ -1,4 +1,4 @@
-import { Frustum, Group, Matrix4, Mesh, PlaneGeometry, type Material, type PerspectiveCamera, type Vector3 } from 'three';
+import { Frustum, Group, Matrix4, Mesh, PlaneGeometry, type Material, type Object3D, type PerspectiveCamera, type Vector3 } from 'three';
 import { CONFIG } from '../config';
 import { buildChunk, type Chunk } from './Chunk';
 import { describeGround, type Ground, type Site } from './biomes';
@@ -139,6 +139,7 @@ export class World {
   /** A single free-moving copy of a prop model, optionally cut off below a height. */
   /** Height of a prop's own surface at (x, z), or -Infinity beside it. */
   topOf(p: PropInstance, x: number, z: number): number { return this.props.topOf(p, x, z); }
+  samples(): Object3D[] { return this.props.samples(); }
   mover(kind: PropKind, variant: number, cut = 0): Mover { return this.props.mover(kind, variant, cut); }
 
   /** The nearest spot to (x, z) where something of this size does not overlap a solid prop. */

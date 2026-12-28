@@ -1,4 +1,4 @@
-/** Reads how bright the middle of the finished picture is, a few times a second, without ever making the graphics card wait. */
+/** Reads how bright the middle of the finished picture is, a few times a second at most, without ever making the graphics card wait. */
 export class Glance {
   /** 0 black to 1 white, as last seen. */
   brightness = 1;
@@ -12,6 +12,8 @@ export class Glance {
   look(gl: WebGL2RenderingContext, now = performance.now()): void {
     const { side, bytes } = this;
     if (this.fence) {
+      // Asking whether it is done makes some browsers wait for the card, so give it time to be.
+      if (now - this.last < 120) return;
       const state = gl.clientWaitSync(this.fence, 0, 0);
       if (state === gl.TIMEOUT_EXPIRED) return;
       gl.deleteSync(this.fence);
@@ -25,7 +27,7 @@ export class Glance {
       this.brightness = sum / (side * side * 255);
       return;
     }
-    if (now - this.last < 90) return;
+    if (now - this.last < 240) return;
     this.last = now;
     if (!this.buffer) {
       this.buffer = gl.createBuffer();

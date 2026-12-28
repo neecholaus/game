@@ -63,6 +63,7 @@ import type { Liked } from './core/liked';
 import { mouseSpeed, PauseMenu } from './ui/PauseMenu';
 import { PadMenu } from './ui/PadMenu';
 import { padHelp, refreshOptions, useHands } from './ui/options';
+import { samples } from './game/samples';
 import { EndScreen } from './ui/EndScreen';
 import { Hud } from './ui/Hud';
 import { InventoryView } from './ui/InventoryView';
@@ -114,7 +115,7 @@ import { RIDE } from './vehicles/snowmobileModel';
 import { World } from './world/World';
 import { WorldGen } from './world/WorldGen';
 
-const loading = new Loading('land', 'wolves', 'deer', 'people', 'sounds');
+const loading = new Loading('land', 'wolves', 'deer', 'people', 'sounds', 'shaders');
 const container = document.getElementById('game')!;
 const hudRoot = document.getElementById('hud')!;
 const startSeed = nextSeed();
@@ -1107,11 +1108,16 @@ resize();
 applyMood(fixedMood);
 startRun();
 requestAnimationFrame(frame);
-setTimeout(() => { prepareWolves(); loading.done('wolves'); }, 1500);
+const wolvesMade = new Promise<void>((done) => setTimeout(() => { prepareWolves(); loading.done('wolves'); done(); }, 1500));
 setTimeout(() => prepareDeer('elk'), 2300);
-setTimeout(() => { prepareDeer('deer'); loading.done('deer'); }, 2700);
-void preparePeople([...DEAD, ...SURVIVORS, ...RESEARCHERS]).then(() => loading.done('people'));
+const deerMade = new Promise<void>((done) => setTimeout(() => { prepareDeer('deer'); loading.done('deer'); done(); }, 2700));
+const peopleMade = preparePeople([...DEAD, ...SURVIVORS, ...RESEARCHERS]).then(() => loading.done('people'));
+// The graphics card is told what is coming while there is still a menu to look at.
+void Promise.all([wolvesMade, deerMade, peopleMade]).then(() => {
+  renderer.prepare(samples(world, fires, DEAD[0]));
+  const wait = setInterval(() => { if (renderer.readied.idle) { clearInterval(wait); loading.done('shaders'); } }, 50);
+});
 void sound.ready.then(() => loading.done('sounds'));
 
 // Handy in the browser console: blackfrost.goTo(x, z)
-if (import.meta.env.DEV) Object.assign(window, { blackfrost: { padMenu, pollPad: (dt: number) => { input.pad.riding = garage.ridden !== null; input.pad.slows = sightsSlow(); input.poll(padMenu.root === null, dt); padMenu.update(dt); }, grapple, wheel, keys, bagView, arrows, grazers, herd, mine, landmarks, surprises, dash, trailer, alarm, car, boot, molotovs, spills, alight, hands, garage, CONFIG, GEAR, puffs, limbs, goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, guns, get gun() { return player.gun; }, torch, wolves, zombies, survivors, foes, birds, senses, sensesView, flares, headlamp, rest, charted, food, chest, homestead, reading, condition, cold, medicine, bag, gather, clock, weather, winter, lightning, rain, applyMood, loadSeed, MOODS, update, beginAgain, drop, crate, mission, mainMenu, ending, vignette, hud, render: () => renderer.render(), sizeTo: (w: number, h: number, ratio: number) => { drawHeight = renderer.resize(w, h, ratio); rig.camera.aspect = w / h; rig.camera.updateProjectionMatrix(); }, gl: renderer.gl, pause, get world() { return world; } } });
+if (import.meta.env.DEV) Object.assign(window, { blackfrost: { padMenu, pollPad: (dt: number) => { input.pad.riding = garage.ridden !== null; input.pad.slows = sightsSlow(); input.poll(padMenu.root === null, dt); padMenu.update(dt); }, grapple, wheel, keys, bagView, arrows, grazers, herd, mine, landmarks, surprises, dash, trailer, alarm, car, boot, molotovs, spills, alight, hands, garage, CONFIG, GEAR, puffs, limbs, goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, guns, get gun() { return player.gun; }, torch, wolves, zombies, survivors, foes, birds, senses, sensesView, flares, headlamp, rest, charted, food, chest, homestead, reading, condition, cold, medicine, bag, gather, clock, weather, winter, lightning, rain, applyMood, loadSeed, MOODS, update, beginAgain, drop, crate, mission, mainMenu, ending, vignette, hud, render: () => renderer.render(), sizeTo: (w: number, h: number, ratio: number) => { drawHeight = renderer.resize(w, h, ratio); rig.camera.aspect = w / h; rig.camera.updateProjectionMatrix(); }, gl: renderer.gl, renderer, pause, get world() { return world; } } });

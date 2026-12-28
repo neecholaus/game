@@ -93,6 +93,11 @@ export class PropRenderer {
     return { mesh, wither, char, thaw };
   }
 
+  /** One of every kind, as it stands and as it comes loose, for the graphics card to get ready for. */
+  samples(): InstancedMesh[] {
+    return (Object.keys(PROPS) as PropKind[]).flatMap((kind) => [new InstancedMesh(this.batches.get(`${kind}:0:near`)!.geometry, this.materials.get(kind)!, 1), this.mover(kind, 0, 0).mesh]);
+  }
+
   private pack(chunk: Source): Block[] {
     const known = this.packed.get(chunk);
     if (known?.version === chunk.version) return known.blocks;

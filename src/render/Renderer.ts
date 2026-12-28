@@ -1,7 +1,8 @@
-import { HalfFloatType, PCFShadowMap, RawShaderMaterial, Vector2, WebGLRenderer, WebGLRenderTarget, type PerspectiveCamera, type Scene } from 'three';
+import { HalfFloatType, type Object3D, PCFShadowMap, RawShaderMaterial, Vector2, WebGLRenderer, WebGLRenderTarget, type PerspectiveCamera, type Scene } from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { CONFIG } from '../config';
 import { Glance } from './Glance';
+import { Readied } from './Readied';
 import { SEEN_GLSL } from './faceBlur';
 import { shared } from './uniforms';
 
@@ -37,6 +38,7 @@ export class Renderer {
   readonly gl = new WebGLRenderer({ powerPreference: 'high-performance' });
   /** How bright the picture is where the aim dot sits. */
   readonly glance = new Glance();
+  readonly readied = new Readied(this.gl);
   private frame = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: CONFIG.render.smoothing });
   private develop = new RawShaderMaterial({ ...GRADE, depthTest: false, depthWrite: false });
   private screen = new FullScreenQuad(this.develop);
@@ -63,9 +65,13 @@ export class Renderer {
     return size.y;
   }
 
+  /** Get the graphics card ready for things that will turn up later. */
+  prepare(things: Object3D[]): void { this.gl.setRenderTarget(this.frame); this.readied.prepare(things, this.scene, this.camera); this.gl.setRenderTarget(null); }
+
   render(): void {
     this.gl.info.reset();
     this.gl.setRenderTarget(this.frame);
+    this.readied.check(this.scene, this.camera);
     this.gl.render(this.scene, this.camera);
     this.gl.setRenderTarget(null);
     this.screen.render(this.gl);
