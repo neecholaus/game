@@ -10,6 +10,7 @@ import { createFlame } from '../render/flame';
 import { RouteLine } from '../render/RouteLine';
 import { glow } from '../world/Tower';
 import type { Fires } from '../world/Fires';
+import { brokenGround } from '../surprises/Underfoot';
 import type { World } from '../world/World';
 
 /**
@@ -20,6 +21,7 @@ export function samples(world: World, fires: Fires, look: Look): Object3D[] {
   const someone = createPerson(look), arm = someone.sever('foreL');
   return [
     ...world.samples(), someone.object, ...(arm ? [arm.object] : []), createWolf(1), createDeer('deer', 1, true),
-    createFlame(1, 1), createEmbers(1), fires.scorch(0, 0), new RouteLine().mesh, glow(0xffffff), new Mesh(new BoxGeometry(), new MeshBasicMaterial()), ...(Object.keys(ITEMS) as ItemId[]).map(lookOf),
+    createFlame(1, 1), createEmbers(1), fires.scorch(0, 0), new RouteLine().mesh,
+    brokenGround(), glow(0xffffff), new Mesh(new BoxGeometry(), new MeshBasicMaterial()), ...(Object.keys(ITEMS) as ItemId[]).map(lookOf),
   ].map((s) => ('object' in s ? s.object : s) as Object3D);
 }

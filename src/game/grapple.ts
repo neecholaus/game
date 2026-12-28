@@ -41,6 +41,7 @@ export function createGrapple(g: Parts, hud: HTMLElement, stops: (seconds: numbe
     return true;
   }
   zombies.onFree = hurl;
+  zombies.onKick = (z) => { sound.play('effort', CONFIG.grunts.loud * 1.1); playAt('thump', z.position, 1, 10); z.reeling = 1; rig.kick(0.8); };
   zombies.onSlam = (where, hard) => {
     playAt('thud', where, 1.3, 16); playAt('thump', where, 1, 14);
     stops(c.stops); rig.kick(1.5 * hard);
@@ -54,7 +55,7 @@ export function createGrapple(g: Parts, hud: HTMLElement, stops: (seconds: numbe
     update(dt: number): void {
       asked = Math.max(0, asked - dt);
       const press = input.wasPressed('KeyF'), { holder } = zombies;
-      player.held = player.grabbed && holder ? hold.copy(holder.position).setY(holder.position.y - (holder.crawls ? 0.8 : 0)) : null;
+      player.held = player.grabbed && holder ? hold.copy(holder.position).setY(holder.position.y - (holder.below ? 0.8 : 0)) : null;
       rig.gripped = player.held ? 1 : 0;
       if (player.held && !had) { rig.kick(1.1); sound.play('cloth', 1); }
       had = player.held !== null;
@@ -74,7 +75,7 @@ export function createGrapple(g: Parts, hud: HTMLElement, stops: (seconds: numbe
     /** Once the camera is where it will be for this picture. */
     show(): void {
       const { lunging: z, holder } = zombies, key = input.label('KeyF');
-      if (player.held && player.grabbed && holder && !player.down) return cue.show(at.copy(holder.position).setY(holder.position.y + (holder.crawls ? 0.8 : 2.2)), rig.camera, clamp(player.struggle / zombies.hold(holder)), true, key, 'Break free');
+      if (player.held && player.grabbed && holder && !player.down) return cue.show(at.copy(holder.position).setY(holder.position.y + (holder.below ? 0.8 : 2.2)), rig.camera, clamp(player.struggle / zombies.hold(holder)), true, key, 'Break free');
       if (z && !player.down && player.canGrapple && player.stamina.level > CONFIG.stamina.throw * 0.6 && !z.snagged) return cue.show(at.copy(z.position).setY(z.position.y + (z.crawls ? 0.8 : 2.2)), rig.camera, 1 - z.time / c.lungeSeconds, false, key, z.crawls ? 'Kick' : 'Throw');
       cue.hide();
     },

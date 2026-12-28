@@ -76,6 +76,7 @@ import { Mine } from './world/Mine';
 import { Trailer } from './world/Trailer';
 import { Landmarks } from './game/Landmarks';
 import { Surprises } from './surprises/Surprises';
+import { Underfoot } from './surprises/Underfoot';
 import type { Generator } from './surprises/Generator';
 import { Alarm } from './world/Alarm';
 import { createAim } from './game/aim';
@@ -226,8 +227,8 @@ const parts: Parts = {
 const herd = new Herd(parts);
 const landmarks = (parts.landmarks = new Landmarks(parts));
 const mission = (parts.mission = new Mission(parts, drop));
-const surprises = (parts.surprises = new Surprises(parts));
-scene.add(mine.object, landmarks.group, surprises.group, alarm.group, car.model.object, world.group, player.rig.object, snowfall.points, rain.lines, lightning.bolt, footprints.mesh, furrow.mesh, puffs.points, pickups.group, wood.group, fires.group, wildfire.group, torch.group, flares.group, molotovs.group, spills.group, alight.group, rolling.group, headlamp.group, wolves.group, grazers.group, zombies.group, survivors.group, birds.group, sensesView.group, sled.group, garage.group, gunfire.group, blood.mesh, limbs.group, drop.heli.model.object, crate.object, mission.group);
+const surprises = (parts.surprises = new Surprises(parts)), underfoot = new Underfoot(parts);
+scene.add(mine.object, underfoot.group, landmarks.group, surprises.group, alarm.group, car.model.object, world.group, player.rig.object, snowfall.points, rain.lines, lightning.bolt, footprints.mesh, furrow.mesh, puffs.points, pickups.group, wood.group, fires.group, wildfire.group, torch.group, flares.group, molotovs.group, spills.group, alight.group, rolling.group, headlamp.group, wolves.group, grazers.group, zombies.group, survivors.group, birds.group, sensesView.group, sled.group, garage.group, gunfire.group, blood.mesh, limbs.group, drop.heli.model.object, drop.homeward.line.mesh, crate.object, mission.group);
 
 function placePlayer(x: number, z: number): void {
   world.update(x, z, Infinity);
@@ -275,6 +276,7 @@ function startRun(full = CONFIG.start.armed || askedArmed, again = false): void 
   landmarks.reset();
   herd.enter();
   surprises.enter();
+  underfoot.enter();
   mission.enter(world);
   car.trunk.fill(armed, 'few');
   boot.clear();
@@ -984,6 +986,7 @@ function update(dt: number): void {
   molotovs.update(palm, player.heading, world, puffs, dt);
   if (alight.count) alight.update([...zombies.list, ...survivors.list, ...wolves.list], puffs, dt);
   surprises.update(dt);
+  underfoot.update(dt);
   landmarks.update(dt);
   herd.update(dt);
   const lure = (surprises.list.find((s) => s.id === 'generator') as Generator).lure, showing = car.brightness > 0.15 && garage.dark > 0.35 && !car.seated;
@@ -1111,4 +1114,4 @@ void Promise.all([wolvesMade, deerMade, peopleMade]).then(() => {
 void sound.ready.then(() => loading.done('sounds'));
 
 // Handy in the browser console: blackfrost.goTo(x, z)
-if (import.meta.env.DEV) Object.assign(window, { blackfrost: { padMenu, pollPad: (dt: number) => { input.pad.riding = garage.ridden !== null; input.pad.slows = sightsSlow(); input.poll(padMenu.root === null, dt); padMenu.update(dt); }, grapple, wheel, keys, bagView, grazers, herd, mine, landmarks, surprises, dash, trailer, alarm, car, boot, molotovs, spills, alight, hands, garage, CONFIG, GEAR, puffs, limbs, goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, guns, get gun() { return player.gun; }, torch, wolves, zombies, survivors, foes, birds, senses, sensesView, flares, headlamp, rest, charted, food, chest, homestead, reading, condition, cold, medicine, bag, gather, clock, weather, winter, lightning, rain, applyMood, loadSeed, MOODS, update, beginAgain, drop, crate, mission, mainMenu, ending, vignette, hud, render: () => renderer.render(), sizeTo: (w: number, h: number, ratio: number) => { drawHeight = renderer.resize(w, h, ratio); rig.camera.aspect = w / h; rig.camera.updateProjectionMatrix(); }, gl: renderer.gl, renderer, pause, get world() { return world; } } });
+if (import.meta.env.DEV) Object.assign(window, { blackfrost: { underfoot, padMenu, pollPad: (dt: number) => { input.pad.riding = garage.ridden !== null; input.pad.slows = sightsSlow(); input.poll(padMenu.root === null, dt); padMenu.update(dt); }, grapple, wheel, keys, bagView, grazers, herd, mine, landmarks, surprises, dash, trailer, alarm, car, boot, molotovs, spills, alight, hands, garage, CONFIG, GEAR, puffs, limbs, goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, guns, get gun() { return player.gun; }, torch, wolves, zombies, survivors, foes, birds, senses, sensesView, flares, headlamp, rest, charted, food, chest, homestead, reading, condition, cold, medicine, bag, gather, clock, weather, winter, lightning, rain, applyMood, loadSeed, MOODS, update, beginAgain, drop, crate, mission, mainMenu, ending, vignette, hud, render: () => renderer.render(), sizeTo: (w: number, h: number, ratio: number) => { drawHeight = renderer.resize(w, h, ratio); rig.camera.aspect = w / h; rig.camera.updateProjectionMatrix(); }, gl: renderer.gl, renderer, pause, get world() { return world; } } });

@@ -158,6 +158,8 @@ export class Player {
   private due = 0;
   /** Something has hold of him, and how long he has been pulling away. */
   grabbed = false;
+  /** By the leg, so that he cannot take a step. */
+  rooted = false;
   struggle = 0;
   /** How badly he holds an aim, 0 to 1. */
   private running = false;
@@ -360,7 +362,7 @@ export class Player {
     if (this.carrying) speed = Math.min(speed, cfg.walkSpeed) * heavy(CONFIG.inventory.carrySpeed);
     if (this.drag > 0) speed = Math.min(speed, cfg.walkSpeed * 1.35) * (1 - this.drag);
     speed *= (1 - (intent.run ? cfg.aimRunSlows : 0.35) * this.raise) * (1 - CONFIG.cold.slowest * this.shiver) * (1 - CONFIG.health.slowest * this.frail) * (1 - (this.loadout.inHand === this.gunId ? this.gun?.numbers.slows ?? 0 : 0));
-    if (this.grabbed) { speed *= 0.2; if (moving) this.struggle += dt * CONFIG.grapple.walks; }
+    if (this.grabbed) { speed *= this.rooted ? 0 : 0.2; if (moving) this.struggle += dt * CONFIG.grapple.walks; }
     if (this.pushing) speed = Math.min(speed, cfg.walkSpeed * CONFIG.rolling.pushSpeed);
     if (moving && intent.aim !== null) speed *= this.strafeSpeed(intent.x, intent.z);
     // Rolled over to look behind, he has to come back round before he gets anywhere.

@@ -117,6 +117,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Jumping off ledges and cliffs: how high he steps off, when he rolls, stumbles or tumbles | `drops` in `src/config/him.ts`, `overEdge`, `fly` and `touchDown` in `src/player/Player.ts` |
 | Gullies | `gully` lines under `crags` in `src/config/land.ts`, `src/world/crags.ts` |
 | Natural jumps for the snowmobile | `leaps` in `src/config/land.ts`, `src/world/leaps.ts` |
+| Hands out of the ground: how often, how long it holds, where it can happen | `underfoot` in `src/config/land.ts`, `src/surprises/Underfoot.ts`; how it looks, `src/creatures/buried.ts` |
 | Surprises: which there are, and how many a run is dealt | `LIST` in `src/surprises/Surprises.ts`, one file each beside it, `surprises` in `src/config/land.ts` |
 | The abandoned car: how it looks, the seat, the lamps, the battery | `src/car/{carModel,Car}.ts`, `car` in `src/config/land.ts` |
 | What is in its trunk (`FEW`), and in what order things come out | `PACKED` in `src/car/Trunk.ts`, `src/car/unpacking.ts` |

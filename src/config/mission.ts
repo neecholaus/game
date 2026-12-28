@@ -32,7 +32,7 @@ export const mission = {
     crowd: 9, crowdFrom: 120, // of the dead hanging about it, and how near he is when they are put there
     team: [2, 4], // how many of them are alive
     comes: 75, // seconds from the call until the helicopter is over the lab
-    waves: [[6, 5], [28, 6], [52, 7]], // seconds after the call, and how many of the dead it brings
+    waves: [[4, 8], [17, 9], [30, 10], [44, 12], [58, 13]], // seconds after the call, and how many of the dead it brings
     pad: 18, // metres in front of the door where it sets down
     leaves: 17, // seconds in the air before the last words
   },
