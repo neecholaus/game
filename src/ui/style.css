@@ -92,6 +92,16 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
 .compass { position: absolute; right: 127px; bottom: 30px; width: 24px; height: 24px; border-radius: 50%; background: rgb(255 255 255 / 0.24); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
 .compass svg { position: absolute; inset: 0; width: 100%; height: 100%; stroke: #fff; stroke-width: 1.9; stroke-linecap: round; filter: drop-shadow(0 0 1px rgb(8 11 15 / 0.75)); }
 .compass .goal { stroke: #f2b632; stroke-width: 2.3; }
+.grab-cue { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 5px; transform: translate(-50%, -50%); opacity: 0; pointer-events: none; }
+.grab-cue.on { opacity: 1; }
+.grab-cue > div { position: relative; width: 58px; height: 58px; display: grid; place-items: center; border-radius: 50%; background: rgb(11 14 18 / 0.5); }
+.grab-cue svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.grab-cue circle { fill: none; stroke: rgb(96 100 107 / 0.5); stroke-width: 4; }
+.grab-cue .level { stroke: #e4dfd2; stroke-dasharray: 100; }
+.grab-cue.held .level { stroke: #e0301e; }
+.grab-cue kbd { font: inherit; font-size: 22px; font-weight: 700; color: #f2eee4; }
+.grab-cue span { font-size: 15px; font-weight: 600; color: #f2eee4; text-shadow: 0 1px 6px rgb(8 11 15 / 0.95); }
+
 .vitals { position: absolute; right: 34px; bottom: 30px; display: flex; gap: 7px; }
 .vital { width: 24px; height: 24px; opacity: 0; transition: opacity 0.35s; }
 .vital.on { opacity: 1; }

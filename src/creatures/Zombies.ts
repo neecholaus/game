@@ -2,6 +2,7 @@ import { Ragdoll } from '../people/Ragdoll';
 import { Group, Vector3 } from 'three';
 import { CONFIG } from '../config';
 import type { Blow, Foe, FoeGroup } from '../combat/Foes';
+import type { Throw } from '../combat/Throw';
 import { cuts, landing, mark, struck, whatIsLeft } from '../combat/wounds';
 import { cellSeed, createRng } from '../core/random';
 import { clamp, damp, lerp, smoothstep, wrapAngle } from '../core/math';
@@ -18,7 +19,7 @@ import { Walker, type Spot } from './Walker';
 import { ZombieAnimator } from './ZombieAnimator';
 
 export type ZombieSound = 'groan' | 'rasp' | 'pained' | 'dying' | 'scream' | 'bite' | 'beat' | 'glass' | 'ice' | 'splat' | 'thud';
-type Mood = 'idle' | 'follow' | 'check' | 'lured' | 'chase' | 'search' | 'grab' | 'beat' | 'climb' | 'reel' | 'dead';
+type Mood = 'idle' | 'follow' | 'check' | 'lured' | 'chase' | 'search' | 'lunge' | 'grab' | 'flung' | 'beat' | 'climb' | 'reel' | 'dead';
 
 /** What they need from whoever they are after. */
 export interface Victim extends Quarry { /** Too fast to be taken hold of. */ hurtles?: boolean; down: boolean; heading: number; grabbed: boolean; struggle: number }
@@ -108,6 +109,8 @@ class Zombie extends Walker implements Foe {
   onBurn: (share: number) => void = () => {};
   burn(share: number): void { this.onBurn(share); }
   turnTo(mood: Mood): void { this.mood = mood; this.time = 0; if (mood !== 'follow') this.leader = null; }
+  /** Being thrown, while he has hold of it. */
+  flight: Throw | null = null;
   /** Staggered by a blow, from 1 down to 0. It comes on all the same. */
   reeling = 0;
 }
@@ -119,6 +122,10 @@ export class Zombies implements FoeGroup {
   readonly list: Zombie[] = [];
   onSound: (kind: ZombieSound, at: Vector3, loudness: number) => void = () => {};
   onBite: (from: Vector3) => void = () => {};
+  /** He has fought loose of this one. True if he does something about it himself. */
+  onFree: (z: Zombie) => boolean = () => false;
+  /** One he threw has hit the ground. */
+  onSlam: (where: Vector3, hard: number) => void = () => {};
   /** Seconds before any of them can bite again. */
   private biteIn = 0;
   /** Seconds before any can take hold again, once he has pulled free. */
@@ -468,15 +475,15 @@ export class Zombies implements FoeGroup {
     } else {
       z.reeling = 1;
       // It loses its hold on him, or its way through a window, but nothing else it had in mind.
-      if (z.mood === 'grab' || z.mood === 'climb') z.turnTo('reel');
-      else if (z.mood !== 'chase' && z.mood !== 'beat') { z.goal = { x: blow.from.x, z: blow.from.z }; z.turnTo('chase'); }
+      if (z.mood === 'grab' || z.mood === 'lunge' || z.mood === 'climb') z.turnTo('reel');
+      else if (z.mood !== 'chase' && z.mood !== 'beat' && z.mood !== 'flung') { z.goal = { x: blow.from.x, z: blow.from.z }; z.turnTo('chase'); }
       if (down) this.shove(z, blow, way); else { z.lying = z.crawls ? 1 : 0; if (Math.random() < this.topples(z, blow, low)) this.fell(z, blow, way); } if (piece) this.cry(z, 0.7); else if (!again) this.onSound('pained', z.position, 1); }
   }
 
   /** How likely a blow it lives through is to put it on the ground. */
   private topples(z: Zombie, blow: Blow, lower: boolean): number {
     const c = CONFIG.falls;
-    if (z.lying || z.crawls || z.stiff > 0.5 || z.snagged || z.mood === 'climb') return 0;
+    if (z.lying || z.crawls || z.stiff > 0.5 || z.snagged || z.mood === 'climb' || z.mood === 'flung') return 0;
     // Half over a fence, it has nothing to hold itself up with.
     if (z.haul?.how === 'over' && blow.power > 0.15) return 1;
     const low = lower || blow.at.y - z.position.y < c.legsBelow, drives = blow.drives ?? 0;
@@ -603,6 +610,7 @@ export class Zombies implements FoeGroup {
 
   private act(z: Zombie, victim: Victim, living: Zombie[], dt: number): void {
     if (z.rag && z.rising === 0) { z.time += dt; z.roused = Math.max(0, z.roused - dt); return this.sprawl(z, victim, dt); }
+    if (z.mood === 'flung') return this.fling(z, dt);
     this.pace.set(z, z.speed);
     const c = CONFIG.zombies, { world } = this, at = z.position, dx = victim.position.x - at.x, dz = victim.position.z - at.z, d = Math.hypot(dx, dz), toHim = Math.atan2(dx, dz);
     z.time += dt;
@@ -669,16 +677,29 @@ export class Zombies implements FoeGroup {
             z.goal = z.went ? { x: at.x + z.went.x * c.presses, z: at.z + z.went.z * c.presses } : null;
             z.turnTo('search');
           }
-          if (this.slipping <= 0 && !z.haul && !victim.hurtles && d < c.grabs && !victim.down && Math.abs(victim.position.y - at.y) < 1.2 && Math.abs(wrapAngle(toHim - z.heading)) < 0.9 && !this.walled(z, victim)) { z.turnTo('grab'); z.bites = 0; this.onSound('rasp', at, 1); }
+          // Through a car window, or with another holding him already, there is no need to spring.
+          const easy = victim.grabbed || living.some((o) => o.mood === 'grab') || this.cab?.covers(victim.position.x, victim.position.z);
+          if (this.slipping <= 0 && !z.haul && !victim.hurtles && (easy || !this.lunging) && d < (easy ? c.grabs : z.crawls ? c.lunges * 0.75 : c.lunges) && !victim.down && Math.abs(victim.position.y - at.y) < 1.2 && Math.abs(wrapAngle(toHim - z.heading)) < 0.9 && !this.walled(z, victim)) { z.turnTo(easy ? 'grab' : 'lunge'); z.bites = 0; this.onSound('rasp', at, 1.4); }
           else this.blocked(z, goal);
+        }
+      } else if (z.mood === 'lunge') {
+        // Throws itself at him, arms out. There is just time to do something about it.
+        reach = 1; grab = 0.55; face = toHim; agility = 7;
+        const left = CONFIG.grapple.lungeSeconds - z.time;
+        if (d > 0.72) { goal = victim.position; pace = clamp((d - 0.6) / Math.max(left, 0.1), c.chase, c.lungePace); }
+        if (victim.down) z.turnTo('search');
+        else if (victim.hurtles || left <= 0) {
+          if (!victim.hurtles && d < c.grabs && !this.walled(z, victim)) z.turnTo('grab');
+          else { this.slipping = Math.max(this.slipping, c.lungeAgain); z.reeling = 0.7; z.turnTo('chase'); }
         }
       } else if (z.mood === 'grab') {
         grab = 1; face = toHim; agility = 9;
         if (victim.down) z.turnTo('search');
         else if (victim.hurtles) z.turnTo('chase');
-        else if (victim.struggle > c.breakFree * (z.arms === 2 ? 1 : z.arms ? 0.55 : 0.2)) {
+        else if (victim.struggle > this.hold(z)) {
           victim.struggle = 0;
           this.slipping = c.slips;
+          this.onFree(z);
           for (const o of living) if (o.mood === 'grab') this.shake(o, victim);
         }
         else if (d > c.grabs + 0.4) z.turnTo('chase');
@@ -686,7 +707,7 @@ export class Zombies implements FoeGroup {
         else if (d > (this.cab?.covers(victim.position.x, victim.position.z) ? 1.15 : 0.75)) { goal = victim.position; pace = 2.2; }
         else {
           victim.grabbed = true;
-          if (this.biteIn <= 0 && z.time > 0.75 + z.bites * c.biteEvery) { z.bites = Math.floor((z.time - 0.75) / c.biteEvery) + 1; this.biteIn = c.biteGap; this.onSound('bite', at, 1); this.onBite(at); }
+          if (this.biteIn <= 0 && z.time > c.firstBite + z.bites * c.biteEvery) { z.bites = Math.floor((z.time - c.firstBite) / c.biteEvery) + 1; this.biteIn = c.biteGap; this.onSound('bite', at, 1); this.onBite(at); }
         }
       } else if (z.mood === 'beat') {
         const { way, shelter } = z;
@@ -716,7 +737,7 @@ export class Zombies implements FoeGroup {
       } else if (z.mood === 'reel') { if (z.time > 1.1) z.turnTo('chase'); if (!z.goal) z.goal = { x: victim.position.x, z: victim.position.z }; }
       pace *= pushOn * (1 - z.stiff);
       agility *= 1 - z.stiff * 0.98;
-      z.brisk = z.crawls ? 22 : 5;
+      z.brisk = z.crawls ? 22 : z.mood === 'lunge' ? 13 : 5;
       // It gets no further than its arms have just pulled it.
       if (z.crawls) { goes = pace > 0.02 && goal !== null; pace = goes ? z.animator.drags.pace * CONFIG.gore.crawl * pushOn : 0; agility = Math.min(agility, 1.6); }
       else if (z.lying) pace = agility = 0;
@@ -761,7 +782,7 @@ export class Zombies implements FoeGroup {
   }
 
   private look(z: Zombie, victim: Victim, dt: number): void {
-    if (z.stiff > 0.6 || z.mood === 'grab' || z.mood === 'climb') return;
+    if (z.stiff > 0.6 || z.mood === 'lunge' || z.mood === 'grab' || z.mood === 'climb' || z.mood === 'flung') return;
     const c = CONFIG.zombies;
     const near = Math.hypot(victim.position.x - z.position.x, victim.position.z - z.position.z);
     this.lure(z, near < CONFIG.flare.minds && !victim.down, dt);
@@ -816,6 +837,66 @@ export class Zombies implements FoeGroup {
     const best = [...ways].sort((a, b) => reach(a) - reach(b))[0];
     if (best && reach(best) < 1.3) { z.way = best; z.shelter = shelter; z.notice = 1; z.turnTo('beat'); }
     else if (best && !best.isDoor && z.stuck > 0.5) z.goal = shelter.beside(best.opening, 0.4);
+  }
+
+  /** The one springing at him, and the first of those that have hold of him. */
+  get lunging(): Zombie | null { return this.list.find((z) => z.mood === 'lunge') ?? null; }
+  get holder(): Zombie | null { return this.list.find((z) => z.mood === 'grab') ?? null; }
+  /** How much pulling it takes to get loose of one. */
+  hold(z: Zombie): number { return CONFIG.zombies.breakFree * (z.arms === 2 ? 1 : z.arms ? 0.55 : 0.2); }
+  /** The nearest that is after him, on its feet, close enough to lay hands on and not behind him. */
+  within(at: Vector3, heading: number, reach: number): Zombie | null {
+    let best: Zombie | null = null, least = reach;
+    for (const z of this.list) {
+      const dx = z.position.x - at.x, dz = z.position.z - at.z, d = Math.hypot(dx, dz);
+      if (d < least && (z.mood === 'chase' || z.mood === 'reel') && !z.rag && !z.haul && !z.snagged && Math.abs(wrapAngle(Math.atan2(dx, dz) - heading)) < 1.3) { least = d; best = z; }
+    }
+    return best;
+  }
+  /** He has it off its feet: it goes where the throw does until he lets go. */
+  hurl(z: Zombie, t: Throw): void {
+    z.turnTo('flung');
+    z.flight = t; z.rag = null; z.rising = 0; z.haul = null; z.speed = 0;
+    this.slipping = Math.max(this.slipping, CONFIG.zombies.lungeAgain);
+    this.onSound('rasp', z.position, 1.2);
+  }
+  /** A boot in the face for one on its belly. */
+  kickOff(z: Zombie, t: Throw): void {
+    const x = Math.sin(t.from), y = Math.cos(t.from);
+    z.turnTo('reel'); z.reeling = 1; z.knock(x, y, 1.1);
+    z.animator.jolt.hit(0, -1, 0.8);
+    this.slipping = Math.max(this.slipping, CONFIG.zombies.lungeAgain);
+    this.onSound('pained', z.position, 1);
+  }
+  private fling(z: Zombie, dt: number): void {
+    const t = z.flight!, c = CONFIG.grapple, { object, bones } = z.rig;
+    z.time += dt;
+    z.animator.update({ x: t.middle.x, y: 0, z: t.middle.z, heading: z.heading, speed: 0, reach: 1, grab: 0.8, beat: 0, reel: 0.5, stiff: 0, lying: 0, crawl: 0, heightAt: () => t.him.y }, dt);
+    // Its legs trail after the rest of it.
+    const loose = smoothstep(0.1, 0.4, t.t);
+    bones.thighL.rotation.x += 0.75 * loose; bones.thighR.rotation.x += 0.35 * loose; bones.shinL.rotation.x += 0.7 * loose; bones.shinR.rotation.x += 0.9 * loose;
+    t.root(object.position); object.quaternion.copy(t.turn);
+    z.position.set(t.middle.x, this.world.heightAt(t.middle.x, t.middle.z), t.middle.z);
+    z.heading = t.way;
+    z.rig.detail(object.position.distanceTo(this.eye));
+    if (t.t < c.letsGo) return;
+    t.gone = true; z.flight = null;
+    const { velocity, spin } = t.flight(), x = Math.sin(t.way), y = Math.cos(t.way);
+    z.rag = new Ragdoll(object, bones, velocity, spin);
+    let down = false;
+    z.rag.onThump = (n) => { if (!down) { down = true; this.onSlam(z.position, Math.min(1, 0.5 + n / 8)); } else this.onSound('thud', z.position, Math.min(1, n / 6)); };
+    z.lying = 1; z.lieFor = lerp(c.stuns[0], c.stuns[1], Math.random());
+    z.roused = 45;
+    z.health -= c.harms;
+    if (z.health <= 0.02) { z.turnTo('dead'); this.forget(z); this.moved.delete(z.key); if (!z.rig.lost.has('head')) this.onSound('dying', z.position, 1); } else { z.goal = { x: t.him.x, z: t.him.z }; z.turnTo('chase'); this.onSound('pained', z.position, 1); }
+    // Anything in the way of it goes over as well, or is knocked back.
+    for (const o of this.list) {
+      const dx = o.position.x - t.him.x - x * 1.1, dz = o.position.z - t.him.z - y * 1.1;
+      if (o === z || !o.alive || o.rag || o.snagged || o.crawls || o.lying || o.mood === 'climb' || Math.hypot(dx, dz) > c.bowls) continue;
+      if (o.mood === 'grab' || o.mood === 'lunge') o.turnTo('chase');
+      o.reeling = 1; o.knock(x, y, 0.5);
+      if (Math.random() < c.bowledOver) this.fell(o, null, { x: x * 3, z: y * 3 });
+    }
   }
 
   /** He has pulled free. */

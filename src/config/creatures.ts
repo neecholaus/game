@@ -63,6 +63,9 @@ export const creatures = {
     bite: 0.115, // share of your health
     grabs: 1.25, // metres off it can take hold
     glances: 0.35, // chance a full swing misses the head and only staggers it
+    lunges: 2.05, lungePace: 6.4, // metres off it throws itself at him, and how fast at most
+    lungeAgain: 0.8, // seconds after one misses before another tries
+    firstBite: 1.05, // seconds it has hold of him before it bites
     biteEvery: 1.25, // seconds, while it holds on
     biteGap: 0.8, // and between any two bites, however many have hold of him
     knotsFrom: 240, // metres from the cabin before whole knots of them turn up

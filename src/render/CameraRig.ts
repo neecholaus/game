@@ -138,6 +138,11 @@ export class CameraRig {
     return beside * Math.min(1.6, this.distance / startDistance) * (1 - this.zoom) * (1 - this.room);
   }
 
+  /** 1 while something has hold of him: the view comes in on the two of them and will not keep still. */
+  gripped = 0;
+  private grippedNow = 0;
+  /** Which shoulder it looks over. */
+  get side(): number { return this.shoulder; }
   /** A knock from something heavy landing. 1 is a solid axe blow. */
   kick(strength: number): void { this.jolt = strength; this.joltAge = 0; }
 
@@ -225,11 +230,12 @@ export class CameraRig {
       this.camera.updateProjectionMatrix();
     }
     // Looking steeply down brings the lens in over his head, where it would only spin. Stand further off to keep it going round him.
-    const wide = 1 + (cfg.downTurns.wider - 1) * down;
+    const wide = (1 + (cfg.downTurns.wider - 1) * down) * lerp(1, 0.68, this.grippedNow);
     const reach = wide * lerp(this.rush('distance') * lerp(1, cfg.prone.distance, this.low) * lerp(this.distance, Math.max(cfg.aimNearest, this.distance * cfg.aimDistance), this.zoom), close.distance * lerp(1, 0.75, this.zoom * (1 - this.sights)), room);
     this.peerNow = damp(this.peerNow, this.peer, 4, dt);
     this.cabNow = damp(this.cabNow, this.cab, 6, dt);
     this.ridingNow = damp(this.ridingNow, this.riding, 2.5, dt);
+    this.grippedNow = damp(this.grippedNow, this.gripped, this.gripped ? 7 : 3.5, dt);
     const pace = Math.hypot(velocity.x, velocity.z);
     this.rushed = damp(this.rushed, this.zooming ? 0 : this.riding ? smoothstep(2, 9, pace) : smoothstep(2, 3, pace), 2.5, dt);
     // A look that carries the view most of the way across him takes him over to the other side, without a stop in the middle.
@@ -315,6 +321,7 @@ export class CameraRig {
       this.camera.rotateY((Math.sin(t * 8.2) + 0.7 * Math.sin(t * 3.1 + 1)) * much);
       this.camera.rotateX((Math.sin(t * 16.4 + 0.5) * 0.7 + 0.6 * Math.sin(t * 4.3)) * much);
     }
+    if (this.grippedNow > 0.01) { const t = this.time, much = this.grippedNow * DEG; this.camera.rotateY((Math.sin(t * 6.3) + 0.6 * Math.sin(t * 11.7)) * 0.55 * much); this.camera.rotateX(Math.sin(t * 8.9 + 1) * 0.45 * much); this.camera.rotateZ(Math.sin(t * 5.1) * 1.3 * much); }
     this.joltAge += dt;
     if (this.joltAge < 1) this.camera.rotateX(-this.jolt * 0.007 * Math.sin(this.joltAge * 38) * Math.exp(-this.joltAge * 9));
 

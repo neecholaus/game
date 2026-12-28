@@ -121,6 +121,8 @@ export function createBlows(g: Parts) {
 
   return {
     bleed,
+    /** Everything catches for a moment. */
+    stop: (seconds: number): void => caught.hold(seconds),
     /** A gun has just gone off in his hands. `much` is how far each shot sets it wandering. */
     shook(much: number): void { wild = Math.min(0.7, wild + much); },
     get wild(): number { return wild; },

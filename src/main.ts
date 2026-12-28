@@ -65,6 +65,7 @@ import { EndScreen } from './ui/EndScreen';
 import { Hud } from './ui/Hud';
 import { InventoryView } from './ui/InventoryView';
 import { createBlows } from './game/blows';
+import { createGrapple } from './game/grapple';
 import { createHands } from './game/hands';
 import { WeaponWheel } from './ui/WeaponWheel';
 import { Keys } from './gear/Keys';
@@ -573,7 +574,7 @@ car.barred = () => bag.arms ? 'Put it down first' : sled.towed ? 'Let go of the 
 car.onSound = (what, where, loudness) => playAt(({ crank: 'crank', door: 'door', lid: 'creak', switch: 'dry', glass: 'glass' } as const)[what], where, loudness, 20);
 car.onNoise = (what) => senses.make(what, car.position.x, car.position.z);
 
-const wound = new Vector3(), blows = createBlows(parts);
+const wound = new Vector3(), blows = createBlows(parts), grapple = createGrapple(parts, hudRoot, (seconds) => blows.stop(seconds));
 
 player.onHandsFull = () => hud.notify('Put it down first');
 wood.onEvent = (kind, where, dir, size) => {
@@ -919,6 +920,7 @@ function update(dt: number): void {
   dash.update(dt);
   trailer.update(player.position, dt);
   mine.update(player.position, dt);
+  grapple.update(dt);
   const swinging = hands.swinging() && !rest.asleep && !car.seated;
   player.update({ raise: input.aiming && !car.seated, ...rig.steer(x, y), run: input.running && !(scopeReady() && !x && !y), swing: swinging, press: swinging && input.click, aim: { heading: rig.heading, pitch: rig.gazePitch } }, dt);
   mission.update(dt);
@@ -1011,6 +1013,7 @@ function update(dt: number): void {
   steadyScope(dt);
   rig.update(player.position, player.velocity, (px, pz) => world.heightAt(px, pz), dt);
   drop.ground(rig.camera, dt);
+  grapple.show();
   world.cull(rig.camera);
   lens.zoom = Math.max(1, Math.tan((CONFIG.camera.fov * Math.PI) / 360) / Math.tan((rig.camera.fov * Math.PI) / 360));
   world.shelters.light(rig.camera, air);
@@ -1077,4 +1080,4 @@ void preparePeople([...DEAD, ...SURVIVORS, ...RESEARCHERS]).then(() => loading.d
 void sound.ready.then(() => loading.done('sounds'));
 
 // Handy in the browser console: blackfrost.goTo(x, z)
-if (import.meta.env.DEV) Object.assign(window, { blackfrost: { wheel, keys, bagView, arrows, grazers, herd, mine, landmarks, surprises, dash, trailer, alarm, car, boot, molotovs, spills, alight, hands, garage, CONFIG, GEAR, puffs, limbs, goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, guns, get gun() { return player.gun; }, torch, wolves, zombies, survivors, foes, birds, senses, sensesView, flares, headlamp, rest, charted, food, chest, homestead, reading, condition, cold, medicine, bag, gather, clock, weather, winter, lightning, rain, applyMood, loadSeed, MOODS, update, beginAgain, drop, crate, mission, mainMenu, ending, vignette, hud, render: () => renderer.render(), sizeTo: (w: number, h: number, ratio: number) => { drawHeight = renderer.resize(w, h, ratio); rig.camera.aspect = w / h; rig.camera.updateProjectionMatrix(); }, gl: renderer.gl, pause, get world() { return world; } } });
+if (import.meta.env.DEV) Object.assign(window, { blackfrost: { grapple, wheel, keys, bagView, arrows, grazers, herd, mine, landmarks, surprises, dash, trailer, alarm, car, boot, molotovs, spills, alight, hands, garage, CONFIG, GEAR, puffs, limbs, goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, guns, get gun() { return player.gun; }, torch, wolves, zombies, survivors, foes, birds, senses, sensesView, flares, headlamp, rest, charted, food, chest, homestead, reading, condition, cold, medicine, bag, gather, clock, weather, winter, lightning, rain, applyMood, loadSeed, MOODS, update, beginAgain, drop, crate, mission, mainMenu, ending, vignette, hud, render: () => renderer.render(), sizeTo: (w: number, h: number, ratio: number) => { drawHeight = renderer.resize(w, h, ratio); rig.camera.aspect = w / h; rig.camera.updateProjectionMatrix(); }, gl: renderer.gl, pause, get world() { return world; } } });

@@ -30,6 +30,22 @@ export const him = {
     between: 0.18, // seconds before the next
     noise: 0.5,
   },
+  /** Being taken hold of, and what he can do about it. F throws one as it lunges, or fights loose of it. */
+  grapple: {
+    lungeSeconds: 0.55, // from its lunge to its hands being on him: how long there is to act
+    early: 0.16, // seconds too soon that a press still counts
+    first: 1.35, // metres within which he can take hold of one that is after him before it lunges
+    throwSeconds: 0.72, kickSeconds: 0.42,
+    letsGo: 0.52, free: 0.72, // shares of that at which it leaves his hands, and he can do something else
+    round: 1.65, // radians round him it is swung, from in front
+    flips: 3.5, // radians it has gone over by when he lets go
+    flings: 1.5, slams: 2.6, spins: 6, // metres a second outwards and down, and radians a second, after that
+    harms: 0.3, // of a full axe blow
+    stuns: [1.3, 2.1], // seconds it lies there before it starts to get up
+    bowls: 1.15, bowledOver: 0.65, // metres round where it lands that others are caught by it, and the chance they go down
+    tap: 0.17, leans: 0.75, walks: 0.45, // what a tap of F, a second of holding it and a second of pulling away are worth, against `breakFree`
+    stops: 0.07, // seconds everything catches as it lands
+  },
   stamina: {
     enabled: true,
     runSeconds: 24, // of flat-out running from full to nothing
@@ -37,7 +53,7 @@ export const him = {
     walkSeconds: 20, // the same, walking or crawling
     waits: 0.7, // seconds after the last effort before any comes back
     runsAgain: 0.3, // how much he needs back before he can run, once he has run out
-    step: 0.16, roll: 0.22, swing: 0.05, vault: 0.05, // what each costs
+    throw: 0.13, step: 0.16, roll: 0.22, swing: 0.05, vault: 0.05, // what each costs
     weakCosts: 0.5, // more for running, when badly cold or hurt
   },
   player: {

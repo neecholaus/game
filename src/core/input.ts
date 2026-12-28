@@ -118,6 +118,9 @@ export class Input {
   /** The button went down just now, rather than being held. */
   get click(): boolean { return this.clicked && !this.choosing; }
 
+  /** What to call a key in a hint. */
+  label(code: string): string { return code.replace(/^(Key|Digit)/, ''); }
+
   isHeld(code: string): boolean { return this.held.has(code); }
   wasPressed(code: string): boolean {
     return this.pressed.has(code);

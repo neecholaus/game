@@ -14,6 +14,7 @@ import { poseReach, REST } from '../people/arms';
 import { poseLeg } from '../people/legs';
 import { LEG, type Rig } from '../people/skeleton';
 import type { Rests } from './mount';
+import type { Throw } from '../combat/Throw';
 import type { VaultStyle } from './vault';
 
 export interface MotionState {
@@ -49,6 +50,8 @@ export interface MotionState {
   huddle?: number;
   /** Throwing himself aside: how far through, whether it is a roll, and which way from where he faces. */
   dodge?: { t: number; roll: boolean; off: number } | null;
+  /** One of the dead he is throwing down or kicking off, and where the one that has hold of him stands. */
+  judo?: Throw | null; held?: Vector3 | null;
   /** In the air: progress from 0 to 1, height right now, and if it is over something, how: weight on the hands, and where they go. */
   leap: { t: number; lift: number; vault: { style: VaultStyle; grip: number; hold: Vector3 } | null } | null;
   heightAt(x: number, z: number): number;
@@ -123,6 +126,8 @@ export class Animator {
   private vaulting = false;
   /** Legs swung past to one side, both hands down, and weight on the hands: each eased, so nothing snaps. */
   private swept = 0;
+  private wrestle = 0;
+  private readonly foeAt = new Vector3();
   private squat = 0;
   private hung = 0;
   private readonly hold = new Vector3();
@@ -408,6 +413,39 @@ export class Animator {
       bones.chest.rotation.x += dip * 0.2;
       bones.head.rotation.x -= dip * 0.45; bones.head.rotation.z += dip * side * 0.3;
     }
+    // Held, he leans back out of reach of its teeth, straining first one way and then the other.
+    this.wrestle = damp(this.wrestle, s.held ? 1 - raise * 0.8 : 0, s.held ? 16 : 9, dt);
+    if (s.held) this.foeAt.copy(s.held);
+    const { wrestle } = this, strain = wrestle * Math.sin(this.time * 9.3), judo = s.judo ?? null;
+    if (wrestle > 0.01) {
+      bones.hips.position.y -= wrestle * 0.1; bones.hips.position.z -= wrestle * 0.06;
+      bones.hips.rotation.y += strain * 0.12;
+      bones.spine.rotation.x += wrestle * (0.1 + 0.05 * Math.sin(this.time * 6.1)); bones.spine.rotation.z += strain * 0.09;
+      bones.chest.rotation.x -= wrestle * 0.16; bones.chest.rotation.y += strain * 0.16;
+      bones.head.rotation.x -= wrestle * 0.28; bones.head.rotation.y += wrestle * 0.35;
+      feet[0].z += wrestle * 0.17; feet[1].z -= wrestle * 0.25; feet[1].pitch += wrestle * 0.35;
+      for (const [i, f] of feet.entries()) f.x += wrestle * (i ? -0.06 : 0.06);
+    }
+    // Low under it, then up and over: the back rounds and the arms follow it all the way down.
+    const thrown = judo && !judo.kick ? smoothstep(0, 0.1, judo.t) * (1 - smoothstep(0.7, 1, judo.t)) : 0;
+    const kicks = judo?.kick ? smoothstep(0, 0.3, judo.t) * (1 - smoothstep(0.45, 1, judo.t)) : 0;
+    if (thrown > 0.01) {
+      const { t, side, behind } = judo!, under = smoothstep(0.02, 0.22, t) * (1 - smoothstep(0.3, 0.5, t)), over_ = smoothstep(0.25, 0.56, t);
+      bones.hips.position.y -= thrown * (0.13 + 0.15 * under + 0.12 * over_); bones.hips.position.z -= thrown * 0.1 * over_;
+      bones.hips.rotation.x += thrown * (0.1 + 0.35 * over_); bones.hips.rotation.y -= thrown * side * 0.35 * under;
+      bones.spine.rotation.x += thrown * lerp(-0.12, 0.62, over_); bones.spine.rotation.y += thrown * side * lerp(-0.45, 0.3, over_); bones.spine.rotation.z -= thrown * side * 0.22 * over_;
+      bones.chest.rotation.x += thrown * lerp(-0.1, 0.42, over_); bones.chest.rotation.y += thrown * side * lerp(-0.45, 0.35, over_);
+      bones.head.rotation.x -= thrown * 0.35 * over_; bones.head.rotation.y -= thrown * side * lerp(-0.4, 0.1, over_);
+      // One leg is out straight for it to go over; the other takes the weight.
+      const out = side > 0 ? 0 : 1;
+      feet[out].x += thrown * side * 0.16; feet[out].z += thrown * (behind ? 0.12 : 0.36);
+      feet[1 - out].x -= thrown * side * 0.1; feet[1 - out].z -= thrown * 0.22;
+    }
+    if (kicks > 0.01) {
+      const f = feet[1];
+      f.y = lerp(f.y, 0.34, kicks); f.z = lerp(f.z, 0.72, kicks); f.x *= 1 - kicks * 0.8; f.pitch = lerp(f.pitch, -0.7, kicks);
+      bones.hips.position.y -= kicks * 0.05; bones.spine.rotation.x -= kicks * 0.2; bones.chest.rotation.x -= kicks * 0.08; bones.head.rotation.x += kicks * 0.35;
+    }
     const curled = Math.max(s.huddle ?? 0, ball);
     if (curled > 0.01) {
       bones.hips.position.lerp(this.axis.set(0, 0.17, -0.1), curled);
@@ -494,6 +532,15 @@ export class Animator {
       else if (free > 0.02) this.reach('R', grip('R'), free, new Vector3(-0.9, -0.5, -0.2));
     }
     if (lying) this.lying.arms(lying, (side, target, amount, elbow) => this.reach(side, target, amount, elbow));
+    const armed = this.loadout.inHand ? this.loadout.drawn : 0, clings = judo && !judo.kick ? smoothstep(0, 0.08, judo.t) * (1 - smoothstep(0.6, 0.85, judo.t)) : 0;
+    if (Math.max(wrestle, clings) > 0.01) {
+      // On its shoulders to hold it off, or in its clothes to bring it over. A hand with a weapon in it helps less.
+      object.updateWorldMatrix(true, true);
+      const much = Math.max(wrestle, clings), way = clings > 0 ? s.heading : Math.atan2(this.foeAt.x - s.position.x, this.foeAt.z - s.position.z), sx = Math.cos(way), sz = -Math.sin(way);
+      const hold = (side: number) => clings > 0 ? this.placeAt.copy(judo!.grip).add(this.axis.set(sx * 0.14 * side, 0, sz * 0.14 * side)) : this.placeAt.set(this.foeAt.x + sx * 0.19 * side - Math.sin(way) * 0.12, this.foeAt.y + 1.33, this.foeAt.z + sz * 0.19 * side - Math.cos(way) * 0.12);
+      this.reach('L', bones.chest.worldToLocal(hold(1)).clone(), much * (1 - this.torch * 0.7), new Vector3(0.9, -0.5, 0));
+      this.reach('R', bones.chest.worldToLocal(hold(-1)).clone(), much * (1 - armed * 0.65), new Vector3(-0.9, -0.5, 0));
+    }
     if (throwing > 0) {
       // Back beside his ear, up over the shoulder and out in front.
       const k = came, s_ = 1 - k, at = new Vector3(0.36, 0.36, -0.2).multiplyScalar(s_ * s_).addScaledVector(new Vector3(0.3, 0.78, 0.14), 2 * s_ * k).addScaledVector(new Vector3(0.12, 0.2, 0.52), k * k);
@@ -503,7 +550,7 @@ export class Animator {
     if (lying) object.updateWorldMatrix(true, true);
     const eye = this.eyeAt.set(0, 0.11, 0.09).applyQuaternion(bones.head.quaternion).add(bones.head.position);
     this.gear.update({
-      arms: this.arms, move, run, bob, time: this.time, dt, leftBusy: Math.max(this.torch, towHand, throwing),
+      arms: this.arms, move, run, bob, time: this.time, dt, leftBusy: Math.max(this.torch, towHand, throwing, wrestle, clings),
       aim: this.aimAt.copy(s.aim).applyQuaternion(this.chestTurn), up: this.aimUp.set(0, 1, 0).applyQuaternion(this.chestTurn),
       flat, tucked: ball, eye, above: (place) => { const p = bones.chest.localToWorld(this.placeAt.copy(place)); return p.y - s.heightAt(p.x, p.z); },
     }, this.rig.backpack.visible);
