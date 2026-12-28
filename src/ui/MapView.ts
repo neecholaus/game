@@ -6,7 +6,7 @@ import type { WorldGen } from '../world/WorldGen';
 
 const RES = 480;
 
-/** A shaded chart of the whole region. Drawn a few rows per frame so it never stalls play. */
+/** A shaded chart of the whole region. Drawn for a moment each frame, so it never stalls play. */
 export class MapView {
   private root = document.createElement('div');
   private canvas = document.createElement('canvas');
@@ -57,9 +57,10 @@ export class MapView {
     this.marker.style.top = `${(z / size + 0.5) * 100}%`;
     this.marker.style.transform = `translate(-50%, -50%) rotate(${Math.PI - heading}rad)`;
     if (this.row >= RES) return;
-    const until = Math.min(RES, this.row + 6);
-    for (; this.row < until; this.row++) this.drawRow(this.row);
-    this.ctx.putImageData(this.image, 0, 0);
+    // Sooner if he is waiting to read it.
+    const from = this.row, until = performance.now() + (this.root.classList.contains('open') ? 14 : 2);
+    do this.drawRow(this.row++); while (this.row < RES && performance.now() < until);
+    this.ctx.putImageData(this.image, 0, 0, 0, from, RES, this.row - from);
   }
 
   private drawRow(j: number): void {

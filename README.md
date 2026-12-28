@@ -118,7 +118,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | What is in its trunk (`FEW`), and in what order things come out | `PACKED` in `src/car/Trunk.ts`, `src/car/unpacking.ts` |
 | The blur over every face | `faceBlur` in `src/config/`, `src/render/faceBlur.ts` |
 | The painted look | `src/render/paint.ts`, `paint` (people, wolves) and `paintWorld` (trees, rocks, buildings) in `src/config/` |
-| Test tools | `tools/bot.js`, `tools/speed.js`, `tools/crowd.js`, `tools/slip.js`, `tools/ride.js`, `tools/drop.js` (the way in), `tools/keep.js` (a game is the same after a reload), `tools/pack.js` (the dead following each other, and running him down), `tools/swing.js` (the axe on the move), `tools/fence.js` (the dead getting over things), `tools/lab.js` (the lab and the pickup), `tools/trees.js` (how the trees look and what they cost), `tools/menu.js` (the menu in every weather, and the arrival), `tools/chop.js`, `tools/gait.js`; each says how to use it at the top |
+| Test tools | `tools/bot.js`, `tools/speed.js`, `tools/crowd.js`, `tools/hunt.js` (what a chase costs, and any frame that hangs), `tools/slip.js`, `tools/ride.js`, `tools/drop.js` (the way in), `tools/keep.js` (a game is the same after a reload), `tools/pack.js` (the dead following each other, and running him down), `tools/swing.js` (the axe on the move), `tools/fence.js` (the dead getting over things), `tools/lab.js` (the lab and the pickup), `tools/trees.js` (how the trees look and what they cost), `tools/menu.js` (the menu in every weather, and the arrival), `tools/chop.js`, `tools/gait.js`; each says how to use it at the top |
 | How far noise carries and how well you are seen | `senses` in `src/config/`, `src/world/Senses.ts`; the tuning panel can draw it |
 | Walk, run and idle motion | `src/player/Animator.ts` |
 | Axe swing poses and timing | `src/player/AxeSwing.ts` |
@@ -185,6 +185,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Weapons list and key order | `src/ui/WeaponBar.ts`, `src/gear/Loadout.ts`; how long a gun stays out: `player.gunStaysUp`, `gunStaysOut` |
 | Rounds in the gun | `src/ui/ShellCount.ts` |
 | Health and warmth marks, and the compass | `src/ui/Vitals.ts`, `src/ui/Compass.ts`; sizes and colours in `src/ui/style.css` |
+| Slow things made on other threads while the game runs: sounds, people's bodies | `src/workshop/` (`jobs.ts` is what it can make) |
 | The ring while the page loads, and what it waits for | `src/ui/Loading.ts`, `loading` in `src/main.ts`, `src/start.ts`; `#loading` in `index.html` and `src/ui/style.css` |
 | How long until he jumps, and how the helicopter comes in | `drop.pass` in `src/config/mission.ts` |
 | Birds: how many, how often they call | `birds` in `src/config/`, `src/creatures/Birds.ts`, `src/creatures/birdModel.ts` |

@@ -2,18 +2,27 @@ import { CONFIG } from '../config';
 import { EngineBed } from './EngineBed';
 import { RotorBed } from './RotorBed';
 import { FireBed } from './FireBed';
-import { Foley, type FoleySound } from './Foley';
-import { Footsteps, type Surface } from './Footsteps';
+import { benches } from '../workshop/workshop';
+import { Foley, SOUNDS, VARIANTS, type FoleySound } from './Foley';
+import { Footsteps, STEPS, SURFACES, type Surface } from './Footsteps';
 import { RainBed } from './RainBed';
 import { soundscapeFor, type Soundscape } from './soundscapes';
 import { Space, type Spot } from './Space';
 import { Wind } from './Wind';
+
+/** Samples a second in what is made here. The browser fits it to the speakers. */
+const RATE = 48000;
 
 /**
  * Everything audible. Browsers block sound until the first key or click, so the
  * audio graph is only built then. Changing area eases between soundscapes.
  */
 export class Sound {
+  /** Begun as the page loads, so that they are there by the first click. Those most needed first. */
+  private walked = Array.from({ length: STEPS }, () => SURFACES).flat().map((name) => ({ name, out: benches.sounds.ask('step', { surface: name, rate: RATE }) }));
+  private sounds = Array.from({ length: VARIANTS }, () => Object.keys(SOUNDS) as FoleySound[]).flat().map((name) => ({ name, out: benches.sounds.ask('sound', { name, rate: RATE }) }));
+  /** When everything has been made. */
+  readonly ready = Promise.all([...this.walked, ...this.sounds].map((s) => s.out));
   private ctx: AudioContext | null = null;
   private master!: GainNode;
   private echo!: GainNode;
@@ -117,8 +126,8 @@ export class Sound {
     this.wind = new Wind(ctx);
     this.space = new Space(ctx);
     this.space.muffled = (spot) => this.muffled(spot);
-    this.steps = new Footsteps(ctx, this.space);
-    this.foley = new Foley(ctx, this.space);
+    this.steps = new Footsteps(ctx, this.space, this.walked, RATE);
+    this.foley = new Foley(ctx, this.space, this.sounds, RATE);
     this.fire = new FireBed(ctx, this.space);
     this.flare = new FireBed(ctx, this.space, true);
     this.rainBed = new RainBed(ctx);

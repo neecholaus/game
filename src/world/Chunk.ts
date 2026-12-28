@@ -48,6 +48,38 @@ function farIndex(): BufferAttribute {
 
 type Sample = ReturnType<WorldGen['sample']>;
 
+interface Shape { heights: Float32Array; position: Float32Array; normal: Float32Array; surface: Float32Array; road: Float32Array }
+/** The ground itself, from samples a point further out than it all round. */
+function* shape(cx: number, cz: number, samples: Sample[]): Generator<void, Shape> {
+  const x0 = cx * SIZE, z0 = cz * SIZE, heights = new Float32Array(ROW * ROW);
+  const pad = ROW + 2;
+
+  const position = new Float32Array(ROW * ROW * 3);
+  const normal = new Float32Array(ROW * ROW * 3);
+  const surface = new Float32Array(ROW * ROW * 4), road = new Float32Array(ROW * ROW * 3);
+  for (let j = 0; j < ROW; j++) {
+    if (j % 8 === 0) yield;
+    for (let i = 0; i < ROW; i++) {
+      const v = j * ROW + i;
+      const p = (j + 1) * pad + i + 1;
+      const s = samples[p];
+      const gx = (samples[p + 1].height - samples[p - 1].height) / (2 * STEP);
+      const gz = (samples[p + pad].height - samples[p - pad].height) / (2 * STEP);
+      const slope = Math.hypot(gx, gz);
+      const inv = 1 / Math.sqrt(1 + slope * slope);
+      const ground = describeGround({ ...s, slope });
+      heights[v] = s.height;
+      position.set([x0 + i * STEP, s.height, z0 + j * STEP], v * 3);
+      normal.set([-gx * inv, inv, -gz * inv], v * 3);
+      // Below nothing is grass, so one number says both.
+      surface.set([s.iceBlend, ground.rock, ground.snowDepth - ground.bare, 0], v * 4);
+      // Far from it the first number only has to be large.
+      road.set([s.road || s.along ? s.across : 99, s.along, s.road], v * 3);
+    }
+  }
+  return { heights, position, normal, surface, road };
+}
+
 /** Make a chunk a little at a time, so the work can be spread over several frames. */
 export function* buildChunk(gen: WorldGen, cx: number, cz: number, material: Material): Generator<void, Chunk> {
   // One extra ring of samples so normals match across chunk borders.
@@ -57,7 +89,7 @@ export function* buildChunk(gen: WorldGen, cx: number, cz: number, material: Mat
     for (let i = 0; i < pad; i++) samples[j * pad + i] = gen.sample(cx * SIZE + (i - 1) * STEP, cz * SIZE + (j - 1) * STEP);
     yield;
   }
-  const chunk = new Chunk(cx, cz, material, samples);
+  const chunk = new Chunk(cx, cz, material, yield* shape(cx, cz, samples));
   yield;
   yield* chunk.plant(gen);
   return chunk;
@@ -75,35 +107,10 @@ export class Chunk {
   far = true;
   /** Chunks away from the player. */
   ring = 99;
-  private heights = new Float32Array(ROW * ROW);
+  private heights: Float32Array;
 
-  constructor(readonly cx: number, readonly cz: number, material: Material, samples: Sample[]) {
-    const x0 = cx * SIZE, z0 = cz * SIZE;
-    const pad = ROW + 2;
-
-    const position = new Float32Array(ROW * ROW * 3);
-    const normal = new Float32Array(ROW * ROW * 3);
-    const surface = new Float32Array(ROW * ROW * 4), road = new Float32Array(ROW * ROW * 3);
-    for (let j = 0; j < ROW; j++) {
-      for (let i = 0; i < ROW; i++) {
-        const v = j * ROW + i;
-        const p = (j + 1) * pad + i + 1;
-        const s = samples[p];
-        const gx = (samples[p + 1].height - samples[p - 1].height) / (2 * STEP);
-        const gz = (samples[p + pad].height - samples[p - pad].height) / (2 * STEP);
-        const slope = Math.hypot(gx, gz);
-        const inv = 1 / Math.sqrt(1 + slope * slope);
-        const ground = describeGround({ ...s, slope });
-        this.heights[v] = s.height;
-        position.set([x0 + i * STEP, s.height, z0 + j * STEP], v * 3);
-        normal.set([-gx * inv, inv, -gz * inv], v * 3);
-        // Below nothing is grass, so one number says both.
-        surface.set([s.iceBlend, ground.rock, ground.snowDepth - ground.bare, 0], v * 4);
-        // Far from it the first number only has to be large.
-        road.set([s.road || s.along ? s.across : 99, s.along, s.road], v * 3);
-      }
-    }
-
+  constructor(readonly cx: number, readonly cz: number, material: Material, { heights, position, normal, surface, road }: Shape) {
+    this.heights = heights;
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(position, 3));
     g.setAttribute('normal', new BufferAttribute(normal, 3));

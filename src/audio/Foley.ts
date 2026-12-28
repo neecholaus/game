@@ -431,29 +431,22 @@ export const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: 
     make: () => { const low = smoother(); return (t, n) => low(n(), 0.3) * (Math.exp(-(((t - 0.12) / 0.07) ** 2)) + 0.7 * Math.exp(-(((t - 0.42) / 0.1) ** 2))); },
   },
 };
-const VARIANTS = 3;
+/** How many of each are made. */
+export const VARIANTS = 3;
 /** Real recordings, which take the place of the made-up sound they are named after. See voices/README.md. */
 const RECORDED = import.meta.glob<string>('./voices/*.mp3', { eager: true, query: '?url', import: 'default' });
 
-/** One-off sounds for actions, synthesised at start-up like the footsteps. */
+/** One-off sounds for actions, made at start-up like the footsteps. */
 export class Foley {
   readonly output: GainNode;
   private buffers = {} as Record<FoleySound, AudioBuffer[]>;
   private last: Partial<Record<FoleySound, AudioBuffer>> = {};
 
-  constructor(private ctx: BaseAudioContext, private space: Space) {
+  /** `made` is every sound there is, each as it comes. */
+  constructor(private ctx: BaseAudioContext, private space: Space, made: Made<FoleySound>[], rate: number) {
     this.output = ctx.createGain();
-    // Made one at a time between frames, because all of them at once would freeze the game for a moment.
-    const names = Object.keys(SOUNDS) as FoleySound[];
-    for (const name of names) this.buffers[name] = [];
-    const waiting = Array.from({ length: VARIANTS }, () => names).flat();
-    const makeNext = () => {
-      const name = waiting.shift();
-      if (!name) { void this.bringRecorded(); return; }
-      this.buffers[name].push(render(ctx, SOUNDS[name]));
-      setTimeout(makeNext, 30);
-    };
-    makeNext();
+    for (const name of Object.keys(SOUNDS) as FoleySound[]) this.buffers[name] = [];
+    void Promise.all(made.map(async ({ name, out }) => { this.buffers[name].push(bufferOf(ctx, await out, rate)); })).then(() => this.bringRecorded());
   }
 
   /** Bring in the recordings, each made as loud as what it replaces so the balance of everything holds. */
@@ -475,10 +468,11 @@ export class Foley {
 
   /** Without a place it is his own: at his ears. `follow` keeps it with whatever is at `from` as that moves. */
   play(name: FoleySound, loudness: number, from?: Spot, follow = false): void {
-    const source = this.ctx.createBufferSource();
     const made = this.buffers[name];
-    if (!made.length) made.push(render(this.ctx, SOUNDS[name]));
+    // Still being made, in the first moments.
+    if (!made.length) return;
     // Never the same one twice running, if there is a choice.
+    const source = this.ctx.createBufferSource();
     let pick = Math.floor(Math.random() * made.length);
     if (made.length > 1 && made[pick] === this.last[name]) pick = (pick + 1) % made.length;
     source.buffer = this.last[name] = made[pick];
@@ -565,21 +559,27 @@ function smoother() {
   return (x: number, amount: number) => (y += (x - y) * amount);
 }
 
-/** Exported for measuring. */
-export function render(ctx: BaseAudioContext, { seconds, level, make }: (typeof SOUNDS)[FoleySound]): AudioBuffer {
-  const n = Math.floor(seconds * ctx.sampleRate);
-  const buffer = ctx.createBuffer(1, n, ctx.sampleRate);
-  const out = buffer.getChannelData(0);
+/** Something on its way from the workshop. */
+export interface Made<T> { name: T; out: Promise<Float32Array> }
+export function bufferOf(ctx: BaseAudioContext, data: Float32Array, rate: number): AudioBuffer {
+  const buffer = ctx.createBuffer(1, data.length, rate);
+  buffer.getChannelData(0).set(data);
+  return buffer;
+}
+
+export function samples({ seconds, level, make }: (typeof SOUNDS)[FoleySound], rate: number): Float32Array {
+  const n = Math.floor(seconds * rate);
+  const out = new Float32Array(n);
   const synth = make();
   const noise = () => Math.random() * 2 - 1;
   let peak = 0;
   for (let i = 0; i < n; i++) {
-    const t = i / ctx.sampleRate;
+    const t = i / rate;
     out[i] = synth(t, noise) * Math.min(1, t * 1500) * Math.min(1, (seconds - t) * 40);
     peak = Math.max(peak, Math.abs(out[i]));
   }
   for (let i = 0; i < n; i++) out[i] *= level / peak;
-  return buffer;
+  return out;
 }
 
 const smooth = (x: number) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); };

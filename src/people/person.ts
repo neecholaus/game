@@ -1,5 +1,7 @@
-import { Group, Quaternion, Skeleton, SkinnedMesh, Vector3, Vector4, type BufferGeometry, type MeshStandardMaterial, type Object3D } from 'three';
+import { BufferAttribute, BufferGeometry, Group, Quaternion, Skeleton, SkinnedMesh, Sphere, Vector3, Vector4, type MeshStandardMaterial, type Object3D } from 'three';
 import { createBackpack } from '../items/backpack';
+import type { Shaped } from '../workshop/jobs';
+import { benches } from '../workshop/workshop';
 import { createClothMaterial, GASHES } from './clothMaterial';
 import { partsBelow, severed, stumpFor, type Part, type Severed } from './limbs';
 import { sculpt } from './sculpt';
@@ -15,18 +17,27 @@ const MIDDLE_FROM = 7, FAR_FROM = 14;
 export const lens = { zoom: 1 };
 
 const bodies = new Map<Look, Map<number, BufferGeometry>>();
+const sizesOf = (look: Look): Map<number, BufferGeometry> => { let sizes = bodies.get(look); if (!sizes) bodies.set(look, (sizes = new Map())); return sizes; };
 function body(look: Look, cell: number): BufferGeometry {
-  let sizes = bodies.get(look);
-  if (!sizes) bodies.set(look, (sizes = new Map()));
+  const sizes = sizesOf(look);
   if (!sizes.has(cell)) sizes.set(cell, sculpt(dress(look), JOINT_NAMES.length, cell));
   return sizes.get(cell)!;
 }
-/** Sculpting takes a moment, so do a crowd's looks one at a time before they are needed. */
-export function preparePeople(looks: Look[], then?: () => void): void {
-  const jobs = looks.flatMap((l) => [() => body(l, FAR), () => body(l, MIDDLE), () => body(l, CLOSE)]);
-  const next = () => { const job = jobs.shift(); if (!job) return then?.(); job(); setTimeout(next, 120); };
-  next();
+/** Sculpting takes a moment, so a crowd's looks are made in the workshop before they are needed, the first of them first. */
+export async function preparePeople(looks: Look[]): Promise<void> {
+  await Promise.all(looks.flatMap((look) => [FAR, MIDDLE, CLOSE].map(async (cell) => {
+    const made = shaped(await benches.bodies.ask('body', { look, cell })), sizes = sizesOf(look);
+    // Someone may have needed it sooner.
+    if (!sizes.has(cell)) sizes.set(cell, made);
+  })));
 }
+function shaped({ index, parts }: Shaped): BufferGeometry {
+  const g = new BufferGeometry();
+  for (const [name, { array, size }] of Object.entries(parts)) g.setAttribute(name, new BufferAttribute(array, size));
+  return g.setIndex(new BufferAttribute(index, 1));
+}
+/** Room for anyone in any pose, about where they stand, so that those out of sight are not drawn. */
+const ROOM = new Sphere(new Vector3(0, 0.9, 0), 2.3);
 
 export interface Person extends Rig {
   look: Look;
@@ -54,7 +65,8 @@ export function createPerson(look: Look, fine = false): Person {
   const material: MeshStandardMaterial = createClothMaterial(frost, gashes, 1, char);
   const mesh = new SkinnedMesh(body(look, near), material);
   mesh.castShadow = mesh.receiveShadow = true;
-  mesh.frustumCulled = false;
+  mesh.frustumCulled = !fine;
+  mesh.boundingSphere = ROOM;
   mesh.add(bones.hips);
   mesh.updateMatrixWorld(true);
   mesh.bind(new Skeleton(JOINT_NAMES.map((n) => bones[n])));

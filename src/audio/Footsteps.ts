@@ -1,3 +1,4 @@
+import { bufferOf, type Made } from './Foley';
 import type { Space, Spot } from './Space';
 
 export type Surface = 'snow' | 'deepSnow' | 'ice' | 'rock' | 'grass' | 'boards';
@@ -28,7 +29,10 @@ const RECIPES: Record<Surface, Recipe> = {
   grass: { seconds: 0.3, grains: 70, grainMs: [3, 12], crisp: 0.3, thump: 0.3, thumpHz: 82, scrape: 0.16, soften: 2300, level: 0.3 },
   boards: { seconds: 0.26, grains: 10, grainMs: [2, 7], crisp: 0.45, thump: 0.9, thumpHz: 92, scrape: 0.05, soften: 2600, level: 0.5 },
 };
-const VARIANTS = 6;
+/** How many of each are made. */
+export const STEPS = 6;
+export const SURFACES = Object.keys(RECIPES) as Surface[];
+export const step = (surface: Surface, rate: number): Float32Array => synthesise(RECIPES[surface], rate);
 
 /** Which sound a patch of ground makes. */
 export function surfaceOf(ground: { ice: number; rock: number; snowDepth: number; bare?: number; indoors?: boolean }): Surface {
@@ -45,17 +49,18 @@ export class Footsteps {
   private sounds = {} as Record<Surface, AudioBuffer[]>;
   private last = -1;
 
-  constructor(private ctx: BaseAudioContext, private space: Space) {
+  constructor(private ctx: BaseAudioContext, private space: Space, made: Made<Surface>[], rate: number) {
     this.output = ctx.createGain();
-    for (const surface of Object.keys(RECIPES) as Surface[]) {
-      this.sounds[surface] = Array.from({ length: VARIANTS }, () => synthesise(ctx, RECIPES[surface]));
-    }
+    for (const surface of SURFACES) this.sounds[surface] = [];
+    for (const { name, out } of made) void out.then((data) => this.sounds[name].push(bufferOf(ctx, data, rate)));
   }
 
   /** `strength` is about 0.6 walking and 1 running; `side` places left and right feet. Someone else's come `from` somewhere. */
   play(surface: Surface, strength: number, side: number, from?: Spot): void {
-    let pick = Math.floor(Math.random() * VARIANTS);
-    if (pick === this.last) pick = (pick + 1) % VARIANTS;
+    const { length } = this.sounds[surface];
+    if (!length) return;
+    let pick = Math.floor(Math.random() * length);
+    if (pick === this.last) pick = (pick + 1) % length;
     this.last = pick;
     const source = this.ctx.createBufferSource();
     source.buffer = this.sounds[surface][pick];
@@ -73,11 +78,9 @@ export class Footsteps {
   }
 }
 
-function synthesise(ctx: BaseAudioContext, r: Recipe): AudioBuffer {
-  const rate = ctx.sampleRate;
+function synthesise(r: Recipe, rate: number): Float32Array {
   const n = Math.floor(r.seconds * rate);
-  const buffer = ctx.createBuffer(1, n, rate);
-  const out = buffer.getChannelData(0);
+  const out = new Float32Array(n);
 
   // Heel presses in, then the weight rolls onto the toe: two overlapping swells.
   const pressure = (t: number) => Math.exp(-(((t - 0.16) / 0.12) ** 2)) + 0.75 * Math.exp(-(((t - 0.5) / 0.2) ** 2));
@@ -119,5 +122,5 @@ function synthesise(ctx: BaseAudioContext, r: Recipe): AudioBuffer {
   let peak = 0;
   for (const v of out) peak = Math.max(peak, Math.abs(v));
   for (let i = 0; i < n; i++) out[i] *= r.level / peak;
-  return buffer;
+  return out;
 }
