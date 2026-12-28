@@ -133,7 +133,7 @@ export function placeMine(gen: WorldGen): Landmark | null {
     ...[5.2, 14.7, 24.2].flatMap((a) => [wall('trailerSide', a, -MINE.left + 0.8), wall('trailerSide', a, MINE.right - 0.8)]), wall('trailerSide', -0.7, h + 5.6, true), wall('trailerSide', -0.7, h + 7, true), wall('trailerEnd', -0.7, -h - 1.9, true), wall('trailerEnd', -0.7, -h - 3.4, true), wall('trailerSide', back - 1.2, -1.5, true), wall('trailerSide', back - 1.2, 8.2, true),
     wall('trailerEnd', fa, fb - 1.1), wall('trailerEnd', fa, fb + 1.1), wall('trailerEnd', fa - 1.5, fb, true), wall('trailerEnd', fa + 1.5, fb, true), wall('trailerDoor', long - 5.5, -0.85), wall('trailerDoor', long - 5.5, -0.35),
   ];
-  const goods = ([['belt', 160, long - 1.2, 0.4], ['kit', 1, long - 0.8, -0.6], ['fuel', 1, long - 2, -0.9], ['plug', 1, long - 2.4, 0.9], ['molotov', 2, t + 0.5, deep - 0.7], ['kindling', 6, t - 0.6, deep - 1.4], ['cartridges', 6, t - 0.4, 6]] as const).map(([what, count, a, b], i) => ({ what: what as FindId, count, turn: i * 1.9, ...at(a, b) }));
+  const goods = ([['belt', 160, long - 1.2, 0.4], ['kit', 1, long - 0.8, -0.6], ['fuel', 1, long - 2, -0.9], ['plug', 1, long - 2.4, 0.9], ['molotov', 2, t + 0.5, deep - 0.7], ['kindling', 6, t - 0.6, deep - 1.4], ['cartridges', 20, t - 0.4, 6]] as const).map(([what, count, a, b], i) => ({ what: what as FindId, count, turn: i * 1.9, ...at(a, b) }));
   const bodies: Fallen[] = ([[t + 0.3, 5.2, 1], [t - 0.5, 7.4, 0], [t + 0.4, 9, -1], [4.5, 0.8, 1]] as const).map(([a, b, lying], i) => ({ key: `mine:${i}`, ...at(a, b), heading: rng() * 6.28, look: Math.floor(rng() * 100), lying, stirs: i < 3, ...(i < 3 ? { waits: true } : {}) }));
   return { id: 'mine', name: 'An old mine', ...best, props, goods, bodies };
 }

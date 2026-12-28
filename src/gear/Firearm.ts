@@ -11,6 +11,8 @@ export interface FirearmNumbers {
   frightens: number;
   /** Seconds from one shot to the next, for guns that load themselves. */
   cycleSeconds?: number;
+  /** Fires once for each pull of the trigger, not for as long as it is held. */
+  semi?: boolean;
   /** How much further it wanders with each shot, and how much its weight slows him. */
   wild?: number; slows?: number;
 }

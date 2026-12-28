@@ -18,31 +18,6 @@ export const weapons = {
     makeSeconds: 4,
     inShelters: 0.14, bottles: 0.35, // chance that a shelter holds a full one, and an empty bottle or two
   },
-  /** Hold to draw, let go to loose. Nearly silent, and at its best against whoever has not noticed him. */
-  bow: {
-    holds: 0, // only what is on the string
-    foundWith: 1,
-    found: 12, // arrows beside it
-    loadSeconds: 0.85, // to take one from the quiver and set it to the string
-    raiseSeconds: 0.32,
-    drawSeconds: 0.75,
-    holdSeconds: 3.5, tiresSeconds: 8, // at full draw, before his arms begin to shake, and before he has to let it down
-    least: 0.3, // the least draw an arrow leaves at, for a quick click
-    speed: 72, // metres a second at full draw
-    zero: 30, // metres; closer it lands a little high, further it drops
-    pellets: 1,
-    spread: 0.25, // degrees at full draw, five times that at a short one
-    range: 130,
-    sway: 0.9,
-    shakes: 1.1, // how much worse the aim gets as his arms tire
-    power: 0.85,
-    unaware: 2.6, // times that, against someone who does not know he is there
-    kick: 0.35,
-    frightens: 0.02,
-    reach: 1.6, // metres, to pull arrows back out
-    breaksInBody: 0.25, breaksInWood: 0.2, breaksInSnow: 0.03, // chance each one is no use again
-    most: 60, // left about before the oldest go
-  },
   /** A light one, fired from the shoulder. */
   machinegun: {
     holds: 100, // in the box under it
@@ -91,34 +66,21 @@ export const weapons = {
     kick: 3.4, // how hard it jolts the view
     frightens: 0.55, // chance that each wolf in earshot runs
   },
-  rifle: {
-    holds: 4,
-    foundWith: 3,
-    pumpSeconds: 1.15, // to work the bolt
-    settleSeconds: 0.45, // before he starts on it
-    loadSeconds: 0.75,
-    raiseSeconds: 0.42,
+  /** One round for each pull of the trigger, however long it is held. */
+  ar15: {
+    holds: 25, // in the magazine
+    foundWith: 25,
+    loadSeconds: 2.1, // for a whole magazine
+    raiseSeconds: 0.27,
+    cycleSeconds: 0.11, // at the soonest, from one shot to the next
+    semi: true,
     pellets: 1,
-    spread: 0.02,
-    range: 230, // about as far as the fog lets anyone see
-    sway: 0.62,
-    power: 2.4,
-    throughWood: 0.6, // share of its power left after one wall
-    kick: 5.5,
-    frightens: 0.9,
-    flight: { speed: 620, zero: 75 }, // metres a second, and metres
-  },
-  scope: {
-    fov: 7.5, // degrees seen through it
-    comesIn: 0.4, goesOut: 0.26, // seconds from the shoulder to the eyepiece, in one movement, and back
-    meets: 0.72, // share of the way at which the picture is the scope's
-    eye: 1.6, // height above his feet
-    crouched: 1.02,
-    prone: 0.46,
-    crouchSteadies: 0.45, // share of the wander left when bent low
-    proneSteadies: 0.2, // and lying down
-    breathSteadies: 0.12, // and while holding a breath
-    breathSeconds: 4.5,
+    spread: 0.3,
+    range: 160,
+    sway: 1,
+    power: 0.7,
+    kick: 1.5,
+    frightens: 0.08, // it has a silencer
   },
   /** What the axe does to a body. Chances for each blow that lands. */
   gore: {
@@ -149,8 +111,7 @@ export const weapons = {
     axe: { drives: 0.82, jolts: 0, stops: 0.075, thump: 0.7, blood: 1, limb: 0.82, head: 0.88, body: 0.82, more: 0.12, most: 2, heads: 0, wrecks: false, breaks: 0 },
     shotgun: { drives: 0.94, jolts: 0, stops: 0, thump: 0.5, blood: 1, limb: 1, head: 1, body: 1, more: 0.72, most: 5, heads: 0.55, wrecks: false, breaks: 0.8 },
     pistol: { drives: 0.46, jolts: 0.5, stops: 0.022, thump: 0.45, blood: 0.75, limb: 0.24, head: 0.18, body: 0.03, more: 0, most: 1, heads: 0, wrecks: false, breaks: 0.8 },
-    rifle: { drives: 1.25, jolts: 2.2, stops: 0.06, thump: 1, blood: 1.3, limb: 1, head: 1, body: 0.96, more: 0.35, most: 3, heads: 0.3, wrecks: false, breaks: 4 },
-    bow: { drives: 0.34, jolts: 0.3, stops: 0.03, thump: 0.6, blood: 0.8, limb: 0.03, head: 0, body: 0, more: 0, most: 1, heads: 0, wrecks: false, breaks: 0 },
+    ar15: { drives: 0.55, jolts: 0.5, stops: 0.025, thump: 0.6, blood: 1, limb: 0.6, head: 0.6, body: 0.14, more: 0.05, most: 2, heads: 0, wrecks: false, breaks: 1.3 },
     snowmobile: { drives: 2.4, jolts: 2.5, stops: 0.03, thump: 0.9, blood: 1.3, limb: 0.9, head: 0.6, body: 0.8, more: 0.5, most: 4, heads: 0, wrecks: false, breaks: 0 },
     machinegun: { drives: 0.17, jolts: 0.5, stops: 0.05, thump: 0.6, blood: 0.6, limb: 0.96, head: 1, body: 0.92, more: 0.35, most: 3, heads: 0.4, wrecks: true, breaks: 1.4 },
   },

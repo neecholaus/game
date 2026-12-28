@@ -1,6 +1,5 @@
 import { AdditiveBlending, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, PointLight, Quaternion, ShaderMaterial, Vector3, CylinderGeometry } from 'three';
 import { DEG } from '../core/math';
-import { CONFIG } from '../config';
 import type { Guns } from '../gear/firearms';
 import { FIREARMS, type FirearmId } from '../gear/firearms';
 import type { Puffs } from '../render/Puffs';
@@ -31,7 +30,7 @@ export interface Shooter {
 export class Gunfire {
   readonly group = new Group();
   /** Everything one shot hit, for sound and blood. */
-  onHits: (hits: Struck[], by: Shooter, id: FirearmId, share: number, from: Vector3) => void = () => {};
+  onHits: (hits: Struck[], by: Shooter, id: FirearmId, from: Vector3) => void = () => {};
   private light = new PointLight(0xffb060, 0, 26, 1.6);
   private flash: Mesh<PlaneGeometry, ShaderMaterial>;
   private age = 9;
@@ -67,32 +66,6 @@ export class Gunfire {
     this.group.add(this.light, this.flash, this.hulls, this.bases);
   }
 
-  /** Rounds still in the air. */
-  private flying: { at: Vector3; speed: Vector3; left: number; share: number; from: Vector3; by: Shooter; id: FirearmId }[] = [];
-
-  /** Send one round off on a curve that meets the line of sight where the sights are set. */
-  private launch(id: FirearmId, by: Shooter, from: Vector3, dir: Vector3): void {
-    const { speed, zero } = FIREARMS[id].flight!;
-    // Aimed up by just what it will have fallen by then.
-    const v = dir.clone().multiplyScalar(speed);
-    v.y += (4.905 * zero) / speed;
-    this.flying.push({ at: from.clone(), speed: v, left: by.guns[id].numbers.range, share: 1, from: from.clone(), by, id });
-  }
-  private fly(world: World, puffs: Puffs, dt: number): void {
-    for (const b of [...this.flying]) {
-      // Short steps, so the curve is true whatever the frame rate.
-      for (let t = 0; t < dt && b.left > 0; t += 0.012) {
-        const h = Math.min(0.012, dt - t), far = b.speed.length() * h, dir = b.speed.clone().normalize();
-        const hit = trace(world, b.by.foes, b.at, dir, far);
-        if (!hit) { b.at.addScaledVector(b.speed, h); b.speed.y -= 9.81 * h; b.left -= far; continue; }
-        this.scatter(hit, dir, puffs, 1.6);
-        this.onHits([hit], b.by, b.id, b.share, b.from);
-        if (hit.what === 'building' && b.share === 1) { b.share = CONFIG.rifle.throughWood; b.at.copy(hit.at).addScaledVector(dir, 0.4); b.left -= hit.distance; } else b.left = 0;
-      }
-      if (b.left <= 0) this.flying.splice(this.flying.indexOf(b), 1);
-    }
-  }
-
   /** One pull of the trigger from whichever gun someone holds. */
   fire(id: FirearmId, player: Shooter, world: World, puffs: Puffs): void {
     const { foes } = player, { pellets, spread, range } = player.guns[id].numbers;
@@ -104,7 +77,6 @@ export class Gunfire {
     for (let i = 0; i < pellets; i++) {
       const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * Math.tan(spread * DEG);
       this.dir.copy(aim).addScaledVector(across, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r).normalize();
-      if (FIREARMS[id].flight) { this.launch(id, player, from, this.dir); continue; }
       const hit = trace(world, foes, from, this.dir, range);
       if (hit) hits.push(hit);
     }
@@ -123,7 +95,7 @@ export class Gunfire {
       this.drift.copy(aim).multiplyScalar(5 + Math.random() * 9).add(this.dir.set(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).multiplyScalar(3));
       puffs.emit(this.muzzle, this.drift, 0.18 + Math.random() * 0.15, 0.02, 1, [6, 2.6, 0.7], 4);
     }
-    if (hits.length) this.onHits(hits, player, id, 1, from);
+    if (hits.length) this.onHits(hits, player, id, from);
   }
 
   /** Snow, bark or splinters where a pellet lands. */
@@ -147,10 +119,9 @@ export class Gunfire {
     if (this.cases.length < CASES) this.cases.push(c); else { this.cases[this.oldest] = c; this.oldest = (this.oldest + 1) % CASES; }
   }
 
-  clear(): void { this.cases = []; this.flying = []; this.oldest = 0; this.age = 9; }
+  clear(): void { this.cases = []; this.oldest = 0; this.age = 9; }
 
-  update(world: World, camera: { quaternion: Quaternion }, puffs: Puffs, dt: number): void {
-    this.fly(world, puffs, dt);
+  update(world: World, camera: { quaternion: Quaternion }, dt: number): void {
     this.age += dt;
     const heat = this.age < 0.07 ? 1 - this.age / 0.07 : 0;
     this.light.intensity = 34 * heat * this.size;

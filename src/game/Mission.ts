@@ -79,7 +79,7 @@ export class Mission {
   /** Build it. For a run picked up again this comes before any land does, so that the ground is level round it. */
   raise(world: World, plan: ShelterPlan): Shelter {
     world.gen.shelters.push(plan);
-    return world.shelters.add(plan, { people: 0, goods: [{ what: 'kit', count: 1 }, { what: 'shells', count: 10 }, { what: 'bullets', count: 24 }, { what: 'bandage', count: 2 }, { what: 'cartridges', count: 8 }, { what: 'arrow', count: 6 }], lookout: false, broken: [], ajar: false });
+    return world.shelters.add(plan, { people: 0, goods: [{ what: 'kit', count: 1 }, { what: 'shells', count: 10 }, { what: 'bullets', count: 24 }, { what: 'bandage', count: 2 }, { what: 'cartridges', count: 25 }], lookout: false, broken: [], ajar: false });
   }
 
   /** Those of the crowd still about it. */

@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Group, Quaternion, Skeleton, SkinnedMesh, Sphere, Vector3, Vector4, type MeshStandardMaterial, type Object3D } from 'three';
+import { BufferAttribute, BufferGeometry, Color, Group, Quaternion, Skeleton, SkinnedMesh, Sphere, Vector3, Vector4, type MeshStandardMaterial, type Object3D } from 'three';
 import { createBackpack } from '../items/backpack';
 import type { Shaped } from '../workshop/jobs';
 import { benches } from '../workshop/workshop';
@@ -6,7 +6,7 @@ import { createClothMaterial, GASHES } from './clothMaterial';
 import { partsBelow, severed, stumpFor, type Part, type Severed } from './limbs';
 import { sculpt } from './sculpt';
 import { createBones, JOINT_NAMES, type Rig } from './skeleton';
-import { dress, type Look } from './wardrobe';
+import { dress, PALETTE, type Look } from './wardrobe';
 
 /** Metres between points of the surface: up close for the player, for others, and for anyone further off. Triangles smaller than a pixel cost the most and show the least. */
 const FINE = 0.0135, CLOSE = 0.0185, MIDDLE = 0.026, FAR = 0.036;
@@ -53,6 +53,8 @@ export interface Person extends Rig {
   gash(x: number, y: number, z: number, size: number): void;
   /** Whole and clean again. */
   mend(): void;
+  /** Dye the coat this colour, so much lighter or darker. It lasts until it is mended. */
+  dye(hex: number, light?: number): void;
   /** Change into something else. */
   wear(look: Look): void;
   /** Swap to a plainer body when far from the camera. */
@@ -61,8 +63,8 @@ export interface Person extends Rig {
 
 /** Someone with a skeleton, dressed in a look. Bodies are shared by everyone who wears the same one. */
 export function createPerson(look: Look, fine = false): Person {
-  const bones = createBones(), frost = { value: 0 }, char = { value: 0 }, gashes = { value: Array.from({ length: GASHES }, () => new Vector4(0, 0, 0, 0)) }, near = fine ? FINE : CLOSE;
-  const material: MeshStandardMaterial = createClothMaterial(frost, gashes, 1, char);
+  const bones = createBones(), frost = { value: 0 }, char = { value: 0 }, dyed = { value: new Color(1, 1, 1) }, gashes = { value: Array.from({ length: GASHES }, () => new Vector4(0, 0, 0, 0)) }, near = fine ? FINE : CLOSE;
+  const material: MeshStandardMaterial = createClothMaterial(frost, gashes, 1, char, dyed);
   const mesh = new SkinnedMesh(body(look, near), material);
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.frustumCulled = !fine;
@@ -95,9 +97,11 @@ export function createPerson(look: Look, fine = false): Person {
     gash: (x, y, z, size) => { gashes.value[next].set(x, y, z, size); next = (next + 1) % GASHES; },
     mend: () => {
       for (const { part, stump } of stumps) { bones[part].scale.setScalar(1); stump.removeFromParent(); }
-      stumps.length = 0; lost.clear(); char.value = 0;
+      stumps.length = 0; lost.clear(); char.value = 0; dyed.value.setRGB(1, 1, 1);
       for (const g of gashes.value) g.set(0, 0, 0, 0);
     },
+    // Against what the cloth is made in, since bodies are shared.
+    dye: (hex, light = 1) => { const was = new Color(look.colors?.coat ?? PALETTE.coat), to = dyed.value.set(hex).multiplyScalar(light); to.setRGB(to.r / was.r, to.g / was.g, to.b / was.b); },
     object, bones, backpack, load: null, get look() { return look; }, frost,
     wear: (other) => { if (other === look) return; look = other; mesh.geometry = body(look, cell); },
     char,

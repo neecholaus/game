@@ -13,7 +13,7 @@ export interface Shape {
   /** Cut off level below this height, for a coat hem or cuff. */
   hem: number;
   /** What it is made of, where that changes how it is painted: waxed canvas, or ribbed knitting. */
-  finish?: 'waxed' | 'coat' | 'knit';
+  finish?: 'waxed' | 'coat' | 'knit' | 'dyed';
   /** Part of one leg only, 1 for the left: below the crotch it never joins or follows the other. */
   leg?: 1 | -1;
 }
@@ -142,7 +142,7 @@ export function sculpt(shapes: Shape[], boneCount: number, cell = 0.017): Buffer
     // The brush runs along whatever the shape is, up being the same as down.
     if (way.y < 0) way.negate();
     grain.set([way.x, way.y, way.z], v * 3);
-    finish.set([made === 'waxed' ? 1 : made === 'coat' ? 2 : 0, made === 'knit' ? 1 : 0], v * 2);
+    finish.set([made === 'waxed' ? 1 : made === 'coat' ? 2 : made === 'dyed' ? -1 : 0, made === 'knit' ? 1 : 0], v * 2);
     // Darken creases: a little way out from the surface, is something else close by?
     const reach = 0.05;
     const [ox, oy, oz] = [x + normals.getX(v) * reach, y + normals.getY(v) * reach, z + normals.getZ(v) * reach];

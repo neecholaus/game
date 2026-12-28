@@ -43,8 +43,7 @@ export class FullBus implements Surprise {
     if (this.left === CONFIG.surprises.inBus) { g.playAt('crash', out, 1, 22); g.playAt('glass', out, 1, 22); for (let i = 0; i < 24; i++) g.puffs.emit(new Vector3(out.x, g.world.heightAt(out.x, out.z) + 1, out.z), new Vector3((Math.random() - 0.5) * 4, Math.random() * 2, (Math.random() - 0.5) * 4), 1, 0.1, 0.5); for (const [what, n, k] of [['bullets', 12, 0], ['shells', 4, 1], ['bandage', 2, 2]] as const) g.pickups.strew(g.world, `bus:${k}`, out.x + (k - 1) * 0.5, out.z + 0.4 * k, what, n, k); }
     this.left--;
     this.next = 1.5 + Math.random() * 0.9;
-    const z = g.zombies.rise(out, p, 0);
-    if (z) z.fast = this.left % 4 === 3;
+    g.zombies.rise(out, p, 0);
     return false;
   }
   save() { return { woken: this.woken, left: this.left }; }

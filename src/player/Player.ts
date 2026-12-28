@@ -12,7 +12,6 @@ import { AXE_LENGTH } from '../gear/axe';
 import { GEAR } from '../gear/gear';
 import type { Loadout } from '../gear/Loadout';
 import type { Firearm } from '../gear/Firearm';
-import type { Bow } from '../gear/Bow';
 import { FIREARMS, FIREARM_IDS, isFirearm, type FirearmId } from '../gear/firearms';
 import { Animator, type MotionState } from './Animator';
 import { Dodge } from './Dodge';
@@ -68,7 +67,6 @@ export class Player {
   readonly guns = this.animator.guns;
   /** Which gun he has chosen, if it is one. */
   get gunId(): FirearmId | null { const id = this.loadout.chosen; return isFirearm(id) ? id : null; }
-  get bow(): Bow | null { return this.gunId === 'bow' ? this.guns.bow as Bow : null; }
   get gun(): Firearm | null { return this.gunId && this.guns[this.gunId]; }
   /** How far a gun is up, 0 to 1, and the spot in the world it is pointed at. */
   raise = 0;
@@ -128,7 +126,7 @@ export class Player {
   get canGrapple(): boolean { return !this.mount && !this.down && !this.carrying && !this.towing && this.low < 0.3 && !this.leap && !this.tumble && !this.judo && !this.dodge.now && !this.toss; }
   grapple(t: Throw): void {
     this.judo = t; this.task = null; this.stumbling = 0; this.held = null;
-    this.animator.swing.cancel(); this.bow?.letDown();
+    this.animator.swing.cancel();
     this.prone = this.sneaking = false;
   }
   /** Hauls against whatever has hold of him. */
@@ -165,7 +163,7 @@ export class Player {
   private running = false;
   /** How hard he is running, 0 to 1, whatever is in his hands. */
   get jostled(): number { return !this.running ? 0 : smoothstep(1.4, 2.4, Math.hypot(this.velocity.x, this.velocity.z)); }
-  get unsteady(): number { return clamp(0.12 + 0.75 * this.shiver + 0.55 * this.frail + 0.4 * clamp(Math.hypot(this.velocity.x, this.velocity.z) / 2) - (this.prone ? 0.22 : this.sneaking ? 0.08 : 0) + (this.mount ? CONFIG.snowmobile.aimsWorse : 0) + (this.bow ? CONFIG.bow.shakes * this.bow.strain : 0)); }
+  get unsteady(): number { return clamp(0.12 + 0.75 * this.shiver + 0.55 * this.frail + 0.4 * clamp(Math.hypot(this.velocity.x, this.velocity.z) / 2) - (this.prone ? 0.22 : this.sneaking ? 0.08 : 0) + (this.mount ? CONFIG.snowmobile.aimsWorse : 0)); }
 
   /** Drop flat. False if he cannot just now. */
   lieDown(): boolean {
@@ -178,7 +176,7 @@ export class Player {
   getUp(stand = false): void { if (this.down) return; this.prone = false; this.sneaking = !stand; }
   /** Have the gun out, even lying down. */
   /** Only a gun is any use down there. */
-  private get gunWanted(): boolean { return this.gunOut > 0 && isFirearm(this.loadout.chosen) && !this.bow; }
+  private get gunWanted(): boolean { return this.gunOut > 0 && isFirearm(this.loadout.chosen); }
   wantGun(): void { this.gunOut = CONFIG.player.gunStaysOut; }
 
   /** A torch takes one hand, which leaves only quick, weak swings. */
@@ -321,8 +319,7 @@ export class Player {
     if (this.mount) return this.sit(this.mount, intent, dt);
     if (this.prone) {
       if (this.carrying || this.towing || this.grabbed) this.getUp(true);
-      // There is no room to draw a bow down there.
-      const armed = this.gunId !== null && !this.bow;
+      const armed = this.gunId !== null;
       if (armed && (intent.raise || intent.swing || this.raise > 0 || this.gun!.loading)) this.wantGun();
       // An axe needs him off the ground: he gets up, and swings if it is still asked for.
       if (intent.swing && !armed) this.getUp();
@@ -471,19 +468,21 @@ export class Player {
   private shoulder(aiming: boolean, trigger: boolean, ready: boolean, press: boolean, dt: number): void {
     const able = ready && !this.leap && !this.rolling && !this.task && !(this.torch && GEAR[this.gunId!].twoHanded);
     if (!ready) this.steady = 0;
-    const lowered = !aiming && this.steady <= 0 && this.raise <= 0.96 && !this.bow;
+    const lowered = !aiming && this.steady <= 0 && this.raise <= 0.96;
     if (!trigger) this.raising = false; else if (able && lowered) this.raising = true;
     // Any click breaks off loading. With the gun on its way up, a quick one counts even if the button is up again first.
     if (press && able && (this.gun!.breakOff() || (this.gun!.idle && this.gun!.chambered && this.raise <= 0.96)) && !this.raising) this.due = 1.5;
-    if (!able || this.grabbed || this.down) this.bow?.letDown();
     if (!able) this.due = 0; else if (!this.gun!.loading) this.due = Math.max(0, this.due - dt);
     this.steady = trigger && able ? CONFIG.player.gunStaysUp : Math.max(0, this.steady - dt);
-    const up = able && (!this.gun!.loading || this.bow !== null) && (aiming || trigger || this.steady > 0 || this.due > 0);
+    const up = able && !this.gun!.loading && (aiming || trigger || this.steady > 0 || this.due > 0);
     this.lifted = up;
     this.raise = up ? Math.min(1, this.raise + dt / this.gun!.numbers.raiseSeconds) : Math.max(0, this.raise - dt / 0.35);
     if (!ready || this.rolling) for (const id of FIREARM_IDS) this.guns[id].stop();
     if (!able || this.raise <= 0.96) return;
-    if (this.due > 0 && this.gun!.idle && this.gun!.chambered) { this.due = 0; this.gun!.trigger(); if (this.bow) this.steady = CONFIG.player.gunStaysUp; } else if (trigger && !this.raising) this.gun!.trigger();
+    const { semi } = this.gun!.numbers;
+    // One pull, one shot. A pull that comes a moment too soon after the last still counts.
+    if (semi && press && !this.gun!.idle && this.gun!.chambered) this.due = 0.2;
+    if (this.due > 0 && this.gun!.idle && this.gun!.chambered) { this.due = 0; this.gun!.trigger(); } else if (trigger && !this.raising && (!semi || press)) this.gun!.trigger();
   }
 
   private lifted = false;
@@ -493,12 +492,10 @@ export class Player {
   /** Where a place on the gun in his hands is in the world. */
   gunPoint(where: 'muzzle' | 'ejection', out: Vector3): Vector3 { const id = isFirearm(this.loadout.inHand) ? this.loadout.inHand : 'shotgun'; return this.animator.gear.place(id, FIREARMS[id].points[where], out); }
   /** Where shots are measured from: his shoulder, so a muzzle poking through a wall gains nothing. */
-  /** Set while his eye is at a scope: shots then leave from there, so they go where it looks. */
-  eyeAt: Vector3 | null = null;
   /** Where the line he looks along passes him. */
   readonly eyeline = new Vector3();
   private get shoulderHeight(): number { return lerp(1.42, 0.4, this.low); }
-  shoulderPoint(out: Vector3): Vector3 { if (this.eyeAt) return out.copy(this.eyeAt); return out.set(this.position.x, this.position.y + this.shoulderHeight, this.position.z); }
+  shoulderPoint(out: Vector3): Vector3 { return out.set(this.position.x, this.position.y + this.shoulderHeight, this.position.z); }
 
   /** Backing up and sidestepping are slower than walking the way you face. */
   private strafeSpeed(x: number, z: number): number {

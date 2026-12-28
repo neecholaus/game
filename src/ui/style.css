@@ -163,8 +163,6 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
 .padded .pause input:focus { outline: 2px solid rgb(238 242 245 / 0.6); outline-offset: 6px; border-radius: 2px; }
 .padded #game, .padded #hud { cursor: none; }
 
-.scope { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle at center, transparent 0, transparent 39vmin, rgb(4 5 7 / 0.75) 42.5vmin, #040507 44vmin); }
-.scope svg { position: absolute; left: 50%; top: 50%; width: 87vmin; height: 87vmin; transform: translate(-50%, -50%); }
 .sleep { position: absolute; inset: 0; display: flex; justify-content: center; align-items: center; background: #04060a; opacity: 0; transition: opacity 0.9s; font-size: 22px; font-weight: 300; color: #b9c4ce; }
 .sleep.on { opacity: 1; }
 .bag h2 + ul + h2 { margin-top: 20px; }

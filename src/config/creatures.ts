@@ -4,8 +4,7 @@ export const creatures = {
     enabled: true,
     appear: 150, // metres from a shelter before its people are there
     toughness: 1.5, // against a full axe blow's 1
-    headWorth: 2.6,
-    unawares: true, // one shot to the head is enough while he has not noticed anyone
+    headWorth: 2.6, // for an axe; one shot to the head is enough
     findsBody: 16, // metres off that they make out one of their own lying dead
     backsOff: 0.45, // share of that left when he pulls back for a moment
     harm: 0.17, // health lost by the player for the same blow or shot
@@ -23,9 +22,9 @@ export const creatures = {
     leash: 230, // metres from home he will follow tracks
     aimWorst: 7, aimBest: 1.7, aimLookout: 0.55, // degrees off, before and after he has steadied
     steadies: 5.5, // seconds
-    shotgunKeeps: 8, pistolKeeps: 12, rifleKeeps: 45, // metres each likes to fight from
-    shootsFrom: { shotgun: 17, pistol: 28, rifle: 130, machinegun: 28, bow: 28 },
-    firesEvery: { shotgun: 1.5, pistol: 0.75, rifle: 3.4, machinegun: 0.75, bow: 3 },
+    shotgunKeeps: 8, pistolKeeps: 12, ar15Keeps: 45, // metres each likes to fight from
+    shootsFrom: { shotgun: 17, pistol: 28, ar15: 110, machinegun: 28 },
+    firesEvery: { shotgun: 1.5, pistol: 0.75, ar15: 1.2, machinegun: 0.75 },
     swingSeconds: 1.15, swingEvery: 1.7,
     breaksDoors: 3,
   },
@@ -49,17 +48,19 @@ export const creatures = {
     roundPeople: 1.6, // extra in the squares round a lived-in one, drawn by its smoke but kept off the doorstep
     appear: 88, // metres off they come into being, and further off they are forgotten
     most: 45,
-    fast: 0.42, // share that can run
+    fast: 0.05, // share that can run
+    quick: 0.28, quickPace: [2.3, 2.9], // share that only hurry, and metres a second they do it at
     screams: 0.4, // chance one screams as it sees you; those that run always do
     runnersLoud: 1.5, // times as loud, from one that runs
     screamGap: 2.6, // seconds between screams, so a crowd does not all go at once
     lying: 0.3, // share found lying down
     walk: 0.65, // metres a second, wandering
+    pauses: 0.3, strays: 26, // chance it stops a while between one bit of wandering and the next, and metres it drifts from where it was
     chase: 1.85,
     run: 6.2, // those that can; he runs at `runSpeed`, 4.7
     sprints: 14, recovers: 12, // seconds one that runs can keep it up, more or less, and then has to slow for
-    toughness: 1.35, // full axe blows to the body; one to the head is enough
-    headWorth: 3, // how much more a hit to the head does
+    toughness: 1.35, // full axe blows to the body; any shot to the head is enough
+    headWorth: 3, // how much more an axe to the head does
     bite: 0.115, // share of your health
     grabs: 1.25, // metres off it can take hold
     glances: 0.35, // chance a full swing misses the head and only staggers it
@@ -124,7 +125,7 @@ export const creatures = {
   },
   /** What hunters can hear, see and follow. Distances are metres on a calm day. */
   senses: {
-    noise: { crawl: 1.1, sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, pistol: 18, pistolBare: 130, rifle: 320, machinegun: 290, bow: 4, arrow: 17, cry: 26, beat: 24, radio: 150, flare: 24, bottle: 26, motor: 240, crank: 34, lid: 12, alarm: 118, horn: 135, bell: 170 },
+    noise: { crawl: 1.1, sneak: 2.5, walk: 9, run: 22, swing: 8, vault: 14, chop: 38, door: 14, treeFall: 85, shot: 190, pistol: 18, pistolBare: 130, ar15: 26, ar15Bare: 320, machinegun: 290, cry: 26, beat: 24, radio: 150, flare: 24, bottle: 26, motor: 240, crank: 34, lid: 12, alarm: 118, horn: 135, bell: 170 },
     stormCovers: 0.7, // share of a noise lost in the worst storm
     wallsMuffle: 0.45, // share that gets out of a shut building
     seeByDay: 48,

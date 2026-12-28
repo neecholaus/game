@@ -13,14 +13,13 @@ the page **Continue** on the main menu picks it up. There is only ever the one: 
 | --- | --- |
 | WASD / arrows | Move, relative to the camera |
 | Shift | Run, gun raised or not; aim is a little off while he does |
-| 1 to 9 | Take out or put away what you carry. To start with: 1 axe, 2 shotgun, 3 pistol, 4 rifle, 5 flares, 6 machine gun, 7 molotovs, 8 bow. To change them, open your pack and click a number, then press the new one, or drag one thing onto another. Your choice is kept between runs |
+| 1 to 9 | Take out or put away what you carry. To start with: 1 axe, 2 shotgun, 3 pistol, 4 AR-15, 5 flares, 6 machine gun, 7 molotovs. To change them, open your pack and click a number, then press the new one, or drag one thing onto another. Your choice is kept between runs |
 | Tab, held | The weapon wheel: move the mouse towards something, or turn its wheel, and let go. Time slows meanwhile |
 | 5 | Bring out a flare. Click to light it, and click again to throw it where you look. 5 puts an unlit one away, and so does picking a weapon. With one burning, the axe or pistol comes out in his other hand, and a gun that needs both hands makes him drop it, still lit, where he stands. The dead go to a thrown one, and wolves keep off. Shift and 5 takes it in his left hand and keeps the axe or pistol in his right: the first click lights it, later ones use the weapon, and 5 then makes the next click throw it |
 | 7 | Bring out a molotov: click to light it, click again to throw. Do not hold a lit one for long, or get hit with it in your hand. Whoever it catches burns, and the dead keep coming while they do. In the pack, empty bottles, bandages and a can of fuel make up to three more |
-| Click, or hold the left button | Swing the axe, or fire the gun in hand; the machine gun keeps going while it is held. A full axe blow needs you standing still; on the move it is quick and weak |
+| Click, or hold the left button | Swing the axe, or fire the gun in hand; the machine gun keeps going while it is held, and the silenced AR-15 fires once a click. A full axe blow needs you standing still; on the move it is quick and weak |
 | Click with a gun | The first click raises it, and the next one fires. It comes down again after a moment |
 | Right click, held | Zoom in close, or raise and aim a gun, so that the first click fires |
-| Hold click with the bow | Draw the bow; let go to loose, R to let it down |
 | Esc | Pause and free the mouse |
 | Space | Vault a log, rock or stump in front of you, or hop if there is nothing there |
 | E | Build a fire from two kindling, or light or feed the one beside you |
@@ -115,7 +114,6 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Vaulting: what he does over each kind of thing | `src/player/vault.ts`, `vault` lines under `player` in `src/config/him.ts` |
 | Gullies | `gully` lines under `crags` in `src/config/land.ts`, `src/world/crags.ts` |
 | Natural jumps for the snowmobile | `leaps` in `src/config/land.ts`, `src/world/leaps.ts` |
-| Bow and arrows: draw, speed, harm to the unaware, how many break | `bow` in `src/config/weapons.ts`, `src/gear/Bow.ts`, `src/gear/BowHold.ts`, `src/gear/bowModel.ts`, `src/combat/Arrows.ts` |
 | Surprises: which there are, and how many a run is dealt | `LIST` in `src/surprises/Surprises.ts`, one file each beside it, `surprises` in `src/config/land.ts` |
 | The abandoned car: how it looks, the seat, the lamps, the battery | `src/car/{carModel,Car}.ts`, `car` in `src/config/land.ts` |
 | What is in its trunk (`FEW`), and in what order things come out | `PACKED` in `src/car/Trunk.ts`, `src/car/unpacking.ts` |
@@ -158,14 +156,15 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | The pistol's silencer, and how loud it is without | `pistol` and `pistolBare` in `src/config/` |
 | Flares | `src/items/Flares.ts`, `flare` in `src/config/` |
 | Recorded zombie voices | `src/audio/voices` (drop files in; see its README) |
-| The dead: how many, how fast, how many run and scream (`fast`, `run`), how well they see and hear (`eyes`, `ears`, `spots`), how they hunt (`cutsOff`, `fansOut`, `presses`), getting over fences (`climbs`, `haulsIn`; poses in `src/creatures/haul.ts`), how readily they follow each other (`follows`, `followsAfter`), how hard they bite | `zombies` in `src/config/`, `src/creatures/Zombies.ts` |
+| The dead: how many, how fast, how many run and scream (`fast`, `run`), how they wander (`pauses`, `strays`), how well they see and hear (`eyes`, `ears`, `spots`), how they hunt (`cutsOff`, `fansOut`, `presses`), getting over fences (`climbs`, `haulsIn`; poses in `src/creatures/haul.ts`), how readily they follow each other (`follows`, `followsAfter`), how hard they bite | `zombies` in `src/config/`, `src/creatures/Zombies.ts` |
+| Their jackets' colours | `JACKETS` in `src/people/looks.ts` |
 | How the dead move | `src/creatures/ZombieAnimator.ts` |
 | How long doors, windows and boards hold | `home` in `src/config/` |
 | Finding a way on foot, round and into buildings | `src/creatures/Walker.ts`, `way` in `src/world/shelters/Shelters.ts` |
 | Boarding up, the chest, sleeping | `src/game/Homestead.ts`, `src/game/Rest.ts` |
 | Who lives in each shelter and what is there | `src/world/shelters/stock.ts` |
 | People in other shelters | `src/creatures/Survivors.ts`, `survivors` in `src/config/` |
-| Rifle and scope | `rifle` and `scope` in `src/config/`, `src/gear/rifleModel.ts` |
+| AR-15 | `ar15` in `src/config/weapons.ts`, `src/gear/ar15Model.ts` |
 | Radio tower | `src/world/Tower.ts`, `tower` in `src/config/` |
 | What counts as something that can be hit | `src/combat/Foes.ts` |
 | The headlamp | `headlamp` in `src/config/`, `src/items/Headlamp.ts` |

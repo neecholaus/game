@@ -1,6 +1,6 @@
 /** A roll with each weapon out, a few moments of each in a row. const R = await import('/tools/roll.js'); R.rolls(blackfrost) after begin(B) from shoulder.js */
 import { sheet } from '/tools/jumps.js';
-export function rolls(B, gear = ['axe', 'pistol', 'shotgun', 'machinegun', 'bow'], at = [0.12, 0.3, 0.5, 0.7, 0.95], angle = 1.9, far = 3.2) {
+export function rolls(B, gear = ['axe', 'pistol', 'shotgun', 'machinegun'], at = [0.12, 0.3, 0.5, 0.7, 0.95], angle = 1.9, far = 3.2) {
   const pic = sheet(B, at.length, gear.length), P = B.player, I = B.input, out = [], home = P.position.clone();
   const run = (n, ...keys) => { for (let i = 0; i < n; i++) { I.held.clear(); keys.forEach((k) => I.held.add(k)); B.cold.heat = 1; B.condition.restore(1); B.update(1 / 60); } };
   I.takeLook = () => ({ x: 0, y: 0 });

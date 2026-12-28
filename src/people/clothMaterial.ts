@@ -1,4 +1,4 @@
-import { MeshStandardMaterial, Vector4 } from 'three';
+import { Color, MeshStandardMaterial, Vector4 } from 'three';
 import { CLOUD_LIGHT_GLSL, NOISE_GLSL } from '../render/glsl';
 import { MARK_VERTEX, markFace } from '../render/faceBlur';
 import { PAINT_FINISH, PAINT_GLSL } from '../render/paint';
@@ -6,19 +6,19 @@ import { shared } from '../render/uniforms';
 
 /** How many wounds show at once. */
 export const GASHES = 5;
-const BARE = { value: 0 }, UNHURT = { value: Array.from({ length: GASHES }, () => new Vector4(0, 0, 0, 0)) };
+const BARE = { value: 0 }, PLAIN = { value: new Color(1, 1, 1) }, UNHURT = { value: Array.from({ length: GASHES }, () => new Vector4(0, 0, 0, 0)) };
 
 /** Worn cloth, painted: strokes along each limb, folds where it bends, snow on the shoulders and a cool edge light. */
-export function createClothMaterial(frost: { value: number } = BARE, gashes: { value: Vector4[] } = UNHURT, dusting = 1, char: { value: number } = BARE): MeshStandardMaterial {
+export function createClothMaterial(frost: { value: number } = BARE, gashes: { value: Vector4[] } = UNHURT, dusting = 1, char: { value: number } = BARE, dye: { value: Color } = PLAIN): MeshStandardMaterial {
   const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, shared, { uFrost: frost, uGash: gashes, uDusting: { value: dusting }, uChar: char });
+    Object.assign(shader.uniforms, shared, { uFrost: frost, uGash: gashes, uDusting: { value: dusting }, uChar: char, uDye: dye });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${MARK_VERTEX.declare}\nattribute vec3 grain; attribute vec2 finish; varying vec2 vFinish; varying vec3 vGrain; varying vec3 vRest; varying vec3 vWPos;`)
       .replace('#include <project_vertex>', `#include <project_vertex>\n${MARK_VERTEX.write} vRest = position; vGrain = grain; vFinish = finish; vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying float vSmear; uniform float uTime, uFrost, uDusting, uChar; uniform vec4 uGash[${GASHES}]; varying vec2 vFinish; varying vec3 vGrain; varying vec3 vRest; varying vec3 vWPos; ${NOISE_GLSL} ${PAINT_GLSL}
+        varying float vSmear; uniform float uTime, uFrost, uDusting, uChar; uniform vec3 uDye; uniform vec4 uGash[${GASHES}]; varying vec2 vFinish; varying vec3 vGrain; varying vec3 vRest; varying vec3 vWPos; ${NOISE_GLSL} ${PAINT_GLSL}
         // How steeply the cloth's wrinkles rise, and its weave where that can be made out.
         vec3 tCloth(vec3 p, float weave) {
           vec2 q = vec2(p.x + p.z * 0.8, p.y), w = q * 22.0;
@@ -73,6 +73,7 @@ export function createClothMaterial(frost: { value: number } = BARE, gashes: { v
           return smoothstep(0.35, 0.95, sin(t * 105.0 + wander)) * exp(-dot(d, d) / (reach * reach));
         }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+        diffuseColor.rgb *= mix(vec3(1.0), uDye, clamp(-vFinish.x, 0.0, 1.0));
         float grime = tFbm(vec2(vRest.x + vRest.z, vRest.y) * 13.0);
         diffuseColor.rgb *= 0.82 + 0.34 * grime;
         {

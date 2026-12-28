@@ -55,7 +55,7 @@ export class Track {
       const o = sides(), b = beside(far * 0.36, o * 8.5), turn = b.heading + (o > 0 ? -Math.PI / 2 : Math.PI / 2);
       put('blind', b, turn);
       const inside = (what: (typeof this.goods)[number]['what'], count: number, k: number) => this.goods.push({ key: `blind:${k}`, x: b.x + Math.cos(turn) * (k - 0.5) * 0.7, z: b.z - Math.sin(turn) * (k - 0.5) * 0.7, what, count, turn: k });
-      inside('cartridges', 3 + Math.floor(rng() * 3), 0); inside(rng() < 0.5 ? 'tin' : 'bandage', 1, 1);
+      inside('cartridges', 8 + Math.floor(rng() * 8), 0); inside(rng() < 0.5 ? 'tin' : 'bandage', 1, 1);
     }
     if (skip !== 2) {
       const o = -s, d = Math.min(far - 34, along + 24), f = beside(d, o * 4.2);

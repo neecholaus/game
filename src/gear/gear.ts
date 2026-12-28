@@ -1,11 +1,10 @@
 import { Vector3 } from 'three';
+import { AR15, createAr15 } from './ar15Model';
 import { createAxe } from './axe';
 import { pointing, standing } from './frames';
-import { BOW, createBow } from './bowModel';
 import { AXE_CARRY } from './holds';
 import { createMachinegun, MACHINEGUN } from './machinegunModel';
 import { createPistol, PISTOL } from './pistolModel';
-import { createRifle, RIFLE } from './rifleModel';
 import { createShotgun, SHOTGUN } from './shotgunModel';
 import type { GearDef, GearId } from './types';
 
@@ -28,11 +27,11 @@ export const GEAR: Record<GearId, GearDef> = {
     slung: { at: v(-0.165, 0.16, -0.205), turn: pointing(v(0.46, -0.89, 0), v(0.89, 0.46, 0)), via: v(-0.42, 0.42, 0.1) },
     drawBy: SHOTGUN.grip, grip: SHOTGUN.grip, drawElbow: v(-0.75, 0.7, 0.35), drawSeconds: 0.95, bladed: 0.72,
   },
-  rifle: {
-    name: 'Hunting rifle', use: 'shoot', twoHanded: true, create: createRifle,
+  ar15: {
+    name: 'AR-15', use: 'shoot', twoHanded: true, create: createAr15,
     // Outside the shotgun, a little further round and lying steeper.
     slung: { at: v(-0.09, 0.2, -0.262), turn: pointing(v(0.22, -0.97, 0), v(0.97, 0.22, 0)), via: v(-0.42, 0.42, 0.1) },
-    drawBy: RIFLE.grip, grip: RIFLE.grip, drawElbow: v(-0.75, 0.7, 0.35), drawSeconds: 1.15, bladed: 0.72,
+    drawBy: AR15.grip, grip: AR15.grip, drawElbow: v(-0.75, 0.7, 0.35), drawSeconds: 0.85, bladed: 0.72,
   },
   machinegun: {
     name: 'Machine gun', use: 'shoot', twoHanded: true, create: createMachinegun,
@@ -45,11 +44,5 @@ export const GEAR: Record<GearId, GearDef> = {
     // In a holster on the right hip, muzzle down.
     slung: { at: v(-0.205, 0.045, 0.02), turn: pointing(v(-0.12, -1, -0.12), v(0, -0.12, 1)), via: v(-0.34, -0.2, 0.12), belt: true },
     drawBy: PISTOL.grip, grip: PISTOL.grip, drawElbow: v(-0.6, 0, -1), drawSeconds: 0.5, bladed: 0.2,
-  },
-  bow: {
-    name: 'Bow', use: 'shoot', twoHanded: true, tall: true, create: createBow,
-    // Over the left shoulder with the string against his back, crossing the guns.
-    slung: { at: v(0.02, 0.0, -0.3), turn: pointing(v(0, 0, -1), v(0.5, 0.86, 0)), via: v(-0.45, 0.32, 0.05) },
-    drawBy: BOW.grip, grip: BOW.grip, drawElbow: v(-0.75, 0.7, 0.35), drawSeconds: 0.9, bladed: 0.85,
   },
 };

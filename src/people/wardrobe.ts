@@ -304,7 +304,7 @@ const SCARF = (add: Add) => {
 export function dress(look: Look): Shape[] {
   const shapes: Shape[] = [], girth = GIRTH[look.build], colors = { ...PALETTE, ...look.colors };
   const adder = (scale: number): Add => (bone, a, b, ra, rb, color, blend = 0.03, flat = 1, hem = -Infinity) =>
-    shapes.push({ leg: /^(thigh|shin|foot)/.test(bone) ? (bone.endsWith('L') ? 1 : -1) : undefined, bone: JOINT_NAMES.indexOf(bone), a, b, ra: ra * scale, rb: rb * scale, color: new Color(colors[color]), blend, flat, hem, finish: color === 'hat' ? 'knit' : color === 'coat' && look.coat === 'canvas' ? 'waxed' : color === 'coat' && look.coat === 'work' ? 'coat' : undefined });
+    shapes.push({ leg: /^(thigh|shin|foot)/.test(bone) ? (bone.endsWith('L') ? 1 : -1) : undefined, bone: JOINT_NAMES.indexOf(bone), a, b, ra: ra * scale, rb: rb * scale, color: new Color(colors[color]), blend, flat, hem, finish: color === 'hat' ? 'knit' : color === 'coat' && look.coat === 'canvas' ? 'waxed' : color === 'coat' && look.coat === 'work' ? 'coat' : (color === 'coat' || color === 'coatDark') && look.coat !== 'canvas' && look.coat !== 'work' ? 'dyed' : undefined });
   const body = adder(girth.body), limb = adder(girth.limb), plain = adder(1);
   for (const side of [1, -1] as const) {
     const s = (x: number, y: number, z = 0) => v(x * side, y, z), j = (name: string) => `${name}${side > 0 ? 'L' : 'R'}` as JointName;

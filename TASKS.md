@@ -31,12 +31,12 @@ Short list of things to remember. Tick or delete as they land.
 - [ ] Listen to every sound and adjust (`level` in `src/audio/Foley.ts`): loudness is balanced by measurement, but nobody has heard them
 
 - [ ] Hear the helicopter by ear (`src/audio/RotorBed.ts`)
-- [ ] Hear the bow by ear: drawing, loosing, and an arrow going into wood
+- [ ] Hear the silenced AR-15 by ear (`hushedRifle` in `src/audio/Foley.ts`)
 - [ ] Hear the snowmobile's engine by ear (`src/audio/EngineBed.ts`, `engine` under `audio`)
 
 - [ ] Hear the car, its horn and radio, the alarm, the avalanche, the bus and the generator by ear
 
 ## Polish
 - [ ] Check in an ordinary browser that Resume in the pause menu takes the mouse back
-- [ ] Look once at a severed head from the front, faces through the scope, and vaulting a guard rail
+- [ ] Look once at a severed head from the front, and vaulting a guard rail
 - [ ] The ground shader is still the dearest thing on screen (`src/world/terrainMaterial.ts`)

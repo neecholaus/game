@@ -22,7 +22,7 @@ export interface Tent extends Spot {
 /** What may lie about a camp: how likely, and how many. Add a line to add a find. */
 const LEFT: [what: FindId, weight: number, least: number, most: number][] = [
   ['tin', 5, 1, 2], ['kindling', 4, 1, 3], ['bandage', 4, 1, 2], ['bottle', 3, 1, 2], ['bullets', 3, 3, 8], ['shells', 3, 2, 4], ['flare', 3, 1, 3],
-  ['cartridges', 1.2, 2, 4], ['molotov', 1, 1, 1], ['kit', 1, 1, 1], ['fuel', 1, 1, 1],
+  ['cartridges', 1.2, 6, 12], ['molotov', 1, 1, 1], ['kit', 1, 1, 1], ['fuel', 1, 1, 1],
 ];
 
 /** Point (along, across) of a tent, in the world. The mouth is at the far end of `along`. */

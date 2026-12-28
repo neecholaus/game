@@ -51,7 +51,7 @@ export class PropRenderer {
     return d < c.fullTo || (d < c.lighterTo && !def.lighter) ? 'near' : d < c.lighterTo ? 'mid' : 'far';
   }
 
-  /** Refill every batch for someone at `x`, `z`. `closer` makes everything count as that many times nearer, for looking through a scope. */
+  /** Refill every batch for someone at `x`, `z`. `closer` makes everything count as that many times nearer, for a narrower view. */
   rebuild(chunks: Source[], x: number, z: number, closer = 1): void {
     const parts = new Map<string, Lot[]>();
     for (const chunk of chunks) {

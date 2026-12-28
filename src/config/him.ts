@@ -161,7 +161,7 @@ export const him = {
     slows: 0.25, // how fast the world goes while it is open. 1 does not slow it
   },
   /** Rounds in his pockets when he starts armed. */
-  startAmmo: { shells: 150, bullets: 250, cartridges: 80, belt: 900, arrow: 40 },
+  startAmmo: { shells: 150, bullets: 250, cartridges: 200, belt: 900 },
   food: {
     lasts: 300, // seconds a meal goes on helping
     warms: 0.15, // share of full warmth at once

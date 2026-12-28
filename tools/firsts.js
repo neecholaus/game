@@ -11,7 +11,7 @@ export async function firsts(B, gap = 1.6) {
     flare: () => B.flares.lay(ahead(5, -2)),
     fire: () => { a = ahead(5, 3); B.fires.build(a.x, a.z); },
     fallingTree: () => { let best = null, d = 1e9; for (const c of B.world.chunks.values()) for (const p of c.props) if (/spruce|birch|tree|pine/i.test(p.kind)) { const e = Math.hypot(p.x - P.position.x, p.z - P.position.z); if (e < d) { d = e; best = p; } } if (best) B.wildfire.ignite(best); return best?.kind; },
-    drops: () => { for (const [i, k] of ['kindling', 'shells', 'arrow', 'fuel'].entries()) B.pickups.leave(`t${i}`, ahead(3, i - 1), k, 1); },
+    drops: () => { for (const [i, k] of ['kindling', 'shells', 'fuel'].entries()) B.pickups.leave(`t${i}`, ahead(3, i - 1), k, 1); },
     shot: () => { B.loadout.gain('shotgun'); B.gunfire.light.intensity = 20; B.gunfire.flash.visible = true; B.gunfire.hulls.count = 1; },
   };
   for (const [name, f] of Object.entries(steps)) { const e = { name, at: Math.round(performance.now() - t0) }; try { const r = f(); if (typeof r === 'string') e.r = r; } catch (x) { e.err = String(x); } at.push(e); await wait(gap); }

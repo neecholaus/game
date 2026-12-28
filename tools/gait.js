@@ -46,7 +46,7 @@ export async function gait(B) {
     for (const z of [...Z.list]) Z.remove(z);
     Z.slipping = 1e9;
     if (!P.prone) { P.lieDown(); step(60); }
-    B.loadout.load({ owned: ['axe', 'rifle', 'shotgun', 'pistol'], chosen: id });
+    B.loadout.load({ owned: ['axe', 'ar15', 'shotgun', 'pistol'], chosen: id });
     B.goTo(P.position.x + 6, P.position.z + 4); B.rig.focus && step(30); if (!P.prone) { P.lieDown(); step(60); }
     const cam = B.rig.camera, out = [], base = P.heading, V = cam.position.constructor;
     for (let i = 0; i < 8; i++) {

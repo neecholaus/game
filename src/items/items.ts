@@ -1,7 +1,7 @@
 import { CONFIG } from '../config';
 import type { PropKind } from '../world/props/catalog';
 
-export type ItemId = 'kindling' | 'round' | 'shells' | 'bullets' | 'cartridges' | 'belt' | 'arrow' | 'bandage' | 'kit' | 'tin' | 'flare' | 'molotov' | 'bottle' | 'fuel' | 'plug';
+export type ItemId = 'kindling' | 'round' | 'shells' | 'bullets' | 'cartridges' | 'belt' | 'bandage' | 'kit' | 'tin' | 'flare' | 'molotov' | 'bottle' | 'fuel' | 'plug';
 
 export interface ItemDef {
   name: string;
@@ -25,9 +25,8 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   flare: { name: 'Flare', weight: 0.12, stows: true, prop: 'flare' },
   molotov: { name: 'Molotov', weight: 0.6, stows: true, prop: 'molotov' },
   bottle: { name: 'Empty bottle', weight: 0.3, stows: true, prop: 'bottle' },
-  cartridges: { name: 'Rifle round', weight: 0.04 * AMMO, stows: true, prop: 'cartridges' },
+  cartridges: { name: 'AR-15 round', weight: 0.02 * AMMO, stows: true, prop: 'cartridges' },
   belt: { name: 'Machine gun round', weight: 0.02 * AMMO, stows: true, prop: 'belt' },
-  arrow: { name: 'Arrow', weight: 0.05 * AMMO, stows: true, prop: 'arrow' },
   fuel: { name: 'Fuel can', weight: 3.2, stows: true, prop: 'fuel' },
   plug: { name: 'Spark plug', weight: 0.08, stows: true, prop: 'plug' },
   round: { name: 'Log round', weight: 9, stows: false, prop: 'round' },

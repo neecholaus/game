@@ -86,7 +86,7 @@ export class Pad {
       this.aim = this.down('LB'); this.fire = this.down('RB'); this.fired = this.hit('RB');
       this.runs = false;
     } else { this.aim = this.down('LT'); this.fire = this.down('RT'); this.fired = this.hit('RT'); }
-    // A click sets him running until he slows down. Standing still, it steadies a scope for as long as it is held.
+    // A click sets him running until he slows down.
     if (this.hit('L3')) this.runs = !this.runs;
     if (left.far < 0.35 && !this.down('L3')) this.runs = false;
     this.running = left.far < 0.1 ? this.down('L3') : this.runs;

@@ -37,3 +37,6 @@ export const DEAD: Look[] = [
   { build: 'broad', coat: 'torn', legs: 'trousers', boots: 'felt', head: 'iced', scarf: false, colors: { coat: 0x5d4a40, coatDark: 0x382c27, trousers: 0x44474a, hat: 0x3e4447, under: 0x4d5156, gloves: 0x43474a, patch: 0x3a3d40 } },
   { build: 'heavy', coat: 'parka', legs: 'torn', boots: 'laced', head: 'hood', scarf: false, colors: { coat: 0x4d555b, coatDark: 0x30363a, trousers: 0x393632, fur: 0x77797a, scarf: 0x1a1816, under: 0x4c4540, gloves: 0x3f4346, lining: 0x6f7274 } },
 ];
+
+/** What the dead's jackets may once have been, before the weather got at them. Each fades a little differently. */
+export const JACKETS = [0x565a55, 0x5d4a40, 0x4d555b, 0x6b3a30, 0x35465c, 0x4c5638, 0x7a6233, 0x5a3440, 0x3a5450, 0x2f3134, 0x7a6a52, 0x74482a];

@@ -1,3 +1,4 @@
+import { Flinch } from '../people/Flinch';
 import { Ragdoll } from '../people/Ragdoll';
 import { Group, Vector3 } from 'three';
 import { CONFIG } from '../config';
@@ -7,7 +8,7 @@ import { cuts, landing, mark, struck, whatIsLeft } from '../combat/wounds';
 import { cellSeed, createRng } from '../core/random';
 import { clamp, damp, lerp, smoothstep, wrapAngle } from '../core/math';
 import { num } from '../game/Save';
-import { DEAD, SURVIVORS } from '../people/looks';
+import { DEAD, JACKETS, SURVIVORS } from '../people/looks';
 import { isLeg, type Part, type Severed } from '../people/limbs';
 import { createPerson, type Person } from '../people/person';
 import type { Fires } from '../world/Fires';
@@ -30,7 +31,8 @@ const LOOKS = [...DEAD, ...SURVIVORS];
 class Zombie extends Walker implements Foe {
   mood: Mood = 'idle';
   time = 0;
-  protected heedless = true;
+  /** Only with something to go after does it walk off cliffs. */
+  protected heedless = false;
   /** How high it stood before it went over a cliff, until it lands. */
   plunge: number | null = null;
   health = CONFIG.zombies.toughness;
@@ -41,6 +43,13 @@ class Zombie extends Walker implements Foe {
   /** How cold it must be before this one seizes up. */
   hardy: number;
   fast: boolean;
+  /** How fast it comes on when it cannot run, or is spent. */
+  chase: number;
+  /** Where it was put, which it never strays far from by itself, and the way it is drifting. */
+  readonly post = new Vector3();
+  private drift = Math.random() * 6.28;
+  /** Seconds it stands about before it sets off again. */
+  private stands = Math.random() * 3;
   /** Builds as it makes someone out. */
   notice = 0;
   goal: Spot | null = null;
@@ -75,9 +84,13 @@ class Zombie extends Walker implements Foe {
   constructor(readonly key: string, readonly rig: Person, rng: () => number) {
     super(0.27);
     this.hardy = 0.08 + rng() * 0.5;
-    this.fast = rng() < CONFIG.zombies.fast;
+    const c = CONFIG.zombies, roll = rng();
+    this.fast = roll < c.fast;
+    this.chase = roll < c.fast + c.quick ? lerp(c.quickPace[0], c.quickPace[1], rng()) : c.chase * (0.85 + rng() * 0.3);
     this.animator = new ZombieAnimator(rig);
   }
+  /** Weather milder than this leaves it on its feet: only a storm by night stops most of them. */
+  get numbs(): number { return this.hardy * 0.7; }
   get alive(): boolean { return this.mood !== 'dead'; }
   get unaware(): boolean { return this.mood === 'idle' || this.mood === 'follow' || this.mood === 'check' || this.mood === 'lured'; }
   /** Which way to turn as it falls, so it goes down the way it was struck. */
@@ -98,7 +111,10 @@ class Zombie extends Walker implements Foe {
   wrecked = false;
   get remains(): boolean { return !this.alive && !this.wrecked; }
   get stiff(): number { return 1 - smoothstep(0.06, 0.24, this.thaw); }
+  private crown = new Vector3();
   holds(p: Vector3): boolean {
+    // Its head is wherever it is seen to be: well out in front, on one that runs bent over.
+    if (!this.rig.lost.has('head') && this.crown.set(0, 0.13, 0.02).applyMatrix4(this.rig.bones.head.matrixWorld).distanceToSquared(p) < 0.0196) return true;
     const dx = p.x - this.position.x, dz = p.z - this.position.z, y = p.y - this.position.y;
     // It takes a moment to go down, and can be hit all the way.
     if (!this.alive && this.time < 0.75 && y > 0 && y < 1.75 * (1 - smoothstep(0.2, 0.75, this.time)) && Math.hypot(dx, dz) < 0.3) return true;
@@ -106,9 +122,23 @@ class Zombie extends Walker implements Foe {
     return y > 0 && y < 1.82 && Math.hypot(dx, dz) < (y > 1.5 ? 0.19 : 0.27);
   }
   hit(blow: Blow): void { this.onHit(blow); }
+  /** With nothing on its mind: on a little way, bearing round as it goes, and now and then a stop to stare at nothing. */
+  roam(dt: number): Spot | null {
+    const { position: p, post } = this;
+    if (this.goal && (Math.hypot(this.goal.x - p.x, this.goal.z - p.z) < 0.7 || this.stuck > 0.9)) {
+      if (this.stuck > 0.9) this.drift += 1.6 + Math.random() * 3;
+      this.goal = null; this.stuck = 0;
+      this.stands = Math.random() < CONFIG.zombies.pauses ? 1 + Math.random() * 4 : 0;
+    }
+    if (this.goal || (this.stands -= dt) > 0) return this.goal;
+    this.drift += (Math.random() - 0.5) * 1.7;
+    if (Math.hypot(p.x - post.x, p.z - post.z) > CONFIG.zombies.strays) this.drift = Math.atan2(post.x - p.x, post.z - p.z) + (Math.random() - 0.5);
+    const far = 3 + Math.random() * 6;
+    return (this.goal = { x: p.x + Math.sin(this.drift) * far, z: p.z + Math.cos(this.drift) * far });
+  }
   onBurn: (share: number) => void = () => {};
   burn(share: number): void { this.onBurn(share); }
-  turnTo(mood: Mood): void { this.mood = mood; this.time = 0; if (mood !== 'follow') this.leader = null; }
+  turnTo(mood: Mood): void { this.mood = mood; this.time = 0; this.heedless = mood !== 'idle'; if (mood !== 'follow') this.leader = null; }
   /** Being thrown, while he has hold of it. */
   flight: Throw | null = null;
   /** Staggered by a blow, from 1 down to 0. It comes on all the same. */
@@ -213,8 +243,10 @@ export class Zombies implements FoeGroup {
     const rig = this.spare[look].pop() ?? createPerson(LOOKS[look]), zed = new Zombie(key, rig, rng);
     const spot = this.world.freeSpot(x, z, 0.35);
     zed.place(this.world, spot.x, spot.z, heading);
+    zed.post.copy(zed.position);
+    if (look < DEAD.length) rig.dye(JACKETS[Math.floor(rng() * JACKETS.length)], 0.75 + rng() * 0.5);
     zed.lying = lying;
-    zed.thaw = this.mildness > zed.hardy ? 1 : 0;
+    zed.thaw = this.mildness > zed.numbs ? 1 : 0;
     // Only the still ones lie about in fair weather.
     if (lying && zed.thaw > 0.5) zed.thaw = 0.02;
     zed.animator.settle(lying);
@@ -438,12 +470,13 @@ export class Zombies implements FoeGroup {
     if (!z.alive) { if (z.remains) this.mangle(z, blow); return; }
     // One of a burst: it is reeling already.
     const again = z.reeling > 0.68;
-    const top = blow.at.y - z.position.y > 1.46 && !z.lying, head = blow.by === 'axe' ? z.lying !== 0 || (blow.power > 0.8 && Math.random() > CONFIG.zombies.glances) : blow.by === 'shot' && top;
-    const way = landing(z.position, z.heading, blow), low = !z.lying && blow.at.y - z.position.y < 0.7;
+    const top = blow.at.y - z.position.y > 1.46 && !z.lying, shot = blow.by === 'shot' && !z.rig.lost.has('head') && (top || Flinch.nearest(z.rig.bones, blow.at, blow.from, z.rig.lost) === 'head');
+    const head = blow.by === 'axe' ? z.lying !== 0 || (blow.power > 0.8 && Math.random() > CONFIG.zombies.glances) : shot;
+    const way = landing(z.position, z.heading, blow), low = !z.lying && !shot && blow.at.y - z.position.y < 0.7;
     z.health -= blow.power * (head && !low ? CONFIG.zombies.headWorth : 1);
-    // A heavy gun that finds the head has no need of a second shot.
+    // One round to the head is enough, whatever fired it.
+    if (shot) z.health = Math.min(z.health, 0);
     const heavy = blow.takes?.heads ?? 0;
-    if (heavy > 0 && head && !low && Math.random() < blow.takes!.head) z.health = Math.min(z.health, 0);
     const parts = head && !low && z.health > 0.02 ? [] : cuts(z.rig, blow, way.side, low, head && !low), part = parts[0] ?? null;
     z.health -= CONFIG.gore.limbHarm * parts.filter((p) => p !== 'head').length;
     if (z.health <= 0.02 && !blow.takes?.strict && !z.rig.lost.has('head') && !parts.includes('head') && Math.random() < heavy) parts.push('head');
@@ -618,7 +651,7 @@ export class Zombies implements FoeGroup {
     let goal: Spot | null = null, pace = 0, goes = false, agility = 2.2, face: number | null = null, reach = 0, grab = 0, beat = 0;
     if (z.alive) {
       // Cold stiffens them over a minute or so. Fire and blows loosen them fast.
-      const heat = this.fires.warmthAt(at.x, at.z), warm = z.roused > 0 || heat > 0.12 || (!z.waits && this.mildness > z.hardy);
+      const heat = this.fires.warmthAt(at.x, at.z), warm = z.roused > 0 || heat > 0.12 || (!z.waits && this.mildness > z.numbs);
       if (z.waits && z.roused > 0) z.waits = false;
       z.thaw = clamp(z.thaw + (warm ? dt / (z.roused > 0 || heat > 0.12 ? 3.2 : 25) : -dt / 45), 0, z.lying && !warm ? 0.02 : 1);
       if (heat > 0.75 && !world.shelters.at(at.x, at.z)) { z.health -= c.fireHurts * dt; if (z.health <= 0) { z.turnTo('dead'); z.lying = 1; this.forget(z); return; } }
@@ -626,15 +659,13 @@ export class Zombies implements FoeGroup {
       if ((z.think -= dt) <= 0) { this.look(z, victim, 0.25); z.think = 0.25; }
       if ((z.mumble -= dt) <= 0 && z.stiff < 0.5) { z.mumble = (z.mood === 'chase' || z.mood === 'beat' ? 3 : 11) * (0.6 + Math.random()); if (z.mood === 'chase') this.cry(z, z.fast ? 0.7 : 0.1); else this.onSound('groan', at, z.mood === 'idle' ? 0.55 : 0.9); }
 
-      const pushOn = lerp(0.5, 1, z.thaw), hurry = z.fast && !z.spent ? c.run : c.chase;
+      const pushOn = lerp(0.5, 1, z.thaw), hurry = z.fast && !z.spent ? c.run : z.chase;
       if (z.fast) {
         z.ran = Math.max(0, z.ran + (z.spent || (z.speed < c.chase * 1.15 && z.mood !== 'chase' && z.mood !== 'grab') ? -dt * (c.sprints / c.recovers) : dt));
         if (z.ran > c.sprints * (0.75 + z.hardy)) z.spent = true; else if (z.ran <= 0) z.spent = false;
       }
       if (z.mood === 'idle') {
-        if (!z.goal && Math.random() < dt * 0.09) { const a = Math.random() * 6.28, r = 3 + Math.random() * 9; z.goal = { x: at.x + Math.sin(a) * r, z: at.z + Math.cos(a) * r }; }
-        goal = z.goal; pace = c.walk;
-        if (z.goal && (Math.hypot(z.goal.x - at.x, z.goal.z - at.z) < 0.6 || z.stuck > 1.5)) z.goal = null;
+        goal = z.lying ? null : z.roam(dt); pace = c.walk;
       } else if (z.mood === 'follow') {
         const { leader } = z, front = this.front(z);
         const gap = leader ? Math.hypot(leader.position.x - at.x, leader.position.z - at.z) : 0;
@@ -649,13 +680,13 @@ export class Zombies implements FoeGroup {
           this.blocked(z, goal);
         }
       } else if (z.mood === 'check') {
-        goal = z.goal; pace = c.chase * 0.85;
+        goal = z.goal; pace = z.chase * 0.85;
         if (!z.goal || Math.hypot(z.goal.x - at.x, z.goal.z - at.z) < 1.2 || z.time > 60) { z.goal = null; z.turnTo('search'); }
         this.blocked(z, goal);
       } else if (z.mood === 'lured') {
         // They gather round it and stand staring until it dies.
         const off = z.goal ? Math.hypot(z.goal.x - at.x, z.goal.z - at.z) : 0;
-        if (z.goal && off > 1.1 + z.hardy * 2) { goal = z.goal; pace = z.fast && !z.spent ? c.run * 0.75 : c.chase * 0.95; } else if (z.goal) face = Math.atan2(z.goal.x - at.x, z.goal.z - at.z);
+        if (z.goal && off > 1.1 + z.hardy * 2) { goal = z.goal; pace = z.fast && !z.spent ? c.run * 0.75 : z.chase * 0.95; } else if (z.goal) face = Math.atan2(z.goal.x - at.x, z.goal.z - at.z);
         this.blocked(z, goal);
       } else if (z.mood === 'search') {
         // Casting about, or following tracks in the snow if it finds them.
@@ -664,7 +695,7 @@ export class Zombies implements FoeGroup {
         else if (!z.goal && Math.random() < dt * 0.5) { const a = z.heading + (Math.random() - 0.5) * 3; z.goal = { x: at.x + Math.sin(a) * 5, z: at.z + Math.cos(a) * 5 }; }
         goal = z.goal; pace = z.went ? c.chase : c.walk * 1.25;
         if (z.goal && (Math.hypot(z.goal.x - at.x, z.goal.z - at.z) < 0.8 || z.stuck > 1.2)) z.goal = z.went = null;
-        if (z.time > c.forgets) { z.notice = 0; z.went = null; z.turnTo('idle'); }
+        if (z.time > c.forgets) { z.notice = 0; z.went = z.goal = null; z.post.copy(at); z.turnTo('idle'); }
       } else if (z.mood === 'chase') {
         const rival = d > 4 ? this.other(z, 6) : null;
         if (rival) {

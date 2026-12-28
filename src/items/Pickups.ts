@@ -3,8 +3,7 @@ import { createAxe } from '../gear/axe';
 import { GEAR } from '../gear/gear';
 import type { GearId } from '../gear/types';
 import { createShellBox, createShotgun } from '../gear/shotgunModel';
-import { createCartridgeBox, createRifle } from '../gear/rifleModel';
-import { createBow } from '../gear/bowModel';
+import { createAr15, createCartridgeBox } from '../gear/ar15Model';
 import { createAmmoCan, createMachinegun } from '../gear/machinegunModel';
 import type { Shelter } from '../world/shelters/Shelters';
 import type { Place } from '../world/shelters/layout';
@@ -31,10 +30,9 @@ const LOOKS: Partial<Record<FindId, () => Object3D>> = {
   shells: createShellBox,
   pistol: createPistol,
   bullets: createRoundsBox,
-  rifle: () => { const gun = createRifle(); gun.getObjectByName('slack')!.visible = false; return gun; },
+  ar15: createAr15,
   cartridges: createCartridgeBox,
   machinegun: createMachinegun,
-  bow: () => createBow(false),
   belt: createAmmoCan,
 };
 const goods = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
@@ -71,7 +69,7 @@ export const nameOf = (what: FindId, count = 1): string => {
 
 
 /** Half the thickness of each long gun, and of the pistol. */
-const LONG: Partial<Record<FindId, number>> = { shotgun: 0.023, rifle: 0.025, machinegun: 0.05, bow: 0.02 }, SLIM: Partial<Record<FindId, number>> = { ...LONG, pistol: 0.013 };
+const LONG: Partial<Record<FindId, number>> = { shotgun: 0.023, ar15: 0.022, machinegun: 0.05 }, SLIM: Partial<Record<FindId, number>> = { ...LONG, pistol: 0.013 };
 /** Guns lie on their side. */
 const onSide = (at: Place, what: FindId): Place => (what in SLIM ? { ...at, y: at.y + SLIM[what]!, turn: [0, at.turn?.[1] ?? 0, Math.PI / 2] } : at);
 
@@ -149,7 +147,8 @@ export class Pickups {
     // Something put in the game since that save was made is still there to be found.
     const had = (key: string) => !s.laid || s.laid.includes(key);
     for (const i of [...this.items]) if (had(i.key) && !s.left.includes(i.key)) this.take(i);
-    for (const d of s.dropped) this.drop(world, d.key, d.x, d.z, d.what, d.count);
+    // Things the game no longer has are left out.
+    for (const d of s.dropped) if (d.what === 'backpack' || d.what in GEAR || d.what in ITEMS) this.drop(world, d.key, d.x, d.z, d.what, d.count);
   }
 
   /** Only what is near enough to see is drawn. */

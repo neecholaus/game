@@ -28,7 +28,7 @@ export class Avalanche implements Surprise {
   enter(_: Parts, __: Rng, dealt: boolean): void { this.done = !dealt; this.running = this.ready = false; this.snow.visible = false; this.path = []; }
 
   hear(g: Parts, kind: NoiseKind, x: number, z: number): void {
-    if (this.done || this.running || !this.ready || !['shot', 'rifle', 'machinegun', 'pistolBare'].includes(kind)) return;
+    if (this.done || this.running || !this.ready || !['shot', 'ar15Bare', 'machinegun', 'pistolBare'].includes(kind)) return;
     // Up the steepest way from here, then back down as snow would go.
     const { gen } = g.world, h = (a: number, b: number) => gen.sample(a, b).height;
     let best = { rise: 0, x, z };

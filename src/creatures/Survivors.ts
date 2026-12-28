@@ -206,7 +206,7 @@ export class Survivors implements FoeGroup {
 
   private bring(key: string, home: Shelter, n: number, i: number): Survivor {
     const rng = createRng(cellSeed(this.world.gen.seed, n, i, 91)), lookout = home.stock.lookout && i === 0, roll = rng(), c = CONFIG.survivors;
-    const weapon: GearId = lookout ? 'rifle' : roll < c.shotguns ? 'shotgun' : roll < c.shotguns + c.pistols ? 'pistol' : 'axe';
+    const weapon: GearId = lookout ? 'ar15' : roll < c.shotguns ? 'shotgun' : roll < c.shotguns + c.pistols ? 'pistol' : 'axe';
     const s = new Survivor(key, createPerson(SURVIVORS[(n + i) % SURVIVORS.length]), home, weapon, lookout, this.foes, i);
     const post = home.layout.posts[i % home.layout.posts.length], at = home.toWorld(post.x, post.z);
     s.place(this.world, at.x, at.z, home.plan.rotation + (rng() - 0.5) * 2);
@@ -281,7 +281,7 @@ export class Survivors implements FoeGroup {
   private strike(s: Survivor, blow: Blow): void {
     if (!s.alive) return;
     const c = CONFIG.survivors, head = blow.at.y - s.position.y > (s.kneeling ? 0.95 : 1.48);
-    s.health = head && blow.by === 'shot' && c.unawares && s.mood !== 'fight' ? 0 : s.health - blow.power * (head ? c.headWorth : 1);
+    s.health = head && blow.by === 'shot' ? 0 : s.health - blow.power * (head ? c.headWorth : 1);
     const way = landing(s.position, s.heading, blow), low = blow.at.y - s.position.y < 0.7;
     mark(s.rig, blow, way.side, way.front, low, head);
     s.animator.jolt.hit(way.side, way.front, Math.min(1, blow.power) * (blow.by === 'axe' ? 0.75 : 0.4));
@@ -571,13 +571,13 @@ export class Survivors implements FoeGroup {
       return { goal: d < 5 || !sees ? (sees ? target.position : s.goal) : reach, pace: s.hold > 0.4 ? c.walk * 0.6 : c.run, aim: false, fire: false };
     }
 
-    const best = s.lookout ? c.rifleKeeps : s.gun === 'shotgun' ? c.shotgunKeeps : c.pistolKeeps;
+    const best = s.lookout ? c.ar15Keeps : s.gun === 'shotgun' ? c.shotgunKeeps : c.pistolKeeps;
     if (sees) {
       s.face = way;
       s.settled += dt;
       const ready = s.hold <= 0 && s.rest <= 0 && gun!.loaded > 0 && s.raise > 0.97 && d < c.shootsFrom[s.gun!] && s.settled > (s.lookout ? 1.4 : 0.5);
       // Two or three shots, then out of the way for a moment.
-      if (s.shots >= (s.lookout ? 1 : s.gun === 'pistol' ? 4 : 2)) { s.shots = 0; s.hiding = 1.6 + Math.random() * 2; s.hidden = this.cover(s, target.position); }
+      if (s.shots >= (s.lookout ? 3 : s.gun === 'pistol' ? 4 : 2)) { s.shots = 0; s.hiding = 1.6 + Math.random() * 2; s.hidden = this.cover(s, target.position); }
       if ((s.replan -= dt) <= 0) {
         s.replan = 1.6 + Math.random() * 1.8;
         const side = way + Math.PI + (Math.random() - 0.5) * 1.1 + (s.order - 0.5) * 0.7, room = d > best * 1.25 || d < best * 0.55 ? best : d;
@@ -615,7 +615,7 @@ export class Survivors implements FoeGroup {
   private arm(s: Survivor, armed: boolean, aim: boolean, fire: boolean, dt: number): void {
     const c = CONFIG.survivors, { loadout, swing } = s.animator, gun = s.gun && s.guns[s.gun], d = s.target ? s.position.distanceTo(s.target.position) : 99;
     const spent = !gun || (!gun.loaded && !gun.hasMore());
-    const want: GearId | null = !armed ? (s.chore === 'chop' ? 'axe' : s.lookout ? 'rifle' : null) : spent || (s.mood === 'fight' && d < 1.7 && s.gun !== 'shotgun') ? 'axe' : s.weapon;
+    const want: GearId | null = !armed ? (s.chore === 'chop' ? 'axe' : s.lookout ? 'ar15' : null) : spent || (s.mood === 'fight' && d < 1.7 && s.gun !== 'shotgun') ? 'axe' : s.weapon;
     if (!swing.active) loadout.put(want);
     loadout.update(s.kneeling && !gun?.loading && s.mood === 'calm', dt);
     for (const id of FIREARM_IDS) s.guns[id].update(dt);

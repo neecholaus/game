@@ -22,7 +22,7 @@ export interface Blow { power: number; from: Vector3; at: Vector3; by: 'axe' | '
 export interface Foe {
   readonly position: Vector3;
   readonly alive: boolean;
-  /** Knows nothing of him yet, and stands open to an arrow. */
+  /** Knows nothing of him yet, and stands open to a blow. */
   readonly unaware?: boolean;
   /** Its body, for anything that sticks in it. */
   readonly rig?: { object: Object3D } | null;

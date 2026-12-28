@@ -78,7 +78,7 @@ export class Bot {
   fight() {
     const B = this.B, all = this.threats(), [near] = all;
     // Anyone can outrun the dead. Keep well ahead of more than one, turn to shoot with room to spare, and never trade blows with a crowd.
-    const own0 = B.loadout.owned, loaded = ['shotgun', 'pistol', 'rifle'].reduce((n, g) => n + (own0.includes(g) ? B.guns[g].loaded : 0), 0), spare = ['shells', 'bullets', 'cartridges'].reduce((n, g) => n + B.bag.count(g), 0);
+    const own0 = B.loadout.owned, loaded = ['shotgun', 'pistol', 'ar15'].reduce((n, g) => n + (own0.includes(g) ? B.guns[g].loaded : 0), 0), spare = ['shells', 'bullets', 'cartridges'].reduce((n, g) => n + B.bag.count(g), 0);
     const dead = all.filter((t) => t.f.stiff !== undefined && t.f.mood !== 'idle' && t.f.mood !== 'lured' && t.d < 26), under = B.world.shelters.at(this.at.x, this.at.z), roofed = under && !under.layout.doorless, others = all.some((t) => t.f.stiff === undefined && t.d < 26);
     // One or two that run will not be shaken off: turn round and use the axe while he still can.
     const chased = dead.filter((t) => t.d < 7), stand = chased.length > 0 && chased[0].f.fast && !chased[0].f.spent && chased[0].d < 5 && !chased.slice(1).some((t) => t.d < 3.5 && !t.f.fast) && chased.filter((t) => t.d < 3.5).length <= 2 && (loaded > 0 || own0.includes('axe'));
@@ -122,7 +122,7 @@ export class Bot {
     if (!near || near.d > (near.f.lookout !== undefined ? 45 : 26) || (circling && near.d > 3)) { B.input.aiming = B.input.chopping = false; return false; }
     const seen = this.sightTo(near.f) > 0.1;
     if (!seen && near.d > 3) { B.input.aiming = B.input.chopping = false; return false; }
-    const own = B.loadout.owned, guns = ['shotgun', 'pistol', 'rifle'].filter((g) => own.includes(g) && (B.guns[g].loaded || B.bag.count({ shotgun: 'shells', pistol: 'bullets', rifle: 'cartridges' }[g])));
+    const own = B.loadout.owned, guns = ['shotgun', 'pistol', 'ar15'].filter((g) => own.includes(g) && (B.guns[g].loaded || B.bag.count({ shotgun: 'shells', pistol: 'bullets', ar15: 'cartridges' }[g])));
     // At arm's length with a gun that is not doing it: the axe, for a while, and no changing to and fro.
     const total = guns.reduce((n, g) => n + B.guns[g].loaded, 0);
     this.close = near.d < 2.6 && near.f.stiff !== undefined && this.t > (this.axeTill ?? 0) ? (this.close ?? 0) + DT : 0;
@@ -183,7 +183,7 @@ export class Bot {
 
   retry() { for (const l of this.later ?? []) if (this.t > l[0]) this.skip.delete(l[1]); this.later = (this.later ?? []).filter((l) => this.t <= l[0]); }
 
-  canTake(p) { return !['scarf', 'drawing', 'mitten'].includes(p.what) && (['note', 'backpack', 'axe', 'shotgun', 'pistol', 'rifle', 'machinegun'].includes(p.what) || this.B.bag.fits(p.what)); }
+  canTake(p) { return !['scarf', 'drawing', 'mitten'].includes(p.what) && (['note', 'backpack', 'axe', 'shotgun', 'pistol', 'ar15', 'machinegun'].includes(p.what) || this.B.bag.fits(p.what)); }
 
   /** Pick up something lying about. True while still at it. */
   fetch(test, within = 5) {
@@ -473,7 +473,7 @@ export class Bot {
   /** One line on how things stand. The last of them are kept, to show how he died. */
   glance() {
     const B = this.B, v = B.player.velocity;
-    return `${this.t.toFixed(1)} ${this.doing} hp${B.condition.health.toFixed(2)} ${B.loadout.inHand} L${['shotgun', 'pistol', 'rifle'].map((g) => B.guns[g].loaded)} bag${B.bag.count('shells')},${B.bag.count('bullets')} flee${(this.flee ?? 0).toFixed(1)}${B.player.grabbed ? ' GRABBED' : ''} v${Math.hypot(v.x, v.z).toFixed(1)}${B.world.shelters.at(this.at.x, this.at.z) ? ' in' : ''} ${this.threats().slice(0, 6).map(({ f, d }) => (f.stiff !== undefined ? (f.fast ? 'runner ' : '') : f.lookout !== undefined ? 'man ' : 'wolf ') + f.mood + d.toFixed(0)).join(', ')}`;
+    return `${this.t.toFixed(1)} ${this.doing} hp${B.condition.health.toFixed(2)} ${B.loadout.inHand} L${['shotgun', 'pistol', 'ar15'].map((g) => B.guns[g].loaded)} bag${B.bag.count('shells')},${B.bag.count('bullets')} flee${(this.flee ?? 0).toFixed(1)}${B.player.grabbed ? ' GRABBED' : ''} v${Math.hypot(v.x, v.z).toFixed(1)}${B.world.shelters.at(this.at.x, this.at.z) ? ' in' : ''} ${this.threats().slice(0, 6).map(({ f, d }) => (f.stiff !== undefined ? (f.fast ? 'runner ' : '') : f.lookout !== undefined ? 'man ' : 'wolf ') + f.mood + d.toFixed(0)).join(', ')}`;
   }
 
   /** Play for this many simulated seconds, or until he dies or `until` says so. */
@@ -509,7 +509,7 @@ export async function trials(B, seeds, seconds = 7200) {
     const b = (window.bot = new Bot(B).quest()), G = B.signal, killers = {};
     const spent = {}, think = b.think;
     // Rounds in guns and pockets as the run goes on, the seconds with none at all, and which surprises came.
-    const has = (g, a) => (B.loadout.owned.includes(g) ? B.guns[g].loaded : 0) + B.bag.count(a), ammo = {}, rounds = () => ({ shells: has('shotgun', 'shells'), bullets: has('pistol', 'bullets'), cartridges: has('rifle', 'cartridges'), belt: has('machinegun', 'belt') });
+    const has = (g, a) => (B.loadout.owned.includes(g) ? B.guns[g].loaded : 0) + B.bag.count(a), ammo = {}, rounds = () => ({ shells: has('shotgun', 'shells'), bullets: has('pistol', 'bullets'), cartridges: has('ar15', 'cartridges'), belt: has('machinegun', 'belt') });
     let quiet = 0, next = 0, empty = 0; const came = [];
     b.think = () => {
       think(); spent[b.doing] = (spent[b.doing] ?? 0) + DT;
@@ -536,7 +536,7 @@ export function guns(B, seeds) {
   return seeds.map((seed) => {
     B.loadSeed(seed);
     const S = B.world.shelters.list, h = B.home.plan, row = { seed };
-    S.forEach((s) => s.stock.goods.concat(s.stock.lookout ? [{ what: 'rifle', count: 1 }] : []).forEach((g) => { if (['pistol', 'shotgun', 'rifle', 'machinegun', 'belt'].includes(g.what)) (row[g.what] ??= []).push(`${Math.round(Math.hypot(s.plan.x - h.x, s.plan.z - h.z))}m/${s.stock.people}p`); }));
+    S.forEach((s) => s.stock.goods.concat(s.stock.lookout ? [{ what: 'ar15', count: 1 }] : []).forEach((g) => { if (['pistol', 'shotgun', 'ar15', 'machinegun', 'belt'].includes(g.what)) (row[g.what] ??= []).push(`${Math.round(Math.hypot(s.plan.x - h.x, s.plan.z - h.z))}m/${s.stock.people}p`); }));
     row.parts = S.filter((s) => s.stock.part).length;
     return row;
   });

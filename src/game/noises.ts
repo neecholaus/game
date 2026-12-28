@@ -64,7 +64,7 @@ export function createNoises(g: Parts) {
     void side;
   };
   survivors.onShoot = (who, id) => {
-    playAt(FIREARMS[id].bare?.shot ?? FIREARMS[id].sounds.shot, who.position, 1.2, id === 'rifle' ? 160 : 70);
+    playAt(FIREARMS[id].bare?.shot ?? FIREARMS[id].sounds.shot, who.position, 1.2, id === 'ar15' ? 160 : 70);
     gunfire.fire(id, who, g.world, puffs);
     birds.startle(who.position.x, who.position.z, 80);
   };

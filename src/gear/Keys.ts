@@ -4,7 +4,7 @@ import type { GearId } from './types';
 export type Keyed = GearId | 'flare' | 'molotov';
 
 /** The number each thing starts with. Anything new needs one here. */
-const USUAL: Record<Keyed, number> = { axe: 1, shotgun: 2, pistol: 3, rifle: 4, flare: 5, machinegun: 6, molotov: 7, bow: 8 };
+const USUAL: Record<Keyed, number> = { axe: 1, shotgun: 2, pistol: 3, ar15: 4, flare: 5, machinegun: 6, molotov: 7 };
 const KEPT = 'blackfrost.keys';
 
 /** Which number brings out what. The player's own choice, kept in the browser from one run to the next. */
