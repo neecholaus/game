@@ -104,12 +104,14 @@ import { Car } from './car/Car';
 import { Drop } from './game/Drop';
 import { Mission } from './game/Mission';
 import { Crate } from './world/Crate';
+import { Loading } from './ui/Loading';
 import { MainMenu } from './ui/MainMenu';
 import { Garage } from './vehicles/Garage';
 import { RIDE } from './vehicles/snowmobileModel';
 import { World } from './world/World';
 import { WorldGen } from './world/WorldGen';
 
+const loading = new Loading('land', 'wolves', 'deer', 'people');
 const container = document.getElementById('game')!;
 const hudRoot = document.getElementById('hud')!;
 const startSeed = nextSeed();
@@ -1060,6 +1062,7 @@ function frame(now: number): void {
   if (resolution.update(elapsed)) resize();
   try { update(Math.min(elapsed, 0.05)); } catch (e) { input.endFrame(); console.error(e); }
   renderer.render();
+  if (world.filled) loading.done('land');
 }
 
 addEventListener('resize', () => { resize(); if (pause.open) renderer.render(); });
@@ -1067,9 +1070,9 @@ resize();
 applyMood(fixedMood);
 startRun();
 requestAnimationFrame(frame);
-setTimeout(prepareWolves, 1500);
-setTimeout(() => prepareDeer('elk'), 2300);
-setTimeout(() => preparePeople(DEAD, () => preparePeople(SURVIVORS)), 2200);
+setTimeout(() => { prepareWolves(); loading.done('wolves'); }, 1500);
+setTimeout(() => { prepareDeer('elk'); loading.done('deer'); }, 2300);
+setTimeout(() => preparePeople(DEAD, () => preparePeople(SURVIVORS, () => loading.done('people'))), 2200);
 
 // Handy in the browser console: blackfrost.goTo(x, z)
 if (import.meta.env.DEV) Object.assign(window, { blackfrost: { wheel, keys, bagView, arrows, grazers, herd, mine, landmarks, surprises, dash, trailer, alarm, car, boot, molotovs, spills, alight, hands, garage, CONFIG, GEAR, puffs, limbs, goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, guns, get gun() { return player.gun; }, torch, wolves, zombies, survivors, foes, birds, senses, sensesView, flares, headlamp, rest, charted, food, chest, homestead, reading, condition, cold, medicine, bag, gather, clock, weather, winter, lightning, rain, applyMood, loadSeed, MOODS, update, beginAgain, drop, crate, mission, mainMenu, ending, vignette, hud, render: () => renderer.render(), sizeTo: (w: number, h: number, ratio: number) => { drawHeight = renderer.resize(w, h, ratio); rig.camera.aspect = w / h; rig.camera.updateProjectionMatrix(); }, gl: renderer.gl, pause, get world() { return world; } } });

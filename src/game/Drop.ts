@@ -69,7 +69,7 @@ export class Drop {
   /** The middle of what is on screen. */
   get spot(): Vector3 { return this.phase === 'home' ? this.heli.position : this.aloft ? this.eye : this.player.position; }
   /** 0 to 1 as it comes within hearing on its way in. */
-  get nearing(): number { return this.phase === 'arrive' ? smoothstep(0.3, CONFIG.drop.pass.jumps, this.t) : 1; }
+  get nearing(): number { return this.phase === 'arrive' ? smoothstep(0, CONFIG.drop.pass.jumps, this.t) : 1; }
 
   /** The menu's clearing in a new world, with him in the helicopter somewhere out of sight. */
   begin(world: World, luck = Math.random()): void {
@@ -155,8 +155,8 @@ export class Drop {
   }
   /** How fast it comes over: it slows almost to a stop above the clearing, and once he is out it is off again. */
   private get paces(): number {
-    const { speed, creeps, jumps, crateLeads } = CONFIG.drop.pass;
-    return this.phase === 'arrive' ? lerp(speed, creeps, smoothstep(jumps - crateLeads - 3.4, jumps - crateLeads, this.t)) : lerp(creeps, speed + 4, smoothstep(0.4, 5, this.left));
+    const { speed, creeps, jumps, crateLeads, brakes } = CONFIG.drop.pass;
+    return this.phase === 'arrive' ? lerp(speed, creeps, smoothstep(jumps - crateLeads - brakes, jumps - crateLeads, this.t)) : lerp(creeps, speed + 4, smoothstep(0.4, 5, this.left));
   }
   /** Put it as far back as it must be to come over a spot just as he jumps. */
   private place(x: number, z: number): void {
@@ -295,7 +295,7 @@ export class Drop {
       if (eyed !== this.eyed) { this.eyed = eyed; this.held = 0; }
       this.held += dt;
       const to = this.point.copy(eyed === 'crate' && crate ? crate.position : eyed === 'heli' ? this.heli.position : him); if (eyed === 'him' && this.phase !== 'fall') to.y += 0.5;
-      const flat = Math.hypot(to.x - at.x, to.z - at.z), open = coming ? smoothstep(0.3, 2.6, this.t) : 1;
+      const flat = Math.hypot(to.x - at.x, to.z - at.z), open = coming ? smoothstep(0, pass.looksUp, this.t) : 1;
       if (eyed === 'heli') to.y = Math.max(to.y, at.y + flat * pass.skyline);
       this.lean.setFromRotationMatrix(LOOK.lookAt(at, to, UP));
       this.body.slerp(this.lean, open);

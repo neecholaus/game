@@ -185,6 +185,8 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Weapons list and key order | `src/ui/WeaponBar.ts`, `src/gear/Loadout.ts`; how long a gun stays out: `player.gunStaysUp`, `gunStaysOut` |
 | Rounds in the gun | `src/ui/ShellCount.ts` |
 | Health and warmth marks, and the compass | `src/ui/Vitals.ts`, `src/ui/Compass.ts`; sizes and colours in `src/ui/style.css` |
+| The ring while the page loads, and what it waits for | `src/ui/Loading.ts`, `loading` in `src/main.ts`, `src/start.ts`; `#loading` in `index.html` and `src/ui/style.css` |
+| How long until he jumps, and how the helicopter comes in | `drop.pass` in `src/config/mission.ts` |
 | Birds: how many, how often they call | `birds` in `src/config/`, `src/creatures/Birds.ts`, `src/creatures/birdModel.ts` |
 | What can be vaulted | `vault` in `src/world/props/catalog.ts` |
 | Picking up and putting down | `src/items/Gather.ts` |

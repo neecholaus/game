@@ -41,6 +41,9 @@ export class World {
   private frustum = new Frustum();
   private view = new Matrix4();
 
+  /** Whether all the land in reach is there. */
+  filled = false;
+
   constructor(readonly gen: WorldGen) {
     this.props = new PropRenderer(gen.seed);
     this.shelters = new Shelters(gen);
@@ -78,6 +81,7 @@ export class World {
         if (!this.chunks.has(`${cx + i},${cz + j}`)) missing.push([cx + i, cz + j, i * i + j * j]);
       }
     }
+    this.filled = missing.length === 0;
     missing.sort((a, b) => a[2] - b[2]);
     const deadline = performance.now() + budget;
     for (const [i, j] of missing) {

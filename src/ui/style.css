@@ -107,6 +107,14 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
 .vital.low { animation: low 1.1s steps(2, jump-none) infinite; }
 @keyframes low { to { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) { .vital.low { animation: none; } }
+/* The same ring, going round, while the page is getting ready. Only turning and fading, which go on while the page is too busy to draw. */
+#loading { position: fixed; right: 34px; bottom: 30px; width: 24px; height: 24px; pointer-events: none; transition: opacity 0.5s; }
+#loading.over { opacity: 0; }
+#loading svg { display: block; width: 100%; height: 100%; animation: round 1.3s linear infinite; will-change: transform; }
+#loading circle { fill: none; stroke: rgb(96 100 107 / 0.5); stroke-width: 3; }
+#loading .level { stroke: #e4dfd2; stroke-dasharray: 28 72; }
+@keyframes round { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #loading svg { animation: low 1.1s ease-in-out infinite alternate; will-change: opacity; } }
 .shells { position: absolute; right: 34px; bottom: 68px; display: flex; align-items: flex-end; gap: 2.5px; opacity: 0; transition: opacity 0.35s; filter: drop-shadow(0 0 2px rgb(8 11 15 / 0.85)); }
 .shells svg { height: 16px; fill: rgb(228 224 214 / 0.26); }
 .shells .full { fill: #e4e0d6; }

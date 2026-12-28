@@ -8,7 +8,7 @@ export function drop(B) {
   const until = (go, most = 900) => { let n = 0; while (!go() && n++ < most) step(1); return n / 60; };
   step(30); shot(0);
   document.querySelector('.main-menu .new').click();
-  step(230); shot(1); until(() => B.crate.aloft); out.crateFell = 0; step(20); s(2); step(60); s(3); step(60); s(4);
+  step(80); shot(1); until(() => B.crate.aloft); out.crateFell = 0; step(20); s(2); step(60); s(3); step(60); s(4);
   out.crateFell = 140 / 60 + until(() => B.crate.landed); s(5); out.himThen = D.phase + ' ' + Math.round(P.y - D.below.y); step(14); s(6); step(35); s(7);
   out.himAfter = until(() => D.phase === 'down'); s(8); step(14); s(9);
   out.gotUp = until(() => D.phase === 'done'); out.off = Math.hypot(P.x - D.eye.x, P.z - D.eye.z); out.crateOff = P.distanceTo(B.crate.position); s(10); step(150); s(11);
@@ -38,7 +38,7 @@ export async function worlds(B, seeds, skies) {
   for (const [i, seed] of seeds.entries()) {
     B.loadSeed(seed); B.weather.begin(skies[i]); step(150); worst = 0;
     document.querySelector('.main-menu .new').click();
-    step(320); s(i * 4); until(() => B.crate.landed); step(4); s(i * 4 + 1); until(() => D.phase === 'down'); step(14); s(i * 4 + 2);
+    step(80); s(i * 4); until(() => B.crate.landed); step(4); s(i * 4 + 1); until(() => D.phase === 'down'); step(14); s(i * 4 + 2);
     const up = until(() => D.phase === 'done'), P = B.player.position, eye = Math.hypot(P.x - D.eye.x, P.z - D.eye.z), before = until(() => B.crate.landed); step(40); s(i * 4 + 3);
     out.push({ seed, up, eye, before, crate: P.distanceTo(B.crate.position), worst: Math.round(worst) });
   }
