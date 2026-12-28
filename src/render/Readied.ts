@@ -7,6 +7,12 @@ const isDrawn = (o: Object3D): o is Drawn => { const m = o as Mesh & { isPoints?
 /** What a material is drawn on makes it a different program. */
 const shape = (o: Drawn): string => { const i = o as unknown as InstancedMesh & { isSkinnedMesh?: boolean }; return `${i.isInstancedMesh ? (i.instanceColor ? 2 : 1) : 0}${i.isSkinnedMesh ? 1 : 0}${o.geometry?.attributes.color?.itemSize ?? 0}`; };
 
+/** All that tells one program, and the way it is fed, from another. */
+const way = (o: Drawn): string => (Array.isArray(o.material) ? o.material : [o.material]).map((m) => {
+  const s = m as Material & { flatShading?: boolean; map?: unknown };
+  return [m.type, m.customProgramCacheKey(), m.transparent, m.side, m.blending, m.vertexColors, m.depthWrite, m.colorWrite, s.flatShading, !!s.map, o.castShadow, shape(o), Object.keys(o.geometry?.attributes ?? {}).sort()].join('|');
+}).join('#');
+
 /**
  * Has the graphics card's programs made before they are needed. Some browsers, Safari above all, take a second or more over each
  * and stop the whole game for it. So a thing never drawn before stays out of the picture until its program has been made beside the game.
@@ -45,7 +51,9 @@ export class Readied {
     const list: Drawn[] = [];
     for (const t of things) t.traverse((o) => { if (isDrawn(o)) list.push(o); });
     this.make(list, scene, camera, true, false);
-    this.trying.push(...things);
+    // One of each way of being drawn is enough.
+    const had = new Set<string>();
+    for (const t of things) { let fresh = false; t.traverse((o) => { if (!isDrawn(o)) return; const k = way(o); if (!had.has(k)) { had.add(k); fresh = true; } }); if (fresh) this.trying.push(t); }
   }
 
   private trying: Object3D[] = [];

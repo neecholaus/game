@@ -6,6 +6,8 @@ export class Loading {
   /** Stay up until each of these is `done`. */
   constructor(...jobs: string[]) { this.left = new Set(jobs); }
 
+  get over(): boolean { return !this.left.size; }
+
   done(job: string): void {
     if (!this.left.delete(job) || this.left.size) return;
     this.ring?.classList.add('over');

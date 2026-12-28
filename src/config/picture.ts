@@ -3,9 +3,9 @@ export const picture = {
   /** Brush strokes and stepped light on people and animals: 0 plain, 1 full. */
   paintWorld: 0.45, // the same on trees, rocks and buildings
   paint: 1,
-  /** `color` over anything bright, `onDark` once what is behind it is darker than `darkBelow` (0 black, 1 white). */
   faceBlur: 1, // how far every face is smeared, as on the news. 0 turns it off
-  aimDot: { size: 3, line: 1.1, color: '#000000', onDark: '#ffffff', darkBelow: 0.4 },
+  /** Black over anything bright, white once what is behind it is darker than `darkBelow` (0 black, 1 white). */
+  aimDot: { size: 3, line: 1.1, darkBelow: 0.4 },
   camera: {
     fov: 32,
     /** Over the shoulder, inside a shelter. */

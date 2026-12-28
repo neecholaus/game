@@ -32,5 +32,5 @@ export function watch(B, over = 80) {
     last = now; was = is;
   };
   requestAnimationFrame(tick);
-  return { gaps, frames, long, state, stop() { on = false; undo.forEach((f) => f()); }, report() { const s = [...frames].sort((a, b) => a - b), q = (p) => +(s[Math.floor((s.length - 1) * p)] ?? 0).toFixed(1); return { seconds: Math.round((performance.now() - from) / 1000), frames: s.length, typical: q(0.5), p95: q(0.95), p99: q(0.99), worst: q(1), now: state(), made, gaps, long }; } };
+  return { gaps, frames, long, state, stop() { on = false; undo.forEach((f) => f()); }, brief() { const r = this.report(); return { typical: r.typical, p95: r.p95, p99: r.p99, worst: r.worst, seconds: r.seconds, stalls: r.gaps.length, lost: r.gaps.reduce((n, g) => n + g.ms, 0), when: r.gaps.map((g) => `${(g.at / 1000).toFixed(1)}:${g.ms}`).join(' '), ratio: r.now.ratio, made: r.made.length }; }, report() { const s = [...frames].sort((a, b) => a - b), q = (p) => +(s[Math.floor((s.length - 1) * p)] ?? 0).toFixed(1); return { seconds: Math.round((performance.now() - from) / 1000), frames: s.length, typical: q(0.5), p95: q(0.95), p99: q(0.99), worst: q(1), now: state(), made, gaps, long }; } };
 }

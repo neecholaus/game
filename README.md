@@ -121,7 +121,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | What is in its trunk (`FEW`), and in what order things come out | `PACKED` in `src/car/Trunk.ts`, `src/car/unpacking.ts` |
 | The blur over every face | `faceBlur` in `src/config/`, `src/render/faceBlur.ts` |
 | The painted look | `src/render/paint.ts`, `paint` (people, wolves) and `paintWorld` (trees, rocks, buildings) in `src/config/` |
-| Test tools | `tools/bot.js`, `tools/speed.js`, `tools/crowd.js`, `tools/hunt.js` (what a chase costs, and any frame that hangs), `tools/grab.js` (being lunged at, held and throwing one), `tools/pad.js` (a pretend controller), `tools/stalls.js` (catches freezes and says what caused them), `tools/firsts.js` (brings in new things one by one), `tools/roam.js` (has him run about by himself), `tools/slip.js`, `tools/ride.js`, `tools/drop.js` (the way in), `tools/keep.js` (a game is the same after a reload), `tools/pack.js` (the dead following each other, and running him down), `tools/swing.js` (the axe on the move), `tools/fence.js` (the dead getting over things), `tools/lab.js` (the lab and the pickup), `tools/trees.js` (how the trees look and what they cost), `tools/menu.js` (the menu in every weather, and the arrival), `tools/chop.js`, `tools/gait.js`; each says how to use it at the top |
+| Test tools | `tools/bot.js`, `tools/speed.js`, `tools/crowd.js`, `tools/hunt.js` (what a chase costs, and any frame that hangs), `tools/grab.js` (being lunged at, held and throwing one), `tools/pad.js` (a pretend controller), `tools/stalls.js` (catches freezes and says what caused them), `tools/firsts.js` (brings in new things one by one), `tools/roam.js` (has him run about by himself), `tools/horde.js` (a horde after him, and where the time goes), `tools/trek.js` (across the map), `tools/start.js` (from an open page, `cold` or not), `tools/woods.js` (what each kind of tree costs), `tools/slip.js`, `tools/ride.js`, `tools/drop.js` (the way in), `tools/keep.js` (a game is the same after a reload), `tools/pack.js` (the dead following each other, and running him down), `tools/swing.js` (the axe on the move), `tools/fence.js` (the dead getting over things), `tools/lab.js` (the lab and the pickup), `tools/trees.js` (how the trees look and what they cost), `tools/menu.js` (the menu in every weather, and the arrival), `tools/chop.js`, `tools/gait.js`; each says how to use it at the top |
 | How far noise carries and how well you are seen | `senses` in `src/config/`, `src/world/Senses.ts`; the tuning panel can draw it |
 | Walk, run and idle motion | `src/player/Animator.ts` |
 | Axe swing poses and timing | `src/player/AxeSwing.ts` |
@@ -210,7 +210,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Sound of each area | `src/audio/soundscapes.ts` |
 | The sound of fire | `src/audio/FireBed.ts`, and `crackle`, `pop`, `flare` in `src/audio/Foley.ts` |
 | Wind layers, footstep surfaces | `src/audio/Wind.ts`, `src/audio/Footsteps.ts` |
-| Aim dot: size, colours, when it turns white | `aimDot` in `src/config/` |
+| Aim dot: size, when it turns from black to white | `aimDot` in `src/config/` |
 | Sharpness against frame rate | `src/render/AdaptiveResolution.ts` |
 | Film grading | `src/render/Renderer.ts` |
 

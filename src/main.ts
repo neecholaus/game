@@ -1070,7 +1070,7 @@ function update(dt: number): void {
   player.rig.bones.pack.visible = !past;
   if (past) player.animator.gear.clearBack();
   player.eyeAt = through ? scopeEye.setFromMatrixPosition(rig.camera.matrixWorld) : null;
-  aimDot.update(!through, renderer.glance.brightness, gunReady(), (guns.bow as Bow).drawn);
+  aimDot.update(!through, gunReady(), (guns.bow as Bow).drawn);
   panel.update();
 
   placeTimer -= dt;
@@ -1097,7 +1097,8 @@ function frame(now: number): void {
   const elapsed = Math.max(0, (now - last) / 1000);
   last = now;
   if (elapsed > 0) fps += (1 / elapsed - fps) * 0.05;
-  if (resolution.update(elapsed)) resize();
+  // Hitches while things are still being made say nothing about how fast it draws.
+  if (loading.over && resolution.update(elapsed)) resize();
   try { update(Math.min(elapsed, 0.05)); } catch (e) { input.endFrame(); console.error(e); }
   renderer.render();
   if (world.filled) loading.done('land');

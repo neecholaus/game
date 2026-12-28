@@ -16,7 +16,7 @@ Short list of things to remember. Tick or delete as they land.
 - [ ] Charcoal as an item, once it has a use
 - [ ] Play with a real controller: stick speed, vibration, and whether sound starts without a click or key. Only a pretend one has been tried (`pad` in `src/config/him.ts`)
 - [ ] Is throwing one off too easy or too hard? (`grapple` in `src/config/him.ts`, `lungeSeconds`)
-- [ ] After adding something drawn in a new way, look at `blackfrost.renderer.readied.late` and add it to `src/game/samples.ts`. Test for freezes in Safari, not only in the built-in browser
+- [ ] After adding something drawn in a new way, look at `blackfrost.renderer.readied.late` and add it to `src/game/samples.ts`. Test for freezes in Safari and at 2560 x 1440 as well, not only in the small built-in pane
 
 ## World
 - [ ] Shelters that can be repaired into outposts

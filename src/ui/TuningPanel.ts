@@ -78,9 +78,6 @@ export class TuningPanel {
     cam.add(CONFIG, 'targetCue', 0, 1).name('target cue');
     cam.add(CONFIG.camera, 'lookSettle', 0.5, 8).name('drift settle');
     cam.add(CONFIG.camera, 'lookSway', 0, 4).name('walking sway');
-    cam.add(CONFIG.aimDot, 'size', 0, 20).name('dot size');
-    cam.addColor(CONFIG.aimDot, 'color').name('dot colour');
-    cam.addColor(CONFIG.aimDot, 'onDark').name('dot on dark');
     cam.add(CONFIG.camera, 'pitchNear', 4, 60).name('angle, zoomed in');
     cam.add(CONFIG.camera, 'pitchFar', 10, 80).name('angle, zoomed out');
     cam.add(CONFIG.camera, 'frameAhead', 0, 0.5).name('look ahead');

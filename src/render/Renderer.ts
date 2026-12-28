@@ -1,7 +1,6 @@
 import { HalfFloatType, type Object3D, PCFShadowMap, RawShaderMaterial, Vector2, WebGLRenderer, WebGLRenderTarget, type PerspectiveCamera, type Scene } from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { CONFIG } from '../config';
-import { Glance } from './Glance';
 import { Readied } from './Readied';
 import { SEEN_GLSL } from './faceBlur';
 import { shared } from './uniforms';
@@ -36,8 +35,6 @@ const GRADE = {
 /** Draws the scene into one smooth-edged buffer, then develops it straight to the screen in a single pass. */
 export class Renderer {
   readonly gl = new WebGLRenderer({ powerPreference: 'high-performance' });
-  /** How bright the picture is where the aim dot sits. */
-  readonly glance = new Glance();
   readonly readied = new Readied(this.gl);
   private frame = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: CONFIG.render.smoothing });
   private develop = new RawShaderMaterial({ ...GRADE, depthTest: false, depthWrite: false });
@@ -75,6 +72,5 @@ export class Renderer {
     this.gl.render(this.scene, this.camera);
     this.gl.setRenderTarget(null);
     this.screen.render(this.gl);
-    this.glance.look(this.gl.getContext() as WebGL2RenderingContext);
   }
 }
