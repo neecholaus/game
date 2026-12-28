@@ -1,3 +1,4 @@
+import { canFill, isFull, onFull, toggleFull } from '../core/fullscreen';
 import { keepLiked, liked, type Liked } from '../core/liked';
 import { MODELS } from '../people/looks';
 
@@ -26,7 +27,7 @@ export function controlsList(): HTMLElement {
   return lists;
 }
 
-/** Sound, mouse speed and outfit. */
+/** Sound, mouse speed, outfit and full screen. */
 export function settings(onLiked: (liked: Liked) => void): HTMLElement[] {
   const keep = () => { onLiked(liked); keepLiked(); };
   const slider = (name: string, what: 'volume' | 'mouse', min: number, max: number): HTMLElement => {
@@ -42,5 +43,12 @@ export function settings(onLiked: (liked: Liked) => void): HTMLElement[] {
   outfit.type = 'button';
   outfit.addEventListener('click', () => { liked.model = ids[(now() + 1) % ids.length]; say(); keep(); });
   say(); refresh.push(say);
-  return [slider('Sound', 'volume', 0, 1.5), slider('Mouse speed', 'mouse', 0.3, 2.5), outfit];
+  const parts = [slider('Sound', 'volume', 0, 1.5), slider('Mouse speed', 'mouse', 0.3, 2.5), outfit];
+  if (canFill) {
+    const full = Object.assign(document.createElement('button'), { type: 'button' }), tell = () => { full.textContent = `Fullscreen: ${isFull() ? 'on' : 'off'}`; };
+    full.addEventListener('click', () => void toggleFull());
+    tell(); onFull(tell);
+    parts.push(full);
+  }
+  return parts;
 }

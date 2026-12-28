@@ -239,6 +239,7 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
 .main-menu input::-webkit-slider-thumb { appearance: none; width: 5px; height: 20px; background: var(--bone); }
 .main-menu input::-moz-range-thumb { width: 5px; height: 20px; border: 0; border-radius: 0; background: var(--bone); }
 .main-menu output { font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
+.main-menu .options > button { display: block; }
 .main-menu .options > div:last-child, .main-menu .controls > div:last-child { margin-top: 3vh; }
 .main-menu .controls { width: 100%; max-height: 84vh; overflow: auto; }
 .main-menu .keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 24px 56px; text-transform: none; letter-spacing: 0.02em; font-size: 17px; }

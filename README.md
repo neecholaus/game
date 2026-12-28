@@ -66,7 +66,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | The far country seen on the flight home | `vista` in `src/config/mission.ts`, `src/world/Vista.ts` |
 | What is kept of a game across page loads, and how often | `save` in `src/main.ts`, `src/game/Save.ts`, `saveEvery` in `src/config/mission.ts` |
 | What the weather is when a game begins | `skies` in `src/config/mission.ts` |
-| Sound, mouse and outfit settings, and the list of keys, in both menus | `src/ui/options.ts` |
+| Sound, mouse, outfit and fullscreen settings, and the list of keys, in both menus | `src/ui/options.ts`, `src/core/fullscreen.ts` |
 | Trees in autumn leaf: height, crown, colours | `LEAFY` in `src/world/props/trees.ts` |
 | The ride in, the fall, the camera on the way | `src/game/Drop.ts` |
 | The helicopter: how it looks, moves and sounds | `src/world/helicopterModel.ts`, `src/world/Helicopter.ts`, `src/audio/RotorBed.ts` |

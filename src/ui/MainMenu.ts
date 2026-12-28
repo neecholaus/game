@@ -29,7 +29,7 @@ export class MainMenu {
     this.make('main', null, this.list([
       { id: 'continue', text: 'Continue', about: '', run: hooks.goOn },
       { id: 'new', text: 'New Game', about: 'Fly in, find the lab, bring them home.', run: hooks.newGame },
-      { text: 'Options', about: 'Sound, mouse and outfit.', run: () => this.show('options') },
+      { text: 'Options', about: 'Sound, mouse, outfit and fullscreen.', run: () => this.show('options') },
       { text: 'Controls', about: 'Every key, and what it does.', run: () => this.show('controls') },
     ]));
     this.pages.main.append(Object.assign(document.createElement('p'), { className: 'any', textContent: 'Press any key' }));
