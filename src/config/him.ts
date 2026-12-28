@@ -13,6 +13,7 @@ export const him = {
     gives: 0.4, crawlerGives: 0.2, // share of a weapon's `drives` that moves one still on its feet, and one crawling
     guns: 0.55, // times how hard a gun drives them, past a pistol's
     shaken: 0.35, // chance one he breaks free of goes down
+    lurchSeconds: 1.25, lurchPace: 2.6, // caught by the foot without going down: how long he runs to catch his balance, and metres a second at its fastest
     theirTrips: 0.1, // chance that a stumble at a run brings one down by itself
     lieFor: [0.1, 0.5], risesIn: 0.55, // seconds before one starts to get up, and that the first of getting up takes
     settles: 1.4, // seconds after which it starts to get up even if it has not stopped sliding

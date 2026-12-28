@@ -274,6 +274,14 @@ export class Player {
     this.animator.jolt.hit(Math.sin(off), Math.cos(off), 0.85);
     this.stumbling = 0.6;
   }
+  /** Caught by the foot: thrown forward, and running to get his feet back under him. `t` from 0 to 1. */
+  private lurch: { t: number; way: number; pace: number } | null = null;
+  /** Nothing holds him, but he is pitched off his balance the way he was going, and has to catch it. */
+  stagger(way = Math.atan2(this.velocity.x, this.velocity.z)): void {
+    this.lurch = { t: 0, way, pace: CONFIG.falls.lurchPace * (1 + 0.12 * Math.hypot(this.velocity.x, this.velocity.z)) };
+    this.untilTrip = 3; this.task = null; this.raise = 0; this.steady = 0;
+    this.onTrip(false);
+  }
   /** Running, is there anything to catch his foot on? */
   private watchStep(wasX: number, wasZ: number, asked: number, dt: number): void {
     const c = CONFIG.falls;
@@ -294,7 +302,7 @@ export class Player {
   /** Swap in a new world without rebuilding the character. */
   enter(world: World, x: number, z: number): void {
     this.world = world;
-    this.mount = null; this.judo = null; this.held = null;
+    this.mount = null; this.judo = null; this.held = null; this.lurch = null;
     this.tumble = null; this.leap = null; this.sunk = 0;
     this.dodge.stop(); this.stamina.refill();
     this.position.set(x, world.heightAt(x, z), z);
@@ -316,7 +324,8 @@ export class Player {
     const judo = this.judo;
     if (judo?.held) intent = { ...intent, x: 0, z: 0, run: false, swing: false, press: false, raise: false };
     const ready = this.loadout.ready, trigger = intent.swing && ready !== null && GEAR[ready].use === 'shoot';
-    this.shoulder(intent.raise, trigger, isFirearm(ready), trigger && intent.press === true, dt);
+    if (this.lurch && this.lurch.t < 0.6) intent = { ...intent, raise: false, swing: false, press: false };
+    this.shoulder(intent.raise, trigger && !(this.lurch && this.lurch.t < 0.6), isFirearm(ready), trigger && intent.press === true, dt);
     if (this.mount) return this.sit(this.mount, intent, dt);
     if (this.prone) {
       if (this.carrying || this.towing || this.grabbed) this.getUp(true);
@@ -376,6 +385,12 @@ export class Player {
     this.velocity.z = damp(this.velocity.z, intent.z * speed, pickup, dt);
 
     if (dodge) this.velocity.set(Math.sin(dodge.way), 0, Math.cos(dodge.way)).multiplyScalar(this.dodge.pace * (1 - 0.5 * cfg.snowDrag * clamp(this.snowDepth / 0.6)));
+    if (this.lurch && (dodge || this.leap || this.down || this.grabbed || this.prone || (this.lurch.t += dt / CONFIG.falls.lurchSeconds) >= 1)) this.lurch = null;
+    if (this.lurch) {
+      // Stopped short, then headlong, and slower with each step.
+      const { t, way, pace } = this.lurch, much = 1 - smoothstep(0.55, 1, t), v = pace * smoothstep(0.03, 0.17, t) * (1 - smoothstep(0.3, 0.95, t));
+      this.velocity.set(lerp(this.velocity.x, Math.sin(way) * v, much), 0, lerp(this.velocity.z, Math.cos(way) * v, much));
+    }
     if (swing.windingUp && this.target && !this.weak) this.squareUp(this.target);
 
     const { x: wasX, z: wasZ } = this.position, asked = Math.hypot(this.velocity.x, this.velocity.z);
@@ -427,7 +442,7 @@ export class Player {
       position: this.position, velocity: this.velocity, heading: this.heading, turnRate, snowDepth: this.snowDepth,
       look: intent.aim && { turn: wrapAngle(intent.aim.heading - this.heading), pitch: intent.aim.pitch },
       carrying: this.carrying, kneeling: this.task !== null || this.down, torch: this.torch, pushing: this.pushing && !this.animator.swing.active,
-      leap: this.leaping(), sunk: this.sunk,
+      leap: this.leaping(), sunk: this.sunk, lurch: this.lurch && { t: this.lurch.t, off: wrapAngle(this.lurch.way - this.heading), pace: Math.hypot(this.velocity.x, this.velocity.z) },
       heightAt: this.leap?.over?.ground ?? ((x, z) => this.world.heightAt(x, z)),
     }, dt);
     if (this.tumble) {

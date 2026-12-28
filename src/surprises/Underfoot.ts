@@ -20,7 +20,7 @@ export function brokenGround(): Mesh {
   return mesh;
 }
 
-/** Now and then, out in the open, hands come up out of the ground and take him by the leg, and the rest of it follows. */
+/** Now and then, out in the open, hands come up out of the ground and catch his foot, and while he gets his balance back the rest of it follows. */
 export class Underfoot {
   readonly group = new Group();
   private holes: { mesh: Mesh; age: number }[] = [];
@@ -55,14 +55,14 @@ export class Underfoot {
     if ((this.walked += pace * dt) < 10) return;
     this.walked = 0;
     if (Math.random() > c.chance / 10) return;
-    const x = p.position.x + (p.velocity.x / pace) * 0.5, z = p.position.z + (p.velocity.z / pace) * 0.5;
+    const holds = Math.random() < c.holds, ahead = holds ? 0.5 : -0.1, x = p.position.x + (p.velocity.x / pace) * ahead, z = p.position.z + (p.velocity.z / pace) * ahead;
     if (!this.open(x, z) || zombies.near(p.position, 14, 14)) return;
-    this.grab(x, z);
+    this.grab(x, z, holds);
   }
 
   /** Up they come, just here. */
-  grab(x: number, z: number): Zombie | null {
-    const { g } = this, up = g.zombies.unearth({ x, z }, g.player.position);
+  grab(x: number, z: number, holds = false): Zombie | null {
+    const { g } = this, up = g.zombies.unearth({ x, z }, g.player.position, holds);
     if (!up) return null;
     this.wait = CONFIG.underfoot.apart;
     this.last = up;
@@ -74,7 +74,8 @@ export class Underfoot {
     this.burst(up, 30, 1);
     g.playAt('thump', up.position, 1.2, 14); g.playAt('thud', up.position, 1, 12);
     g.sound.play('effort', CONFIG.grunts.loud * 1.2);
-    g.rig.kick(1.6);
+    if (!holds) g.player.stagger();
+    g.rig.kick(holds ? 1.6 : 0.9);
     return up;
   }
   /** More comes loose as it works its way out. */

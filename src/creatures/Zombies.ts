@@ -814,12 +814,12 @@ export class Zombies implements FoeGroup {
     if (z.alive && z.haul?.how === 'over' && z.haul.t >= 1) { const { way } = z.haul.plan; this.pace.set(z, 1.3); this.fell(z, null, { x: Math.sin(way) * 3, z: Math.cos(way) * 3 }); }
     this.overEdge(z);
   }
-  /** One comes up under his feet and takes him by the leg. */
-  unearth(at: Spot, him: Spot): Zombie | null {
+  /** One comes up under his feet and catches him by the leg. `holds` if it does not let go. */
+  unearth(at: Spot, him: Spot, holds: boolean): Zombie | null {
     if (this.slipping > 0 || this.list.length >= CONFIG.zombies.most + 6) return null;
     const z = this.bring(`+${this.extra++}`, at.x, at.z, Math.atan2(him.x - at.x, him.z - at.z), Math.floor(Math.random() * DEAD.length), 0, Math.random);
     z.thaw = 1; z.roused = 120; z.notice = 1; z.fast = false;
-    z.sunk = CONFIG.underfoot.deep; z.grips = true;
+    z.sunk = CONFIG.underfoot.deep; z.grips = holds;
     z.turnTo('buried');
     this.onSound('rasp', z.position, 1.4);
     return z;
@@ -841,7 +841,8 @@ export class Zombies implements FoeGroup {
         victim.grabbed = victim.rooted = true;
         z.sunk = damp(z.sunk, lerp(b.hands, b.waist, smoothstep(b.waits, b.waits + b.rises, z.time)), 9, dt);
         if (this.biteIn <= 0 && z.time > b.firstBite + z.bites * c.biteEvery) { z.bites = Math.floor((z.time - b.firstBite) / c.biteEvery) + 1; this.biteIn = c.biteGap; this.onSound('bite', at, 1); this.onBite(at); }
-      } else {
+      } else if (z.time < b.waits) z.sunk = damp(z.sunk, b.hands, 14, dt);
+      else {
         // In heaves, and not while it is still reeling.
         z.sunk -= dt * b.climbs * (0.55 + 0.9 * Math.max(0, Math.sin(z.time * 5))) * (1 - 0.7 * z.reeling);
         if (z.sunk <= 0) { z.sunk = 0; z.goal = { x: victim.position.x, z: victim.position.z }; z.turnTo('chase'); this.cry(z, 0.6); }
@@ -850,7 +851,7 @@ export class Zombies implements FoeGroup {
     z.rig.detail(z.rig.object.position.distanceTo(this.eye));
     z.rig.frost.value = z.alive ? 0.25 : Math.min(0.45, 0.25 + z.time * 0.004);
     z.animator.update({ x: at.x, y: at.y, z: at.z, heading: z.heading, speed: 0, reach: 0, grab: 0, beat: 0, reel: z.reeling, stiff: 0, lying: 0, crawl: 0, heightAt: (x, y) => world.heightAt(x, y) - z.sunk }, dt);
-    z.climbs = damp(z.climbs, z.alive && !z.grips ? 1 : 0, 6, dt); z.slack = damp(z.slack, z.alive ? 0 : 1, 5, dt);
+    z.climbs = damp(z.climbs, z.alive && !z.grips && z.time > b.waits ? 1 : 0, 6, dt); z.slack = damp(z.slack, z.alive ? 0 : 1, 5, dt);
     if (z.sunk > 0) poseBuried(z.rig, z.sunk, z.climbs, z.slack, z.time);
   }
   /** He has kicked his leg loose. */

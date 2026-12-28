@@ -84,16 +84,17 @@ export const land = {
     wolves: 3, // that have found it first
     tolls: 9, tollEvery: 2.3, // how long the village bell goes on swinging by itself, and seconds from one stroke to the next
   },
-  /** Hands out of the ground, in the open. */
+  /** Hands out of the ground, in the open. They trip him, and the rest comes up behind him. */
   underfoot: {
     enabled: true,
     chance: 0.08, // for every 100 m he walks or runs over open ground
+    holds: 0, // share of the times that it keeps hold of his leg instead, until he fights loose
     first: 60, apart: 200, // seconds before it can happen at all, and from one to the next
     clear: 3.5, steep: 0.35, // metres with nothing solid, and how steep the ground may be
     deep: 2.1, hands: 1.8, waist: 0.95, // metres of it under the ground: before, with its hands on his leg, and once it has dragged itself half out
     waits: 0.5, rises: 2.4, // seconds holding on before it starts to come up, and that it takes
     firstBite: 2.1, reach: 1.1, lets: 3.4, // seconds before it bites, metres it can hold him from, and seconds after he is loose before any can take hold again
-    climbs: 0.95, // metres a second it comes out at, once he is loose
+    climbs: 0.62, // metres a second it comes out at, by itself
   },
   surprises: {
     each: 4, // dealt to a run, out of those in src/surprises

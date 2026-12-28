@@ -56,6 +56,8 @@ export interface MotionState {
   leap: { t: number; lift: number; vault: { style: VaultStyle; grip: number; hold: Vector3 } | null; /** Falling free: how high his feet are in the world, and how much he throws his arms about. */ y?: number; falling?: number } | null;
   /** How far his knees have given after a landing, 0 to 1. */
   sunk?: number;
+  /** Pitched off his balance: how far through it, 0 to 1, which way from where he faces, and metres a second. */
+  lurch?: { t: number; off: number; pace: number } | null;
   heightAt(x: number, z: number): number;
 }
 
@@ -449,6 +451,25 @@ export class Animator {
       f.y = lerp(f.y, 0.34, kicks); f.z = lerp(f.z, 0.72, kicks); f.x *= 1 - kicks * 0.8; f.pitch = lerp(f.pitch, -0.7, kicks);
       bones.hips.position.y -= kicks * 0.05; bones.spine.rotation.x -= kicks * 0.2; bones.chest.rotation.x -= kicks * 0.08; bones.head.rotation.x += kicks * 0.35;
     }
+    const lurch = s.lurch ?? null, pitched = lurch ? smoothstep(0.02, 0.2, lurch.t) * (1 - smoothstep(0.42, 0.78, lurch.t)) : 0;
+    // Upright again a little too far, before he has it.
+    const rocks = lurch ? smoothstep(0.55, 0.78, lurch.t) * (1 - smoothstep(0.8, 1, lurch.t)) : 0, flails = lurch ? smoothstep(0.03, 0.18, lurch.t) * (1 - smoothstep(0.7, 0.98, lurch.t)) : 0;
+    if (lurch) {
+      const fore = Math.cos(lurch.off), side = Math.sin(lurch.off), over_ = pitched - 0.3 * rocks, seconds = lurch.t * CONFIG.falls.lurchSeconds;
+      bones.hips.position.y -= 0.12 * pitched + 0.03 * rocks; bones.hips.position.z += 0.1 * over_ * fore; bones.hips.position.x += 0.1 * over_ * side;
+      bones.hips.rotation.x += 0.26 * over_ * fore; bones.hips.rotation.z -= 0.24 * over_ * side;
+      bones.spine.rotation.x += 0.42 * over_ * fore; bones.spine.rotation.z -= 0.3 * over_ * side + 0.07 * flails * Math.sin(seconds * 13);
+      bones.chest.rotation.x += 0.18 * over_ * fore; bones.chest.rotation.y += 0.2 * flails * Math.sin(seconds * 12);
+      bones.head.rotation.x -= 0.5 * over_ * fore;
+      // One foot is left behind for a moment, where it was caught; then short quick steps, each only just in time.
+      const mine = smoothstep(0, 0.06, lurch.t) * (1 - smoothstep(0.72, 0.95, lurch.t)), caught = 1 - smoothstep(0.12, 0.24, lurch.t), beat = 0.42, half = lurch.pace * beat * 0.27;
+      feet.forEach((f, i) => {
+        const p = (seconds / beat + (i ? 0.62 : 0.12)) % 1, planted = p < 0.54, along = planted ? lerp(half, -half, p / 0.54) : lerp(-half, half, smoothstep(0, 1, (p - 0.54) / 0.46)), up = planted ? 0 : Math.sin(Math.PI * (p - 0.54) / 0.46);
+        const z = lerp(along + 0.08 * pitched, i ? -0.5 : 0.24, caught);
+        f.z = lerp(f.z, z * fore, mine); f.x = lerp(f.x, (i ? -0.13 : 0.13) + z * side, mine);
+        f.y += mine * (lerp(up * 0.1, i ? 0.05 : 0, caught) - Math.max(0, f.y - LEG.ankle) * 0.7); f.pitch = lerp(f.pitch, lerp(planted ? 0.35 * p : 0.4, i ? 0.8 : 0, caught), mine);
+      });
+    }
     const curled = Math.max(s.huddle ?? 0, ball);
     if (curled > 0.01) {
       bones.hips.position.lerp(this.axis.set(0, 0.17, -0.1), curled);
@@ -494,6 +515,12 @@ export class Animator {
       const wild = leap?.falling ?? 0, a = this.time * 11;
       this.reach('L', new Vector3(0.42 + 0.06 * wild, -0.02 + (0.14 + 0.24 * Math.sin(a)) * wild, 0.2 + (0.26 * Math.cos(a) - 0.14) * wild), air * 0.75);
       this.reach('R', new Vector3(-0.42 - 0.06 * wild, -0.06 + (0.14 + 0.24 * Math.sin(a + 2.4)) * wild, 0.22 + (0.26 * Math.cos(a + 2.4) - 0.14) * wild), air * 0.6);
+    }
+    if (flails > 0.01) {
+      // Hands out ahead for the ground, then wide to steady himself.
+      const wide = smoothstep(0.3, 0.6, lurch!.t), a = lurch!.t * CONFIG.falls.lurchSeconds * 12;
+      this.reach('L', new Vector3(lerp(0.26, 0.56, wide), lerp(-0.12, 0.02, wide) + 0.13 * Math.sin(a), lerp(0.42, 0.12, wide) + 0.1 * Math.cos(a)), flails * 0.85);
+      this.reach('R', new Vector3(-lerp(0.24, 0.56, wide), lerp(-0.18, 0.0, wide) + 0.13 * Math.sin(a + 2.6), lerp(0.38, 0.1, wide) + 0.1 * Math.cos(a + 2.6)), flails * 0.85);
     }
     if (hung > 0.01) {
       // The palm stays where it was put while the rest of him goes by.
