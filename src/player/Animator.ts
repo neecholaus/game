@@ -53,7 +53,9 @@ export interface MotionState {
   /** One of the dead he is throwing down or kicking off, and where the one that has hold of him stands. */
   judo?: Throw | null; held?: Vector3 | null;
   /** In the air: progress from 0 to 1, height right now, and if it is over something, how: weight on the hands, and where they go. */
-  leap: { t: number; lift: number; vault: { style: VaultStyle; grip: number; hold: Vector3 } | null } | null;
+  leap: { t: number; lift: number; vault: { style: VaultStyle; grip: number; hold: Vector3 } | null; /** Falling free: how high his feet are in the world, and how much he throws his arms about. */ y?: number; falling?: number } | null;
+  /** How far his knees have given after a landing, 0 to 1. */
+  sunk?: number;
   heightAt(x: number, z: number): number;
 }
 
@@ -202,7 +204,7 @@ export class Animator {
     const { swept, squat, hung } = this;
     const { air } = this, over = this.vaulting ? air : 0;
     // Sink before take-off is skipped so it answers at once; the landing takes the weight instead.
-    const give = this.absorb.step(leap && leap.t > 0.86 ? (climbing ? 0.5 : 1) : 0, dt);
+    const give = this.absorb.step(Math.max(leap && leap.t > 0.86 ? (climbing ? 0.5 : 1) : 0, (s.sunk ?? 0) * 3.4), dt);
     const leanNow = this.leanSpring.step(lean * (ahead > 0 ? ahead : ahead * 0.45) - this.load * 0.09 + this.tow * this.move * 0.2, dt);
     const bank = this.bankSpring.step(clamp(s.turnRate * 0.04 * this.move, -0.2, 0.2) + aside * this.move * (0.05 + this.run * 0.09), dt);
     this.pivot = damp(this.pivot, clamp(Math.abs(s.turnRate) * 0.4) * (1 - this.move), 12, dt);
@@ -229,6 +231,7 @@ export class Animator {
 
     const ground = vault ? s.position.y : s.heightAt(s.position.x, s.position.z);
     this.rootY = this.rootY === null || Math.abs(this.rootY - ground) > 2 ? ground : damp(this.rootY, ground, 16, dt);
+    if (leap?.y !== undefined) this.rootY = leap.y;
     const sink = Math.min(0.09, s.snowDepth * 0.22);
     const lift = leap?.lift ?? 0;
     object.position.set(s.position.x, this.rootY + lift, s.position.z);
@@ -279,7 +282,7 @@ export class Animator {
       const z = lerp(zGround, i === 0 ? 0.3 + over * 0.12 : -0.24 - over * 0.02, air);
       const wx = s.position.x + x * cos + z * sin;
       const wz = s.position.z - x * sin + z * cos;
-      const floor = s.heightAt(wx, wz) - this.rootY!;
+      const floor = leap?.y !== undefined ? Math.max(-0.3, s.heightAt(wx, wz) - this.rootY!) : s.heightAt(wx, wz) - this.rootY!;
       const slope = s.heightAt(wx + sin * 0.12, wz + cos * 0.12) - s.heightAt(wx - sin * 0.12, wz - cos * 0.12);
 
       if (down && !this.planted[i] && (!leap || climbing) && flat < 0.3 && Math.max(this.move, this.pivot) > 0.3) this.onFootstep(wx, wz, s.heading + hipTurn, side, 0.6 + this.run * 0.4);
@@ -487,8 +490,10 @@ export class Animator {
     this.poseArm('R', -1, late * (1 - laden), later * (1 - laden), breath, rest);
     if (air > 0.01) {
       // Both arms swing up for balance.
-      this.reach('L', new Vector3(0.42, -0.02, 0.2), air * 0.75);
-      this.reach('R', new Vector3(-0.42, -0.06, 0.22), air * 0.6);
+      // A long way down, his arms go round and round.
+      const wild = leap?.falling ?? 0, a = this.time * 11;
+      this.reach('L', new Vector3(0.42 + 0.06 * wild, -0.02 + (0.14 + 0.24 * Math.sin(a)) * wild, 0.2 + (0.26 * Math.cos(a) - 0.14) * wild), air * 0.75);
+      this.reach('R', new Vector3(-0.42 - 0.06 * wild, -0.06 + (0.14 + 0.24 * Math.sin(a + 2.4)) * wild, 0.22 + (0.26 * Math.cos(a + 2.4) - 0.14) * wild), air * 0.6);
     }
     if (hung > 0.01) {
       // The palm stays where it was put while the rest of him goes by.

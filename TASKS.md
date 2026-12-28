@@ -4,7 +4,7 @@ Short list of things to remember. Tick or delete as they land.
 
 ## Next up
 - [ ] Play the whole mission by hand: is it about half an hour, and are the waves at the lab fair? (`src/config/mission.ts`)
-- [ ] Play with the dead following each other and a third of them running: too hard? (`fast`, `run`, `follows` in `src/config/creatures.ts`)
+- [ ] Play with the dead following each other and one in twenty of them running flat out: too easy now? (`fast`, `run`, `follows` in `src/config/creatures.ts`)
 - [ ] The dead take no notice of the research team; they could be made to, so that they need protecting
 - [ ] PLAN-2.md stages 12 to 20 were written for the old family story: keep only what still fits
 - [ ] The crate holds big piles of ammunition while testing: set `start.armed` to `false` in `src/config/him.ts` for a normal amount

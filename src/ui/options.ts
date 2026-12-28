@@ -5,7 +5,7 @@ import { MODELS } from '../people/looks';
 
 /** The controls, in groups. Also what the menus list, so add new keys here. */
 const CONTROLS: [group: string, keys: [key: string, does: string][]][] = [
-  ['Moving', [['W A S D', 'Walk'], ['Shift', 'Run'], ['Space', 'Vault, or hop'], ['Left Alt', 'Dodge, or roll at a run'], ['C', 'Creep'], ['Hold C', 'Lie down'], ['Space, riding', 'Shift up. Twice shifts down']]],
+  ['Moving', [['W A S D', 'Walk'], ['Shift', 'Run'], ['Space', 'Vault, hop, or jump off an edge'], ['Left Alt', 'Dodge, or roll at a run'], ['C', 'Creep'], ['Hold C', 'Lie down'], ['Space, riding', 'Shift up. Twice shifts down']]],
   ['Fighting', [['Click', 'Swing or throw. With a gun, once to raise it and again to fire'], ['Right click', 'Raise a weapon, or look closer'], ['1 to 9', 'Bring out a weapon, flare or molotov. Change the numbers in your pack'], ['Hold Tab', 'Weapon wheel: move the mouse and let go'], ['Shift and a number', 'Flare or molotov in the other hand'], ['R', 'Reload, or see what is loaded'], ['F', 'Throw one of the dead as it lunges. Held, tap it to break free'], ['H', 'Treat wounds']]],
   ['Things', [['G', 'Pick up, or use'], ['X', 'Put down'], ['E', 'Build or feed a fire'], ['T', 'Torch'], ['L', 'Headlamp'], ['I, or tap Tab', 'Pack'], ['V', 'Eat'], ['M', 'Map']]],
   ['Looking', [['Q', 'Other shoulder. Looking across him does it too'], ['Scroll', 'Camera distance'], ['N', 'Sound on or off']]],

@@ -19,6 +19,18 @@ export const him = {
     // Him: running into something knee-high without vaulting it, and running down something steep.
     trips: true, overThings: 0.65, tripsAbove: 3, steep: 0.42, steepChance: 0.3, falls: 0.3,
   },
+  /** Jumping, and going off an edge. Heights are metres fallen, from the top of the jump. */
+  drops: {
+    gravity: 10,
+    stepsOff: 0.55, // how sharp a step down has to be before he jumps off it instead of walking down
+    walksOff: 1.8, // the highest he will step off at a walk. Over that he stops at the edge, unless he jumps or runs
+    clears: 3.6, // metres a second outwards that he makes off a cliff with at the least, to keep clear of the rock
+    steers: 0.15, // share of his usual say in where he goes while he is in the air
+    easy: 0.95, // below this he runs straight on
+    rolls: 1.35, // above this he rolls out of it if he was moving, or else stumbles
+    rollSaves: 0.55, // share of the harm that is left if he rolls
+    tumbles: 5.6, // above this there is no landing it, and he goes head over heels
+  },
   /** The noise he makes with an effort. `loud` turns it all up or down, 0 is off; the rest are chances of one each time, and `tired` is added as he runs out of breath. */
   grunts: { loud: 1, foe: 0.95, wood: 0.6, quick: 0.85, dodge: 0.85, tired: 0.4 },
   /** Left Alt. At a run he rolls; otherwise he throws himself a step to that side, or back if he is going nowhere. */

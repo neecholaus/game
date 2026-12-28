@@ -130,6 +130,11 @@ export class CameraRig {
     return beside * Math.min(1.6, this.distance / startDistance) * (1 - this.zoom) * (1 - this.room);
   }
 
+  /** Set to 1 while he falls from somewhere high: it comes in as he leaves the edge, and goes down with him. */
+  falling = 0;
+  private fallingNow = 0;
+  /** How far it has risen over the ground behind him. */
+  private lifted = 0;
   /** 1 while something has hold of him: the view comes in on the two of them and will not keep still. */
   gripped = 0;
   private grippedNow = 0;
@@ -185,6 +190,7 @@ export class CameraRig {
     this.lead.set(0, 0, 0);
     this.aim = this.yaw = heading + Math.PI;
     this.tiltAim = this.tilt = 0;
+    this.lifted = 0; this.clearFor = Infinity;
     this.driftX.reset();
     this.driftY.reset();
   }
@@ -224,12 +230,13 @@ export class CameraRig {
       this.camera.updateProjectionMatrix();
     }
     // Looking steeply down brings the lens in over his head, where it would only spin. Stand further off to keep it going round him.
-    const wide = (1 + (cfg.downTurns.wider - 1) * down) * lerp(1, 0.68, this.grippedNow);
+    const wide = (1 + (cfg.downTurns.wider - 1) * down) * lerp(1, 0.68, this.grippedNow) * lerp(1, CONFIG.camera.falling, this.fallingNow);
     const reach = wide * lerp(this.rush('distance') * lerp(1, cfg.prone.distance, this.low) * lerp(this.distance, Math.max(cfg.aimNearest, this.distance * cfg.aimDistance), this.zoom), close.distance * lerp(1, 0.75, this.zoom * (1 - this.sights)), room);
     this.peerNow = damp(this.peerNow, this.peer, 4, dt);
     this.cabNow = damp(this.cabNow, this.cab, 6, dt);
     this.ridingNow = damp(this.ridingNow, this.riding, 2.5, dt);
     this.grippedNow = damp(this.grippedNow, this.gripped, this.gripped ? 7 : 3.5, dt);
+    this.fallingNow = damp(this.fallingNow, this.falling, this.falling ? 9 : 2, dt);
     const pace = Math.hypot(velocity.x, velocity.z);
     this.rushed = damp(this.rushed, this.zooming ? 0 : this.riding ? smoothstep(2, 9, pace) : smoothstep(2, 3, pace), 2.5, dt);
     // A look that carries the view most of the way across him takes him over to the other side, without a stop in the middle.
@@ -243,7 +250,7 @@ export class CameraRig {
     this.lead.x = damp(this.lead.x, velocity.x * cfg.lookAhead * (1 - room), lerp(1.8, 6, room), dt);
     this.lead.z = damp(this.lead.z, velocity.z * cfg.lookAhead * (1 - room), lerp(1.8, 6, room), dt);
     this.focus.x = damp(this.focus.x, target.x + this.lead.x, follow, dt);
-    this.focus.y = damp(this.focus.y, target.y, follow * 0.8, dt);
+    this.focus.y = damp(this.focus.y, target.y, lerp(follow * 0.8, 20, this.fallingNow), dt);
     this.focus.z = damp(this.focus.z, target.z + this.lead.z, follow, dt);
 
     // The camera's body sits where the view was a moment ago.
@@ -267,6 +274,7 @@ export class CameraRig {
 
     const clearance = lerp(LOW_LENS, 1.2, smoothstep(0, 12 * DEG, pitch)) * (1 - room * 0.7);
     // Rise over any hill between the camera and the player.
+    const level0 = p.y;
     for (let t = 0.15; t <= 1.01; t += 0.17) {
       // Not over a cliff at his back: it stays on this side of that.
       if (t * back > this.bank - 0.3) break;
@@ -274,6 +282,11 @@ export class CameraRig {
       const ray = lerp(this.focus.y + tall, p.y, t);
       if (ground > ray) p.y += (ground - ray) / t;
     }
+    // Up at once, and down again gently.
+    // Never by more than it takes for a hill: a bank just behind him would send it into the sky.
+    const lift = Math.min(p.y - level0, Math.max(0, back) * (Math.tan(Math.min(1.4, Math.max(0, pitch) + cfg.climbs * DEG)) - Math.tan(Math.max(0, pitch))) + clearance);
+    this.lifted = lift > this.lifted ? damp(this.lifted, lift, 18, dt) : damp(this.lifted, lift, 5, dt);
+    p.y = level0 + this.lifted;
 
     // Look past the player, turned by however far the view leads the body.
     this.gaze.set(this.focus.x - sin * ahead, this.focus.y + tall, this.focus.z - cos * ahead).sub(p);
@@ -292,6 +305,15 @@ export class CameraRig {
     this.gaze.x += cos * beside; this.gaze.z -= sin * beside;
     if (room > 0) this.overShoulder(p, orbit, dt);
     this.stayInFront(p, orbit, tall, heightAt, dt);
+    if (this.fallingNow > 0.01) {
+      // Over the lip behind him, not through it.
+      p.y = Math.max(p.y, heightAt(p.x, p.z) + 0.3);
+      // Keep him in the picture all the way down, whatever is still being looked at.
+      const g = this.gaze.sub(p), flat2 = Math.hypot(g.x, g.z), now = Math.atan2(g.y, flat2), him = Math.atan2(target.y + 0.9 - p.y, Math.max(0.3, Math.hypot(target.x - p.x, target.z - p.z)));
+      const least = Math.max(-1.35, him + 0.5 * this.camera.fov * 0.5 * DEG);
+      if (now > least) g.y = flat2 * Math.tan(lerp(now, least, this.fallingNow));
+      g.add(p);
+    }
     this.camera.lookAt(this.gaze);
     const wander = this.unsteady * this.sights * this.sway * DEG;
     if (wander > 0) {
@@ -325,18 +347,20 @@ export class CameraRig {
     const back = this.yaw, most = 9, cfg = CONFIG.camera, sin = Math.sin(back), cos = Math.cos(back);
     // How steeply the usual view would look down on him from there, and a little more, which it may rise to clear a hill.
     const rise = Math.tan(clamp(this.outdoorPitch() + this.tilt + cfg.climbs * DEG, 0.12, 1.3));
+    let tight = 0;
     for (let d = 0.2; d < most; d += 0.25) {
       const x = this.focus.x + sin * d, z = this.focus.z + cos * d;
-      if (heightAt(x, z) > this.focus.y + 1.45 + d * rise) { this.bank = d; return 1 - smoothstep(2.5, most, d); }
-      if (this.building?.(this.probe.set(x, this.focus.y + 1 + d * Math.max(0.35, rise * 0.8), z))) return 1 - smoothstep(2.5, most, d);
+      if (heightAt(x, z) > this.focus.y + 1.05 + d * rise) { this.bank = d; return Math.max(tight, 1 - smoothstep(2.5, most, d)); }
+      // A rock may stand in front of a cliff, so look on past it.
+      if (!tight && this.building?.(this.probe.set(x, this.focus.y + 1 + d * Math.max(0.35, rise * 0.8), z))) tight = 1 - smoothstep(2.5, most, d);
     }
-    return 0;
+    return tight;
   }
 
   /** Outdoors, come in close rather than end up inside a wall or a cliff behind him, and ease back as he walks away. */
   private stayInFront(p: Vector3, orbit: number, tall: number, heightAt: (x: number, z: number) => number, dt: number): void {
     if (this.walls) { this.clearFor = Infinity; return; }
-    const solid = (at: Vector3) => (this.building?.(at) ?? false) || (this.bank < Infinity && Math.max(heightAt(at.x, at.z), heightAt(at.x + Math.sin(orbit) * 0.2, at.z + Math.cos(orbit) * 0.2)) + 0.2 > at.y);
+    const solid = (at: Vector3) => (this.building?.(at) ?? false) || ((this.bank < Infinity || this.room > 0.3) && Math.max(heightAt(at.x, at.z), heightAt(at.x + Math.sin(orbit) * 0.2, at.z + Math.cos(orbit) * 0.2)) + 0.2 > at.y);
     // It swings round a place beside his head, so that however near it comes it is never behind his hat.
     const from = this.pivot.set(this.focus.x, this.focus.y + tall, this.focus.z), aside = -this.shoulderNow * (this.beside + this.close.aside * this.room), sin = Math.sin(orbit), cos = Math.cos(orbit);
     const beside = (to: number) => { for (let i = 1; i <= 6; i++) if (solid(this.probe.set(from.x + (cos * to * i) / 6, from.y, from.z - (sin * to * i) / 6))) return (i - 1) / 6; return 1; };
@@ -346,8 +370,8 @@ export class CameraRig {
     from.x += cos * aside * out; from.z -= sin * aside * out;
     const length = from.distanceTo(p);
     let free = Infinity;
-    if (this.building || this.bank < Infinity) for (let d = 0.1; d < length; d += 0.12) if (solid(this.probe.lerpVectors(from, p, d / length))) { free = Math.max(d - 0.25, CONFIG.camera.indoors.nearest); break; }
-    if (free < length) this.clearFor = damp(Math.min(this.clearFor, length), free, free < this.clearFor ? 16 : 3, dt);
+    if (this.building || this.bank < Infinity || this.room > 0.3) for (let d = 0.1; d < length; d += 0.12) if (solid(this.probe.lerpVectors(from, p, d / length))) { free = Math.max(d - 0.25, CONFIG.camera.indoors.nearest); break; }
+    if (free < length) this.clearFor = damp(Math.min(this.clearFor, length), free, free < this.clearFor ? lerp(16, 9, this.fallingNow) : 3, dt);
     else if (this.clearFor < length - 0.01) this.clearFor = damp(this.clearFor, length, 3, dt);
     else this.clearFor = Infinity;
     if (this.clearFor >= length) return;

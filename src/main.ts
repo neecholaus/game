@@ -1036,6 +1036,7 @@ function update(dt: number): void {
   sound.indoors = within * (1 - 0.45 * (home?.swing ?? 0));
   if (gun) rig.sway = gun.numbers.sway;
   rig.sighting = isFirearm(loadout.ready) && input.aiming && player.raise > 0 && !player.rolling ? 1 : 0;
+  rig.falling = player.plunging ? 1 : 0;
   rig.update(player.position, player.velocity, (px, pz) => world.heightAt(px, pz), dt);
   drop.ground(rig.camera, dt);
   grapple.show();

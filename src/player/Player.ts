@@ -249,7 +249,6 @@ export class Player {
     const { rag } = this.tumble!, { position: at } = this;
     rag.update(dt, this.world);
     rag.middle(at); at.y = this.world.heightAt(at.x, at.z);
-    if (this.plunge && rag.age > 0.35 && !this.world.gen.crags?.face(at.x, at.z, 0.3)) { const high = this.plunge; this.plunge = 0; this.onPlunge(high); }
     rag.velocity(this.velocity).setY(0);
     const { heading } = rag.lies();
     this.heading = heading; this.running = false; this.raise = 0;
@@ -261,7 +260,7 @@ export class Player {
     this.velocity.set(0, 0, 0);
     this.prone = this.sneaking = true; this.low = 1;
     this.animator.rootY = at.y;
-    this.tumble!.rising = 0.001; this.plunge = 0;
+    this.tumble!.rising = 0.001;
   }
   /** Something underfoot. He may save himself, or go over it. */
   private trip(falls: number): void {
@@ -294,7 +293,7 @@ export class Player {
   enter(world: World, x: number, z: number): void {
     this.world = world;
     this.mount = null; this.judo = null; this.held = null;
-    this.tumble = null; this.plunge = 0;
+    this.tumble = null; this.leap = null; this.sunk = 0;
     this.dodge.stop(); this.stamina.refill();
     this.position.set(x, world.heightAt(x, z), z);
     this.animator.rootY = this.position.y;
@@ -369,7 +368,8 @@ export class Player {
     if (this.stumbling > 0) speed *= 0.45;
     if (swing.active) speed *= swing.light ? cfg.lightSwingSpeed * swing.pull : cfg.swingMoveSpeed;
     if (moving) speed *= 1 - clamp(this.gradient(intent.x, intent.z), -0.15, 1) * cfg.slopeDrag;
-    const pickup = cfg.acceleration * heavy(CONFIG.inventory.carryPickup);
+    // In the air there is nothing to push against.
+    const pickup = cfg.acceleration * heavy(CONFIG.inventory.carryPickup) * (this.leap ? CONFIG.drops.steers : 1);
     this.velocity.x = damp(this.velocity.x, intent.x * speed, pickup, dt);
     this.velocity.z = damp(this.velocity.z, intent.z * speed, pickup, dt);
 
@@ -377,14 +377,15 @@ export class Player {
     if (swing.windingUp && this.target && !this.weak) this.squareUp(this.target);
 
     const { x: wasX, z: wasZ } = this.position, asked = Math.hypot(this.velocity.x, this.velocity.z);
-    if (this.leap?.over) this.crossOver(this.leap.over, dt); else this.step(dt);
+    if (this.leap?.over) this.crossOver(this.leap.over, dt); else if (this.leap) this.fly(dt); else this.step(dt);
+    this.sunk = Math.max(0, this.sunk - dt * 2.2);
     this.watchStep(wasX, wasZ, asked, dt);
     this.stamina.update(this.running && !this.leap ? clamp(asked / cfg.runSpeed + 0.25) : 0, moving || dodge !== null, Math.max(this.frail, this.shiver), dt);
     if (this.fallen) return;
     const leap = this.leap;
-    if (leap && (leap.t += dt / leap.seconds) >= 1) {
+    if (leap?.over && (leap.t += dt / leap.seconds) >= 1) {
       this.leap = null;
-      this.onLand(leap.over ? 1 : 0.7);
+      this.onLand(1);
     }
 
     let turnRate = 0;
@@ -424,7 +425,7 @@ export class Player {
       position: this.position, velocity: this.velocity, heading: this.heading, turnRate, snowDepth: this.snowDepth,
       look: intent.aim && { turn: wrapAngle(intent.aim.heading - this.heading), pitch: intent.aim.pitch },
       carrying: this.carrying, kneeling: this.task !== null || this.down, torch: this.torch, pushing: this.pushing && !this.animator.swing.active,
-      leap: this.leaping(),
+      leap: this.leaping(), sunk: this.sunk,
       heightAt: this.leap?.over?.ground ?? ((x, z) => this.world.heightAt(x, z)),
     }, dt);
     if (this.tumble) {
@@ -536,15 +537,14 @@ export class Player {
     if (this.prone) return this.getUp(true);
     this.task = null;
     const speed = Math.hypot(this.velocity.x, this.velocity.z);
-    // Go the way they are moving, or the way they face when standing still.
-    const way = speed > 0.4 ? Math.atan2(this.velocity.x, this.velocity.z) : this.heading;
+    // Go the way they are moving, or are trying to, or the way they face when standing still.
+    const { wish, position: p } = this, way = speed > 0.4 ? Math.atan2(this.velocity.x, this.velocity.z) : Math.hypot(wish.x, wish.z) > 0.1 ? Math.atan2(wish.x, wish.z) : this.heading;
     const over = planVault(this.world, this.position, way, speed);
-    this.leap = over ? { t: 0, seconds: vaultSeconds(over), lift: over.lift, over } : { t: 0, seconds: 0.52, lift: CONFIG.player.hopHeight, over: null };
-    this.stamina.spend(CONFIG.stamina.vault * (this.leap.over ? 1 : 0.4));
-    if (!this.leap.over && speed > 0.4) {
-      const push = Math.max(speed, 2.2) / speed;
-      this.velocity.multiplyScalar(push);
-    }
+    this.stamina.spend(CONFIG.stamina.vault * (over ? 1 : 0.4));
+    if (over) { this.leap = { t: 0, seconds: vaultSeconds(over), lift: over.lift, over }; return; }
+    // At the top of a drop he goes over it, even from standing.
+    const drops = p.y - this.world.heightAt(p.x + Math.sin(way) * 2.2, p.z + Math.cos(way) * 2.2) > CONFIG.drops.stepsOff;
+    this.takeOff(Math.sqrt(2 * CONFIG.drops.gravity * CONFIG.player.hopHeight), drops ? 2.8 : speed > 0.4 ? 2.2 : 0, way);
   }
 
   private crossOver(v: Vault, dt: number): void {
@@ -561,7 +561,11 @@ export class Player {
   private leaping(): MotionState['leap'] {
     const { leap } = this;
     if (!leap) return null;
-    if (!leap.over) return { t: leap.t, lift: leap.lift * Math.sin(Math.PI * leap.t), vault: null };
+    if (!leap.over) {
+      // Legs up as he leaves, and down for the ground just before he meets it.
+      const left = this.untilGround, { age, up } = this.air;
+      return { t: left > 0.2 ? Math.min(0.5, age * 2.2) : lerp(0.97, 0.6, left / 0.2), lift: 0, vault: null, y: this.position.y, falling: smoothstep(-3.2, -6, up) };
+    }
     const v = leap.over, now = vaultAt(v, leap.t * leap.seconds);
     return { t: now.t, lift: now.lift, vault: { style: v.style, grip: vaultGrip(v, now.along), hold: v.hold } };
   }
@@ -681,19 +685,76 @@ export class Player {
     this.position.set(this.next.x, this.world.heightAt(this.next.x, this.next.z), this.next.z);
     this.overEdge(x, z);
   }
-  /** Off the edge of a cliff. */
+  /** Where the ground goes from under him he leaves it at the speed he had, and falls. */
   private overEdge(wasX: number, wasZ: number): void {
-    const f = this.world.gen.crags?.face(this.position.x, this.position.z);
-    if (!f || f.off < 0 || this.tumble) return;
-    const vx = this.position.x - wasX, vz = this.position.z - wasZ;
-    if (vx * f.ux + vz * f.uz >= 0) return;
-    this.plunge = f.high;
-    this.getUp(true);
-    this.fling(Math.atan2(-f.ux, -f.uz), Math.max(2.6, Math.hypot(this.velocity.x, this.velocity.z)), 0.7);
+    if (this.tumble || this.leap || this.low > 0.3) return;
+    const { x, y, z } = this.position, vx = x - wasX, vz = z - wasZ, d = Math.hypot(vx, vz), c = CONFIG.drops;
+    if (d < 1e-4) return;
+    const f = this.world.gen.crags?.face(x, z);
+    if (f && f.off > 0 && vx * f.ux + vz * f.uz < 0) return this.takeOff(1, c.clears);
+    if (this.world.shelters.near(x, z)) return;
+    // An edge, and not only a steep hill: level behind him and gone ahead.
+    const sin = vx / d, cos = vz / d, falls = (on: number) => y - this.world.heightAt(x + sin * on, z + cos * on);
+    if (falls(0.45) < 0.2 || falls(0.9) < c.stepsOff || falls(-0.6) > 0.25) return;
+    // At a walk he will step off a low one, but never off anything high.
+    const deep = falls(2.6) > c.walksOff;
+    if (deep && !this.running) return;
+    this.takeOff(this.running ? 1 : 0.6, deep ? c.clears : 2);
   }
-  /** Metres he is falling, until he lands. */
-  private plunge = 0;
-  /** Came down at the foot of a cliff so many metres high. */
+  /** Off his feet, rising at `up` metres a second and going at least so fast, the way he is moving or else `way`. */
+  private takeOff(up: number, least: number, way = Math.atan2(this.velocity.x, this.velocity.z)): void {
+    const speed = Math.max(least, Math.hypot(this.velocity.x, this.velocity.z));
+    this.dodge.stop(); this.task = null;
+    this.velocity.set(Math.sin(way) * speed, 0, Math.cos(way) * speed);
+    this.leap = { t: 0, seconds: 1, lift: 0, over: null };
+    this.air = { up, age: 0, top: this.position.y, deep: least >= CONFIG.drops.clears || this.position.y - this.world.heightAt(this.position.x + Math.sin(way) * 2.6, this.position.z + Math.cos(way) * 2.6) > CONFIG.drops.walksOff };
+  }
+  /** Seconds until his feet reach whatever is under him now. */
+  private get untilGround(): number {
+    const { up } = this.air, g = CONFIG.drops.gravity, h = Math.max(0, this.position.y - this.world.heightAt(this.position.x, this.position.z));
+    return (up + Math.sqrt(up * up + 2 * g * h)) / g;
+  }
+  private fly(dt: number): void {
+    const { air, position: at, next } = this, c = CONFIG.drops, { crags } = this.world.gen;
+    air.age += dt;
+    air.up -= c.gravity * dt;
+    let y = at.y + air.up * dt;
+    // Going over a cliff he keeps clear of the face, however slowly he left the top.
+    const f = crags?.face(at.x, at.z);
+    if (f) { const out = -(this.velocity.x * f.ux + this.velocity.z * f.uz); if (out < c.clears) { this.velocity.x -= f.ux * (c.clears - out); this.velocity.z -= f.uz * (c.clears - out); } }
+    next.set(at.x + this.velocity.x * dt, y, at.z + this.velocity.z * dt);
+    const site = this.world.gen.sample(next.x, next.z);
+    if ((site.waterDepth > 0 && site.ice === 0) || (!f && (crags?.bars(at.x, at.z, next.x, next.z) ?? 0) > 0)) next.set(at.x, y, at.z);
+    this.world.resolveBody(next, CONFIG.player.radius);
+    const limit = CONFIG.world.size / 2 - 30;
+    next.x = clamp(next.x, -limit, limit); next.z = clamp(next.z, -limit, limit);
+    if (dt > 0) this.velocity.set((next.x - at.x) / dt, 0, (next.z - at.z) / dt);
+    const ground = this.world.heightAt(next.x, next.z), onFace = crags?.face(next.x, next.z) != null;
+    const down = y <= ground;
+    y = Math.max(y, ground);
+    air.top = Math.max(air.top, y);
+    at.set(next.x, y, next.z);
+    if (down && air.up <= 0 && (!onFace || air.age > 4)) this.touchDown(air.top - y);
+  }
+  /** Back on the ground after falling so many metres. How he takes it depends on that, and on how fast he was going. */
+  private touchDown(fell: number): void {
+    const c = CONFIG.drops, speed = Math.hypot(this.velocity.x, this.velocity.z), way = speed > 0.3 ? Math.atan2(this.velocity.x, this.velocity.z) : this.heading;
+    this.leap = null;
+    this.sunk = clamp(fell / c.tumbles, 0, 1);
+    if (fell > c.tumbles) { this.getUp(true); this.fling(way, Math.max(2.2, speed * 0.75), 1); this.onPlunge(fell); return; }
+    if (fell < c.easy) return this.onLand(0.7);
+    const rolls = fell > c.rolls && speed > 2.3 && !this.carrying && !this.towing;
+    if (rolls) { this.dodge.start(way, true, this.burden); this.sunk = 0; } else { this.stumbling = 0.2 + fell * 0.13; this.velocity.multiplyScalar(0.35); }
+    // Rolling takes much of the sting out of it.
+    const { softens } = CONFIG.crags;
+    if (fell > softens) this.onPlunge(softens + (fell - softens) * (rolls ? c.rollSaves : 1)); else this.onLand(0.8 + fell * 0.35);
+  }
+  private air = { up: 0, age: 0, top: 0, deep: false };
+  /** On his way down from somewhere high, or head over heels at the bottom of it. */
+  get plunging(): boolean { return this.air.deep && ((this.leap !== null && !this.leap.over) || this.fallen); }
+  /** How deep his knees go under him just after landing, 0 to 1. */
+  private sunk = 0;
+  /** Came down from so many metres up, hard enough to hurt. */
   onPlunge: (high: number) => void = () => {};
 
   private canEnter(x: number, z: number, vx: number, vz: number, dt: number): boolean {

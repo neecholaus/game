@@ -21,7 +21,7 @@ the page **Continue** on the main menu picks it up. There is only ever the one: 
 | Click with a gun | The first click raises it, and the next one fires. It comes down again after a moment |
 | Right click, held | Zoom in close, or raise and aim a gun, so that the first click fires |
 | Esc | Pause and free the mouse |
-| Space | Vault a log, rock or stump in front of you, or hop if there is nothing there |
+| Space | Vault a log, rock or stump in front of you, or hop if there is nothing there. At the edge of a drop, jump off it. He steps off low ledges by himself, stops at high ones at a walk, and goes over at a run; moving when he lands, he rolls, which hurts less |
 | E | Build a fire from two kindling, or light or feed the one beside you |
 | R | Load the gun in hand: shells one at a time, or a whole pistol magazine or machine gun box. A click, or changing weapon, breaks off a reload |
 | T | Light a kindling at a fire to carry as a torch, or put it out. One hand means weak swings only |
@@ -112,6 +112,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Number dial: how many show above and below | `DIAL` in `src/ui/WeaponBar.ts` |
 | Pause menu | `src/ui/PauseMenu.ts` |
 | Vaulting: what he does over each kind of thing | `src/player/vault.ts`, `vault` lines under `player` in `src/config/him.ts` |
+| Jumping off ledges and cliffs: how high he steps off, when he rolls, stumbles or tumbles | `drops` in `src/config/him.ts`, `overEdge`, `fly` and `touchDown` in `src/player/Player.ts` |
 | Gullies | `gully` lines under `crags` in `src/config/land.ts`, `src/world/crags.ts` |
 | Natural jumps for the snowmobile | `leaps` in `src/config/land.ts`, `src/world/leaps.ts` |
 | Surprises: which there are, and how many a run is dealt | `LIST` in `src/surprises/Surprises.ts`, one file each beside it, `surprises` in `src/config/land.ts` |
