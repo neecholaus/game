@@ -68,6 +68,8 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Sound, mouse, outfit and fullscreen settings, and the list of keys, in both menus | `src/ui/options.ts`, `src/core/fullscreen.ts` |
 | Trees in autumn leaf: height, crown, colours | `LEAFY` in `src/world/props/trees.ts` |
 | The ride in, the fall, the camera on the way | `src/game/Drop.ts` |
+| The flight home and the blue line of the way he went | `route` under `drop` in `src/config/mission.ts`, `src/game/{Homeward,Trail}.ts`, `src/render/RouteLine.ts`; `tools/homeward.js` |
+| Waves of the dead while waiting for the helicopter | `waves` and `comes` under `lab` in `src/config/mission.ts` |
 | The helicopter: how it looks, moves and sounds | `src/world/helicopterModel.ts`, `src/world/Helicopter.ts`, `src/audio/RotorBed.ts` |
 | The crate, and what is packed in it | `src/world/Crate.ts`, `PACKED` in `src/car/Trunk.ts` |
 | The mission from landing to flying home | `src/game/Mission.ts` |

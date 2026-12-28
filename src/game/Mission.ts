@@ -14,6 +14,7 @@ import type { Parts } from './parts';
 import { num } from './Save';
 import { STORIES } from './stories';
 import { Team } from './Team';
+import { Trail } from './Trail';
 
 /** Not down yet, on his way, with them, waiting for the helicopter, it is on the ground, and on the way home. */
 export type MissionPhase = 'none' | 'seek' | 'found' | 'called' | 'board' | 'home';
@@ -24,6 +25,8 @@ const NEAR = 2.7; // metres from its door
 export class Mission {
   readonly group = new Group();
   readonly team = new Team();
+  /** The way he goes to the lab. */
+  readonly trail = new Trail();
   phase: MissionPhase = 'none';
   /** Seconds since he landed. */
   lasted = 0;
@@ -55,7 +58,7 @@ export class Mission {
     this.story = STORIES[Math.floor(Math.random() * STORIES.length)];
   }
   /** He is down, so now there is somewhere to go. */
-  begin(at: { x: number; z: number }): void { this.search = findLabSite(this.world.gen, { x: at.x, z: at.z }); }
+  begin(at: { x: number; z: number }): void { if (!this.lab) this.trail.begin(at); this.search = findLabSite(this.world.gen, { x: at.x, z: at.z }); }
 
   /** Where the gold line points. */
   get goal(): { x: number; z: number } | null { return this.phase === 'board' ? this.pad : this.lab?.plan ?? null; }
@@ -164,6 +167,7 @@ export class Mission {
       if (step.done) { this.search = null; this.place(step.value); }
     }
     const { lab } = this;
+    if (this.phase === 'none' || this.phase === 'seek') this.trail.add(p.x, p.z);
     if (!lab) return;
     this.lasted += dt;
     const d = Math.hypot(lab.plan.x - p.x, lab.plan.z - p.z);
@@ -182,6 +186,7 @@ export class Mission {
 
   private meet(): void {
     this.phase = 'found';
+    this.trail.add(this.g.player.position.x, this.g.player.position.z, true);
     this.told = false;
     this.team.stand();
     this.g.playAt('voice', this.team.list[0]?.position ?? this.g.player.position, 0.7, 10);
@@ -227,7 +232,7 @@ export class Mission {
     this.left = CONFIG.lab.leaves;
     this.g.player.getOn(this.drop.heli.seat);
     this.g.playAt('cloth', this.g.player.position, 0.8, 8);
-    this.drop.leave(this.lab!.plan);
+    this.drop.leave(this.lab!.plan, this.trail.route(this.world.gen));
     this.onLeave();
   }
   onLeave: () => void = () => {};

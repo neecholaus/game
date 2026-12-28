@@ -15,6 +15,12 @@ export const mission = {
     /** The far country as one rough picture: metres between points, how far it reaches each way, and how many trees. */
     vista: { cell: 14, west: 2000, north: 2300, south: 1300, trees: 20000 },
     fallsAt: 30, crateFallsAt: 42, // metres a second at which the air stops him, and the crate, from going any faster
+    /**
+     * The way he went, seen on the way home: its colour, how wide the line is as a share of the picture's height, seconds until it begins and that it takes to draw itself,
+     * between which seconds the camera turns to it, the widest view in degrees, how much of the bottom of the picture is left for the last words,
+     * where in the picture the helicopter is (-1 to 1) and how many metres off, how far round the middle of it they fly at least and at most, how high and how fast, and how far can be seen whatever the weather.
+     */
+    route: { color: 0x0a55ff, width: 0.006, starts: 6, takes: 9, opens: [3.5, 10], most: 68, words: 0.28, beside: { x: 0.5, y: 0.42, far: 46 }, rings: [330, 620], above: 260, speed: 25, sees: 1700 },
     tumbles: 3, // metres a second along the ground when he hits it, at least
     calm: 90, // seconds before wolves take an interest
     clear: 75, // metres round where he lands with none of the dead to begin with
@@ -28,6 +34,6 @@ export const mission = {
     comes: 75, // seconds from the call until the helicopter is over the lab
     waves: [[6, 5], [28, 6], [52, 7]], // seconds after the call, and how many of the dead it brings
     pad: 18, // metres in front of the door where it sets down
-    leaves: 9, // seconds in the air before the last words
+    leaves: 17, // seconds in the air before the last words
   },
 };

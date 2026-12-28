@@ -407,7 +407,7 @@ const save = new Save(slot)
     save: () => mission.save(),
     load: (s: ReturnType<typeof mission.save>) => { mission.load(s); if (s.stands) garage.bring({ x: drop.landed.x, z: drop.landed.z, heading: 0 }); },
   })
-  .add('garage', garage).add('car', car).add('alarm', alarm).add('dash', dash).add('surprises', surprises).add('landmarks', landmarks).add('herd', herd).add('grazers', grazers).add('boot', boot)
+  .addLater('trail', { save: () => mission.trail.save(), load: (s: ReturnType<typeof mission.trail.save> | null) => { mission.trail.load(s); if (!s) mission.trail.begin(drop.landed); } }).add('garage', garage).add('car', car).add('alarm', alarm).add('dash', dash).add('surprises', surprises).add('landmarks', landmarks).add('herd', herd).add('grazers', grazers).add('boot', boot)
   .add('crate', { save: () => crate.save(), load: (s: ReturnType<typeof crate.save>) => crate.load(s ?? { x: player.position.x + 3, z: player.position.z, heading: 0, trunk: { open: false, left: [], packed: [] } }, world, armed) });
 
 /** Pick the last run up again. If any of it is damaged, it is back to the menu with a new world. */
@@ -860,12 +860,13 @@ function sky(dt: number): void {
   season();
   const mood = weather.update(fixedMood ?? look, dt), high = smoothstep(4, 55, rig.camera.position.y - world.heightAt(rig.camera.position.x, rig.camera.position.z));
   // From the air there is the whole country to see, as far as the weather allows.
-  const [murk, open] = CONFIG.drop.sees, sees = lerp(murk, open, smoothstep(0.1, 1, weather.now.sight));
+  const [murk, open] = CONFIG.drop.sees, sees = Math.max(drop.phase === 'home' ? CONFIG.drop.route.sees : 0, lerp(murk, open, smoothstep(0.1, 1, weather.now.sight)));
   // Looking up for the helicopter, whatever the weather it can just be made out.
   const up = drop.phase === 'arrive' || drop.phase === 'fall' ? smoothstep(0.3, 0.7, rig.camera.getWorldDirection(at).y) : 0, { through } = CONFIG.drop.pass;
   if (up > 0) setLook({ ...mood, fogNear: lerp(mood.fogNear, Math.max(mood.fogNear, through * 0.12), up), fogFar: lerp(mood.fogFar, Math.max(mood.fogFar, through), up) });
   else setLook(high > 0 ? { ...mood, fogNear: lerp(mood.fogNear, sees * 0.06, high), fogFar: lerp(mood.fogFar, sees, high) } : mood);
-  world.vista.show(high > 0, rig.camera.position);
+  // Going home the camera hangs well away from the helicopter, and the real land is wherever that is.
+  world.vista.show(high > 0, drop.phase === 'home' ? drop.spot : rig.camera.position);
   shared.uBlown.value += shared.uWind.value * dt;
   lightning.update(dt);
   storm(dt);

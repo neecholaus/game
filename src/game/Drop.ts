@@ -1,7 +1,8 @@
 import { Matrix4, Quaternion, Vector3, type PerspectiveCamera } from 'three';
 import { CONFIG } from '../config';
 import { Fall } from '../core/Fall';
-import { clamp, damp, lerp, smoothstep } from '../core/math';
+import { damp, lerp, smoothstep } from '../core/math';
+import { Homeward } from './Homeward';
 import { num } from './Save';
 import type { Input } from '../core/input';
 import { JOINT_NAMES, restOf } from '../people/skeleton';
@@ -21,6 +22,7 @@ const FAR = 4200; // metres the camera can see from the air, when the weather le
 /** How he gets here, seen from the clearing: the helicopter comes over, he jumps, and has a hard landing that does him no harm. */
 export class Drop {
   readonly heli = new Helicopter();
+  readonly homeward = new Homeward(this.heli);
   phase: DropPhase = 'done';
   /** Seconds since he came down. */
   since = 0;
@@ -34,11 +36,7 @@ export class Drop {
   onLand: (at: Vector3) => void = () => {};
   onUp: () => void = () => {};
   private world!: World;
-  private yaw = 0;
-  private pitch = 0.2;
-  private near = 9;
   private time = 0;
-  private middle = new Vector3();
   private from = new Vector3();
   private target = new Vector3();
   private falling = new Fall(CONFIG.drop.fallsAt, 1.5);
@@ -75,6 +73,7 @@ export class Drop {
   begin(world: World, luck = Math.random()): void {
     this.world = world;
     this.lent = false;
+    this.homeward.clear();
     this.phase = 'menu';
     this.since = this.time = this.left = 0;
     this.lens.k = 1;
@@ -127,25 +126,8 @@ export class Drop {
   /** Where the menu looks from, and the way it looks. */
   private eye = new Vector3();
   private gaze = new Quaternion();
-  /** Up and away with everyone in it, looking back at what they leave. */
-  leave(from: Spot): void {
-    const h = this.heli, { x, z } = h.position;
-    this.phase = 'home';
-    this.t = 0;
-    this.middle.copy(h.position).y += 1.5;
-    this.yaw = Math.atan2(x - from.x, z - from.z); this.pitch = 0.2; this.near = 9;
-    h.speed = 0;
-  }
-  private home(dt: number): void {
-    const h = this.heli, up = smoothstep(0, 5, this.t += dt);
-    h.speed = 24 * smoothstep(2.5, 11, this.t);
-    h.turning = 0.05 * smoothstep(3, 8, this.t);
-    h.heading += h.turning * dt;
-    h.position.x += Math.sin(h.heading) * h.speed * dt; h.position.z += Math.cos(h.heading) * h.speed * dt;
-    // Gently at first, and never into a hillside.
-    h.position.y += Math.max(6.5 * up * (1 - smoothstep(10, 22, this.t)), 1.5 * (this.world.heightAt(h.position.x, h.position.z) + 30 * up - h.position.y) * up) * dt;
-    h.update(dt);
-  }
+  /** Up and away with everyone in it, looking back at what they leave and the way he came. */
+  leave(from: Spot, route: Vector3[]): void { this.phase = 'home'; this.homeward.begin(this.world, from, route); }
   /** Out of the menu: here it comes. */
   start(): void {
     this.phase = 'arrive'; this.t = 0;
@@ -257,7 +239,7 @@ export class Drop {
   update(input: Input, camera: PerspectiveCamera, dt: number): void {
     this.time += dt; this.jar = damp(this.jar, 0, 5, dt);
     this.fly(dt);
-    const { player: p, heli: h } = this, look = input.takeLook(dt), wheel = input.takeWheel();
+    const { player: p } = this, look = input.takeLook(dt), wheel = input.takeWheel();
     if (this.phase !== 'fall' && this.phase !== 'menu') p.update({ x: 0, z: 0, run: false, swing: false, aim: null, raise: false }, dt);
     if (this.phase !== 'home') {
       const { jumps, crateLeads } = CONFIG.drop.pass;
@@ -268,16 +250,8 @@ export class Drop {
       if ((this.phase as DropPhase) === 'down') { l.at.copy(camera.position); l.turn.copy(camera.quaternion); l.fov = camera.fov; }
       return;
     }
-    this.yaw -= look.x * CONFIG.camera.sensitivity; this.pitch = clamp(this.pitch + look.y * CONFIG.camera.sensitivity, -0.5, 1.25);
-    // Round whatever it is looking at, and carried round with it.
-    this.yaw += h.turning * dt;
-    const far = (this.near = damp(clamp(this.near * Math.exp(wheel * 0.0008), 6, 22), 24, 1.2, dt));
-    this.middle.x += h.seat.velocity.x * dt; this.middle.z += h.seat.velocity.z * dt;
-    this.middle.lerp(this.point.copy(h.position).setY(h.position.y + 1.9), 1 - Math.exp(-5 * dt));
-    const flat = Math.cos(this.pitch) * far, at = camera.position.set(this.middle.x + Math.sin(this.yaw) * flat, this.middle.y + Math.sin(this.pitch) * far, this.middle.z + Math.cos(this.yaw) * flat);
-    at.y = Math.max(at.y, this.world.heightAt(at.x, at.z) + 0.7);
-    camera.lookAt(this.middle);
-    this.through(camera, damp(camera.fov, 48, 2.5, dt));
+    this.homeward.look(camera, look, wheel, dt);
+    this.through(camera, camera.fov);
   }
   /** Someone standing in the clearing: looking about, then up for the helicopter, then after him all the way to the ground. */
   private watch(camera: PerspectiveCamera, dt: number): void {
@@ -323,7 +297,7 @@ export class Drop {
   /** It flies on without him until it is out of sight. */
   private fly(dt: number): void {
     const h = this.heli;
-    if (this.phase === 'home') return this.home(dt);
+    if (this.phase === 'home') return this.homeward.fly(dt);
     if (!h.model.object.visible || this.lent) return;
     h.speed = this.paces;
     h.position.x += Math.sin(h.heading) * h.speed * dt; h.position.z += Math.cos(h.heading) * h.speed * dt;
