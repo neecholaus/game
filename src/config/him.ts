@@ -46,6 +46,17 @@ export const him = {
     tap: 0.17, leans: 0.75, walks: 0.45, // what a tap of F, a second of holding it and a second of pulling away are worth, against `breakFree`
     stops: 0.07, // seconds everything catches as it lands
   },
+  /** A controller. How fast the stick turns the view can also be set in the menus. */
+  pad: {
+    dead: 0.16, // how far a stick moves before it counts
+    turns: 2.7, tilts: 1.5, // radians a second with the stick right over
+    curve: 1.9, // above 1, small pushes turn slower than their share
+    gathers: 0.5, gathersBy: 0.5, // seconds held right over to gather speed, and how much more it is by then
+    holdSeconds: 0.35, // for a button that does something else when held
+    menuFirst: 0.38, menuNext: 0.12, // seconds before a held direction steps on, and between steps after
+    scrolls: 900, // pixels a second
+    sticks: 0.5, sticksWithin: 2.6, sticksTo: 45, // share the view slows by, aiming, with one of them within so many degrees of the middle, up to so many metres off; 0 is off
+  },
   stamina: {
     enabled: true,
     runSeconds: 24, // of flat-out running from full to nothing

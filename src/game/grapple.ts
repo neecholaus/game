@@ -33,7 +33,7 @@ export function createGrapple(g: Parts, hud: HTMLElement, stops: (seconds: numbe
     const t = new Throw(p, from, player.heading, sideFor(z, from), !throws(z));
     player.grapple(t);
     if (t.kick) zombies.kickOff(z, t); else zombies.hurl(z, t);
-    asked = 0;
+    asked = 0; input.used('KeyR');
     sound.play('effort', CONFIG.grunts.loud * 1.1);
     sound.play('whoosh', 0.8);
     sound.play('cloth', 1);
@@ -59,6 +59,8 @@ export function createGrapple(g: Parts, hud: HTMLElement, stops: (seconds: numbe
       if (player.held && !had) { rig.kick(1.1); sound.play('cloth', 1); }
       had = player.held !== null;
       if (had) {
+        // On a controller they share a button.
+        input.used('KeyR');
         // Whatever he presses to get away, it helps.
         if (press || input.wasPressed('Space') || input.wasPressed('AltLeft') || input.wasPressed('AltRight')) { player.wrench(c.tap); cue.beat(); rig.kick(0.3); sound.play('cloth', 0.7); }
         else if (input.isHeld('KeyF')) player.wrench(c.leans * dt);

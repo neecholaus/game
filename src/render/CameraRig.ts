@@ -144,7 +144,9 @@ export class CameraRig {
   /** Which shoulder it looks over. */
   get side(): number { return this.shoulder; }
   /** A knock from something heavy landing. 1 is a solid axe blow. */
-  kick(strength: number): void { this.jolt = strength; this.joltAge = 0; }
+  /** Told of every knock, for a controller to pass on. */
+  onKick: (strength: number) => void = () => {};
+  kick(strength: number): void { this.onKick(strength); this.jolt = strength; this.joltAge = 0; }
 
   /** How far above level the view has been tilted from its resting angle, for the head to match. */
   get gazePitch(): number {

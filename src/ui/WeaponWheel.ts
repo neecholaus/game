@@ -52,6 +52,12 @@ export class WeaponWheel {
     if (over !== this.over) this.show(over);
   }
 
+  /** Straight to whatever lies that way, for a stick. */
+  point(x: number, y: number): void {
+    const n = this.list.length, over = Math.round(((Math.atan2(x, -y) / (Math.PI * 2) + 1) % 1) * n) % n;
+    if (n && over !== this.over) this.show(over);
+  }
+
   private middle(i: number): number { return (i / this.list.length) * Math.PI * 2; }
 
   private show(over: number): void {

@@ -61,6 +61,8 @@ import { shared } from './render/uniforms';
 import { AimDot } from './ui/AimDot';
 import type { Liked } from './core/liked';
 import { mouseSpeed, PauseMenu } from './ui/PauseMenu';
+import { PadMenu } from './ui/PadMenu';
+import { padHelp, refreshOptions, useHands } from './ui/options';
 import { EndScreen } from './ui/EndScreen';
 import { Hud } from './ui/Hud';
 import { InventoryView } from './ui/InventoryView';
@@ -133,8 +135,8 @@ const footprints = new Footprints();
 const furrow = new Footprints(260, GROOVE);
 const puffs = new Puffs();
 const resolution = new AdaptiveResolution();
-const hud = new Hud(hudRoot);
-const prompt = new Prompt(hudRoot);
+const hud = new Hud(hudRoot, (text) => input.words(text));
+const prompt = new Prompt(hudRoot, (key) => input.hint(key));
 const aimDot = new AimDot(hudRoot);
 const sound = new Sound();
 const pickups = new Pickups();
@@ -187,7 +189,7 @@ const vignette = new Vignette(hudRoot);
 const vitals = new Vitals(hudRoot), gearView = new GearView(hudRoot);
 const scopeView = new ScopeView(hudRoot);
 const rest = new Rest(hudRoot);
-const ending = new EndScreen(hudRoot);
+const ending = new EndScreen(hudRoot, (code) => input.label(code));
 const food = new Food();
 const homestead = new Homestead(player, bag);
 const charted = new Charted();
@@ -331,7 +333,7 @@ function anySky(): WeatherKind {
 function applyLiked({ volume, mouse, model }: Liked): void { sound.volume = volume; mouseSpeed(mouse); player.rig.wear(modelLook(model)); renderer.render(); }
 
 /** What the game opens on. */
-const mainMenu = new MainMenu(hudRoot, { onLiked: applyLiked, minutes: () => { const file = save.read(); return file && Math.max(1, Math.round((file.parts.mission as { lasted: number }).lasted / 60)); }, goOn, newGame: () => {
+const mainMenu = new MainMenu(hudRoot, { keys: () => input.padded ? [input.pad.button('A'), input.pad.button('B')] : ['Enter', 'Esc'], onLiked: applyLiked, minutes: () => { const file = save.read(); return file && Math.max(1, Math.round((file.parts.mission as { lasted: number }).lasted / 60)); }, goOn, newGame: () => {
   save.erase();
   mainMenu.toggle(false);
   hudRoot.classList.add('on-the-way');
@@ -708,6 +710,32 @@ input.onPress('Escape', () => {
   if (pause.open || (!ending.shown && !rescued)) pause.escape();
 });
 
+const padMenu = new PadMenu(input.pad);
+useHands(() => (input.padded ? input.pad : null));
+input.onHands = (padded) => { hud.explain(padded ? padHelp(input.pad) : undefined); mainMenu.name(); refreshOptions(); };
+input.onPad = (there) => {
+  if (there) return hud.notify('Controller connected');
+  // Its batteries have gone, or it was pulled out: nobody should die of that.
+  if (input.padded && !mainMenu.open && !ending.shown && !rescued) pause.begin();
+};
+rig.onKick = (strength) => { if (input.padded) input.pad.rumble(strength); };
+/** With a stick, the view slows a little as it comes across one of them. */
+function sightsSlow(): number {
+  const c = CONFIG.pad;
+  if (!input.padded || !input.aiming || !c.sticks || !isFirearm(loadout.ready)) return 0;
+  const e = rig.camera.matrixWorld.elements;
+  let near = 0;
+  for (const f of [...zombies.list, ...wolves.list, ...survivors.list]) {
+    if (!f.alive) continue;
+    at.copy(f.position).setY(f.position.y + f.middle).sub(rig.camera.position);
+    const d = at.length();
+    if (d > c.sticksTo || d < 0.5) continue;
+    const off = (Math.acos(clamp(-(at.x * e[8] + at.y * e[9] + at.z * e[10]) / d)) * 180) / Math.PI;
+    near = Math.max(near, 1 - smoothstep(c.sticksWithin * 0.4, c.sticksWithin + 20 / d, off));
+  }
+  return near * c.sticks;
+}
+
 let breathIn = 2;
 function breathe(dt: number): void {
   const effort = Math.hypot(player.velocity.x, player.velocity.z) / CONFIG.player.runSpeed;
@@ -818,11 +846,13 @@ function turnWheel(dt: number): number {
   if (!down) {
     const tapped = tabbed <= CONFIG.wheel.after + dt, id = wheel.open ? wheel.end() : null;
     closeWheel();
-    if (id) hands.pick(id); else if (tapped && document.hasFocus()) input.freeCursor(bagView.toggle());
+    if (id) hands.pick(id); else if (tapped && (input.padded || document.hasFocus())) input.freeCursor(bagView.toggle());
     return 1;
   }
   if (!wheel.open && able && tabbed > CONFIG.wheel.after) { wheel.begin(hands.choices()); input.choose(true); player.bow?.letDown(); }
   if (!wheel.open) return 1;
+  const { right } = input.pad;
+  if (right.far > 0.45) wheel.point(right.x, right.y);
   const { x, y } = input.takeNudge();
   wheel.steer(x, y, Math.sign(input.takeWheel()));
   return CONFIG.wheel.slows;
@@ -1057,6 +1087,10 @@ function update(dt: number): void {
 function frame(now: number): void {
   // Asked for first, so that one thing going wrong costs a picture and not the whole game.
   requestAnimationFrame(frame);
+  const since = Math.min(0.05, Math.max(0, (now - last) / 1000));
+  input.pad.riding = garage.ridden !== null; input.pad.slows = sightsSlow();
+  input.poll(padMenu.root === null, since);
+  padMenu.update(since);
   // The last picture stays up behind the menu.
   if (pause.open) { last = now; input.endFrame(); return; }
   const elapsed = Math.max(0, (now - last) / 1000);
@@ -1080,4 +1114,4 @@ void preparePeople([...DEAD, ...SURVIVORS, ...RESEARCHERS]).then(() => loading.d
 void sound.ready.then(() => loading.done('sounds'));
 
 // Handy in the browser console: blackfrost.goTo(x, z)
-if (import.meta.env.DEV) Object.assign(window, { blackfrost: { grapple, wheel, keys, bagView, arrows, grazers, herd, mine, landmarks, surprises, dash, trailer, alarm, car, boot, molotovs, spills, alight, hands, garage, CONFIG, GEAR, puffs, limbs, goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, guns, get gun() { return player.gun; }, torch, wolves, zombies, survivors, foes, birds, senses, sensesView, flares, headlamp, rest, charted, food, chest, homestead, reading, condition, cold, medicine, bag, gather, clock, weather, winter, lightning, rain, applyMood, loadSeed, MOODS, update, beginAgain, drop, crate, mission, mainMenu, ending, vignette, hud, render: () => renderer.render(), sizeTo: (w: number, h: number, ratio: number) => { drawHeight = renderer.resize(w, h, ratio); rig.camera.aspect = w / h; rig.camera.updateProjectionMatrix(); }, gl: renderer.gl, pause, get world() { return world; } } });
+if (import.meta.env.DEV) Object.assign(window, { blackfrost: { padMenu, pollPad: (dt: number) => { input.pad.riding = garage.ridden !== null; input.pad.slows = sightsSlow(); input.poll(padMenu.root === null, dt); padMenu.update(dt); }, grapple, wheel, keys, bagView, arrows, grazers, herd, mine, landmarks, surprises, dash, trailer, alarm, car, boot, molotovs, spills, alight, hands, garage, CONFIG, GEAR, puffs, limbs, goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, guns, get gun() { return player.gun; }, torch, wolves, zombies, survivors, foes, birds, senses, sensesView, flares, headlamp, rest, charted, food, chest, homestead, reading, condition, cold, medicine, bag, gather, clock, weather, winter, lightning, rain, applyMood, loadSeed, MOODS, update, beginAgain, drop, crate, mission, mainMenu, ending, vignette, hud, render: () => renderer.render(), sizeTo: (w: number, h: number, ratio: number) => { drawHeight = renderer.resize(w, h, ratio); rig.camera.aspect = w / h; rig.camera.updateProjectionMatrix(); }, gl: renderer.gl, pause, get world() { return world; } } });

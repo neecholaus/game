@@ -21,7 +21,7 @@ export class MainMenu {
   /** The one the paint is behind, which Enter presses. */
   private inHand: HTMLElement | null = null;
 
-  constructor(private parent: HTMLElement, private hooks: { newGame(): void; /** How many minutes in the last run was left, if there is one to go on with. */ minutes(): number | null; goOn(): void; onLiked(liked: Liked): void }) {
+  constructor(private parent: HTMLElement, private hooks: { newGame(): void; /** How many minutes in the last run was left, if there is one to go on with. */ minutes(): number | null; goOn(): void; /** What selects and what goes back. */ keys(): [string, string]; onLiked(liked: Liked): void }) {
     this.root.className = 'main-menu';
     this.root.style.setProperty('--stroke', `url(${strokeAcross(520, 64, 11)})`);
     this.root.style.setProperty('--worn', `url(${wear(512, 256, 5)})`);
@@ -91,9 +91,16 @@ export class MainMenu {
     refreshOptions();
     for (const [name, el] of Object.entries(this.pages)) el.hidden = name !== page;
     this.root.dataset.page = page;
-    this.keys.innerHTML = `<kbd>Enter</kbd>Select${page === 'main' ? '' : '<kbd>Esc</kbd>Back'}`;
+    this.name();
     this.about.textContent = '';
     this.take(this.last[page] ?? this.pages[page].querySelector<HTMLElement>('button:not([hidden]), input')!);
+  }
+  /** Say which keys do what, for whatever is in his hands. */
+  name(): void {
+    const [go, back] = this.hooks.keys();
+    this.keys.innerHTML = `<kbd>${go}</kbd>Select${this.page === 'main' ? '' : `<kbd>${back}</kbd>Back`}`;
+    this.pages.main.querySelector('.any')!.textContent = go === 'Enter' ? 'Press any key' : 'Press any button';
+    refreshOptions();
   }
   private take(b: HTMLElement, scroll = false): void {
     this.inHand?.classList.remove('in-hand');

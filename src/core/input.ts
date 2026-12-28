@@ -1,3 +1,6 @@
+import { CONFIG } from '../config';
+import { Pad } from './Pad';
+
 /** Without a captured cursor, resting this close to a side edge keeps the view turning. */
 const EDGE = 0.07; // share of the window width
 const EDGE_SPEED = 800; // pixels per second of pretend mouse movement
@@ -12,7 +15,24 @@ export class Input {
   /** Left button held: keep swinging. */
   private chopping = false;
   /** Right button held: look closer. */
-  aiming = false;
+  private sighting = false;
+  get aiming(): boolean { return this.sighting || this.pad.aim; }
+  set aiming(on: boolean) { this.sighting = on; }
+  /** A controller, which stands in for keys and mouse alike, and whether it was the last thing used. */
+  readonly pad = new Pad();
+  padded = false;
+  /** Told when the hands change from one to the other. */
+  onHands: (padded: boolean) => void = () => {};
+  private useHands(padded: boolean): void { if (padded === this.padded) return; this.padded = padded; document.body.classList.toggle('padded', padded); this.onHands(padded); }
+  /** Read the controller, once a frame before anything else. `live` is whether the game is to hear of it, rather than a menu. */
+  poll(live: boolean, dt: number): void {
+    const { pad } = this, had = pad.connected;
+    if (pad.poll(live && !this.asleep, dt)) { this.useHands(true); this.waiting = false; }
+    if (pad.connected !== had) this.onPad(pad.connected);
+    for (const code of pad.pressed) this.pressed.add(code);
+  }
+  /** One has been plugged in or lost. */
+  onPad: (there: boolean) => void = () => {};
   /** This page can never hold the cursor, so the view has to go by where it is over the page. */
   private barred = false;
   /** The mouse turns the view: only once it has been handed over, or a loose cursor would drag the view about. */
@@ -42,6 +62,7 @@ export class Input {
       if (e.metaKey || e.ctrlKey || (e.target instanceof HTMLInputElement && !(this.asleep && e.code === 'Escape'))) return;
       if (e.code.startsWith('Arrow') || e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Alt')) e.preventDefault();
       if (this.asleep && e.code !== 'Escape') return;
+      if (e.isTrusted) this.useHands(false);
       if (!e.repeat) {
         this.pressed.add(e.code);
         this.instant.get(e.code)?.();
@@ -49,9 +70,12 @@ export class Input {
       this.held.add(e.code);
     });
     addEventListener('keyup', (e) => this.held.delete(e.code));
+    // Reaching for the mouse is enough to have it back, but a knock on the desk is not.
+    addEventListener('pointermove', (e) => { if (this.padded && e.isTrusted && Math.hypot(e.movementX, e.movementY) > 6) this.useHands(false); });
     addEventListener('blur', () => { this.held.clear(); this.cursor = null; this.aiming = this.chopping = false; });
     // Mouse rather than pointer events, which stay silent when a second button joins the first.
     surface.addEventListener('mousedown', (e) => {
+      this.useHands(false);
       if (e.button === 2) this.aiming = true;
       // The click that takes the mouse back does not also swing.
       if (e.button === 0 && !this.paused) this.clicked = this.chopping = true;
@@ -91,7 +115,8 @@ export class Input {
     if (!on) this.waiting = false;
     this.chopping = false;
     if (on && this.locked) document.exitPointerLock();
-    if (!on) this.lock();
+    // With a controller in his hands there is no mouse to hold.
+    if (!on && !this.padded) this.lock();
   }
 
   /** Run something during the key press itself, for features browsers only allow then. */
@@ -99,6 +124,8 @@ export class Input {
 
   /** Screen-relative movement: x is right, y is up. */
   get move(): { x: number; y: number } {
+    const { move } = this.pad;
+    if (move.x || move.y) return { ...move };
     const on = (...codes: string[]) => (codes.some((c) => this.held.has(c)) ? 1 : 0);
     const x = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft');
     const y = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown');
@@ -107,21 +134,33 @@ export class Input {
   }
 
   get running(): boolean {
-    return this.held.has('ShiftLeft') || this.held.has('ShiftRight');
+    // At the wheel, the left trigger asks for the other hand, as Shift does.
+    return this.held.has('ShiftLeft') || this.held.has('ShiftRight') || this.pad.running || (this.choosing && this.pad.aim);
   }
 
   /** Click, or hold the button to keep swinging. */
   get swing(): boolean {
-    return !this.choosing && (this.clicked || this.chopping);
+    return !this.choosing && (this.clicked || this.chopping || this.pad.fire || this.pad.fired);
   }
 
   /** The button went down just now, rather than being held. */
-  get click(): boolean { return this.clicked && !this.choosing; }
+  get click(): boolean { return (this.clicked || this.pad.fired) && !this.choosing; }
 
   /** What to call a key in a hint. */
-  label(code: string): string { return code.replace(/^(Key|Digit)/, ''); }
+  label(code: string): string { return (this.padded && this.pad.name(code)) || code.replace(/^(Key|Digit)/, ''); }
 
-  isHeld(code: string): boolean { return this.held.has(code); }
+  /** The same for a hint's own words: 'G', or 'Hold G'. */
+  hint(key: string): string { const m = /^(Hold )?([A-Z])$/.exec(key); return m && this.padded ? (m[1] ?? '') + this.label(`Key${m[2]}`) : key; }
+  /** And for the keys named in a message. */
+  words(text: string): string {
+    if (!this.padded) return text;
+    return text.replace(/\bPress ([A-Z])\b/g, (_, k) => `Press ${this.hint(k)}`).replace(/(^|\. )([A-Z]) (?=loads|treats|stops|pulls|gets)/g, (_, a, k) => `${a}${this.hint(k)} `)
+      .replace(/^\d, then click, throws it/, 'Take it from the wheel to throw it').replace(/\bClick\b/g, this.label('Click')).replace(/: press \d to /, ': use the wheel to ').replace(/\b\d (?=takes|puts)/, 'The wheel ');
+  }
+
+  isHeld(code: string): boolean { return this.held.has(code) || this.pad.held.has(code); }
+  /** Something else has answered to this one. */
+  used(code: string): void { this.pressed.delete(code); }
   wasPressed(code: string): boolean {
     return this.pressed.has(code);
   }
@@ -147,6 +186,7 @@ export class Input {
       const push = Math.max(0, this.cursor - (1 - EDGE)) - Math.max(0, EDGE - this.cursor);
       l.x += Math.max(-1, Math.min(1, push / EDGE)) * EDGE_SPEED * dt;
     }
+    if (!this.choosing) { const { look } = this.pad, much = dt / CONFIG.camera.sensitivity; l.x += look.x * much; l.y += look.y * much; }
     return l;
   }
 

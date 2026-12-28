@@ -3,7 +3,7 @@ export class EndScreen {
   private root = document.createElement('div');
   private since = 0;
 
-  constructor(parent: HTMLElement) {
+  constructor(parent: HTMLElement, private name: (code: string) => string) {
     this.root.className = 'end';
     this.root.setAttribute('role', 'status');
     parent.append(this.root);
@@ -18,7 +18,7 @@ export class EndScreen {
     const line = (tag: string, text: string) => Object.assign(document.createElement(tag), { textContent: text });
     const hint = document.createElement('p');
     hint.className = 'again';
-    hint.append(line('kbd', 'Enter'), 'Main menu');
+    hint.append(line('kbd', this.name('Enter')), 'Main menu');
     this.root.replaceChildren(line('h1', title), ...lines.map((t) => line('p', t)), hint);
     this.root.classList.add('on');
     this.since = performance.now();
