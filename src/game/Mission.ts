@@ -51,7 +51,7 @@ export class Mission {
     this.phase = 'none';
     this.lab = this.search = this.machine = null;
     this.lasted = this.waves = this.left = this.time = 0;
-    this.crowded = false;
+    this.crowded = this.shownWay = false;
     this.team.clear();
     if (this.model) this.group.remove(this.model.object);
     this.model = null;
@@ -60,8 +60,16 @@ export class Mission {
   /** He is down, so now there is somewhere to go. */
   begin(at: { x: number; z: number }): void { if (!this.lab) this.trail.begin(at); this.search = findLabSite(this.world.gen, { x: at.x, z: at.z }); }
 
-  /** Where the gold line points. */
+  /** Where the yellow line points. */
   get goal(): { x: number; z: number } | null { return this.phase === 'board' ? this.pad : this.lab?.plan ?? null; }
+  /** What to call it beside a large compass, until he has set off the right way. */
+  get pointed(): string | null {
+    const { lab, drop } = this, p = this.g.player.position, { teaches } = CONFIG.drop;
+    if (!lab || this.shownWay || this.phase !== 'seek' || drop.phase !== 'done') return null;
+    if (this.lasted > teaches.most || Math.hypot(lab.plan.x - drop.landed.x, lab.plan.z - drop.landed.z) - Math.hypot(lab.plan.x - p.x, lab.plan.z - p.z) > teaches.until) { this.shownWay = true; return null; }
+    return 'Research lab';
+  }
+  private shownWay = false;
   marks(): Mark[] {
     const own: Mark[] = this.lab ? [{ x: this.lab.plan.x, z: this.lab.plan.z, label: 'Research lab', kind: 'goal' }] : [];
     if (this.machine && !this.g.garage.marks().length && !this.g.garage.ridden) own.push({ ...this.machine, label: 'Snowmobile', kind: 'machine' });
@@ -70,7 +78,7 @@ export class Mission {
   /** What there is to do, beside the map. */
   get notes(): string[] {
     switch (this.phase) {
-      case 'seek': return ['Contact with the research lab was lost four days ago. Get there on foot, find the team, and bring them home.', 'The gold line on the compass points to the lab. The white one is north.'];
+      case 'seek': return ['Contact with the research lab was lost four days ago. Get there on foot, find the team, and bring them home.', 'Go towards the yellow line on the compass: it points to the lab. The white one is north.'];
       case 'found': return [`${this.names} are alive. Call the helicopter from inside the lab.`];
       case 'called': return ['The helicopter is on its way. Keep the dead out of the lab until it lands.'];
       case 'board': return ['It is down in front of the lab. Get everyone aboard.'];
@@ -130,8 +138,14 @@ export class Mission {
       this.machine = { x: px, z: pz };
       break;
     }
+    if (this.drop.phase === 'done') this.brief();
+  }
+  /** What he is here for and which way to go, once he is on his feet and there is somewhere to send him. */
+  brief(): void {
+    if (!this.lab || this.phase !== 'seek') return;
+    const { plan } = this.lab, { x, z } = this.drop.landed;
     const far2 = Math.round(Math.hypot(plan.x - x, plan.z - z) / 50) * 50, side = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(wrapAngle(Math.atan2(plan.x - x, z - plan.z)) / (Math.PI / 4) + 8) % 8];
-    g.reading.say(`The lab is ${far2} metres to the ${side}. Nobody there has answered for four days.`, 'Follow the gold line. M opens the map.');
+    this.g.reading.say('Go towards the yellow line on the compass. Turn until it points straight up, then walk.', `It leads to the research lab, ${far2} metres to the ${side}. Nobody there has answered for four days.`, `Take what you need from the crate first. ${this.g.input.label('KeyM')} opens the map.`);
   }
   /** A place in front of the lab's door. */
   private out(d: number): [number, number, number] { const l = this.lab!, p = l.toWorld(l.layout.door.along, l.layout.halfZ + d); return [p.x, this.world.gen.sample(p.x, p.z).height, p.z]; }

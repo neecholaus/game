@@ -354,7 +354,7 @@ drop.onLand = (at) => {
   // Snow thrown out all round him, low down.
   for (let i = 0; i < 22; i++) { const a = Math.random() * 6.28, v = 1.5 + Math.random() * 3; puffs.emit(new Vector3(at.x + Math.sin(a) * 0.5, at.y + 0.1, at.z + Math.cos(a) * 0.5), new Vector3(Math.sin(a) * v, 0.4 + Math.random() * 1.1, Math.cos(a) * v), 0.7, 0.22, 0.28, [air.r * 1.2, air.g * 1.2, air.b * 1.2], 2); }
 };
-drop.onUp = () => { hudRoot.classList.remove('on-the-way'); reading.say('The crate has everything on it. North is the white line.'); };
+drop.onUp = () => { hudRoot.classList.remove('on-the-way'); mission.brief(); };
 drop.crate = crate;
 drop.onPush = (from, x, z, heading) => crate.fall(world, from, x, z, heading, armed);
 crate.onLand = () => { playAt('thud', crate.position, 1.5, 40); playAt('clunk', crate.position, 0.9, 20); rig.kick(1.1); senses.make('vault', crate.position.x, crate.position.z, 0.6); };
@@ -1058,7 +1058,7 @@ function update(dt: number): void {
   breathe(dt);
   map.update(player.position.x, player.position.z, player.heading, charted.marks(world), mission.notes);
   gunfire.update(world, rig.camera, dt);
-  northward.update(rig.camera, player.position, mission.goal);
+  northward.update(rig.camera, player.position, mission.goal, mission.pointed);
   // Coming in to look along a gun, the camera ends up in front of his pack and slung guns. Leave them be until it is past them.
   const past = rig.sights > 0.05 && rig.behind(player.position) < CONFIG.camera.sights.pastPack;
   player.rig.bones.pack.visible = !past;

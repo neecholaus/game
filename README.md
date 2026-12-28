@@ -47,7 +47,7 @@ the page **Continue** on the main menu picks it up. There is only ever the one: 
 | ` | Tuning panel |
 
 Contact with a remote research lab was lost four days ago. A helicopter comes over a clearing in whatever weather there is. A crate
-with every weapon goes out first, and you jump after it. The lab is somewhere new each time, a kilometre or so from where you land: the gold line on the
+with every weapon goes out first, and you jump after it. The lab is somewhere new each time, a kilometre or so from where you land: the yellow line on the
 compass points to it, the white one north. Find whoever is left, call the helicopter back, hold out until it lands, and get everyone aboard.
 
 **While the game is being built** the crate holds big piles of ammunition. For fewer, set `start.armed` to `false` in
@@ -77,7 +77,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | The team: names, how they run and sit; their clothes | `src/game/Team.ts`, `RESEARCHERS` in `src/people/looks.ts` |
 | Where the lab may stand | `src/world/labSite.ts` |
 | The lab: rooms and walls; benches, mast, tanks | `LAB` in `src/world/shelters/layout.ts`, `src/world/labModel.ts` |
-| The compass: white for north, gold for the lab | `src/ui/Compass.ts`, `.compass` in `src/ui/style.css` |
+| The compass: white for north, yellow for the lab, and how long it stays large at the start | `src/ui/Compass.ts`, `.compass` in `src/ui/style.css`, `teaches` in `src/config/mission.ts` |
 | The end screen | `src/ui/EndScreen.ts` |
 | Any number: speeds, camera, density, world size | `src/config/` |
 | Shape of the land, rivers, lakes, sea | `src/world/WorldGen.ts` |
@@ -117,7 +117,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Jumping off ledges and cliffs: how high he steps off, when he rolls, stumbles or tumbles | `drops` in `src/config/him.ts`, `overEdge`, `fly` and `touchDown` in `src/player/Player.ts` |
 | Gullies | `gully` lines under `crags` in `src/config/land.ts`, `src/world/crags.ts` |
 | Natural jumps for the snowmobile | `leaps` in `src/config/land.ts`, `src/world/leaps.ts` |
-| Hands out of the ground: how often, how long it holds, where it can happen | `underfoot` in `src/config/land.ts`, `src/surprises/Underfoot.ts`; how it looks, `src/creatures/buried.ts` |
+| Hands out of the ground: how often, where, how slowly it comes up, whether it ever holds on (`holds`) | `underfoot` in `src/config/land.ts`, the stumble is `lurchSeconds` and `lurchPace` in `src/config/him.ts`, `src/surprises/Underfoot.ts`; how it looks, `src/creatures/buried.ts` |
 | Surprises: which there are, and how many a run is dealt | `LIST` in `src/surprises/Surprises.ts`, one file each beside it, `surprises` in `src/config/land.ts` |
 | The abandoned car: how it looks, the seat, the lamps, the battery | `src/car/{carModel,Car}.ts`, `car` in `src/config/land.ts` |
 | What is in its trunk (`FEW`), and in what order things come out | `PACKED` in `src/car/Trunk.ts`, `src/car/unpacking.ts` |
