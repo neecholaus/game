@@ -23,6 +23,9 @@ export type SavedEdits = [key: string, gone: string[], added: PropInstance[]][];
 const nameOf = (p: PropInstance) => `${p.kind}:${p.x.toFixed(3)}:${p.z.toFixed(3)}`;
 
 /** Streams chunks around the player and answers questions about the ground. */
+/** Round a spot, and the spot itself. */
+const AROUND = [[0, 0], [1, 0], [-0.5, 0.87], [-0.5, -0.87]] as const;
+
 export class World {
   readonly group = new Group();
   readonly shelters: Shelters;
@@ -216,6 +219,24 @@ export class World {
     }
     this.shelters.near(p.x, p.z)?.resolve(p, radius);
     this.tower.resolve(p, radius);
+  }
+
+  /** Great boulders, cliff rock and wrecks around a place: whatever is too big to be looked through. Gives what asks if one of them fills a spot. */
+  massesNear(x: number, z: number, reach: number): ((at: Vector3, margin: number) => boolean) | null {
+    const near: { p: PropInstance; top: number }[] = [];
+    for (const chunk of this.chunksNear(x, z, reach)) for (const p of chunk.solids) {
+      const { height } = PROPS[p.kind];
+      if (p.radius < 0.65 || !height || height * p.scale < 1.2 || Math.hypot(p.x - x, p.z - z) > reach + p.radius * 2) continue;
+      near.push({ p, top: p.y + height * p.scale * (p.stretch?.[1] ?? 1) });
+    }
+    if (!near.length) return null;
+    return (at, margin) => near.some(({ p, top }) => {
+      if (at.y > top + margin) return false;
+      // Cliff rock is far wider than what stops him walking through it, and all corners: go by the rock itself.
+      if (p.kind === 'crag') return Math.hypot(at.x - p.x, at.z - p.z) < 2.6 * p.scale + margin && AROUND.some(([x, z]) => this.topOf(p, at.x + x * margin, at.z + z * margin) > at.y - 0.05);
+      const c = closestOn(p, at.x, at.z);
+      return Math.hypot(at.x - c.x, at.z - c.z) < p.radius * 0.92 + margin;
+    });
   }
 
   /** Every prop whose centre lies within `reach`. */

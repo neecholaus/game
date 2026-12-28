@@ -1028,7 +1028,8 @@ function update(dt: number): void {
   const boxed = [trailer, mine].find((o) => o.covers(player.position.x, player.position.z));
   rig.walls = car.seated ? car.cabin : boxed ? boxed.within : home && ((spot, margin) => home.clearFor(spot, margin));
   const beside = home ? null : world.shelters.near(player.position.x, player.position.z, 20);
-  rig.building = beside && ((spot) => beside.fills(spot, 0.28));
+  const masses = home || boxed ? null : world.massesNear(player.position.x, player.position.z, 10);
+  rig.building = beside || masses ? (spot) => (beside?.fills(spot, 0.28) ?? false) || (masses?.(spot, 0.2) ?? false) : null;
   // Eyes adjust to the dim.
   within = damp(within, home || boxed ? 1 : 0, 4.5, dt);
   renderer.exposure = atmosphere.mood.exposure * (1 + 0.6 * within);

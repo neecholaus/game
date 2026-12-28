@@ -182,6 +182,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | How zombies walk, run and flail | `src/creatures/ZombieAnimator.ts`; see a stride with `tools/gait.js` |
 | How hard each weapon hits: knock-back, jolt, thump, blood, limbs, doors | `impact` in `src/config/`, one row a weapon; `src/combat/impact.ts`. `tools/hits.js` measures it, `tools/duel.js` tries whole fights |
 | What a blow does to a body: limbs, wounds, recoil | `gore` in `src/config/`; `src/combat/wounds.ts`, `src/people/limbs.ts`, `src/people/Jolt.ts` (the whole body), `src/people/Flinch.ts` (the part that was hit), `src/render/Limbs.ts` |
+| The camera with his back to a wall or a cliff: how steep a hill it rises over (`climbs`), how close it may come (`nearest`) | `camera` in `src/config/picture.ts`, `squeezed` and `stayInFront` in `src/render/CameraRig.ts` |
 | Reticle for each gun | `src/ui/AimDot.ts` |
 | How guns are held lying down | `Lying` in `src/gear/holds.ts` |
 | Weapons list and key order | `src/ui/WeaponBar.ts`, `src/gear/Loadout.ts`; how long a gun stays out: `player.gunStaysUp`, `gunStaysOut` |

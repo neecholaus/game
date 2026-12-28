@@ -84,9 +84,11 @@ export class CameraRig {
   private probe = new Vector3();
   /** Asks whether the camera may be somewhere. Set while the player is in a shelter. */
   walls: ((at: Vector3, margin: number) => boolean) | null = null;
-  /** Asks whether a building outdoors fills a spot, so the camera can stay in front of it. */
+  /** Asks whether a building or a rock outdoors fills a spot, so the camera can stay in front of it. */
   building: ((at: Vector3) => boolean) | null = null;
-  private inFront = 1;
+  /** Metres it may stand off from him before something solid, and before ground too steep to rise over. */
+  private clearFor = Infinity;
+  private bank = Infinity;
   /** How far down he is looking, as far as the camera's swing goes: 0 level, 1 at his feet. */
   round = 0;
   /** Set to 1 on a snowmobile. */
@@ -211,7 +213,8 @@ export class CameraRig {
     // Up to the gun it goes fast and stops short, by heading for somewhere a little past it. Back out is gentler.
     const comeIn = (from: number) => Math.min(1, damp(from, 1 + cfg.sights.firm, cfg.sights.comesIn, dt));
     this.sights = this.sighting ? comeIn(this.sights) : damp(this.sights, 0, cfg.sights.ease, dt);
-    this.room = this.sighting ? comeIn(this.room) : damp(this.room, this.walls || this.peer ? 1 : this.squeezed(), cfg.indoors.ease, dt);
+    const squeezed = this.squeezed(heightAt);
+    this.room = this.sighting ? comeIn(this.room) : damp(this.room, this.walls || this.peer ? 1 : squeezed, cfg.indoors.ease, dt);
     if (this.room < 0.002) this.room = 0;
     const { room } = this;
     const close = this.close, fov = lerp(lerp(cfg.fov, cfg.aimFov, this.zoom), lerp(close.fov, close.fov * 0.62, this.zoom * (1 - this.sights)), room);
@@ -247,7 +250,8 @@ export class CameraRig {
     const orbit = this.yaw - lead;
     // It sinks as the view rises, easing to a stop just above the snow. Past that the view tilts and draws in.
     const wanted = this.basePitch() + this.tilt;
-    const lowest = Math.asin(clamp((LOW_LENS - tall) / reach, -0.5, 0));
+    // Close in there is less room to sink before the snow, and it may go most of the way under his shoulder.
+    const lowest = Math.asin(clamp((LOW_LENS - tall) / reach, lerp(-0.5, -0.86, room), 0));
     const ease = (angle: number) => lowest + SOFT * Math.log1p(Math.exp(Math.min(30, (angle - lowest) / SOFT)));
     const pitch = ease(wanted - lagY);
     const upward = ease(wanted) - wanted;
@@ -264,6 +268,8 @@ export class CameraRig {
     const clearance = lerp(LOW_LENS, 1.2, smoothstep(0, 12 * DEG, pitch)) * (1 - room * 0.7);
     // Rise over any hill between the camera and the player.
     for (let t = 0.15; t <= 1.01; t += 0.17) {
+      // Not over a cliff at his back: it stays on this side of that.
+      if (t * back > this.bank - 0.3) break;
       const ground = heightAt(lerp(this.focus.x, p.x, t), lerp(this.focus.z, p.z, t)) + clearance * t;
       const ray = lerp(this.focus.y + tall, p.y, t);
       if (ground > ray) p.y += (ground - ray) / t;
@@ -285,7 +291,7 @@ export class CameraRig {
     p.x += cos * beside; p.z -= sin * beside;
     this.gaze.x += cos * beside; this.gaze.z -= sin * beside;
     if (room > 0) this.overShoulder(p, orbit, dt);
-    this.stayInFront(p, tall, dt);
+    this.stayInFront(p, orbit, tall, heightAt, dt);
     this.camera.lookAt(this.gaze);
     const wander = this.unsteady * this.sights * this.sway * DEG;
     if (wander > 0) {
@@ -312,29 +318,43 @@ export class CameraRig {
     this.camera.updateMatrixWorld();
   }
 
-  /** 1 with a building right behind him, falling to 0 once there is room for the usual view. */
-  private squeezed(): number {
-    if (!this.building) return 0;
-    const back = this.yaw, most = 9;
+  /** 1 with a wall, a rock or a cliff right behind him, falling to 0 once there is room for the usual view. */
+  private squeezed(heightAt: (x: number, z: number) => number): number {
+    this.bank = Infinity;
+    if (this.walls) return 0;
+    const back = this.yaw, most = 9, cfg = CONFIG.camera, sin = Math.sin(back), cos = Math.cos(back);
+    // How steeply the usual view would look down on him from there, and a little more, which it may rise to clear a hill.
+    const rise = Math.tan(clamp(this.outdoorPitch() + this.tilt + cfg.climbs * DEG, 0.12, 1.3));
     for (let d = 0.2; d < most; d += 0.25) {
-      this.probe.set(this.focus.x + Math.sin(back) * d, this.focus.y + 1 + d * 0.35, this.focus.z + Math.cos(back) * d);
-      if (this.building(this.probe)) return 1 - smoothstep(2.5, most, d);
+      const x = this.focus.x + sin * d, z = this.focus.z + cos * d;
+      if (heightAt(x, z) > this.focus.y + 1.45 + d * rise) { this.bank = d; return 1 - smoothstep(2.5, most, d); }
+      if (this.building?.(this.probe.set(x, this.focus.y + 1 + d * Math.max(0.35, rise * 0.8), z))) return 1 - smoothstep(2.5, most, d);
     }
     return 0;
   }
 
-  /** Outdoors, come in close rather than end up inside a building behind him, and ease back as he walks away. */
-  private stayInFront(p: Vector3, tall: number, dt: number): void {
-    let free = 1;
-    const from = this.pivot.set(this.focus.x, this.focus.y + tall, this.focus.z), length = from.distanceTo(p);
-    if (this.building && !this.walls) {
-      for (let d = 0.2; d < length; d += 0.2) if (this.building(this.probe.lerpVectors(from, p, d / length))) { free = Math.max(d - 0.35, lerp(CONFIG.camera.indoors.distance, 0.5, this.room)) / length; break; }
-    }
-    this.inFront = free < this.inFront ? damp(this.inFront, free, 14, dt) : damp(this.inFront, free, 2.2, dt);
-    if (this.inFront > 0.999) return;
-    const share = Math.min(1, this.inFront);
+  /** Outdoors, come in close rather than end up inside a wall or a cliff behind him, and ease back as he walks away. */
+  private stayInFront(p: Vector3, orbit: number, tall: number, heightAt: (x: number, z: number) => number, dt: number): void {
+    if (this.walls) { this.clearFor = Infinity; return; }
+    const solid = (at: Vector3) => (this.building?.(at) ?? false) || (this.bank < Infinity && Math.max(heightAt(at.x, at.z), heightAt(at.x + Math.sin(orbit) * 0.2, at.z + Math.cos(orbit) * 0.2)) + 0.2 > at.y);
+    // It swings round a place beside his head, so that however near it comes it is never behind his hat.
+    const from = this.pivot.set(this.focus.x, this.focus.y + tall, this.focus.z), aside = -this.shoulderNow * (this.beside + this.close.aside * this.room), sin = Math.sin(orbit), cos = Math.cos(orbit);
+    const beside = (to: number) => { for (let i = 1; i <= 6; i++) if (solid(this.probe.set(from.x + (cos * to * i) / 6, from.y, from.z - (sin * to * i) / 6))) return (i - 1) / 6; return 1; };
+    const out = beside(aside);
+    // Rock at that shoulder too: over the other one, if there is room.
+    if (out < 0.7 && this.room > 0.5 && Math.abs(this.shoulderNow - this.shoulder) < 0.1 && beside(-aside) === 1) { this.shoulder = -this.shoulder; this.swung = 0; }
+    from.x += cos * aside * out; from.z -= sin * aside * out;
+    const length = from.distanceTo(p);
+    let free = Infinity;
+    if (this.building || this.bank < Infinity) for (let d = 0.1; d < length; d += 0.12) if (solid(this.probe.lerpVectors(from, p, d / length))) { free = Math.max(d - 0.25, CONFIG.camera.indoors.nearest); break; }
+    if (free < length) this.clearFor = damp(Math.min(this.clearFor, length), free, free < this.clearFor ? 16 : 3, dt);
+    else if (this.clearFor < length - 0.01) this.clearFor = damp(this.clearFor, length, 3, dt);
+    else this.clearFor = Infinity;
+    if (this.clearFor >= length) return;
     this.reachTo.copy(p);
-    p.lerp(from, 1 - share);
+    p.lerpVectors(from, this.reachTo, this.clearFor / length);
+    // Nowhere to go but where he is: look over the top of him.
+    p.y += 0.42 * this.room * (1 - smoothstep(0.22, 0.42, Math.hypot(p.x - this.focus.x, p.z - this.focus.z)));
     this.gaze.add(p).sub(this.reachTo);
   }
 
@@ -394,9 +414,10 @@ export class CameraRig {
   /** What is left of a distance or an angle at this speed. */
   private rush(what: 'distance' | 'pitch' | 'middle', usual = 1): number { const { running, riding } = CONFIG.camera; return lerp(usual, lerp(running[what], riding[what], this.ridingNow), this.rushed); }
 
-  private basePitch(): number {
-    const cfg = CONFIG.camera;
-    const zoom = (this.distance - cfg.minDistance) / (cfg.maxDistance - cfg.minDistance);
-    return lerp(lerp(cfg.pitchNear, cfg.pitchFar, clamp(zoom)) * this.rush('pitch'), this.close.pitch, this.room) * lerp(1, cfg.prone.pitch, this.low) * DEG;
+  private basePitch(): number { return lerp(this.outdoorPitch(), this.close.pitch * lerp(1, CONFIG.camera.prone.pitch, this.low) * DEG, this.room); }
+  /** The same with nothing close behind him. */
+  private outdoorPitch(): number {
+    const cfg = CONFIG.camera, zoom = (this.distance - cfg.minDistance) / (cfg.maxDistance - cfg.minDistance);
+    return lerp(cfg.pitchNear, cfg.pitchFar, clamp(zoom)) * this.rush('pitch') * lerp(1, cfg.prone.pitch, this.low) * DEG;
   }
 }
