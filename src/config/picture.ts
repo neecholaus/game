@@ -47,10 +47,10 @@ export const picture = {
     shoulder: 0.1, // how far to one side they may stay afterwards, as the same kind of share
     recentreAfter: 10, // seconds without much sideways looking before they ease back to the middle
     recentreIgnores: 6, // degrees per second that count as not looking round
-    crossFrom: 0.6, // share of his usual distance from the middle still left when he sets off for the other side
-    crossAfter: 10, // degrees the mouse must turn the other way before he changes sides
-    crossForgets: 0.8, // how soon older turning stops counting towards that
-    crossEase: 8, // how briskly he changes sides
+    crossTurn: 14, // degrees of looking round that carry him all the way from one side to the other
+    crossAfter: 3, // degrees the other way after which he goes on across by himself
+    crossForgets: 2, // how soon that is forgotten once the view is still
+    crossCarries: 3.2, crossEase: 8, // how briskly he goes on across after a look, and when Q asks for it
     lookSettle: 2.6, // how briskly they ease back from a big turn
     /** Looking down, the camera goes round him rather than sliding him across: from this many degrees below rest to this many, how much of the slide it gives up, and how much further off it stands. */
     downTurns: { from: 2, full: 34, holds: 0.95, wider: 1.35 },

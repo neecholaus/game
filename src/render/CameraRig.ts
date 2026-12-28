@@ -74,10 +74,14 @@ export class CameraRig {
   /** Which shoulder: 1 looks past the left one, putting him right of centre, and -1 past the right. Q changes it, and so does looking across him. */
   private shoulder = CONFIG.camera.startShoulder === 'left' ? 1 : -1;
   private shoulderNow = this.shoulder;
-  /** On the way there, so that it sets off as gently as it arrives. */
+  /** Where between the two he is being carried to, by the look itself and then on to the side it was going. */
   private shoulderWay = this.shoulder;
-  /** How far the mouse has lately turned the view, to the left if positive. */
+  /** How far the mouse has lately turned the view, to the left if positive; how far just now; and for how long it has lain still. */
   private swung = 0;
+  private turned = 0;
+  private rested = 0;
+  /** How briskly he goes on to that side: at once when asked with Q, easily after a look. */
+  private carry = CONFIG.camera.crossEase;
   /** How much of the wanted distance the walls leave. */
   private space = 1;
   private pivot = new Vector3();
@@ -162,12 +166,16 @@ export class CameraRig {
     const speed = cfg.sensitivity * lerp(1, cfg.aimSensitivity, Math.max(this.zoom, this.sights));
     this.aim -= x * speed;
     // Turning back the other way soon wipes out what came before.
-    this.swung = this.swung * Math.exp(-(x * this.swung > 0 ? 14 : cfg.crossForgets) * dt) - x * speed;
-    if (input.wasPressed('KeyQ')) { this.shoulder = -this.shoulder; this.swung = 0; }
+    this.turned = -x * speed;
+    this.swung = this.swung * Math.exp(-(x * this.swung > 0 ? 14 : this.rested > 0.4 ? cfg.crossForgets : 0.15) * dt) + this.turned;
+    this.rested = Math.abs(this.turned) > 1 * DEG * dt ? 0 : this.rested + dt;
+    if (input.wasPressed('KeyQ')) this.swap();
     const base = this.basePitch();
     this.tiltAim = clamp(this.tiltAim + y * speed, -cfg.lookUp * DEG - base, cfg.lookDown * DEG - base);
     this.distanceTarget = clamp(this.distanceTarget * Math.exp(input.takeWheel() * 0.0012), cfg.minDistance, cfg.maxDistance);
   }
+
+  private swap(): void { this.shoulder = -this.shoulder; this.swung = 0; this.carry = CONFIG.camera.crossEase; }
 
   /** Turn held keys into a world direction. */
   steer(x: number, y: number): { x: number; z: number } {
@@ -239,12 +247,16 @@ export class CameraRig {
     this.fallingNow = damp(this.fallingNow, this.falling, this.falling ? 9 : 2, dt);
     const pace = Math.hypot(velocity.x, velocity.z);
     this.rushed = damp(this.rushed, this.zooming ? 0 : this.riding ? smoothstep(2, 9, pace) : smoothstep(2, 3, pace), 2.5, dt);
-    // A look that carries the view most of the way across him takes him over to the other side, without a stop in the middle.
+    // Looking round carries him across the picture, as far as it turns and at whatever pace. Nothing holds him in the middle:
+    // the side he is going to is remembered, and once he is on his way there he goes on to it by himself.
     if (!this.zooming && !this.sighting && !this.peer && !this.cab) {
-      const usual = this.beside + close.aside * room, off = Math.tan(lead) * reach + this.shoulderNow * usual;
-      if (off * this.shoulder < usual * cfg.crossFrom && this.swung * this.shoulder < -cfg.crossAfter * DEG) { this.shoulder = -this.shoulder; this.swung = 0; }
-    }
-    this.shoulderWay = damp(this.shoulderWay, this.shoulder, cfg.crossEase, dt);
+      this.shoulderWay = clamp(this.shoulderWay + this.turned / (cfg.crossTurn * 0.5 * DEG), -1, 1);
+      const to = this.turned && this.turned * this.shoulder < 0 && (this.shoulderWay * this.shoulder < 0 || this.swung * this.shoulder < -cfg.crossAfter * DEG) ? -this.shoulder : this.shoulder;
+      if (to !== this.shoulder) { this.shoulder = to; this.carry = cfg.crossCarries; }
+      // Looking the other way, but not yet far enough to mean it, he is left where the look put him until it is over.
+      if (this.turned * this.shoulder >= 0 && (this.swung * this.shoulder >= 0 || this.rested > 0.4)) this.shoulderWay = damp(this.shoulderWay, this.shoulder, this.carry, dt);
+    } else this.shoulderWay = damp(this.shoulderWay, this.shoulder, cfg.crossEase, dt);
+    this.turned = 0;
     this.shoulderNow = damp(this.shoulderNow, this.shoulderWay, cfg.crossEase, dt);
     const tall = lerp(lerp(1, 1.45, this.zoom) * lerp(1, cfg.prone.height, this.low), close.height, room), follow = lerp(cfg.follow, 13, room);
     this.lead.x = damp(this.lead.x, velocity.x * cfg.lookAhead * (1 - room), lerp(1.8, 6, room), dt);
@@ -366,7 +378,7 @@ export class CameraRig {
     const beside = (to: number) => { for (let i = 1; i <= 6; i++) if (solid(this.probe.set(from.x + (cos * to * i) / 6, from.y, from.z - (sin * to * i) / 6))) return (i - 1) / 6; return 1; };
     const out = beside(aside);
     // Rock at that shoulder too: over the other one, if there is room.
-    if (out < 0.7 && this.room > 0.5 && Math.abs(this.shoulderNow - this.shoulder) < 0.1 && beside(-aside) === 1) { this.shoulder = -this.shoulder; this.swung = 0; }
+    if (out < 0.7 && this.room > 0.5 && Math.abs(this.shoulderNow - this.shoulder) < 0.1 && beside(-aside) === 1) this.swap();
     from.x += cos * aside * out; from.z -= sin * aside * out;
     const length = from.distanceTo(p);
     let free = Infinity;
