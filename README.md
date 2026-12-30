@@ -13,10 +13,10 @@ the page **Continue** on the main menu picks it up. There is only ever the one: 
 | --- | --- |
 | WASD / arrows | Move, relative to the camera |
 | Shift | Run, gun raised or not; aim is a little off while he does |
-| 1 to 9 | Take out or put away what you carry. To start with: 1 axe, 2 shotgun, 3 pistol, 4 AR-15, 5 flares, 6 machine gun, 7 molotovs. To change them, open your pack and click a number, then press the new one, or drag one thing onto another. Your choice is kept between runs |
+| 1 to 9 | Take out or put away what you carry. To start with: 1 axe, 2 shotgun, 3 pistol, 4 AR-15, 5 flares, 6 machine gun, 7 molotovs. To change them, open your inventory and click a number, then press the new one, or drag one thing onto another. Your choice is kept between runs |
 | Tab, held | The weapon wheel: move the mouse towards something, or turn its wheel, and let go. Time slows meanwhile |
 | 5 | Bring out a flare. Click to light it, and click again to throw it where you look. 5 puts an unlit one away, and so does picking a weapon. With one burning, the axe or pistol comes out in his other hand, and a gun that needs both hands makes him drop it, still lit, where he stands. The dead go to a thrown one, and wolves keep off. Shift and 5 takes it in his left hand and keeps the axe or pistol in his right: the first click lights it, later ones use the weapon, and 5 then makes the next click throw it |
-| 7 | Bring out a molotov: click to light it, click again to throw. Do not hold a lit one for long, or get hit with it in your hand. Whoever it catches burns, and the dead keep coming while they do. In the pack, empty bottles, bandages and a can of fuel make up to three more |
+| 7 | Bring out a molotov: click to light it, click again to throw. Do not hold a lit one for long, or get hit with it in your hand. Whoever it catches burns, and the dead keep coming while they do. In the inventory, empty bottles, bandages and a can of fuel make up to three more |
 | Click, or hold the left button | Swing the axe, or fire the gun in hand; the machine gun keeps going while it is held, and the silenced AR-15 fires once a click. A full axe blow needs you standing still; on the move it is quick and weak |
 | Click with a gun | The first click raises it, and the next one fires. It comes down again after a moment |
 | Right click, held | Zoom in close, or raise and aim a gun, so that the first click fires |
@@ -38,7 +38,7 @@ the page **Continue** on the main menu picks it up. There is only ever the one: 
 | G at a door | Open or close it |
 | E at a stove | Light it or add wood. It needs kindling to start, then takes logs |
 | Walk into a round | Tip it over and roll it along. It runs away on its own down a slope |
-| I, or tap Tab | Open or close your pack |
+| I, or tap Tab | Open or close your inventory |
 | Mouse | Look around; he faces the way the camera does. Esc frees the cursor |
 | Q | Look over the other shoulder. Turning the view across him does it too, except while aiming |
 | Scroll | Zoom |

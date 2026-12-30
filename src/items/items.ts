@@ -1,34 +1,32 @@
-import { CONFIG } from '../config';
 import type { PropKind } from '../world/props/catalog';
 
 export type ItemId = 'kindling' | 'round' | 'shells' | 'bullets' | 'cartridges' | 'belt' | 'bandage' | 'kit' | 'tin' | 'flare' | 'molotov' | 'bottle' | 'fuel' | 'plug';
 
 export interface ItemDef {
   name: string;
-  /** Kilograms, against what pockets or a pack can hold. */
-  weight: number;
+  /** Kilograms, for things carried in both arms: how much they slow him. */
+  weight?: number;
   /** False for things too big to stow, which are carried in both arms instead. */
   stows: boolean;
   /** How it looks lying in the world. */
   prop: PropKind;
 }
 
-const AMMO = CONFIG.inventory.ammoWeighs;
 /** Add an item here and it can be picked up, stowed or carried, and dropped. */
 export const ITEMS: Record<ItemId, ItemDef> = {
-  kindling: { name: 'Kindling', weight: 0.8, stows: true, prop: 'kindling' },
-  shells: { name: 'Shotgun shell', weight: 0.05 * AMMO, stows: true, prop: 'shells' },
-  bullets: { name: 'Pistol round', weight: 0.02 * AMMO, stows: true, prop: 'bullets' },
-  bandage: { name: 'Bandage', weight: 0.1, stows: true, prop: 'bandage' },
-  kit: { name: 'First aid kit', weight: 0.9, stows: true, prop: 'kit' },
-  tin: { name: 'Tinned food', weight: 0.4, stows: true, prop: 'tin' },
-  flare: { name: 'Flare', weight: 0.12, stows: true, prop: 'flare' },
-  molotov: { name: 'Molotov', weight: 0.6, stows: true, prop: 'molotov' },
-  bottle: { name: 'Empty bottle', weight: 0.3, stows: true, prop: 'bottle' },
-  cartridges: { name: 'AR-15 round', weight: 0.02 * AMMO, stows: true, prop: 'cartridges' },
-  belt: { name: 'Machine gun round', weight: 0.02 * AMMO, stows: true, prop: 'belt' },
-  fuel: { name: 'Fuel can', weight: 3.2, stows: true, prop: 'fuel' },
-  plug: { name: 'Spark plug', weight: 0.08, stows: true, prop: 'plug' },
+  kindling: { name: 'Kindling', stows: true, prop: 'kindling' },
+  shells: { name: 'Shotgun shell', stows: true, prop: 'shells' },
+  bullets: { name: 'Pistol round', stows: true, prop: 'bullets' },
+  bandage: { name: 'Bandage', stows: true, prop: 'bandage' },
+  kit: { name: 'First aid kit', stows: true, prop: 'kit' },
+  tin: { name: 'Tinned food', stows: true, prop: 'tin' },
+  flare: { name: 'Flare', stows: true, prop: 'flare' },
+  molotov: { name: 'Molotov', stows: true, prop: 'molotov' },
+  bottle: { name: 'Empty bottle', stows: true, prop: 'bottle' },
+  cartridges: { name: 'AR-15 round', stows: true, prop: 'cartridges' },
+  belt: { name: 'Machine gun round', stows: true, prop: 'belt' },
+  fuel: { name: 'Fuel can', stows: true, prop: 'fuel' },
+  plug: { name: 'Spark plug', stows: true, prop: 'plug' },
   round: { name: 'Log round', weight: 9, stows: false, prop: 'round' },
 };
 

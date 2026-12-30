@@ -90,11 +90,11 @@ export function createHands(g: Parts) {
     putAside();
     hud.notify(`Click to light it. ${left}`);
   }
-  /** An unlit one goes back in the pack. False if it is burning, or there is no room. */
+  /** An unlit one goes back with his things. False if it is burning. */
   function pocketThrown(): boolean {
     const has = inLeft();
     if (!has || THROWN[has].kit.held!.lit) return false;
-    if (!bag.stow(has, 1)) { hud.notify('No room'); return false; }
+    bag.stow(has, 1);
     THROWN[has].kit.pocket();
     sound.play('cloth', 0.5);
     return true;
@@ -160,22 +160,21 @@ export function createHands(g: Parts) {
     hud.notify('Close enough to set the trees alight');
   }
 
-  /** Take something found into hand, onto his back or into the pack. Returns what to say, or null if it stays where it is. */
+  /** Take something found into hand, onto his back or in with his things. Returns what to say, or null if it stays where it is. */
   function collect(what: FindId, count: number): string | null {
-    if (what === 'backpack') { player.rig.backpack.visible = true; bag.wearPack(true); return 'Backpack equipped'; }
     if (what in GEAR) {
       const id = what as GearId;
       if (loadout.has(id)) {
         if (!isFirearm(id)) { hud.notify('You have one already'); return null; }
         const { ammo } = FIREARMS[id], n = guns[id].numbers.foundWith;
-        if (!bag.stow(ammo, n)) { hud.notify('No room'); return null; }
+        bag.stow(ammo, n);
         return `Took ${n} ${nameOf(ammo, n)} from it`;
       }
       loadout.gain(id, !(litHand() && GEAR[id].twoHanded));
       return `${GEAR[id].name}: press ${keys.of(id)} to put away or take out`;
     }
     const id = what as ItemId;
-    if (!bag.stow(id, count)) { hud.notify(gather.obstacle(id) ?? 'No room'); return null; }
+    bag.stow(id, count);
     return `${count > 1 ? `${count} ` : ''}${nameOf(id, count)}${id === 'flare' || id === 'molotov' ? `. ${keys.of(id)} takes one out` : FOUND[id] ?? ''}`.replace(/^./, (c) => c.toUpperCase());
   }
   const FOUND: Partial<Record<ItemId, string>> = { shells: '. R loads the shotgun', bullets: '. R loads the pistol', cartridges: '. R loads the AR-15', belt: '. R loads the machine gun', tin: '. V to eat', bottle: '. With fuel and a bandage it makes a molotov', fuel: ' for a snowmobile', plug: ' for a snowmobile', kit: '. H treats your wounds', bandage: '. H stops bleeding' };
@@ -243,7 +242,7 @@ export function createHands(g: Parts) {
     return { hint: 'Take log off sled', distance, run: () => {
       const log = sled.take()!;
       bag.hold({ id: 'round', ...log });
-      player.carry(g.world.mover('round', log.variant).mesh, log.scale, ITEMS.round.weight);
+      player.carry(g.world.mover('round', log.variant).mesh, log.scale, ITEMS.round.weight ?? 0);
       sound.play('cloth');
     } };
   }
@@ -257,7 +256,7 @@ export function createHands(g: Parts) {
     if (openedChest) openedChest.chestOpen = false;
     openedChest = at;
     if (at) at.chestOpen = true;
-    bagView.setStore(at && { list: () => chest.list, put: (id) => chest.store(id), take: (id) => { if (!chest.fetch(id)) hud.notify(gather.obstacle(id) ?? 'No room'); } });
+    bagView.setStore(at && { list: () => chest.list, put: (id) => chest.store(id), take: (id) => chest.fetch(id) });
     input.freeCursor(at !== null);
     sound.play('creak', 0.25);
   }

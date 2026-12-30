@@ -60,7 +60,7 @@ export class SelfLoader extends Firearm {
     this.empty = !this.chambered;
   }
 
-  /** Rounds only leave the pack as the magazine seats, so stopping early loses nothing. After that it is as good as done. */
+  /** Rounds are only used up as the magazine seats, so stopping early loses nothing. After that it is as good as done. */
   stop(): void {
     if (this.doing !== 'loading') return;
     if (this.seated && !this.chambered) { this.cock(); this.onHandling('home'); }

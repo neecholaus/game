@@ -82,8 +82,6 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
 .bag em { font-style: normal; font-size: 14px; color: #a9b6c2; font-variant-numeric: tabular-nums; }
 .bag h2 { display: flex; justify-content: space-between; align-items: baseline; margin: 14px 0 8px; font-size: 16px; font-weight: 600; }
 .bag .empty { color: #a9b6c2; }
-.bag .load { height: 3px; background: rgb(255 255 255 / 0.14); margin-bottom: 6px; }
-.bag .load i { display: block; height: 100%; background: #c98a4b; transition: width 0.2s; }
 .bag button {
   font: inherit; font-size: 14px; color: inherit; background: rgb(255 255 255 / 0.1); border: 0; border-radius: 4px; padding: 4px 12px; cursor: pointer;
 }
@@ -223,7 +221,7 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
 .wheel .spare { font-size: 22px; fill: #dcd8ce; }
 @media (prefers-reduced-motion: reduce) { .wheel { transition: none; } }
 .wheel { z-index: 1; }
-/* One thing at a time: nothing shows through the open pack, or the middle of the wheel. */
+/* One thing at a time: nothing shows through his open things, or the middle of the wheel. */
 :has(> .bag.open) > :is(.weapons, .shells), :has(> .wheel.open) > :is(.aim-dot, .weapons, .shells, .reading) { visibility: hidden; }
 
 /* Gears, while riding. */

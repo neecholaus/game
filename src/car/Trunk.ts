@@ -11,9 +11,8 @@ const HALF = Math.PI / 2;
 /** Every weapon there is, so that a new one cannot be left without a name. */
 const GUNS: Record<GearId, string> = { shotgun: 'shotgun', ar15: 'AR-15', pistol: 'pistol', machinegun: 'machine gun', axe: 'axe' };
 
-/** What there may be, in the order he takes it. The pack comes first, so there is always room for the rest. */
+/** What there may be, in the order he takes it. */
 const PACKED: [key: string, what: FindId, count: (armed: boolean) => number, x: number, y: number, z: number, turn: Spin, sound: FoleySound][] = [
-  ['pack', 'backpack', () => 1, -0.47, 0.02, -1.42, [-1.35, 0.25, 0], 'cloth'],
   ['kit', 'kit', () => 1, 0.52, 0, -1.36, [0, 0.2, 0], 'clunk'],
   ['bandage', 'bandage', () => 2, 0.52, 0, -1.6, [0, 0.9, 0], 'cloth'],
   ['shotgun', 'shotgun', () => 1, 0, 0.035, -2.06, [0, HALF, HALF], 'pump'],

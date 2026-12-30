@@ -1,5 +1,4 @@
 import { BufferAttribute, BufferGeometry, Color, Group, Quaternion, Skeleton, SkinnedMesh, Sphere, Vector3, Vector4, type MeshStandardMaterial, type Object3D } from 'three';
-import { createBackpack } from '../items/backpack';
 import type { Shaped } from '../workshop/jobs';
 import { benches } from '../workshop/workshop';
 import { createClothMaterial, GASHES } from './clothMaterial';
@@ -72,9 +71,6 @@ export function createPerson(look: Look, fine = false): Person {
   mesh.add(bones.hips);
   mesh.updateMatrixWorld(true);
   mesh.bind(new Skeleton(JOINT_NAMES.map((n) => bones[n])));
-  const backpack = createBackpack(true);
-  backpack.visible = false;
-  bones.pack.add(backpack);
   const object = new Group();
   object.add(mesh);
   const lost = new Set<Part>(), stumps: { part: Part; stump: Object3D }[] = [];
@@ -102,7 +98,7 @@ export function createPerson(look: Look, fine = false): Person {
     },
     // Against what the cloth is made in, since bodies are shared.
     dye: (hex, light = 1) => { const was = new Color(look.colors?.coat ?? PALETTE.coat), to = dyed.value.set(hex).multiplyScalar(light); to.setRGB(to.r / was.r, to.g / was.g, to.b / was.b); },
-    object, bones, backpack, load: null, get look() { return look; }, frost,
+    object, bones, load: null, get look() { return look; }, frost,
     wear: (other) => { if (other === look) return; look = other; mesh.geometry = body(look, cell); },
     char,
     detail: (metres) => {

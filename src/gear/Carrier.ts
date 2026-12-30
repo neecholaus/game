@@ -1,5 +1,5 @@
 import { Matrix4, Quaternion, Vector3, type Object3D } from 'three';
-import { damp, lerp, smoothstep } from '../core/math';
+import { smoothstep } from '../core/math';
 import type { AxeSwing } from '../player/AxeSwing';
 import { AR15 } from './ar15Model';
 import { GEAR } from './gear';
@@ -15,8 +15,6 @@ import { pointing, standing } from './frames';
 import type { Body, GearId, Hold, Pose } from './types';
 
 const IDS = Object.keys(GEAR) as GearId[];
-/** How far everything on the back moves out to clear a backpack. */
-const OVER_PACK = 0.215;
 
 /** Puts every piece of gear where it belongs on the body: on the back, in the hands, or on its way between. */
 /** Where things go in a roll, in the chest's space. */
@@ -34,7 +32,6 @@ export class Carrier {
   private holds: Record<GearId, Hold>;
   private sling = createWornSling();
   private shell = createShell();
-  private pack = 0;
 
   constructor(private bones: Bones, swing: AxeSwing, private guns: Guns, private loadout: Loadout) {
     const { chest } = bones;
@@ -96,9 +93,8 @@ export class Carrier {
     if (twoHanded) arms.reach('L', TUCK.hand.clone().addScaledVector(across, 0.27), tucked * (1 - leftBusy), TUCK.other);
   }
 
-  update(body: Body, packWorn: boolean): void {
+  update(body: Body): void {
     const { loadout, models } = this, { inHand, drawn } = loadout;
-    this.pack = damp(this.pack, packWorn ? 1 : 0, 10, body.dt);
     // The belt turns with the hips, while everything here is measured from the chest.
     const { spine, chest } = this.bones;
     spine.updateMatrix(); chest.updateMatrix();
@@ -107,7 +103,7 @@ export class Carrier {
     const onBack = (id: GearId) => {
       const { at, via, turn, belt } = GEAR[id].slung;
       if (belt) return { at: at.clone().applyMatrix4(this.toChest), via, turn: this.beltTurn.clone().multiply(turn) };
-      return { at: at.clone().setZ(at.z - this.pack * OVER_PACK), via, turn };
+      return { at: at.clone(), via, turn };
     };
     for (const id of IDS) {
       const model = models[id];
@@ -145,7 +141,6 @@ export class Carrier {
       magazine.rotation.x = loose?.tilt ?? 0;
       magazine.visible = !loose?.gone;
     }
-    this.sling.scale.z = lerp(1, 1.04, this.pack);
     this.shell.visible = held && this.shotgun.shellShown;
     if (this.shell.visible) { this.shell.position.copy(this.shotgun.shell); this.shell.scale.setScalar(1.3); this.shell.quaternion.copy(gun.quaternion); }
     this.holster.visible = models.pistol.visible;

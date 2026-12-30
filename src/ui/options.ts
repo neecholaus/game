@@ -6,8 +6,8 @@ import { MODELS } from '../people/looks';
 /** The controls, in groups. Also what the menus list, so add new keys here. */
 const CONTROLS: [group: string, keys: [key: string, does: string][]][] = [
   ['Moving', [['W A S D', 'Walk'], ['Shift', 'Run'], ['Space', 'Vault, hop, or jump off an edge'], ['Left Alt', 'Dodge, or roll at a run'], ['C', 'Creep'], ['Hold C', 'Lie down'], ['Space, riding', 'Shift up. Twice shifts down']]],
-  ['Fighting', [['Click', 'Swing or throw. With a gun, once to raise it and again to fire'], ['Right click', 'Raise a weapon, or look closer'], ['1 to 9', 'Bring out a weapon, flare or molotov. Change the numbers in your pack'], ['Hold Tab', 'Weapon wheel: move the mouse and let go'], ['Shift and a number', 'Flare or molotov in the other hand'], ['R', 'Reload, or see what is loaded'], ['F', 'Throw one of the dead as it lunges. Held, tap it to break free'], ['H', 'Treat wounds']]],
-  ['Things', [['G', 'Pick up, or use'], ['X', 'Put down'], ['E', 'Build or feed a fire'], ['T', 'Torch'], ['L', 'Headlamp'], ['I, or tap Tab', 'Pack'], ['V', 'Eat'], ['M', 'Map']]],
+  ['Fighting', [['Click', 'Swing or throw. With a gun, once to raise it and again to fire'], ['Right click', 'Raise a weapon, or look closer'], ['1 to 9', 'Bring out a weapon, flare or molotov. Change the numbers in your inventory'], ['Hold Tab', 'Weapon wheel: move the mouse and let go'], ['Shift and a number', 'Flare or molotov in the other hand'], ['R', 'Reload, or see what is loaded'], ['F', 'Throw one of the dead as it lunges. Held, tap it to break free'], ['H', 'Treat wounds']]],
+  ['Things', [['G', 'Pick up, or use'], ['X', 'Put down'], ['E', 'Build or feed a fire'], ['T', 'Torch'], ['L', 'Headlamp'], ['I, or tap Tab', 'Inventory'], ['V', 'Eat'], ['M', 'Map']]],
   ['Looking', [['Q', 'Other shoulder. Looking across him does it too'], ['Scroll', 'Camera distance'], ['N', 'Sound on or off']]],
 ];
 
@@ -15,12 +15,12 @@ const CONTROLS: [group: string, keys: [key: string, does: string][]][] = [
 const onPad = (p: Pad): typeof CONTROLS => { const b = p.button.bind(p); return [
   ['Moving', [['Left stick', 'Walk. A little push, a slow walk'], [`Click ${b('L3')}`, 'Run, until you slow down'], [b('A'), 'Vault, or hop'], [b('LB'), 'Dodge, or roll at a run'], [b('B'), 'Creep'], [`Hold ${b('B')}`, 'Lie down']]],
   ['Fighting', [[b('RT'), 'Swing, throw or fire. With a gun, once to raise it and again to fire'], [b('LT'), 'Raise a weapon, or look closer'], [`Hold ${b('RB')}`, `Weapon wheel: point with the right stick and let go. With ${b('LT')} held, a flare or molotov goes in the other hand`], [b('X'), 'Reload. Throw one of the dead as it lunges. Held, tap it to break free'], [b('LEFT'), 'Treat wounds']]],
-  ['Things', [[b('Y'), 'Pick up, or use'], [b('RIGHT'), 'Put down, or let go'], [b('DOWN'), 'Build or feed a fire'], [b('UP'), 'Headlamp'], [`Hold ${b('UP')}`, 'Torch'], [`Tap ${b('RB')}`, 'Pack'], [b('BACK'), 'Map'], [b('START'), 'Pause']]],
+  ['Things', [[b('Y'), 'Pick up, or use'], [b('RIGHT'), 'Put down, or let go'], [b('DOWN'), 'Build or feed a fire'], [b('UP'), 'Headlamp'], [`Hold ${b('UP')}`, 'Torch'], [`Tap ${b('RB')}`, 'Inventory'], [b('BACK'), 'Map'], [b('START'), 'Pause']]],
   ['Riding', [[b('RT'), 'Throttle, and pull the cord'], [b('LT'), 'Brake, and back up'], [b('A'), 'Shift up. Twice shifts down'], [b('LB'), 'Aim a pistol'], [b('RB'), 'Fire it']]],
   ['Looking', [['Right stick', 'Look'], [`Click ${b('R3')}`, 'Other shoulder']]],
 ]; };
 /** The few worth telling him as he starts. */
-export const padHelp = (p: Pad): string[][] => { const b = p.button.bind(p); return [['Left stick', 'move'], [b('L3'), 'run'], [b('RT'), 'swing or shoot'], [b('LT'), 'aim'], [`Hold ${b('RB')}`, 'weapon wheel'], [b('RB'), 'pack'], [b('X'), 'reload, or throw one off you'], [b('Y'), 'pick up'], [b('A'), 'vault'], [b('LB'), 'dodge'], [b('B'), 'sneak'], [`Hold ${b('B')}`, 'lie down'], [b('LEFT'), 'treat wounds'], [b('DOWN'), 'build or feed a fire'], [b('UP'), 'headlamp'], [b('RIGHT'), 'put down'], [b('BACK'), 'map'], [b('START'), 'pause and all controls']]; };
+export const padHelp = (p: Pad): string[][] => { const b = p.button.bind(p); return [['Left stick', 'move'], [b('L3'), 'run'], [b('RT'), 'swing or shoot'], [b('LT'), 'aim'], [`Hold ${b('RB')}`, 'weapon wheel'], [b('RB'), 'inventory'], [b('X'), 'reload, or throw one off you'], [b('Y'), 'pick up'], [b('A'), 'vault'], [b('LB'), 'dodge'], [b('B'), 'sneak'], [`Hold ${b('B')}`, 'lie down'], [b('LEFT'), 'treat wounds'], [b('DOWN'), 'build or feed a fire'], [b('UP'), 'headlamp'], [b('RIGHT'), 'put down'], [b('BACK'), 'map'], [b('START'), 'pause and all controls']]; };
 
 /** The controller in use, or null with the keyboard. Set once in main.ts. */
 let inHand: () => Pad | null = () => null;

@@ -18,25 +18,25 @@ export const GEAR: Record<GearId, GearDef> = {
   axe: {
     name: 'Axe', use: 'swing', twoHanded: false, tall: true, create: createAxe,
     // Head up behind the left shoulder, handle down to the right hip where the hand can find it.
-    slung: { at: v(-0.23, -0.44, -0.235), turn: standing(v(0.5, 0.86, 0), v(0.86, -0.5, 0)), via: v(-0.5, -0.36, 0.02) },
+    slung: { at: v(-0.23, -0.44, -0.195), turn: standing(v(0.5, 0.86, 0), v(0.86, -0.5, 0)), via: v(-0.5, -0.36, 0.02) },
     drawBy: v(0, 0.12, 0), grip: v(0, AXE_CARRY, 0), drawElbow: v(-0.8, 0, -0.9), drawSeconds: 0.75, bladed: 0,
   },
   shotgun: {
     name: 'Shotgun', use: 'shoot', twoHanded: true, create: createShotgun,
     // Stock up behind the right shoulder, muzzle down to the left hip.
-    slung: { at: v(-0.165, 0.16, -0.205), turn: pointing(v(0.46, -0.89, 0), v(0.89, 0.46, 0)), via: v(-0.42, 0.42, 0.1) },
+    slung: { at: v(-0.165, 0.16, -0.168), turn: pointing(v(0.46, -0.89, 0), v(0.89, 0.46, 0)), via: v(-0.42, 0.42, 0.1) },
     drawBy: SHOTGUN.grip, grip: SHOTGUN.grip, drawElbow: v(-0.75, 0.7, 0.35), drawSeconds: 0.95, bladed: 0.72,
   },
   ar15: {
     name: 'AR-15', use: 'shoot', twoHanded: true, create: createAr15,
     // Outside the shotgun, a little further round and lying steeper.
-    slung: { at: v(-0.09, 0.2, -0.262), turn: pointing(v(0.22, -0.97, 0), v(0.97, 0.22, 0)), via: v(-0.42, 0.42, 0.1) },
+    slung: { at: v(-0.09, 0.2, -0.215), turn: pointing(v(0.22, -0.97, 0), v(0.97, 0.22, 0)), via: v(-0.42, 0.42, 0.1) },
     drawBy: AR15.grip, grip: AR15.grip, drawElbow: v(-0.75, 0.7, 0.35), drawSeconds: 0.85, bladed: 0.72,
   },
   machinegun: {
     name: 'Machine gun', use: 'shoot', twoHanded: true, create: createMachinegun,
     // Outermost, crossing the others: stock behind the right shoulder, muzzle well out past the left hip.
-    slung: { at: v(-0.13, 0.13, -0.33), turn: pointing(v(0.68, -0.73, 0), v(0.73, 0.68, 0)), via: v(-0.44, 0.4, 0.08) },
+    slung: { at: v(-0.13, 0.13, -0.275), turn: pointing(v(0.68, -0.73, 0), v(0.73, 0.68, 0)), via: v(-0.44, 0.4, 0.08) },
     drawBy: MACHINEGUN.grip, grip: MACHINEGUN.grip, drawElbow: v(-0.75, 0.7, 0.35), drawSeconds: 1.3, bladed: 0.62,
   },
   pistol: {

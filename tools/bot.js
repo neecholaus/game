@@ -183,7 +183,7 @@ export class Bot {
 
   retry() { for (const l of this.later ?? []) if (this.t > l[0]) this.skip.delete(l[1]); this.later = (this.later ?? []).filter((l) => this.t <= l[0]); }
 
-  canTake(p) { return !['scarf', 'drawing', 'mitten'].includes(p.what) && (['note', 'backpack', 'axe', 'shotgun', 'pistol', 'ar15', 'machinegun'].includes(p.what) || this.B.bag.fits(p.what)); }
+  canTake(p) { return !['scarf', 'drawing', 'mitten'].includes(p.what); }
 
   /** Pick up something lying about. True while still at it. */
   fetch(test, within = 5) {
@@ -200,7 +200,7 @@ export class Bot {
   /** Make kindling: fell, split, split again and gather, always the nearest step. */
   chopWood(want = 6) {
     const B = this.B;
-    if (B.bag.count('kindling') >= want || !B.bag.fits('kindling')) return false;
+    if (B.bag.count('kindling') >= want) return false;
     if (B.loadout.chosen !== 'axe') { this.tap(`Digit${B.loadout.owned.indexOf('axe') + 1}`); return true; }
     const near = B.world.propsNear(this.at.x, this.at.z, 60), by = (k) => near.filter((p) => k.test(p.kind) && !(this.skip.get(p) > 0)).sort((a, b) => this.dist(a) - this.dist(b))[0];
     const loose = by(/^kindling/);
@@ -242,7 +242,6 @@ export class Bot {
     const home = B.home, inside = home.contains(this.at.x, this.at.z);
     if (inside && this.fetch((p) => this.canTake(p), 7)) return;
     if (this.tend()) return;
-    if (B.pickups.list.some((p) => p.what === 'backpack') && B.cold.heat > 0.5 && this.fetch((p) => p.what === 'backpack', 140)) return;
     const stove = B.fires.list.find((f) => f.stove?.shelter === home);
     if (B.cold.heat > (stove.fuel > 0 ? 0.4 : 0.15) && (stove.fuel < 400 || this.outside) && this.chopWood(6)) { if (this.doing !== 'wood') this.say('out for wood'); this.doing = 'wood'; this.outside = true; return; }
     if (this.outside && !inside) { this.walk(stove.stove.stand, 0.8); return; }
@@ -379,7 +378,6 @@ export class Bot {
     if (this.sleepOff()) return;
     if (this.kinStep()) return;
     if (this.fetch((p) => useful(p), 7)) return;
-    if (B.pickups.list.some((p) => p.what === 'backpack')) { this.goal('fetching the pack'); if (this.fetch((p) => p.what === 'backpack', 140)) return; }
     const home = B.home, stove = B.fires.list.find((f) => f.stove?.shelter === home);
     if (!this.did.has('slept')) {
       // The people who took them sleep at night, so that is when to go. Bed can wait for the day.

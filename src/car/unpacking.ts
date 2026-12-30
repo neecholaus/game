@@ -7,7 +7,7 @@ import type { Parts } from '../game/parts';
 import type { ItemId } from '../items/items';
 import { Trunk } from './Trunk';
 
-/** Standing at the back of the car, or over the crate: the lid, taking one thing, and taking all of it. `store` opens the pack beside whatever he has put back in. */
+/** Standing at the back of the car, or over the crate: the lid, taking one thing, and taking all of it. `store` opens his things beside whatever he has put back in. */
 /** Anything he can stand at, open, and take things out of. */
 export interface Holder { trunk: Trunk; name: string; /** How near he is to where it opens, or null. */ near(): number | null; openLid(on: boolean): void; /** Whether he can leave things in it. */ keeps: boolean }
 
@@ -19,16 +19,15 @@ export function createUnpacking(g: Parts, holders: Holder[], store: (open: boole
 
   function take(trunk: Trunk, lot: Trunk['list'][number]): void {
     const { what, count } = lot;
-    if (what === 'backpack') { player.rig.backpack.visible = true; bag.wearPack(true); }
-    else if (what in GEAR) {
+    if (what in GEAR) {
       const id = what as GearId;
       if (isFirearm(id)) {
         const { holds } = guns[id].numbers;
         // One like it already on his back: only what is in this one is any use.
-        if (loadout.has(id)) bag.stow(FIREARMS[id].ammo, holds, true); else guns[id].reset(holds);
+        if (loadout.has(id)) bag.stow(FIREARMS[id].ammo, holds); else guns[id].reset(holds);
       }
       loadout.gain(id, false);
-    } else bag.stow(what as ItemId, count, true);
+    } else bag.stow(what as ItemId, count);
     trunk.take(lot, chest);
     sound.play(lot.sound, 0.7);
     hud.notify(Trunk.nameOf(lot).replace(/^./, (c) => c.toUpperCase()));

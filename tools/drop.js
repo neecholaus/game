@@ -27,7 +27,7 @@ export function crate(B) {
   step(20); B.input.held.delete('KeyW'); step(20); out.reached = n / 60;
   B.input.pressed.add('KeyG'); step(90); s(3); out.first = C.trunk.list.length;
   B.input.held.add('KeyG'); B.input.pressed.add('KeyG'); step(100); s(4); step(400); s(5); B.input.held.delete('KeyG');
-  return { ...out, left: C.trunk.list.map((l) => l.key ?? l.what), has: B.loadout.owned ?? Object.keys(B.loadout), pack: B.player.rig.backpack.visible, errors: 0 };
+  return { ...out, left: C.trunk.list.map((l) => l.key ?? l.what), has: B.loadout.owned ?? Object.keys(B.loadout), errors: 0 };
 }
 
 /** The landing in several worlds, one row each: the helicopter in sight, the crate landing, him down, and up. Give a weather for each row. */

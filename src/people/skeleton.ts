@@ -21,7 +21,6 @@ const JOINTS = {
   foreR: { at: v(-0.385, 1.235), parent: 'armR' },
   handR: { at: v(-0.565, 1.055), parent: 'foreR' },
   // Loose things that lag behind the body.
-  pack: { at: v(0, 1.4, -0.12), parent: 'chest' },
   scarf: { at: v(0.03, 1.47, 0.12), parent: 'chest' },
   scarfEnd: { at: v(0.045, 1.33, 0.165), parent: 'scarf' },
   skirtL: { at: v(0.08, 0.98), parent: 'hips' },
@@ -39,8 +38,6 @@ export interface Rig {
   object: Group;
   /** Set while something is held in both arms. */
   load: Object3D | null;
-  /** Hidden until found. */
-  backpack: Group;
   bones: Bones;
 }
 

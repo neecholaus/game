@@ -26,7 +26,7 @@ export class PadMenu {
     const all = [...root.querySelectorAll<HTMLElement>('button, input')].filter((b) => b.offsetParent !== null && !(b as HTMLButtonElement).disabled);
     if (!all.length) return;
     let at = all.find((b) => b === document.activeElement) ?? all.find((b) => b.classList.contains('in-hand'));
-    // The pack is drawn afresh whenever it changes, so stay as near as can be to where he was.
+    // The inventory is drawn afresh whenever it changes, so stay as near as can be to where he was.
     if (!at) { at = all[Math.min(all.length - 1, Number(this.last ?? 0))]; at.focus({ preventScroll: false }); }
     if (pad.hit('A') && at instanceof HTMLButtonElement) { this.last = `${all.indexOf(at)}`; at.click(); return; }
     // The right stick scrolls, and with only the one button so does everything.

@@ -289,7 +289,6 @@ function startRun(full = CONFIG.start.armed || askedArmed, again = false): void 
   mission.enter(world);
   car.trunk.fill(armed, 'few');
   boot.clear();
-  player.rig.backpack.visible = false;
   player.carry(null);
   bag.clear();
   wood.enter(world);
@@ -406,8 +405,7 @@ const save = new Save(slot)
     save: () => bag.save(),
     load: (s: ReturnType<typeof bag.save>) => {
       bag.load(s);
-      player.rig.backpack.visible = bag.hasPack;
-      if (bag.arms) player.carry(world.mover(ITEMS[bag.arms.id].prop, bag.arms.variant).mesh, bag.arms.scale, ITEMS[bag.arms.id].weight);
+      if (bag.arms) player.carry(world.mover(ITEMS[bag.arms.id].prop, bag.arms.variant).mesh, bag.arms.scale, ITEMS[bag.arms.id].weight ?? 0);
     },
   })
   .add('sled', sled).add('torch', torch).add('headlamp', headlamp).add('wolves', wolves).add('survivors', survivors).add('condition', condition).add('cold', cold).add('chest', chest).add('food', food).add('charted', charted).add('camera', rig)
@@ -575,7 +573,7 @@ dash.say = (...lines) => reading.say(...lines);
 dash.notify = (text) => hud.notify(text);
 dash.spare = () => bag.count('tin') > 0;
 dash.useTin = () => { bag.take('tin'); };
-dash.giveTin = () => { bag.stow('tin', 1, true); };
+dash.giveTin = () => { bag.stow('tin', 1); };
 trailer.onStir = (at) => playAt(Math.random() < 0.5 ? 'thump' : 'cloth', at, 0.8, 7);
 // They let him go by, and then come out behind him.
 mine.onPass = (corner) => { for (let i = 0; i < 3; i++) zombies.wake(`mine:${i}`, corner); };
@@ -849,7 +847,7 @@ function season(): void {
 const breast = new Vector3(), lampAt = new Vector3(), lampTo = new Vector3();
 /** 0 outdoors to 1 inside a shelter, eased. */
 let within = 0;
-/** Seconds Tab has been down: a tap is the pack, and holding it the wheel. */
+/** Seconds Tab has been down: a tap is his things, and holding it the wheel. */
 let tabbed = -1;
 function closeWheel(): void { wheel.cancel(); input.choose(false); tabbed = -1; }
 /** The weapon wheel, for as long as Tab is held. Gives back how fast the world goes meanwhile. */
@@ -936,7 +934,7 @@ function update(dt: number): void {
   if (drop.aloft) return inTheAir(dt);
   dt = blows.pass(dt * turnWheel(dt));
   sky(dt);
-  // With the pack open and a number waiting to be changed, that is all a number does.
+  // With his things open and a number waiting to be changed, that is all a number does.
   if (bagView.changing) { const n = input.takeNumber(); if (n) bagView.give(n); }
   if (input.wasPressed('KeyM')) map.toggle();
   if (input.wasPressed('KeyI')) { if (hands.openedChest) hands.openChest(null); else input.freeCursor(bagView.toggle()); }
@@ -1082,9 +1080,8 @@ function update(dt: number): void {
   gunfire.update(world, rig.camera, dt);
   magazines.update(world, dt);
   northward.update(rig.camera, player.position, mission.goal, mission.pointed);
-  // Coming in to look along a gun, the camera ends up in front of his pack and slung guns. Leave them be until it is past them.
-  const past = rig.sights > 0.05 && rig.behind(player.position) < CONFIG.camera.sights.pastPack;
-  player.rig.bones.pack.visible = !past;
+  // Coming in to look along a gun, the camera ends up in front of his slung guns. Leave them be until it is past them.
+  const past = rig.sights > 0.05 && rig.behind(player.position) < CONFIG.camera.sights.pastBack;
   if (past) player.animator.gear.clearBack();
   aimDot.update(true, gunReady());
   panel.update();

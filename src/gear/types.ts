@@ -60,7 +60,7 @@ export interface GearDef {
   tall?: boolean;
   create(): Object3D;
   /** On the back. `via` is a place it swings through on the way to the hands. */
-  slung: Pose & { via: Vector3; /** Hung from the hips rather than the back, and so never moved by a backpack. */ belt?: boolean };
+  slung: Pose & { via: Vector3; /** Hung from the hips rather than the back. */ belt?: boolean };
   /** How far the body turns side-on to use it, in radians. */
   bladed: number;
   /** In the model's own space: where the right hand takes hold on the back, and where it ends up. */

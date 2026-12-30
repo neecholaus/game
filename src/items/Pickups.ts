@@ -11,11 +11,10 @@ import { Group, Mesh, MeshStandardMaterial, type BufferGeometry, type Object3D }
 import { createRng } from '../core/random';
 import type { World } from '../world/World';
 import { PROPS } from '../world/props/catalog';
-import { createBackpack } from './backpack';
 import { ITEMS, type ItemId } from './items';
 
-/** Anything that can be found: something to wield, something to stow, or the backpack. */
-export type FindId = 'backpack' | GearId | ItemId;
+/** Anything that can be found: something to wield, or something to stow. */
+export type FindId = GearId | ItemId;
 export interface Pickup {
   /** Unique in this world, so a save knows which are gone. */
   key: string;
@@ -24,7 +23,6 @@ export interface Pickup {
 
 /** How things look lying about, when that is not simply their prop. */
 const LOOKS: Partial<Record<FindId, () => Object3D>> = {
-  backpack: () => createBackpack(false, true),
   axe: createAxe,
   shotgun: () => { const gun = createShotgun(); gun.getObjectByName('slack')!.visible = false; return gun; },
   shells: createShellBox,
@@ -62,7 +60,6 @@ function stack(what: FindId, count: number): Object3D {
   return pile;
 }
 export const nameOf = (what: FindId, count = 1): string => {
-  if (what === 'backpack') return what;
   const name = (what in GEAR ? GEAR[what as GearId].name : ITEMS[what as ItemId].name).toLowerCase();
   return count > 1 ? `${name}s` : name;
 };
@@ -148,7 +145,7 @@ export class Pickups {
     const had = (key: string) => !s.laid || s.laid.includes(key);
     for (const i of [...this.items]) if (had(i.key) && !s.left.includes(i.key)) this.take(i);
     // Things the game no longer has are left out.
-    for (const d of s.dropped) if (d.what === 'backpack' || d.what in GEAR || d.what in ITEMS) this.drop(world, d.key, d.x, d.z, d.what, d.count);
+    for (const d of s.dropped) if (d.what in GEAR || d.what in ITEMS) this.drop(world, d.key, d.x, d.z, d.what, d.count);
   }
 
   /** Only what is near enough to see is drawn. */

@@ -120,9 +120,6 @@ export const him = {
   /** How strongly the thing your axe would hit is lit. 0 turns it off. */
   targetCue: 0.8,
   inventory: {
-    pockets: 4, // kilograms you can stow without a backpack
-    pack: 20,
-    ammoWeighs: 0, // share of its real weight that rounds count for; 1 is all of it
     reach: 1.7, // how close something must be to pick it up
     heaviest: 15, // kilograms that slow you all the way down to the shares below
     carrySpeed: 0.3, // of walking speed

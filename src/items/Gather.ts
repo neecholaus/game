@@ -28,8 +28,7 @@ export class Gather {
 
   /** Why an item cannot be taken right now, or null if it can. */
   obstacle(id: ItemId): string | null {
-    if (!ITEMS[id].stows) return this.bag.arms ? 'Your arms are full' : null;
-    return this.bag.fits(id) ? null : this.bag.hasPack ? 'Your pack is full' : 'Your pockets are full';
+    return !ITEMS[id].stows && this.bag.arms ? 'Your arms are full' : null;
   }
 
   take(world: World, { prop, id }: { prop: PropInstance; id: ItemId }): boolean {
@@ -37,7 +36,7 @@ export class Gather {
     if (ITEMS[id].stows) this.bag.stow(id);
     else {
       this.bag.hold({ id, scale: prop.scale, variant: prop.variant });
-      this.player.carry(world.mover(prop.kind, prop.variant).mesh, prop.scale, ITEMS[id].weight);
+      this.player.carry(world.mover(prop.kind, prop.variant).mesh, prop.scale, ITEMS[id].weight ?? 0);
     }
     world.remove(prop);
     return true;

@@ -142,8 +142,6 @@ export class Animator {
   private braced = 0;
   private lastSpeed = 0;
   private planted = [true, true];
-  private packPitch = new Spring(170, 11);
-  private packRoll = new Spring(130, 10);
   private scarfPitch = new Spring(70, 7);
   private scarfRoll = new Spring(60, 6);
   /** Direction of travel relative to the body: `side` is left, `ahead` is forward. */
@@ -603,7 +601,7 @@ export class Animator {
       arms: this.arms, move, run, bob, time: this.time, dt, leftBusy: Math.max(this.torch, towHand, throwing, wrestle, clings),
       aim: this.aimAt.copy(s.aim).applyQuaternion(this.chestTurn), up: this.aimUp.set(0, 1, 0).applyQuaternion(this.chestTurn),
       flat, tucked: ball, eye, above: (place) => { const p = bones.chest.localToWorld(this.placeAt.copy(place)); return p.y - s.heightAt(p.x, p.z); },
-    }, this.rig.backpack.visible);
+    });
     this.flinch.limbs(bones);
     if (dodge?.roll) this.goOver(dodge, ball);
     this.swingGear(bob, step, speed, s.turnRate, dt);
@@ -620,11 +618,10 @@ export class Animator {
     object.quaternion.multiply(this.over);
   }
 
-  /** Pack, scarf and coat tails react to the body rather than being posed. */
+  /** Scarf and coat tails react to the body rather than being posed. */
   private swingGear(bob: number, swing: number, speed: number, turnRate: number, dt: number): void {
     const { bones } = this.rig;
     const effort = this.move * (0.35 + this.run);
-    bones.pack.rotation.set(this.packPitch.step(bob * 0.05 * effort, dt), 0, this.packRoll.step(swing * 0.05 * effort, dt));
     const flutter = Math.sin(this.time * 7.3) * Math.sin(this.time * 4.1) * (0.05 + speed * 0.025);
     // Gravity keeps the scarf hanging as the chest leans; speed blows it back over the shoulder.
     const hang = lerp(-(bones.chest.rotation.x + bones.spine.rotation.x + bones.hips.rotation.x) * 0.8, -0.8 * Math.max(0, this.lying.faceDown), this.flat);

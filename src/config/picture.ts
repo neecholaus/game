@@ -23,7 +23,7 @@ export const picture = {
       nearest: 0.15, // metres, with his back right up against something
     },
     /** Looking along a raised gun. */
-    sights: { fov: 44, distance: 0.44, height: 1.53, aside: 0.27, pitch: 2, ease: 8, comesIn: 15, firm: 0.08, pastPack: 0.45, lyingIn: 0.3, lyingOut: 1.05, lyingUp: 0.06 }, // his pack is left out of the picture once the camera is within the last of these of him
+    sights: { fov: 44, distance: 0.44, height: 1.53, aside: 0.27, pitch: 2, ease: 8, comesIn: 15, firm: 0.08, pastBack: 0.45, lyingIn: 0.3, lyingOut: 1.05, lyingUp: 0.06 }, // what is slung on his back is left out of the picture once the camera is within the last of these of him
     /** Lying down: shares of the usual height, distance and downward angle. */
     prone: { height: 0.5, close: 0.36, distance: 0.7, pitch: 0.7 },
     falling: 0.42, // share of the usual distance while he falls from a height

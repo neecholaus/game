@@ -52,7 +52,7 @@ export class Garage {
   /** He has jumped off while it was moving. */
   onJump: (speed: number) => void = () => {};
   say: (text: string) => void = () => {};
-  /** What he has in his pack. */
+  /** What he has on him. */
   count: (what: 'fuel' | 'plug') => number = () => 0;
   use: (what: 'fuel' | 'plug') => void = () => {};
   /** Why he cannot get on, or null. */
