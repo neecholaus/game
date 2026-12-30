@@ -1,5 +1,5 @@
 import type { Liked } from '../core/liked';
-import { strokeAcross, wear } from './brush';
+import { wear } from './brush';
 import { controlsList, refreshOptions, settings } from './options';
 
 interface Choice { id?: string; text: string; about: string; run: () => void }
@@ -7,7 +7,7 @@ interface Choice { id?: string; text: string; about: string; run: () => void }
 const NOT_ANY = /^(Escape|Shift|Control|Alt|Meta|CapsLock|Tab|F\d+)$/;
 type Page = 'main' | 'options' | 'controls';
 
-/** What the game opens on, over a clearing in the woods: worn capitals, and a stroke of paint behind the one in hand. */
+/** What the game opens on, over a clearing in the woods: worn capitals, the one in hand a brighter white. */
 export class MainMenu {
   private root = document.createElement('div');
   private pages = {} as Record<Page, HTMLElement>;
@@ -18,12 +18,11 @@ export class MainMenu {
   /** Darkness over everything, for while there is nothing to show. */
   private dark = document.createElement('div');
   private last: Partial<Record<Page, HTMLElement>> = {};
-  /** The one the paint is behind, which Enter presses. */
+  /** The bright one, which Enter presses. */
   private inHand: HTMLElement | null = null;
 
   constructor(private parent: HTMLElement, private hooks: { newGame(): void; /** How many minutes in the last run was left, if there is one to go on with. */ minutes(): number | null; goOn(): void; /** What selects and what goes back. */ keys(): [string, string]; onLiked(liked: Liked): void }) {
     this.root.className = 'main-menu';
-    this.root.style.setProperty('--stroke', `url(${strokeAcross(520, 64, 11)})`);
     this.root.style.setProperty('--worn', `url(${wear(512, 256, 5)})`);
     // Add another entry here to put it on the list.
     this.make('main', null, this.list([

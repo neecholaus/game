@@ -92,26 +92,6 @@ export function lineOut(c: CanvasRenderingContext2D, a: number, inner: number, o
 
 const canvas = (w: number, h: number): CanvasRenderingContext2D => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c.getContext('2d')!; };
 
-/** One dry stroke from left to right, thick where the brush came down and streaked where it left, as a picture address. */
-export function strokeAcross(w: number, h: number, seed: number): string {
-  const c = canvas(w, h), rng = createRng(seed), bow = wander(seed + 1);
-  let load = 0.8;
-  for (let y = h * 0.1; y < h * 0.9; y += 0.7 + rng() * 0.6) {
-    load = Math.min(1, Math.max(0.15, load + (rng() - 0.5) * 0.5));
-    const edge = Math.min(1, (y - h * 0.1 + 2) / 9, (h * 0.9 - y + 2) / 9);
-    let x = rng() * 16 * (1.4 - edge);
-    const end = w * (0.6 + 0.4 * load * edge) - rng() * w * 0.16;
-    while (x < end) {
-      const stop = Math.min(end, x + 20 + rng() * w * 0.5), along = x / w, dry = rng() < 0.12 + 0.55 * along;
-      c.strokeStyle = `rgb(226 221 208 / ${((dry ? 0.12 : 0.5) * (0.5 + 0.5 * load) * (1 - 0.65 * along)).toFixed(3)})`;
-      c.lineWidth = 0.8 + rng() * 1.1;
-      c.beginPath(); c.moveTo(x, y + bow(x * 0.004) * 3); c.lineTo(stop, y + bow(stop * 0.004) * 3); c.stroke();
-      x = stop;
-    }
-  }
-  return c.canvas.toDataURL();
-}
-
 /** A mask of print that has been rubbed and scratched: solid, with chips and hairlines missing. */
 export function wear(w: number, h: number, seed: number): string {
   const c = canvas(w, h), rng = createRng(seed);
