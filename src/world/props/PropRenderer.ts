@@ -48,7 +48,7 @@ export class PropRenderer {
   private tier(kind: PropKind, d: number): Tier | null {
     const def = PROPS[kind], c = CONFIG.detail;
     if (def.layer === 'cover') return d < c.coverTo ? 'near' : d < c.coverEnds ? 'far' : null;
-    return d < c.fullTo || (d < c.lighterTo && !def.lighter) ? 'near' : d < c.lighterTo ? 'mid' : 'far';
+    return d < (def.fullTo ?? c.fullTo) || (d < c.lighterTo && !def.lighter) ? 'near' : d < c.lighterTo ? 'mid' : 'far';
   }
 
   /** Refill every batch for someone at `x`, `z`. `closer` makes everything count as that many times nearer, for a narrower view. */
@@ -138,6 +138,8 @@ export class PropRenderer {
       mesh.frustumCulled = false;
       mesh.castShadow = PROPS[batch.kind].castShadow && batch.tier !== 'far';
       mesh.receiveShadow = true;
+      // What is near goes first, so that nothing is spent on whatever stands behind it. The ground comes after them all, at 1.
+      mesh.renderOrder = { near: 0.3, mid: 0.4, far: 0.5 }[batch.tier];
       this.group.add(mesh);
       batch.mesh = mesh;
     }
@@ -195,7 +197,7 @@ function createPropMaterial(def: PropDef, wither?: { value: number }, char = { v
         uniform vec3 uPlayerView; uniform vec2 uWindow; uniform float uTime, uWither, uChar;
         varying float vTint, vMark, vThaw; varying vec3 vFrond; varying vec3 vWPos; varying vec3 vLocal; varying float vUp;
         ${NOISE_GLSL} ${PAINT_WORLD_GLSL}
-        float gOutline, gNeedle, gLeaf;`)
+        float gOutline, gNeedle, gLeaf; bool gFar = false;`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         {
           vec3 f = -vViewPosition;
@@ -215,8 +217,18 @@ function createPropMaterial(def: PropDef, wither?: { value: number }, char = { v
             // Cut the blade into needle sprays that sweep towards the tip.
             float outline = vFrond.y < 0.62 ? vFrond.y / 0.62 : (1.0 - vFrond.y) / 0.38;
             gOutline = abs(vFrond.x) / max(outline, 0.001);
-            gNeedle = abs(fract(vFrond.y * 19.0 - abs(vFrond.x) * 4.0 + vTint) * 2.0 - 1.0);
-            if (gOutline > 0.45 + 0.6 * gNeedle) discard;
+            // Twigs leave the stem on both sides, no two the same length, each furred with needles. Too far off to tell apart, they run together.
+            float wide = abs(vFrond.x), rise = vFrond.y * 17.0 - wide * 6.5 + (vFrond.x > 0.0 ? 0.5 : 0.0), blur = fwidth(rise);
+            if (gOutline > 1.1) discard;
+            if (blur > 0.75) { gFar = true; gNeedle = 0.6; if (gOutline > 0.86) discard; }
+            else {
+              float fine = 1.0 - smoothstep(0.25, 0.75, blur), own = fract(sin(floor(rise) * 12.99 + (vFrond.x > 0.0 ? 4.1 : 0.0) + vFrond.z * 78.2) * 437.6);
+              float part = fract(rise), hair = abs(fract(wide * 34.0 + part * 5.0) * 2.0 - 1.0);
+              float needles = mix(0.5, hair, 1.0 - smoothstep(0.1, 0.28, blur)), body = mix(0.6, 1.0 - abs(part * 2.0 - 1.0), fine), ends = mix(0.88, 0.62 + 0.5 * own, fine);
+              gNeedle = clamp(body * 0.8 + needles * 0.25, 0.0, 1.0);
+              // Each thins to its own end, and there is daylight between them out there.
+              if (body + 0.45 * (needles - 0.5) < 0.92 * smoothstep(0.4, 1.02, gOutline / ends)) discard;
+            }
           }
           ${surface === 6 ? `if (vFrond.y < -1.5) {
             // A spray of leaves: one in each square of the card, turned and shifted by chance.
@@ -232,10 +244,12 @@ function createPropMaterial(def: PropDef, wither?: { value: number }, char = { v
         const vec3 SNOW = vec3(0.76, 0.82, 0.90);
         diffuseColor.rgb *= 0.86 + 0.28 * vTint;
         if (vFrond.y >= 0.0) {
-          diffuseColor.rgb *= 0.7 + 0.5 * gNeedle;
+          diffuseColor.rgb *= 0.55 + 0.68 * gNeedle;
+          // The stem itself, bare and brown near the trunk.
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.055, 0.038, 0.028), (1.0 - smoothstep(0.015, 0.05, abs(vFrond.x))) * (1.0 - smoothstep(0.35, 0.8, vFrond.y)) * 0.8);
           // Snow lies in pads along the middle of each bough and breaks up towards the needles.
-          float lump = tNoise(vec2(vFrond.x * 5.0, vFrond.y * 7.0) + vFrond.z * 91.0 + vTint * 37.0);
-          float pad = vFrond.z * 0.95 - gOutline * 0.7 - lump * 0.75 + vFrond.y * 0.1 - vThaw * 0.9;
+          float lump = gFar ? fract(vFrond.z * 91.0 + vTint * 37.0) * 0.5 + 0.25 : tNoise(vec2(vFrond.x * 5.0, vFrond.y * 7.0) + vFrond.z * 91.0 + vTint * 37.0);
+          float pad = vFrond.z * 0.95 - gOutline * 0.7 - lump * 0.75 + vFrond.y * 0.1 - vThaw * 0.9 - (1.0 - gNeedle) * 0.3;
           diffuseColor.rgb = mix(diffuseColor.rgb, SNOW * (0.86 + 0.16 * lump), smoothstep(-0.02, 0.2, pad) * (gl_FrontFacing ? 0.95 : 0.1));
         }
         ${SURFACE_GLSL[surface]}

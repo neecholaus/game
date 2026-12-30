@@ -9,8 +9,10 @@ const DEAD = new Color(0x5a4f48);
 const BIRCH = new Color(0xcfcac0);
 const BIRCH_TWIG = new Color(0x4b3a35);
 
-/** `far` has fewer boughs. `light` has every one of them, each in two pieces rather than four. */
-/** Whorls of drooping boughs around a trunk, each bough a folded blade with snow along its spine. */
+/**
+ * Whorls of drooping boughs around a trunk. Close to, each is a curved spray that lifts at its tip with smaller ones
+ * branching from it; `light` keeps every bough but in two pieces, and `far` has fewer of them.
+ */
 export function buildSpruce(rng: Rng, far: boolean, height: number, spread: number, trunk: number, light = far): BufferGeometry {
   const m = new MeshBuilder();
   m.tube(new Vector3(0, -0.3, 0), new Vector3(0, height * 0.94, 0), trunk, 0.015, light ? 3 : 6, BARK);
@@ -20,8 +22,9 @@ export function buildSpruce(rng: Rng, far: boolean, height: number, spread: numb
   for (let w = 0; w < whorls; w++) {
     const t = w / (whorls - 1);
     const y = start + (height * 0.97 - start) * t ** 0.92;
-    const reach = spread * ((1 - t) ** 0.8 * 0.95 + 0.06) * (0.86 + rng() * 0.28);
-    const boughs = far ? 5 : Math.round(9 - t * 4);
+    // Never quite even: a long whorl here, a thin one there, and the lowest worn short.
+    const reach = spread * ((1 - t) ** 0.8 * 0.98 + 0.06) * (0.78 + rng() * 0.4) * (w === 0 ? 0.75 : 1);
+    const boughs = far ? 5 : Math.round(9 - t * 4.4);
     const twist = rng() * Math.PI * 2;
     for (let b = 0; b < boughs; b++) {
       const angle = twist + ((b + (rng() - 0.5) * 0.5) / boughs) * Math.PI * 2;
@@ -42,14 +45,15 @@ function addBough(m: MeshBuilder, rng: Rng, y: number, angle: number, length: nu
     new Vector3(0, y - drop, 0).addScaledVector(out, along).addScaledVector(side, across);
 
   const root = at(0, -length * 0.1, 0);
+  // Shaded near the trunk and beneath, and no two boughs of one green.
   const spine = at(length * 0.6, droop * 0.36, 0);
   const left = at(length * 0.62, droop * 0.86, -half);
   const right = at(length * 0.62, droop * 0.86, half);
   const tip = at(length, droop, 0);
 
-  const green = NEEDLES[Math.floor(rng() * 3)].clone().multiplyScalar(0.85 + rng() * 0.3);
-  const dark = green.clone().multiplyScalar(0.5);
-  const fresh = green.clone().multiplyScalar(1.25);
+  const green = NEEDLES[Math.floor(rng() * 3)].clone().lerp(NEEDLES[Math.floor(rng() * 3)], rng()).multiplyScalar(0.84 + rng() * 0.3);
+  const dark = green.clone().multiplyScalar(0.36);
+  const fresh = green.clone().multiplyScalar(1.32);
   const load = 0.25 + rng() * 0.75;
 
   // Normals lean outwards so the whole tree shades as one soft volume.
@@ -57,16 +61,31 @@ function addBough(m: MeshBuilder, rng: Rng, y: number, angle: number, length: nu
   const nL = new Vector3(0, 0.55, 0).addScaledVector(out, 0.6).addScaledVector(side, -0.55).normalize();
   const nR = new Vector3(0, 0.55, 0).addScaledVector(out, 0.6).addScaledVector(side, 0.55).normalize();
   const s = 0.62;
-  const fRoot = [0, 0, load], fSpine = [0, s, load], fLeft = [-1, s, load], fRight = [1, s, load], fTip = [0, 1, load];
+  const fRoot = [0, 0, load], fLeft = [-1, s, load], fRight = [1, s, load], fTip = [0, 1, load];
   if (far) {
     m.tri([root, tip, left], [dark, fresh, green], [nUp, nUp, nL], [...fRoot, ...fTip, ...fLeft]);
     m.tri([root, right, tip], [dark, green, fresh], [nUp, nR, nUp], [...fRoot, ...fRight, ...fTip]);
     return;
   }
-  m.tri([root, spine, left], [dark, green, green], [nUp, nUp, nL], [...fRoot, ...fSpine, ...fLeft]);
-  m.tri([root, right, spine], [dark, green, green], [nUp, nR, nUp], [...fRoot, ...fRight, ...fSpine]);
-  m.tri([left, spine, tip], [green, green, fresh], [nL, nUp, nUp], [...fLeft, ...fSpine, ...fTip]);
-  m.tri([spine, right, tip], [green, green, fresh], [nUp, nR, nUp], [...fSpine, ...fRight, ...fTip]);
+  // A spray from `a` by way of its widest place to a tip that lifts a little.
+  const spray = (a: Vector3, mid: Vector3, l: Vector3, r: Vector3, end: Vector3, inner: Color, load_: number) => {
+    const f = (x: number, y: number) => [x, y, load_];
+    m.tri([a, mid, l], [inner, green, green], [nUp, nUp, nL], [...f(0, 0), ...f(0, s), ...f(-1, s)]);
+    m.tri([a, r, mid], [inner, green, green], [nUp, nR, nUp], [...f(0, 0), ...f(1, s), ...f(0, s)]);
+    m.tri([l, mid, end], [green, green, fresh], [nL, nUp, nUp], [...f(-1, s), ...f(0, s), ...f(0, 1)]);
+    m.tri([mid, r, end], [green, green, fresh], [nUp, nR, nUp], [...f(0, s), ...f(1, s), ...f(0, 1)]);
+  };
+  tip.y += length * 0.1;
+  spray(root, spine, left, right, tip, dark, load);
+  if (t > 0.7) return;
+  // Two smaller ones off it, one to each side, hanging a little below.
+  for (const way of [-1, 1]) {
+    const from = 0.16 + rng() * 0.16, long = length * (0.5 + rng() * 0.16), a = way * (0.62 + rng() * 0.25), dir = out.clone().multiplyScalar(Math.cos(a)).addScaledVector(side, Math.sin(a)), over = new Vector3(-dir.z, 0, dir.x);
+    const start = at(length * from, droop * from * 0.55, 0), sag = long * (0.36 + rng() * 0.2), wide = half * 0.62, p = (along: number, drop: number, x: number) => start.clone().addScaledVector(dir, long * along).addScaledVector(over, x).setY(start.y - drop);
+    const l = p(0.62, sag * 0.95, -wide), r = p(0.62, sag * 0.95, wide), end = p(1, sag * 0.8, 0), less = load * (0.5 + rng() * 0.5);
+    m.tri([start, end, l], [dark, fresh, green], [nUp, nUp, nL], [0, 0, less, 0, 1, less, -1, s, less]);
+    m.tri([start, r, end], [dark, green, fresh], [nUp, nR, nUp], [0, 0, less, 1, s, less, 0, 1, less]);
+  }
 }
 
 interface Growth { trunk: Color; twig: Color; levels: number; children: number[] }
