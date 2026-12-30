@@ -4,7 +4,9 @@ import { buildChunk, type Chunk } from './Chunk';
 import { describeGround, type Ground, type Site } from './biomes';
 import { Vista } from './Vista';
 import { PROPS, type PropKind } from './props/catalog';
-import { PropRenderer, type Mover } from './props/PropRenderer';
+import { clamp } from '../core/math';
+import { shared } from '../render/uniforms';
+import { PropRenderer, STRAY, type Mover } from './props/PropRenderer';
 import { createSeaMaterial } from './seaMaterial';
 import { createTerrainMaterial } from './terrainMaterial';
 import { Shelters } from './shelters/Shelters';
@@ -117,13 +119,22 @@ export class World {
     this.frustum.setFromProjectionMatrix(this.view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     // Close chunks always count, because their shadows can fall into view from behind.
     const seen = [...this.chunks.values()].filter((c) => !c.far || this.frustum.intersectsSphere(c.bounds));
-    // What is close is drawn in full, so walking a few steps changes the picture too. A narrower view brings things closer.
-    const { x, z } = this.sea.position, closer = lens.zoom > 1.8 ? 2.5 : 1;
-    const drawn = `${Math.floor(x / 8)},${Math.floor(z / 8)},${closer} ${seen.map((c) => `${c.cx},${c.cz},${c.version}`).join(' ')}`;
+    // What is close is drawn in full. A narrower view brings things closer, over a moment and not at once.
+    const { x, z } = this.sea.position, wanted = lens.zoom > 1.8 ? 2.5 : 1, now = shared.uTime.value;
+    this.closer += clamp(wanted - this.closer, -4 * clamp(now - this.looked, 0, 0.1), 4 * clamp(now - this.looked, 0, 0.1));
+    this.looked = now;
+    shared.uDetail.value.set(x, z, 1 / this.closer);
+    const reach: [number, number] = [Math.min(this.closer, wanted), Math.max(this.closer, wanted)], key = `${wanted},${this.closer === wanted}`;
+    if (Math.hypot(x - this.filledAt.x, z - this.filledAt.z) > STRAY * 0.9) this.filledAt = { x, z };
+    const drawn = `${this.filledAt.x},${this.filledAt.z},${key} ${seen.map((c) => `${c.cx},${c.cz},${c.version}`).join(' ')}`;
     if (drawn === this.drawn) return;
     this.drawn = drawn;
-    this.props.rebuild(seen, x, z, closer);
+    this.props.rebuild(seen, this.filledAt.x, this.filledAt.z, reach);
   }
+  /** How many times nearer things count as being, when last it was looked at, and where he was when they were last sorted. */
+  private closer = 1;
+  private looked = 0;
+  private filledAt = { x: Infinity, z: Infinity };
 
   /** Put a prop into the world for good. */
   add(p: PropInstance): void {

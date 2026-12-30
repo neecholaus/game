@@ -2,6 +2,7 @@
 export const land = {
   /** Metres from him to which things are drawn in full, and then more simply. A narrower view counts as closer. */
   detail: {
+    blends: 0.16, // each one changes from one to the next little by little, over this share of the distance to either side
     fullTo: 32, lighterTo: 75, // trees and large things; past the second they cast no shadow
     coverTo: 38, coverEnds: 130, // grass, twigs and stones; past the second they are left out
   },

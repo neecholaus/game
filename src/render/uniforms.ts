@@ -24,6 +24,8 @@ export const shared = {
   uHit: { value: new Vector4(0, 0, -100, 0) },
   /** The prop the axe would strike: x, z, brightness. */
   uMark: { value: new Vector4() },
+  /** What detail is measured from: x, z, and how much nearer everything counts as, upside down. */
+  uDetail: { value: new Vector3(0, 0, 1) },
   /** Player's chest in view space, used to fade trees that block the view. */
   uPlayerView: { value: new Vector3(0, 0, -20) },
   /** Radius of the see-through window: fully clear, and where it ends. */

@@ -83,6 +83,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | The end screen | `src/ui/EndScreen.ts` |
 | Any number: speeds, camera, density, world size | `src/config/` |
 | How much one world differs from the next: rivers, lakes, ridges, where things gather | `lay` in `src/config/land.ts`; `tools/lay.js` draws many worlds side by side |
+| How far off trees and the rest change to simpler models, and how gradually | `detail` in `src/config/land.ts`, `src/world/props/PropRenderer.ts`; `tools/nearing.js` |
 | Shape of the land, rivers, lakes, sea | `src/world/WorldGen.ts` |
 | What grows where, snow depth | `src/world/biomes.ts` |
 | Add or resize a tree, rock or plant | `src/world/props/catalog.ts` |

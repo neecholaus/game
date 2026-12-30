@@ -10,12 +10,18 @@ import { PROPS, type PropDef, type PropKind } from './catalog';
 
 /** How much of a thing is drawn: all of it, a lighter copy with the same outline, or a cheap one that casts no shadow. */
 type Tier = 'near' | 'mid' | 'far';
-interface Batch { mesh: InstancedMesh | null; geometry: BufferGeometry; kind: PropKind; tier: Tier }
+interface Batch { mesh: InstancedMesh | null; geometry: BufferGeometry; kind: PropKind; tier: Tier; material: MeshStandardMaterial; reach: Reach }
+/** Metres at which it begins to show, is all there, begins to go, and is gone. What goes in one tier comes in the next, dot for dot. */
+type Reach = [number, number, number, number];
+/** He may go this far before the batches are filled again, so they hold a little more than is seen. */
+export const STRAY = 3;
 interface Source { props: PropInstance[]; cx: number; cz: number; version: number }
 /** Everything of each model on one small square of ground. */
-interface Block { x: number; z: number; lists: Map<string, Lot> }
+interface Block { x: number; z: number; lists: [Copies, Lot][] }
 /** Where each one stands, and how free of snow it is. */
 interface Lot { matrices: Float32Array; thaw: Float32Array }
+/** The batches one model may be drawn in. */
+type Copies = Batch[];
 /** One free-moving model. Raise `wither` from 0 to 1 to make it break up and vanish. */
 export interface Mover { mesh: InstancedMesh; wither: { value: number }; /** Raise from 0 to 1 to blacken it. */ char: { value: number }; /** 1 for one that stood on open grass, with no snow on it. */ thaw: { value: number } }
 
@@ -26,46 +32,51 @@ const BLOCK = 16, CHUNK = CONFIG.world.chunkSize, ACROSS = CHUNK / BLOCK;
 export class PropRenderer {
   readonly group = new Group();
   private batches = new Map<string, Batch>();
-  private materials = new Map<PropKind, MeshStandardMaterial>();
   /** Each chunk's instance matrices by model, so refilling a batch is only copying. */
   private packed = new WeakMap<Source, { version: number; blocks: Block[] }>();
 
   constructor(seed: number) {
     (Object.keys(PROPS) as PropKind[]).forEach((kind, k) => {
       const def = PROPS[kind];
-      this.materials.set(kind, createPropMaterial(def));
+      const looks = new Map<Tier, MeshStandardMaterial>();
       for (let v = 0; v < def.variants; v++) {
         for (const tier of ['near', 'mid', 'far'] as const) {
           if (tier === 'mid' && !def.lighter) continue;
           const rng = createRng(cellSeed(seed, k, v, 77)), geometry = tier === 'mid' ? def.lighter!(rng) : def.build(rng, tier === 'far');
-          this.batches.set(`${kind}:${v}:${tier}`, { mesh: null, geometry, kind, tier });
+          const reach = this.reach(kind, tier);
+          let material = looks.get(tier);
+          if (!material) looks.set(tier, (material = createPropMaterial(def, undefined, undefined, undefined, reach)));
+          this.batches.set(`${kind}:${v}:${tier}`, { mesh: null, geometry, kind, tier, material, reach });
         }
       }
     });
   }
 
-  /** What to draw of a kind at `d` metres, or null for nothing. */
-  private tier(kind: PropKind, d: number): Tier | null {
-    const def = PROPS[kind], c = CONFIG.detail;
-    if (def.layer === 'cover') return d < c.coverTo ? 'near' : d < c.coverEnds ? 'far' : null;
-    return d < (def.fullTo ?? c.fullTo) || (d < c.lighterTo && !def.lighter) ? 'near' : d < c.lighterTo ? 'mid' : 'far';
+  /** From where to where a tier of this kind is seen. */
+  private reach(kind: PropKind, tier: Tier): Reach {
+    const def = PROPS[kind], c = CONFIG.detail, over = (d: number): [number, number] => [d * (1 - c.blends), d * (1 + c.blends)], always: [number, number] = [-2, -1], never: [number, number] = [1e6, 2e6];
+    if (def.layer === 'cover') return tier === 'near' ? [...always, ...over(c.coverTo)] : [...over(c.coverTo), c.coverEnds * (1 - c.blends), c.coverEnds];
+    const full = over(def.lighter ? def.fullTo ?? c.fullTo : c.lighterTo), last = over(c.lighterTo);
+    return tier === 'near' ? [...always, ...full] : tier === 'mid' ? [...full, ...last] : [...last, ...never];
   }
 
-  /** Refill every batch for someone at `x`, `z`. `closer` makes everything count as that many times nearer, for a narrower view. */
-  rebuild(chunks: Source[], x: number, z: number, closer = 1): void {
-    const parts = new Map<string, Lot[]>();
+  /** Refill every batch for someone at `x`, `z`. Everything counts as `closer` times nearer, for a narrower view: from the least to the most it will be before the next time. */
+  rebuild(chunks: Source[], x: number, z: number, closer: [number, number] = [1, 1]): void {
+    const parts = new Map<Batch, Lot[]>(), half = BLOCK * Math.SQRT1_2;
     for (const chunk of chunks) {
       for (const block of this.pack(chunk)) {
-        const d = Math.hypot(block.x - x, block.z - z) / closer;
-        for (const [key, set] of block.lists) {
-          const tier = this.tier(key.slice(0, key.indexOf(':')) as PropKind, d);
-          if (!tier) continue;
-          const full = `${key}:${tier}`, list = parts.get(full);
-          if (list) list.push(set); else parts.set(full, [set]);
+        const d = Math.hypot(block.x - x, block.z - z);
+        for (const [copies, set] of block.lists) for (const batch of copies) {
+          const from = batch.reach[0] * closer[0] - STRAY, to = batch.reach[3] * closer[1] + STRAY;
+          if (d + half < from || d - half > to) continue;
+          const lot = d - half >= from && d + half <= to ? set : within(set, x, z, from, to);
+          if (!lot) continue;
+          const list = parts.get(batch);
+          if (list) list.push(lot); else parts.set(batch, [lot]);
         }
       }
     }
-    for (const [key, batch] of this.batches) this.fill(batch, parts.get(key) ?? []);
+    for (const batch of this.batches.values()) this.fill(batch, parts.get(batch) ?? []);
   }
 
   /** Height of a standing prop's own surface at a place in the world, or -Infinity beside it. */
@@ -95,7 +106,7 @@ export class PropRenderer {
 
   /** One of every kind, as it stands and as it comes loose, for the graphics card to get ready for. */
   samples(): InstancedMesh[] {
-    return (Object.keys(PROPS) as PropKind[]).flatMap((kind) => [new InstancedMesh(this.batches.get(`${kind}:0:near`)!.geometry, this.materials.get(kind)!, 1), this.mover(kind, 0, 0).mesh]);
+    return (Object.keys(PROPS) as PropKind[]).flatMap((kind) => [new InstancedMesh(this.batches.get(`${kind}:0:near`)!.geometry, this.batches.get(`${kind}:0:near`)!.material, 1), this.mover(kind, 0, 0).mesh]);
   }
 
   private pack(chunk: Source): Block[] {
@@ -112,7 +123,7 @@ export class PropRenderer {
     const m = new Matrix4();
     const blocks: Block[] = [];
     for (const [square, groups] of squares) {
-      const lists = new Map<string, Lot>(), i0 = square % ACROSS;
+      const lists: [Copies, Lot][] = [], i0 = square % ACROSS;
       blocks.push({ x: x0 + (i0 + 0.5) * BLOCK, z: z0 + ((square - i0) / ACROSS + 0.5) * BLOCK, lists });
       for (const [key, group] of groups) {
       const out = new Float32Array(group.length * 16), thaw = new Float32Array(group.length);
@@ -120,7 +131,7 @@ export class PropRenderer {
         matrixOf(p, m).toArray(out, i * 16);
         thaw[i] = p.bare ?? 0;
       });
-      lists.set(key, { matrices: out, thaw });
+      lists.push([(['near', 'mid', 'far'] as const).flatMap((t) => this.batches.get(`${key}:${t}`) ?? []), { matrices: out, thaw }]);
       }
     }
     this.packed.set(chunk, { version: chunk.version, blocks });
@@ -132,7 +143,7 @@ export class PropRenderer {
     if (count === 0) { if (batch.mesh) batch.mesh.visible = false; return; }
     if (!batch.mesh || batch.mesh.instanceMatrix.count < count) {
       if (batch.mesh) { this.group.remove(batch.mesh); batch.mesh.dispose(); }
-      const mesh = new InstancedMesh(batch.geometry, this.materials.get(batch.kind)!, Math.ceil(count * 1.4) + 8);
+      const mesh = new InstancedMesh(batch.geometry, batch.material, Math.ceil(count * 1.4) + 8);
       mesh.instanceMatrix.setUsage(DynamicDrawUsage);
       batch.geometry.setAttribute('thaw', new InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count), 1).setUsage(DynamicDrawUsage));
       mesh.frustumCulled = false;
@@ -157,25 +168,35 @@ export class PropRenderer {
   }
 
   dispose(): void {
-    for (const b of this.batches.values()) { b.mesh?.dispose(); b.geometry.dispose(); }
-    for (const m of this.materials.values()) m.dispose();
+    for (const b of this.batches.values()) { b.mesh?.dispose(); b.geometry.dispose(); b.material.dispose(); }
   }
+}
+
+/** Only those of them that stand between so near and so far. */
+function within(lot: Lot, x: number, z: number, from: number, to: number): Lot | null {
+  const { matrices: m, thaw } = lot, keep: number[] = [];
+  for (let i = 0; i < thaw.length; i++) { const d = Math.hypot(m[i * 16 + 12] - x, m[i * 16 + 14] - z); if (d >= from && d <= to) keep.push(i); }
+  if (keep.length === thaw.length) return lot;
+  if (!keep.length) return null;
+  const out = { matrices: new Float32Array(keep.length * 16), thaw: new Float32Array(keep.length) };
+  keep.forEach((i, k) => { out.matrices.set(m.subarray(i * 16, i * 16 + 16), k * 16); out.thaw[k] = thaw[i]; });
+  return out;
 }
 
 const SURFACE = { bark: 0, birch: 1, rock: 2, cut: 3, cloth: 4, metal: 5, leaf: 6 };
 
 /** Matte surface that sways in the wind, collects snow, and fades where it hides the player. */
-function createPropMaterial(def: PropDef, wither?: { value: number }, char = { value: 0 }, thaw = { value: 0 }): MeshStandardMaterial {
+function createPropMaterial(def: PropDef, wither?: { value: number }, char = { value: 0 }, thaw = { value: 0 }, reach: Reach = [-2, -1, 1e6, 2e6]): MeshStandardMaterial {
   const surface = SURFACE[def.surface ?? 'bark'];
   const fades = def.layer === 'large' && !def.low; // ground cover is too small to hide anyone
   const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, side: DoubleSide });
   mat.customProgramCacheKey = () => `prop:${def.thin ?? false}:${surface}:${fades}:${!!wither}`;
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, shared, { uSway: { value: def.sway }, uWither: wither ?? { value: 0 }, uChar: char, uThaw: thaw });
+    Object.assign(shader.uniforms, shared, { uSway: { value: def.sway }, uWither: wither ?? { value: 0 }, uChar: char, uThaw: thaw, uReach: { value: reach } });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec3 frond; varying vec3 vFrond; varying vec3 vWPos; varying vec3 vLocal; varying float vUp;
-        uniform float uTime, uWind, uSway; uniform vec4 uHit, uMark; varying float vTint, vMark, vThaw; ${wither ? 'uniform float uThaw;' : 'attribute float thaw;'}`)
+        uniform float uTime, uWind, uSway; uniform vec4 uHit, uMark; uniform vec4 uReach; uniform vec3 uDetail; varying vec2 vTier; varying float vTint, vMark, vThaw; ${wither ? 'uniform float uThaw;' : 'attribute float thaw;'}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vFrond = frond; vLocal = position; vUp = normal.y; vThaw = ${wither ? 'uThaw' : 'thaw'};
         #ifdef USE_INSTANCING
@@ -191,15 +212,21 @@ function createPropMaterial(def: PropDef, wither?: { value: number }, char = { v
             transformed.xz += uHit.w * 0.014 * position.y * exp(-since * 4.5) * vec2(sin(since * 34.0), cos(since * 29.0));
           }
           vWPos = (instanceMatrix * vec4(transformed, 1.0)).xyz;
+          ${wither ? 'vTier = vec2(1.0, 0.0);' : `float away = distance(origin, uDetail.xy) * uDetail.z;
+          vTier = vec2(clamp((away - uReach.x) / (uReach.y - uReach.x), 0.0, 1.0), clamp((away - uReach.z) / (uReach.w - uReach.z), 0.0, 1.0));
+          // Another copy of it is the one to be seen.
+          if (vTier.x <= 0.0 || vTier.y >= 1.0) transformed = vec3(0.0);`}
         #endif`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform vec3 uPlayerView; uniform vec2 uWindow; uniform float uTime, uWither, uChar;
+        uniform vec3 uPlayerView; uniform vec2 uWindow; uniform float uTime, uWither, uChar; varying vec2 vTier;
         varying float vTint, vMark, vThaw; varying vec3 vFrond; varying vec3 vWPos; varying vec3 vLocal; varying float vUp;
         ${NOISE_GLSL} ${PAINT_WORLD_GLSL}
         float gOutline, gNeedle, gLeaf; bool gFar = false;`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         {
+          float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+          if (dither >= vTier.x || dither < vTier.y) discard;
           vec3 f = -vViewPosition;
           float ahead = f.z - uPlayerView.z;
           if (ahead > -0.2 && ${fades}) {
@@ -209,7 +236,6 @@ function createPropMaterial(def: PropDef, wither?: { value: number }, char = { v
             float hide = (1.0 - smoothstep(uWindow.x, uWindow.y, d)) * smoothstep(-0.2, 0.25, ahead);
             // Anything right in front of the lens goes too.
             hide = max(hide, 1.0 - smoothstep(0.48, 0.7, f.z / uPlayerView.z));
-            float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
             if (hide > dither) discard;
           }
           ${wither ? 'if (tHash(floor(vLocal.xy * 60.0) + floor(vLocal.z * 60.0) * 7.0) < uWither) discard;' : ''}
@@ -232,12 +258,14 @@ function createPropMaterial(def: PropDef, wither?: { value: number }, char = { v
           }
           ${surface === 6 ? `if (vFrond.y < -1.5) {
             // A spray of leaves: one in each square of the card, turned and shifted by chance.
-            vec2 q = (vec2(vFrond.x, vFrond.y + 3.0) + 1.0) * 3.5, id = floor(q);
+            // Larger cards, on lighter copies, are cut into more of them, so that a leaf stays about the size of a leaf.
+            float cuts = 3.5 + 1.2 * floor(vFrond.z + 0.001);
+            vec2 q = (vec2(vFrond.x, vFrond.y + 3.0) + 1.0) * cuts, id = floor(q);
             float h = tHash(id + floor(vFrond.z * 97.0)), a = h * 6.2832;
             vec2 e = fract(q) - 0.5 - 0.16 * vec2(cos(a * 3.0), sin(a * 5.0));
             e = mat2(cos(a), sin(a), -sin(a), cos(a)) * e;
             gLeaf = h;
-            if (length(e * vec2(1.0, 1.75)) > 0.5 || length((id + 0.5) / 3.5 - 1.0) > 1.12) discard;
+            if (length(e * vec2(1.0, 1.75)) > 0.5 || length((id + 0.5) / cuts - 1.0) > 1.12) discard;
           }` : ''}
         }`)
       .replace('#include <color_fragment>', `#include <color_fragment>

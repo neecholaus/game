@@ -1,6 +1,9 @@
 import { Color, Vector3, type BufferGeometry } from 'three';
-import type { Rng } from '../../core/random';
+import { createRng, type Rng } from '../../core/random';
 import { MeshBuilder } from './MeshBuilder';
+
+/** Luck of its own for one part of a tree, so that leaving something out of a lighter copy moves nothing else. */
+const fork = (rng: Rng): Rng => createRng(Math.floor(rng() * 4294967296));
 
 const SNOW = new Color(0xdfe8f2);
 const NEEDLES = [new Color(0x2f5040), new Color(0x3b5d42), new Color(0x4a6545)];
@@ -11,24 +14,25 @@ const BIRCH_TWIG = new Color(0x4b3a35);
 
 /**
  * Whorls of drooping boughs around a trunk. Close to, each is a curved spray that lifts at its tip with smaller ones
- * branching from it; `light` keeps every bough but in two pieces, and `far` has fewer of them.
+ * branching from it; `light` keeps every bough but in two pieces, and `far` has every other one of them, half as wide again.
  */
 export function buildSpruce(rng: Rng, far: boolean, height: number, spread: number, trunk: number, light = far): BufferGeometry {
   const m = new MeshBuilder();
   m.tube(new Vector3(0, -0.3, 0), new Vector3(0, height * 0.94, 0), trunk, 0.015, light ? 3 : 6, BARK);
 
-  const whorls = Math.round((far ? 0.55 : 1) * (7 + height * 1.35));
+  const whorls = Math.round(7 + height * 1.35);
   const start = height * (0.07 + rng() * 0.06);
   for (let w = 0; w < whorls; w++) {
     const t = w / (whorls - 1);
     const y = start + (height * 0.97 - start) * t ** 0.92;
     // Never quite even: a long whorl here, a thin one there, and the lowest worn short.
     const reach = spread * ((1 - t) ** 0.8 * 0.98 + 0.06) * (0.78 + rng() * 0.4) * (w === 0 ? 0.75 : 1);
-    const boughs = far ? 5 : Math.round(9 - t * 4.4);
+    const boughs = Math.round(9 - t * 4.4);
     const twist = rng() * Math.PI * 2;
     for (let b = 0; b < boughs; b++) {
       const angle = twist + ((b + (rng() - 0.5) * 0.5) / boughs) * Math.PI * 2;
-      addBough(m, rng, y, angle, reach * (0.78 + rng() * 0.4), (far ? 1.2 : 1) * (2.5 / boughs), t, light);
+      const long = reach * (0.78 + rng() * 0.4), own = fork(rng);
+      if (!far || b % 2 === w % 2) addBough(m, own, y, angle, long, (far ? 1.65 : light ? 1.12 : 1) * (2.5 / boughs), t, light);
     }
   }
   const tip = new Vector3(0, height * 1.03, 0);
@@ -60,6 +64,7 @@ function addBough(m: MeshBuilder, rng: Rng, y: number, angle: number, length: nu
   const nUp = new Vector3(0, 0.85, 0).addScaledVector(out, 0.5).normalize();
   const nL = new Vector3(0, 0.55, 0).addScaledVector(out, 0.6).addScaledVector(side, -0.55).normalize();
   const nR = new Vector3(0, 0.55, 0).addScaledVector(out, 0.6).addScaledVector(side, 0.55).normalize();
+  tip.y += length * 0.1;
   const s = 0.62;
   const fRoot = [0, 0, load], fLeft = [-1, s, load], fRight = [1, s, load], fTip = [0, 1, load];
   if (far) {
@@ -75,7 +80,6 @@ function addBough(m: MeshBuilder, rng: Rng, y: number, angle: number, length: nu
     m.tri([l, mid, end], [green, green, fresh], [nL, nUp, nUp], [...f(-1, s), ...f(0, s), ...f(0, 1)]);
     m.tri([mid, r, end], [green, green, fresh], [nUp, nR, nUp], [...f(0, s), ...f(1, s), ...f(0, 1)]);
   };
-  tip.y += length * 0.1;
   spray(root, spine, left, right, tip, dark, load);
   if (t > 0.7) return;
   // Two smaller ones off it, one to each side, hanging a little below.
@@ -88,29 +92,31 @@ function addBough(m: MeshBuilder, rng: Rng, y: number, angle: number, length: nu
   }
 }
 
-interface Growth { trunk: Color; twig: Color; levels: number; children: number[] }
+/** `twigs`: one in this many is drawn, stouter to make up for it, and the rest more plainly. */
+interface Growth { trunk: Color; twig: Color; levels: number; children: number[]; twigs?: number }
 
 /** Grow a branch and, recursively, its children. Level 0 is the finest twig. */
 function grow(m: MeshBuilder, rng: Rng, from: Vector3, dir: Vector3, length: number, radius: number, level: number, g: Growth): void {
   const color = g.twig.clone().lerp(g.trunk, level / g.levels);
   const bend = new Vector3(rng() - 0.5, 0.2, rng() - 0.5).multiplyScalar(0.35);
   const bent = dir.clone().add(bend).normalize();
+  const plain = g.twigs ?? 1;
   if (level === 0) {
-    m.tube(from, from.clone().addScaledVector(bent, length), radius, radius * 0.3, 3, color);
+    if (plain === 1 || rng() * plain < 1) m.tube(from, from.clone().addScaledVector(bent, length), radius * Math.sqrt(plain), radius * 0.3, 3, color);
     return;
   }
   const mid = from.clone().addScaledVector(dir, length * 0.5);
   const end = mid.clone().addScaledVector(bent, length * 0.5);
   const sides = level === g.levels ? 7 : 4;
-  m.tube(from, mid, radius, radius * 0.75, sides, color, SNOW);
-  m.tube(mid, end, radius * 0.75, radius * 0.3, sides, color, SNOW);
+  if (plain > 1 && level < g.levels) m.tube(from, end, radius, radius * 0.3, 3, color, SNOW);
+  else { m.tube(from, mid, radius, radius * 0.75, plain > 1 ? 4 : sides, color, SNOW); m.tube(mid, end, radius * 0.75, radius * 0.3, plain > 1 ? 4 : sides, color, SNOW); }
   const count = g.children[g.levels - level];
   for (let i = 0; i < count; i++) {
     const t = 0.3 + (0.7 * (i + rng() * 0.7)) / count;
     const base = t < 0.5 ? from.clone().lerp(mid, t * 2) : mid.clone().lerp(end, t * 2 - 1);
     const a = i * 2.4 + rng();
     const d = new Vector3(Math.cos(a) * 0.7, 0.72, Math.sin(a) * 0.7).lerp(bent, 0.3).normalize();
-    grow(m, rng, base, d, length * (0.52 - t * 0.24), radius * 0.42, level - 1, g);
+    grow(m, fork(rng), base, d, length * (0.52 - t * 0.24), radius * 0.42, level - 1, g);
   }
 }
 
@@ -118,8 +124,8 @@ function grow(m: MeshBuilder, rng: Rng, from: Vector3, dir: Vector3, length: num
 export function buildBirch(rng: Rng, far: boolean): BufferGeometry {
   const m = new MeshBuilder();
   const lean = new Vector3((rng() - 0.5) * 0.3, 1, (rng() - 0.5) * 0.3).normalize();
-  const children = far ? [7, 4] : [10, 5, 4];
-  grow(m, rng, new Vector3(0, -0.2, 0), lean, 6.8, 0.12, children.length, { trunk: BIRCH, twig: BIRCH_TWIG, levels: children.length, children });
+  const children = [10, 5, 4];
+  grow(m, rng, new Vector3(0, -0.2, 0), lean, 6.8, 0.12, children.length, { trunk: BIRCH, twig: BIRCH_TWIG, levels: children.length, children, twigs: far ? 5 : 1 });
   return m.build();
 }
 
@@ -129,11 +135,12 @@ export function buildSnag(rng: Rng, far: boolean): BufferGeometry {
   const h = 4 + rng() * 3;
   const top = new Vector3((rng() - 0.5) * 0.7, h, (rng() - 0.5) * 0.7);
   m.tube(new Vector3(0, -0.3, 0), top, 0.2, 0.06, far ? 4 : 7, DEAD, SNOW);
-  const limbs = far ? 4 : 11;
+  const limbs = 11;
   for (let i = 0; i < limbs; i++) {
     const base = new Vector3().lerp(top, 0.3 + 0.65 * (i / limbs));
     const a = i * 2.4 + rng();
     const l = 0.3 + rng() * 0.8;
+    if (far && i % 2) continue;
     m.tube(base, base.clone().add(new Vector3(Math.cos(a) * l, -0.1 * l, Math.sin(a) * l)), 0.035, 0.01, 3, DEAD, SNOW);
   }
   return m.build();
@@ -161,25 +168,27 @@ export function buildLarch(rng: Rng, far: boolean, light = far): BufferGeometry 
   const m = new MeshBuilder(), h = 10, sway = () => (rng() - 0.5) * 0.35, mid = new Vector3(sway(), h * 0.55, sway()), top = new Vector3(mid.x + sway(), h, mid.z + sway());
   m.tube(new Vector3(0, -0.3, 0), mid, 0.2, 0.12, light ? 4 : 7, LARCH_BARK);
   m.tube(mid, top, 0.12, 0.015, light ? 3 : 5, LARCH_BARK);
-  const limbs = far ? 16 : light ? 28 : 40;
+  const limbs = 40;
   for (let i = 0; i < limbs; i++) {
+    const own = fork(rng);
+    if (far ? i % 5 > 1 : light && i % 4 === 3) continue;
     const t = 0.24 + 0.74 * (i / limbs), y = h * t, base = y < mid.y ? new Vector3(0, 0, 0).lerp(mid, y / mid.y) : mid.clone().lerp(top, (y - mid.y) / (h - mid.y));
-    const a = i * 2.4 + rng(), long = (0.35 + 1.5 * (1 - t)) * (0.55 + rng() * 0.6), out = new Vector3(Math.cos(a), 0, Math.sin(a));
+    const a = i * 2.4 + own(), long = (0.35 + 1.5 * (1 - t)) * (0.55 + own() * 0.6), out = new Vector3(Math.cos(a), 0, Math.sin(a));
     const elbow = base.clone().addScaledVector(out, long * 0.6).setY(y - long * 0.12), end = base.clone().addScaledVector(out, long).setY(y + long * 0.1);
     if (light) { m.tube(base, end, 0.035 * (1.3 - t), 0.008, 3, LARCH_TWIG); continue; }
     m.tube(base, elbow, 0.035 * (1.3 - t), 0.02, 3, LARCH_TWIG, SNOW);
     m.tube(elbow, end, 0.02, 0.006, 3, LARCH_TWIG);
-    for (const k of [0.45, 0.8]) m.tube(base.clone().lerp(end, k), base.clone().lerp(end, k).add(new Vector3((rng() - 0.5) * long * 0.5, 0.1 + rng() * 0.16, (rng() - 0.5) * long * 0.5)), 0.01, 0.004, 3, LARCH_TWIG);
+    for (const k of [0.45, 0.8]) m.tube(base.clone().lerp(end, k), base.clone().lerp(end, k).add(new Vector3((own() - 0.5) * long * 0.5, 0.1 + own() * 0.16, (own() - 0.5) * long * 0.5)), 0.01, 0.004, 3, LARCH_TWIG);
   }
   return m.build();
 }
 
 /** A low bare alder: several crooked stems from one foot, a tangle at the height of his eyes. */
 export function buildAlder(rng: Rng, far: boolean, light = far): BufferGeometry {
-  const m = new MeshBuilder(), stems = 4, children = far ? [4] : light ? [6] : [5, 3];
+  const m = new MeshBuilder(), stems = 4, children = [5, 3];
   for (let i = 0; i < stems; i++) {
     const a = (i / stems) * 6.283 + rng(), lean = 0.3 + rng() * 0.4;
-    grow(m, rng, new Vector3(Math.cos(a) * 0.1, -0.2, Math.sin(a) * 0.1), new Vector3(Math.cos(a) * lean, 1, Math.sin(a) * lean).normalize(), 3.3 + rng() * 1.1, 0.075, children.length, { trunk: ALDER_BARK, twig: ALDER_TWIG, levels: children.length, children });
+    grow(m, rng, new Vector3(Math.cos(a) * 0.1, -0.2, Math.sin(a) * 0.1), new Vector3(Math.cos(a) * lean, 1, Math.sin(a) * lean).normalize(), 3.3 + rng() * 1.1, 0.075, children.length, { trunk: ALDER_BARK, twig: ALDER_TWIG, levels: children.length, children, twigs: far ? 4 : light ? 1.6 : 1 });
   }
   return m.build();
 }
@@ -205,31 +214,33 @@ export const LEAFY = {
 /** `tier` 0 has every spray, 1 about half of them, 2 a few large ones. Each spray is one card that the shader cuts into leaves. */
 export function buildLeafy(rng: Rng, tier: 0 | 1 | 2, o: Leafy): BufferGeometry {
   const m = new MeshBuilder(), bark = new Color(o.bark), stems = o.stems ?? 1, middle = (o.low + o.height) / 2, half = (o.height - o.low) / 2;
-  const limbs = [7, 5, 0][tier];
+  const limbs = [7, 7, 0][tier], limb = fork(rng), crown = fork(rng);
   for (let i = 0; i < stems; i++) {
     const a = (i / stems) * 6.283 + rng(), out = stems > 1 ? o.wide * 0.6 : 0.15, top = new Vector3(Math.cos(a) * out, o.height * 0.86, Math.sin(a) * out);
     m.tube(new Vector3(0, -0.3, 0), top, o.trunk, o.trunk * 0.15, tier ? 4 : 7, bark);
     if (stems === 1) for (let k = 0; k < limbs; k++) {
-      const b = k * 2.4 + rng(), from = o.low * 0.85 + (o.height * 0.7 - o.low * 0.85) * (k / limbs);
+      const b = k * 2.4 + limb(), from = o.low * 0.85 + (o.height * 0.7 - o.low * 0.85) * (k / limbs);
       m.tube(new Vector3().lerp(top, from / top.y), new Vector3(Math.cos(b) * o.wide * 0.7, from + half * 0.6, Math.sin(b) * o.wide * 0.7), o.trunk * 0.38, 0.012, 3, bark);
     }
   }
   const count = Math.round(o.sprays * [0.85, 0.4, 0.2][tier]), size = o.size * [1.05, 1.45, 2][tier], n = new Vector3(), u = new Vector3(), v = new Vector3();
   // Several clumps with gaps between, narrower towards the top, so that no crown is an egg.
   const clumps = Array.from({ length: 8 }, (_, i) => {
-    const t = (i + 0.5) / 8, a = i * 2.4 + rng(), reach = o.wide * (1.05 - 0.75 * t) * (0.45 + rng() * 0.3);
-    return { at: new Vector3(Math.cos(a) * reach, o.low + (o.height - o.low) * (0.12 + 0.76 * t), Math.sin(a) * reach), r: o.wide * (0.62 - 0.24 * t) * (0.8 + rng() * 0.4), tall: Math.max(0.75, half / o.wide / 1.9) };
+    const t = (i + 0.5) / 8, a = i * 2.4 + crown(), reach = o.wide * (1.05 - 0.75 * t) * (0.45 + crown() * 0.3);
+    return { at: new Vector3(Math.cos(a) * reach, o.low + (o.height - o.low) * (0.12 + 0.76 * t), Math.sin(a) * reach), r: o.wide * (0.62 - 0.24 * t) * (0.8 + crown() * 0.4), tall: Math.max(0.75, half / o.wide / 1.9) };
   });
+  // The lighter copies have the first of the same sprays, grown larger.
   for (let i = 0; i < count; i++) {
-    const k = clumps[i % 8], y = 1 - 2 * rng(), a = rng() * 6.283, ring = Math.sqrt(1 - y * y), r = rng() < 0.12 ? 0.5 : 0.85 + rng() * 0.25;
+    const luck = fork(crown);
+    const k = clumps[i % 8], y = 1 - 2 * luck(), a = luck() * 6.283, ring = Math.sqrt(1 - y * y), r = luck() < 0.12 ? 0.5 : 0.85 + luck() * 0.25;
     const c = new Vector3(k.at.x + Math.cos(a) * ring * k.r * r, Math.max(o.low, k.at.y + y * k.r * k.tall * r), k.at.z + Math.sin(a) * ring * k.r * r);
     // Lit as part of its clump and of the whole crown.
     n.set(Math.cos(a) * ring + (c.x / o.wide) * 0.8, y + ((c.y - middle) / half) * 0.6, Math.sin(a) * ring + (c.z / o.wide) * 0.8).normalize();
     // Facing outwards on the whole, but no two alike.
-    const face = n.clone().add(new Vector3(rng() - 0.5, rng() - 0.3, rng() - 0.5).multiplyScalar(1.3)).normalize();
-    u.set(rng() - 0.5, rng() - 0.5, rng() - 0.5).cross(face).normalize().multiplyScalar(size / 2); v.crossVectors(face, u);
+    const face = n.clone().add(new Vector3(luck() - 0.5, luck() - 0.3, luck() - 0.5).multiplyScalar(1.3)).normalize();
+    u.set(luck() - 0.5, luck() - 0.5, luck() - 0.5).cross(face).normalize().multiplyScalar(size / 2); v.crossVectors(face, u);
     // Dark inside and beneath, bright where the sky reaches.
-    const tone = new Color(o.hues[Math.floor(rng() * o.hues.length)]).multiplyScalar((0.55 + 0.45 * r) * (0.8 + 0.2 * n.y) * (0.88 + rng() * 0.24)), shade = n.clone().setY(n.y * 0.7 + 0.35).normalize(), load = rng();
+    const tone = new Color(o.hues[Math.floor(luck() * o.hues.length)]).multiplyScalar((0.55 + 0.45 * r) * (0.8 + 0.2 * n.y) * (0.88 + luck() * 0.24)), shade = n.clone().setY(n.y * 0.7 + 0.35).normalize(), load = luck() * 0.98 + tier;
     const at = (x: number, z: number) => c.clone().addScaledVector(u, x).addScaledVector(v, z), leaf = (x: number, z: number) => [x, -3 + z, load];
     const A = at(-1, -1), B = at(1, -1), C = at(1, 1), D = at(-1, 1);
     m.tri([A, B, C], [tone, tone, tone], [shade, shade, shade], [...leaf(-1, -1), ...leaf(1, -1), ...leaf(1, 1)]);
