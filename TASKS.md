@@ -6,10 +6,9 @@ Short list of things to remember. Tick or delete as they land.
 - [ ] Play the whole mission by hand: is it about half an hour, and are the waves at the lab fair, now that 52 come instead of 18? (`src/config/mission.ts`)
 - [ ] Play with the dead following each other and one in twenty of them running flat out: too easy now? (`fast`, `run`, `follows` in `src/config/creatures.ts`)
 - [ ] The dead take no notice of the research team; they could be made to, so that they need protecting
-- [ ] PLAN-2.md stages 12 to 20 were written for the old family story: keep only what still fits
 - [ ] The crate holds big piles of ammunition while testing: set `start.armed` to `false` in `src/config/him.ts` for a normal amount
 - [ ] Walk a few of the new, steeper worlds: too much climbing, or is the way to the lab ever tedious? (`lay` in `src/config/land.ts`)
-- [ ] The other five surprises from stage 7 of PLAN-3.md, once the first five have been played
+- [ ] More surprises, once the first ones have been played: a stolen snowmobile to chase, a crate of fireworks, a sled dog to free, one of the dead that only moves when he looks away, footprints that lead to the window and stop
 - [ ] Play a few whole runs by hand and say what feels unfair: the balance was only set with a scripted player
 - [ ] A little over 60 frames' worth of time with 45 of the dead in view, even at the lowest sharpness
 - [ ] Aim down sights: the shotgun has a close over-the-shoulder aim; a true view along the barrel is still to do
