@@ -12,10 +12,17 @@ export const land = {
     viewRadius: 3, // chunks loaded in each direction
     buildBudget: 1.5, // milliseconds per frame spent preparing new land
     detailRadius: 1, // chunks always drawn, as their shadows can fall into view, and whose ground casts shadows
-    lakes: 15,
-    rivers: [-0.38, 0.34], // centre line of each river, -1 (west) to 1 (east)
-    hillHeight: 15,
-    mountainHeight: 190,
+    /** Every world is dealt its own country from these: each pair is the least and the most of something. */
+    lay: {
+      lakes: [6, 22], lakeSize: [0.75, 1.35],
+      rivers: [1, 3], riverReach: 0.78, riverApart: 0.46, riverSwings: [90, 290], // how many, how far out they may run (1 is the edge), how far apart, and metres they wander
+      shore: [-0.05, 0.08], slant: 0.09, // how far north the sea comes, and how far the whole country may lean to east or west
+      start: { north: [0.31, 0.6], wide: 0.52 }, // where the road and the cabins gather: from the sea (0) to the mountains (1), and how far to either side
+      hills: [15, 32], // metres
+      /** Long high ridges with deep country between them: metres high and across, how drawn out they are, and how much of the land has them. */
+      ridges: { high: [50, 115], across: [520, 900], drawn: [1.2, 2.3], share: [0.35, 0.7] },
+      mountains: [170, 270],
+    },
   },
   shelters: {
     nearSpawn: 0, // cabins within sight of where you start
@@ -26,7 +33,7 @@ export const land = {
     chartedFrom: 45, // how close before one goes on the map
   },
   tower: {
-    nearest: 420, furthest: 850, // metres from the start
+    nearest: 420, furthest: 1300, // metres from the start
     fromShelters: 90,
     height: 32,
     beaconSeen: 1100, // how far the red light carries on a clear night

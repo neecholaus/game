@@ -80,6 +80,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | The compass: white for north, yellow for the lab, and how long it stays large at the start | `src/ui/Compass.ts`, `.compass` in `src/ui/style.css`, `teaches` in `src/config/mission.ts` |
 | The end screen | `src/ui/EndScreen.ts` |
 | Any number: speeds, camera, density, world size | `src/config/` |
+| How much one world differs from the next: rivers, lakes, ridges, where things gather | `lay` in `src/config/land.ts`; `tools/lay.js` draws many worlds side by side |
 | Shape of the land, rivers, lakes, sea | `src/world/WorldGen.ts` |
 | What grows where, snow depth | `src/world/biomes.ts` |
 | Add or resize a tree, rock or plant | `src/world/props/catalog.ts` |

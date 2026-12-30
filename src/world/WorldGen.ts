@@ -31,7 +31,13 @@ export interface Sample {
 }
 
 export interface Lake { x: number; z: number; radius: number; level: number; id: number }
-interface RiverPoint { x: number; stretch: number; level: number; width: number; strength: number }
+/** What kind of country this world is, dealt once from its seed. */
+interface Lay {
+  lakes: number; lakeSize: number; rivers: { centre: number; swing: number; long: number }[];
+  shore: number; slant: number; start: { x: number; north: number };
+  hills: number; mountains: number; ridges: { high: number; across: number; drawn: number; share: number; sin: number; cos: number };
+}
+interface RiverPoint { x: number; stretch: number; /** The same without its small bends, for the sides of the valley. */ broad: number; leans: number; level: number; width: number; strength: number }
 
 const RIVER_STEP = 4;
 
@@ -72,12 +78,14 @@ export class WorldGen {
   private noise: Noise;
   private detail: Noise;
   private rivers: RiverPoint[][] = [];
+  readonly lay: Lay;
 
   constructor(readonly seedText: string) {
     this.seed = hashString(seedText);
     this.noise = new Noise(this.seed);
     this.detail = new Noise(this.seed ^ 0x5bd1e995);
-    this.rivers = CONFIG.world.rivers.map((centre, i) => this.traceRiver(centre, i));
+    this.lay = this.deal();
+    this.rivers = this.lay.rivers.map((r, i) => this.traceRiver(r, i));
     this.placeLakes();
     this.spawn = this.chooseSpawn();
     this.placeShelters();
@@ -109,6 +117,21 @@ export class WorldGen {
       this.landmarks.push(l); this.roadside.push(...l.props); this.fallen.push(...l.bodies); }
     // Last, and wherever nothing else is.
     this.leaps = new Leaps(this);
+  }
+
+  private deal(): Lay {
+    const rng = createRng(this.seed ^ 0x1a9d), c = CONFIG.world.lay, r = c.ridges, of = (pair: readonly number[]) => lerp(pair[0], pair[1], rng()), whole = (pair: readonly number[]) => Math.floor(pair[0] + rng() * (pair[1] - pair[0] + 1));
+    const rivers: Lay['rivers'] = [], many = whole(c.rivers);
+    for (let i = 0; i < 60 && rivers.length < many; i++) {
+      const centre = (rng() * 2 - 1) * c.riverReach;
+      if (rivers.every((o) => Math.abs(o.centre - centre) > c.riverApart)) rivers.push({ centre, swing: of(c.riverSwings), long: 330 + rng() * 330 });
+    }
+    const turn = rng() * Math.PI;
+    return {
+      lakes: whole(c.lakes), lakeSize: of(c.lakeSize), rivers, shore: of(c.shore), slant: (rng() * 2 - 1) * c.slant,
+      start: { x: (rng() * 2 - 1) * c.start.wide * this.half, north: of(c.start.north) },
+      hills: of(c.hills), mountains: of(c.mountains), ridges: { high: of(r.high), across: of(r.across), drawn: of(r.drawn), share: of(r.share), sin: Math.sin(turn), cos: Math.cos(turn) },
+    };
   }
 
   sample(x: number, z: number): Sample {
@@ -260,6 +283,7 @@ export class WorldGen {
 
   /** Open, flat ground beside a lake in the forest belt. */
   private chooseSpawn(): { x: number; z: number } {
+    const { start } = this.lay;
     let best = { x: 0, z: 0 };
     let bestScore = -Infinity;
     for (const lake of this.lakes) {
@@ -271,7 +295,9 @@ export class WorldGen {
         const s = this.sample(x, z);
         if (s.ice > 0 || s.waterDepth > 0) continue;
         const slope = Math.hypot(this.sample(x + 3, z).height - s.height, this.sample(x, z + 3).height - s.height);
-        const score = -slope - this.clump(x, z) * 2 - Math.abs(s.north - 0.36) * 14 - Math.abs(x) / this.half;
+        const score = -slope - this.clump(x, z) * 2 - Math.hypot(x - start.x, (s.north - start.north) * CONFIG.world.size) / this.half * 7
+          // The road wants one river to end at, and room before the next.
+          - (this.riverX(z + 240).some((r) => Math.abs(r - x) < 170) ? 5 : 0) - Math.max(0, 0.29 - s.north) * 60 - Math.max(0, Math.abs(x) / this.half - 0.62) * 30;
         if (score > bestScore) { bestScore = score; best = { x, z }; }
       }
     }
@@ -279,18 +305,26 @@ export class WorldGen {
   }
 
   private northness(x: number, z: number): number {
-    return 0.5 - z / CONFIG.world.size + 0.045 * this.noise.fbm(x / 420, z / 420, 2);
+    return 0.5 - z / CONFIG.world.size + this.lay.shore + this.lay.slant * x / this.half + 0.06 * this.noise.fbm(x / 420, z / 420, 2);
   }
 
   /** Dry land before any water is cut into it. */
   private land(x: number, z: number, n: number): number {
-    const { hillHeight, mountainHeight } = CONFIG.world;
+    const { hills: hillHeight, mountains: mountainHeight, ridges: r } = this.lay;
     const inland = n - 0.13;
     if (inland < 0) return inland * 170;
 
     const rise = 24 * smoothstep(0.13, 0.5, n) + 34 * smoothstep(0.5, 0.78, n);
     const hillAmp = hillHeight * (0.25 + 0.75 * smoothstep(0.14, 0.4, n)) * (1 - 0.35 * smoothstep(0.55, 0.7, n));
-    const hills = this.noise.fbm(x / 250, z / 250, 4) * hillAmp;
+    // Hollows are gentler than hills, or the sea would find them.
+    const swell = this.noise.fbm(x / 250, z / 250, 4) * hillAmp, hills = swell < 0 ? swell * 0.65 : swell;
+    // Whole ridges, all running one way, in some parts of the country and not in others.
+    const where = smoothstep(0.17, 0.3, n) * smoothstep(0.32 - 0.62 * r.share, 0.62 - 0.62 * r.share, 0.5 * (1 + this.noise.get(x / 830 - 61, z / 830 + 27)) - 0.2);
+    let ridge = 0;
+    if (where > 0) {
+      const u = (x * r.cos - z * r.sin) / r.across, v = (x * r.sin + z * r.cos) / (r.across * r.drawn);
+      ridge = r.high * where * smoothstep(0.12, 1, this.detail.ridged(u + 13, v - 41, 2));
+    }
     const bumps = this.detail.fbm(x / 38, z / 38, 3) * 0.9;
 
     // Low wind-blown drifts, enough to break up flat ground.
@@ -300,26 +334,29 @@ export class WorldGen {
     const range = Math.max(smoothstep(0.7, 1, n), edge);
     const peaks = range > 0 ? this.noise.ridged(x / 520 + 9, z / 520 - 4, 4) * mountainHeight * range : 0;
 
-    return 0.9 * smoothstep(0, 0.012, inland) + rise + (hills + bumps + drifts) * smoothstep(0, 0.06, inland) + peaks;
+    return 0.9 * smoothstep(0, 0.012, inland) + rise + (hills + bumps + drifts) * smoothstep(0, 0.06, inland) + ridge + peaks;
   }
 
   /** A river is a wandering line whose level only ever drops towards the sea. */
-  private traceRiver(centre: number, index: number): RiverPoint[] {
+  private traceRiver({ centre, swing, long }: Lay['rivers'][number], index: number): RiverPoint[] {
     const points: RiverPoint[] = [];
     const wander = (z: number) =>
-      centre * this.half + 150 * this.noise.get(z / 430, index * 50 + 3) + 34 * this.noise.get(z / 120, index * 50 + 20);
+      centre * this.half + swing * this.noise.get(z / long, index * 50 + 3) + 34 * this.noise.get(z / 120, index * 50 + 20);
     for (let z = -this.half - 200; z <= this.half + 200; z += RIVER_STEP) {
       const x = wander(z);
+      let broad = 0;
+      for (let k = -6; k <= 6; k++) broad += wander(z + k * 28) / 13;
       const n = this.northness(x, z);
       const bend = (wander(z + 2) - wander(z - 2)) / 4;
       points.push({
-        x,
+        x, broad, leans: 1,
         stretch: Math.sqrt(1 + bend * bend),
         level: 13 * smoothstep(0.13, 0.52, n) + 26 * smoothstep(0.48, 0.8, n) + 45 * smoothstep(0.76, 0.98, n),
         width: lerp(11, 4, smoothstep(0.15, 0.9, n)),
         strength: 1 - smoothstep(0.86, 0.93, n),
       });
     }
+    points.forEach((p, i) => { const a = points[Math.max(0, i - 12)], b = points[Math.min(points.length - 1, i + 12)]; p.leans = Math.hypot(1, (b.broad - a.broad) / (24 * RIVER_STEP)); });
     // Northness wobbles, so force the level downhill from source to mouth.
     for (let i = points.length - 2; i >= 0; i--) points[i].level = Math.max(points[i].level, points[i + 1].level);
     return points;
@@ -332,8 +369,10 @@ export class WorldGen {
     const f = clamp((z + this.half + 200) / RIVER_STEP, 0, river.length - 1.001);
     const i = Math.floor(f);
     const a = river[i], b = river[i + 1], t = f - i;
+    const near = Math.abs(x - lerp(a.x, b.x, t)), k = smoothstep(18, 95, near);
     return {
-      distance: Math.abs(x - lerp(a.x, b.x, t)) / lerp(a.stretch, b.stretch, t),
+      // Where a bend has left that line behind it, there is a valley floor and not a second river.
+      distance: Math.max(Math.min(near, 40) / lerp(a.stretch, b.stretch, t), lerp(near / lerp(a.stretch, b.stretch, t), k > 0 ? Math.abs(x - lerp(a.broad, b.broad, t)) / lerp(a.leans, b.leans, t) : 0, k)),
       level: lerp(a.level, b.level, t),
       width: lerp(a.width, b.width, t),
       strength: lerp(a.strength, b.strength, t),
@@ -344,7 +383,7 @@ export class WorldGen {
     if (s.north < 0.1) return;
     for (const river of this.rivers) {
       const r = this.riverAt(river, x, z);
-      const valley = 95;
+      const valley = 150;
       if (r.strength <= 0 || r.distance > r.width + valley) continue;
       const width = r.width + 1.6 * this.detail.get(x / 14, z / 14);
       const past = r.distance - width;
@@ -357,7 +396,7 @@ export class WorldGen {
         continue;
       }
       const bank = r.level + 0.9 * smoothstep(0, 3.5, past) + 0.012 * Math.max(0, past);
-      const t = smoothstep(4, valley, past);
+      const t = smoothstep(4, valley, past) ** 0.8;
       s.height = lerp(s.height, lerp(bank, s.height, t), r.strength);
       s.shore = Math.max(s.shore, (1 - smoothstep(0, 34, past)) * r.strength);
     }
@@ -365,22 +404,25 @@ export class WorldGen {
 
   private placeLakes(): void {
     const rng = createRng(this.seed ^ 0x1a4e);
-    for (let tries = 0; tries < 900 && this.lakes.length < CONFIG.world.lakes; tries++) {
-      const radius = 26 + 62 * rng() ** 1.6;
-      const x = (rng() * 2 - 1) * this.half * 0.76;
-      const z = (rng() * 2 - 1) * this.half * 0.72;
+    for (let tries = 0; tries < 900 && this.lakes.length < this.lay.lakes; tries++) {
+      const radius = (26 + 62 * rng() ** 1.6) * this.lay.lakeSize;
+      const x = (rng() * 2 - 1) * this.half * 0.84;
+      const z = (rng() * 2 - 1) * this.half * 0.84;
       const n = this.northness(x, z);
       if (n < 0.22 || n > 0.74) continue;
       if (this.lakes.some((l) => Math.hypot(l.x - x, l.z - z) < (l.radius + radius) * 2.1)) continue;
       if (this.rivers.some((r) => this.riverAt(r, x, z).distance < radius * 1.5 + 45)) continue;
 
       // Sit the lake at the lowest point of its rim so it never stands proud of the land.
-      let level = this.land(x, z, n);
+      let level = this.land(x, z, n), high = level;
       for (let a = 0; a < 16; a++) {
         const px = x + Math.cos((a / 8) * Math.PI) * radius * 1.3;
         const pz = z + Math.sin((a / 8) * Math.PI) * radius * 1.3;
-        level = Math.min(level, this.sample(px, pz).height);
+        const rim = this.sample(px, pz).height;
+        level = Math.min(level, rim); high = Math.max(high, rim);
       }
+      // Not halfway up a hillside.
+      if (high - level > 5 + radius * 0.32) continue;
       this.lakes.push({ x, z, radius, level: level - 0.4, id: this.lakes.length });
     }
   }

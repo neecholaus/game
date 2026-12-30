@@ -6,10 +6,10 @@ export const mission = {
     /** What the sky is doing when a game begins, and how likely each is. */
     skies: { clear: 3, wind: 1.6, snow: 1.8, rain: 1.6, thunder: 1.6 },
     /**
-     * The clearing the menu stands in: the line across the woods it may be on (part of a great ring, by angle), how far across the open ground is, how high the eye,
+     * The clearing the menu stands in: how much of the map it may be on (1 is all the way to the edges), how far across the open ground is, how high the eye,
      * how much is seen at once in degrees, how far it looks up, how far it is turned in towards the hills, and how far in front he lands.
      */
-    glade: { along: { x: 0, z: 100, wide: 720, deep: 480, from: [2.55, 3.75] }, wide: 8.5, eye: 1.55, fov: 42, up: 0.1, aside: 0.22, lands: 8 },
+    glade: { within: 0.74, wide: 8.5, eye: 1.55, fov: 42, up: 0.1, aside: 0.22, lands: 8 },
     /** The helicopter going over when a game begins: seconds until he jumps, and how long before that the crate goes out, how long it takes to slow down before that, how long the camera takes to look up, metres up, metres a second on the way and over the clearing, how far from straight at the camera, and how steeply the camera looks up over the trees before it is in sight, and how far it can be seen through the worst of the weather. */
     pass: { jumps: 3.6, crateLeads: 1.5, brakes: 1.7, looksUp: 1.2, above: 46, speed: 24, creeps: 3.5, turned: 0.4, skyline: 0.75, through: 230 },
     /** The far country as one rough picture: metres between points, how far it reaches each way, and how many trees. */
@@ -28,7 +28,7 @@ export const mission = {
     machine: [110, 170], // how far off a snowmobile stands, towards the lab
   },
   lab: {
-    away: [850, 1200], nearest: 600, // how far from where he lands, and the least that will do if there is nowhere better
+    away: [750, 1350], nearest: 600, // how far from where he lands, and the least that will do if there is nowhere better
     flat: 22, clear: 26, // metres of level ground round it, and with no trees
     crowd: 9, crowdFrom: 120, // of the dead hanging about it, and how near he is when they are put there
     team: [2, 4], // how many of them are alive

@@ -9,9 +9,11 @@ import type { WorldGen } from './WorldGen';
  */
 export function* findLabSite(gen: WorldGen, from: { x: number; z: number }): Generator<void, ShelterPlan> {
   const { away: [least, most], nearest, flat, clear } = CONFIG.lab, edge = gen.half * 0.86;
+  // A different sort of walk each time: this far, more or less.
+  const wanted = lerp(least, most, Math.random()), luck = (d: number) => Math.max(0, Math.abs(d - wanted) - 90) * 0.012;
   let best: ShelterPlan | null = null, bestScore = -Infinity;
   for (let i = 0; i < 2400; i++) {
-    if (i >= 700 && bestScore > -4) break;
+    if (bestScore === 0 && i >= 60 || i >= 700 && bestScore > -4) break;
     const a = Math.random() * Math.PI * 2, d = lerp(nearest, most, Math.sqrt(Math.random())), x = from.x + Math.sin(a) * d, z = from.z + Math.cos(a) * d, near = (s: { x: number; z: number }, r: number) => Math.hypot(s.x - x, s.z - z) < r;
     if (Math.abs(x) > edge || Math.abs(z) > edge || gen.shelters.some((s) => near(s, 65)) || gen.tents.some((t) => near(t, 45)) || gen.landmarks.some((l) => near(l, 110)) || (gen.tower && near(gen.tower, 75)) || near(gen.car, 70)) continue;
     if (gen.road?.near(x, z, 55) || gen.track.near(x, z, 45) || gen.crags?.near(x, z, 40)) continue;
@@ -24,7 +26,7 @@ export function* findLabSite(gen: WorldGen, from: { x: number; z: number }): Gen
     }
     yield;
     if (bad) continue;
-    const score = -Math.max(0, high - low - 2.5) - Math.max(0, least - d) * 0.05;
+    const score = -Math.max(0, high - low - 5) - Math.max(0, least - d) * 0.05 - luck(d);
     if (score > bestScore) { bestScore = score; best = { kind: 'lab', x, z, rotation, level: clamp(gen.sample(x, z).height, low, high), flat, clear }; }
   }
   // There has always been somewhere; if not, wherever is furthest and dry.

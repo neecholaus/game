@@ -7,6 +7,7 @@ import { num } from './Save';
 import type { Input } from '../core/input';
 import { JOINT_NAMES, restOf } from '../people/skeleton';
 import type { Player } from '../player/Player';
+import { findGlade } from '../world/glade';
 import { Helicopter } from '../world/Helicopter';
 import { HELI } from '../world/helicopterModel';
 import type { World } from '../world/World';
@@ -90,34 +91,11 @@ export class Drop {
     h.update(0.016);
     this.player.getOn(h.seat);
   }
-  /** A place in thick woods, level, dry and out of sight of anything built. Leaves `eye` at the edge of it, and gives the way to look from there. */
+  /** Leaves `eye` at the edge of the clearing, and gives the way to look from there. */
   private findGlade(world: World, luck: number): number {
-    const { glade } = CONFIG.drop, { x: mx, z: mz, wide, deep, from: [from, to] } = glade.along, { gen } = world, found: { a: number; score: number }[] = [];
-    const stand = (a: number) => {
-      this.eye.set(mx + Math.cos(a) * wide, 0, mz + Math.sin(a) * deep);
-      return Math.atan2(-Math.sin(a) * wide, Math.cos(a) * deep) - glade.aside;
-    };
-    for (let i = 0; i < 160; i++) {
-      const a = from + ((to - from) * i) / 160, way = stand(a), { x, z } = this.eye, here = gen.sample(x, z);
-      if (here.ice > 0 || here.waterDepth > 0 || here.road > 0.05 || gen.isTaken(x, z, true) || gen.crags?.near(x, z, 16)) continue;
-      let score = 0, autumn = 0;
-      for (let k = 0; k < 40; k++) {
-        // Mostly what lies ahead.
-        const off = (k % 8 - 3.5) * 0.16 + way, d = 9 + Math.floor(k / 8) * 8, px = x + Math.sin(off) * d, pz = z + Math.cos(off) * d, s = gen.sample(px, pz);
-        const rises = Math.abs(s.height - here.height) / d;
-        score += (s.ice > 0 || s.waterDepth > 0 ? -1.5 : 0) + gen.clump(px, pz) * smoothstep(0.35, 0.6, s.moisture) * 2 - Math.max(0, rises - 0.12) * 6 - s.road * 2;
-        autumn += s.bare;
-      }
-      // Dry and level where he comes down, too.
-      const land = gen.sample(x + Math.sin(way) * glade.lands, z + Math.cos(way) * glade.lands);
-      if (land.ice > 0 || land.waterDepth > 0) continue;
-      score -= Math.max(0, Math.abs(land.height - here.height) - 0.6) * 20;
-      // A little colour among the dark trees.
-      found.push({ a, score: score + 14 * Math.min(autumn / 40, 0.3) - Math.max(0, autumn / 40 - 0.5) * 30 - here.bare * 4 });
-    }
-    found.sort((p, q) => q.score - p.score);
-    const way = stand(found[Math.floor(luck * Math.min(6, found.length))]?.a ?? Math.PI);
-    gen.glade = { x: this.eye.x + Math.sin(way) * glade.wide * 0.7, z: this.eye.z + Math.cos(way) * glade.wide * 0.7 };
+    const { x, z, way } = findGlade(world.gen, luck), { wide } = CONFIG.drop.glade;
+    this.eye.set(x, 0, z);
+    world.gen.glade = { x: x + Math.sin(way) * wide * 0.7, z: z + Math.cos(way) * wide * 0.7 };
     return way;
   }
   /** Someone else is flying it now. */
