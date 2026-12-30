@@ -53,8 +53,6 @@ compass points to it, the white one north. Find whoever is left, call the helico
 **While the game is being built** the crate holds big piles of ammunition. For fewer, set `start.armed` to `false` in
 `src/config/him.ts`; `?armed` in the address then turns it on again.
 
-Plans and reminders are in [TASKS.md](TASKS.md).
-
 ## Where things live
 
 | To change | Edit |
