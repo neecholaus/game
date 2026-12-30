@@ -994,9 +994,13 @@ export class Zombies implements FoeGroup {
     const t = z.flight!, c = CONFIG.grapple, { object, bones } = z.rig;
     z.time += dt;
     z.animator.update({ x: t.middle.x, y: 0, z: t.middle.z, heading: z.heading, speed: 0, reach: 1, grab: 0.8, beat: 0, reel: 0.5, stiff: 0, lying: 0, crawl: 0, heightAt: () => t.him.y }, dt);
-    // Its legs trail after the rest of it.
-    const loose = smoothstep(0.1, 0.4, t.t);
-    bones.thighL.rotation.x += 0.75 * loose; bones.thighR.rotation.x += 0.35 * loose; bones.shinL.rotation.x += 0.7 * loose; bones.shinR.rotation.x += 0.9 * loose;
+    // Doubled up over his hip, then stretched out as it comes off, with its legs and head trailing after the rest.
+    const k = t.t / c.letsGo, fold = smoothstep(0.25, 0.6, k) * (1 - 0.75 * smoothstep(0.7, 1.05, k)), whip = smoothstep(0.45, 0.8, k), late = smoothstep(0.3, 0.75, k), kick = Math.sin(k * 7) * late;
+    bones.hips.rotation.x += fold * 0.2; bones.spine.rotation.x += fold * 0.5 - whip * 0.18; bones.chest.rotation.x += fold * 0.35 - whip * 0.16; bones.chest.rotation.z += t.side * fold * 0.25; bones.head.rotation.x += fold * 0.35 - whip * 0.45;
+    bones.thighL.rotation.x += -0.5 * fold + 0.6 * late + 0.22 * kick; bones.thighR.rotation.x += -0.2 * fold + 0.15 * late - 0.2 * kick; bones.thighL.rotation.z += 0.24 * late; bones.thighR.rotation.z -= 0.3 * late;
+    bones.shinL.rotation.x += 0.45 * fold + 0.35 * late; bones.shinR.rotation.x += 0.25 * fold + 0.8 * late - 0.3 * whip;
+    // It lets go of him and flails.
+    bones.armL.rotation.x -= whip * 0.7; bones.armR.rotation.x += whip * 0.5; bones.armL.rotation.z -= whip * 0.5; bones.armR.rotation.z += whip * 0.65;
     t.root(object.position); object.quaternion.copy(t.turn);
     z.position.set(t.middle.x, this.world.heightAt(t.middle.x, t.middle.z), t.middle.z);
     z.heading = t.way;

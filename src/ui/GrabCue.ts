@@ -1,6 +1,9 @@
 import { Vector3, type PerspectiveCamera } from 'three';
 import { clamp } from '../core/math';
 
+/** Times each word is shown under the key. */
+const TEACHES = 4;
+
 /** The key that saves him, on the one that is coming for him or has him: a ring that closes, or one to fill. */
 export class GrabCue {
   private root = document.createElement('div');
@@ -8,6 +11,9 @@ export class GrabCue {
   private key: HTMLElement;
   private word: HTMLElement;
   private at = new Vector3();
+  /** How often each word has come up: after a few times the key alone says it. */
+  private said = new Map<string, number>();
+  private saying = '';
 
   constructor(parent: HTMLElement) {
     this.root.className = 'grab-cue';
@@ -29,7 +35,12 @@ export class GrabCue {
     this.level.style.strokeDashoffset = `${100 - clamp(share) * 100}`;
     this.root.classList.toggle('held', held);
     if (this.key.textContent !== key) this.key.textContent = key;
-    if (this.word.textContent !== word) this.word.textContent = word;
+    if (!this.root.classList.contains('on') || this.saying !== word) {
+      this.saying = word;
+      const times = (this.said.get(word) ?? 0) + 1;
+      this.said.set(word, times);
+      this.word.textContent = times > TEACHES ? '' : word;
+    }
     this.root.classList.add('on');
   }
   /** A press has told. */

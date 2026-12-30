@@ -416,8 +416,9 @@ export class Player {
     if (off < 0.06 || moving || stays) this.pivoting = false;
     const levelled = this.raise > 0.05 && intent.aim !== null;
     const round = judo?.held ? judo.faces : this.grabbed && this.held && !levelled && !swing.active ? Math.atan2(this.held.x - this.position.x, this.held.z - this.position.z) : null;
+    const faced = this.heading;
     // Going over, he faces the way he rolls, and taken hold of or throwing, what he has hold of.
-    if (round !== null) { this.pivoting = false; this.heading = wrapAngle(this.heading + wrapAngle(round - this.heading) * (1 - Math.exp(-(judo ? 26 : 10) * dt))); }
+    if (round !== null) { this.pivoting = false; this.heading = wrapAngle(this.heading + wrapAngle(round - this.heading) * (1 - Math.exp(-(judo ? 18 : 10) * dt))); }
     else if (dodge?.roll) { const before = this.heading; this.heading = wrapAngle(before + wrapAngle(dodge.way - before) * (1 - Math.exp(-22 * dt))); }
     else if (!stays && (moving || striking || this.pivoting || levelled)) {
       const before = this.heading;
@@ -426,6 +427,8 @@ export class Player {
       this.heading = wrapAngle(before + turn * (1 - Math.exp(-lerp(cfg.turnSpeed, cfg.crawlTurn, this.low) * heavy(CONFIG.inventory.carryTurn) * dt)));
       turnRate = wrapAngle(this.heading - before) / Math.max(dt, 1e-3);
     }
+    // Coming up out of a throw he turns away from it no faster than he straightens.
+    if (judo && !judo.held) { const most = 7 * smoothstep(CONFIG.grapple.free, 1, judo.t) * dt; this.heading = wrapAngle(faced + clamp(wrapAngle(this.heading - faced), -most, most)); }
     const event = swing.update(dt, swing.light ? cfg.lightSwingSeconds : cfg.swingSeconds * (this.facingFoe ? cfg.foeHaste : 1) * (1 + 0.3 * Math.max(this.shiver, this.frail)));
     // Belts, ropes, logs and fires all want his hands.
     this.loadout.update(this.carrying || this.task !== null || this.down || (this.low > 0.1 && !this.gunWanted) || (this.pushing && !swing.active) || (this.leap?.over ?? null) !== null, dt);

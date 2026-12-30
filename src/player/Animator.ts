@@ -431,20 +431,24 @@ export class Animator {
       feet[0].z += wrestle * 0.17; feet[1].z -= wrestle * 0.25; feet[1].pitch += wrestle * 0.35;
       for (const [i, f] of feet.entries()) f.x += wrestle * (i ? -0.06 : 0.06);
     }
-    // Low under it, then up and over: the back rounds and the arms follow it all the way down.
-    const thrown = judo && !judo.kick ? smoothstep(0, 0.1, judo.t) * (1 - smoothstep(0.7, 1, judo.t)) : 0;
+    // In under it with the knees bent, hips first, then up and round: each part of him follows the one below it a moment later, and he runs on past the end.
+    const thrown = judo && !judo.kick ? smoothstep(0, 0.12, judo.t) * (1 - smoothstep(0.62, 1, judo.t)) : 0;
     const kicks = judo?.kick ? smoothstep(0, 0.3, judo.t) * (1 - smoothstep(0.45, 1, judo.t)) : 0;
-    if (thrown > 0.01) {
-      const { t, side, behind } = judo!, under = smoothstep(0.02, 0.22, t) * (1 - smoothstep(0.3, 0.5, t)), over_ = smoothstep(0.25, 0.56, t);
-      bones.hips.position.y -= thrown * (0.13 + 0.15 * under + 0.12 * over_); bones.hips.position.z -= thrown * 0.1 * over_;
-      bones.hips.rotation.x += thrown * (0.1 + 0.35 * over_); bones.hips.rotation.y -= thrown * side * 0.35 * under;
-      bones.spine.rotation.x += thrown * lerp(-0.12, 0.62, over_); bones.spine.rotation.y += thrown * side * lerp(-0.45, 0.3, over_); bones.spine.rotation.z -= thrown * side * 0.22 * over_;
-      bones.chest.rotation.x += thrown * lerp(-0.1, 0.42, over_); bones.chest.rotation.y += thrown * side * lerp(-0.45, 0.35, over_);
-      bones.head.rotation.x -= thrown * 0.35 * over_; bones.head.rotation.y -= thrown * side * lerp(-0.4, 0.1, over_);
-      // One leg is out straight for it to go over; the other takes the weight.
-      const out = side > 0 ? 0 : 1;
-      feet[out].x += thrown * side * 0.16; feet[out].z += thrown * (behind ? 0.12 : 0.36);
-      feet[1 - out].x -= thrown * side * 0.1; feet[1 - out].z -= thrown * 0.22;
+    if (thrown > 0.001) {
+      const { t, side, behind } = judo!, lets = CONFIG.grapple.letsGo;
+      const under = (late: number) => smoothstep(late, lets * 0.42 + late, t) * (1 - smoothstep(lets * 0.5 + late, lets * 0.95 + late, t)), round = (late: number) => smoothstep(lets * 0.4 + late, lets * 1.12 + late, t);
+      const spent = smoothstep(lets, lets + 0.14, t) * (1 - smoothstep(lets + 0.14, lets + 0.42, t));
+      const low = under(0), drive = smoothstep(lets * 0.35, lets * 0.7, t) * (1 - smoothstep(lets * 0.7, lets * 1.1, t));
+      bones.hips.position.y -= thrown * (0.08 + 0.2 * low - 0.06 * drive + 0.13 * round(0.02) + 0.05 * spent); bones.hips.position.z -= thrown * (0.1 * round(0) - 0.06 * low); bones.hips.position.x += thrown * side * 0.09 * (low - round(0));
+      bones.hips.rotation.x += thrown * (0.12 * low + 0.42 * round(0)); bones.hips.rotation.y += thrown * side * (-0.42 * low + 0.28 * round(0)); bones.hips.rotation.z -= thrown * side * 0.1 * drive;
+      bones.spine.rotation.x += thrown * (0.1 * low + 0.46 * round(0.03) + 0.1 * spent); bones.spine.rotation.y += thrown * side * (-0.34 * under(0.03) + 0.34 * round(0.03)); bones.spine.rotation.z -= thrown * side * (0.24 * round(0.03) - 0.12 * under(0.03));
+      bones.chest.rotation.x += thrown * (0.05 * low + 0.36 * round(0.06) + 0.12 * spent); bones.chest.rotation.y += thrown * side * (-0.36 * under(0.06) + 0.42 * round(0.06)); bones.chest.rotation.z -= thrown * side * 0.12 * round(0.06);
+      // His eyes go where it is going to land, before the rest of him.
+      bones.head.rotation.x += thrown * (0.12 * low - 0.3 * round(0.08)); bones.head.rotation.y += thrown * side * (0.3 * under(-0.02) - 0.12 * round(0.08));
+      // One leg goes out for it to come over; the other steps round behind, then takes his weight.
+      const out = side > 0 ? 0 : 1, step = Math.sin(Math.PI * clamp(t / (lets * 0.55))), after = Math.sin(Math.PI * clamp((t - lets * 0.55) / (lets * 0.7)));
+      feet[out].x += thrown * side * (0.1 + 0.1 * low); feet[out].z += thrown * (behind ? 0.14 : 0.3) * smoothstep(0, lets * 0.5, t); feet[out].y += thrown * 0.09 * step; feet[out].pitch += thrown * 0.25 * step;
+      feet[1 - out].x -= thrown * side * 0.1; feet[1 - out].z -= thrown * (0.24 - 0.14 * low); feet[1 - out].y += thrown * 0.1 * after; feet[1 - out].pitch += thrown * (0.35 * round(0) + 0.3 * after);
     }
     if (kicks > 0.01) {
       const f = feet[1];
@@ -564,7 +568,7 @@ export class Animator {
       else if (free > 0.02) this.reach('R', grip('R'), free, new Vector3(-0.9, -0.5, -0.2));
     }
     if (lying) this.lying.arms(lying, (side, target, amount, elbow) => this.reach(side, target, amount, elbow));
-    const armed = this.loadout.inHand ? this.loadout.drawn : 0, clings = judo && !judo.kick ? smoothstep(0, 0.08, judo.t) * (1 - smoothstep(0.6, 0.85, judo.t)) : 0;
+    const armed = this.loadout.inHand ? this.loadout.drawn : 0, clings = judo && !judo.kick ? smoothstep(0, 0.1, judo.t) * (1 - smoothstep(CONFIG.grapple.letsGo + 0.02, CONFIG.grapple.letsGo + 0.34, judo.t)) : 0;
     if (Math.max(wrestle, clings) > 0.01) {
       // On its shoulders to hold it off, or in its clothes to bring it over. A hand with a weapon in it helps less.
       object.updateWorldMatrix(true, true);

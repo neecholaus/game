@@ -101,15 +101,17 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
 .compass.large .goal { stroke-width: 3; animation: this-way 1.3s ease-in-out infinite; }
 @keyframes this-way { 50% { stroke-width: 4.6; stroke: #ffe98a; } }
 @media (prefers-reduced-motion: reduce) { .compass, .compass p { transition: none; } .compass.large .goal { animation: none; } }
-.grab-cue { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 5px; transform: translate(-50%, -50%); opacity: 0; pointer-events: none; }
-.grab-cue.on { opacity: 1; }
-.grab-cue > div { position: relative; width: 58px; height: 58px; display: grid; place-items: center; border-radius: 50%; background: rgb(11 14 18 / 0.5); }
-.grab-cue svg { position: absolute; inset: 0; transform: rotate(-90deg); }
-.grab-cue circle { fill: none; stroke: rgb(96 100 107 / 0.5); stroke-width: 4; }
-.grab-cue .level { stroke: #e4dfd2; stroke-dasharray: 100; }
-.grab-cue.held .level { stroke: #e0301e; }
-.grab-cue kbd { font: inherit; font-size: 22px; font-weight: 700; color: #f2eee4; }
-.grab-cue span { font-size: 15px; font-weight: 600; color: #f2eee4; text-shadow: 0 1px 6px rgb(8 11 15 / 0.95); }
+.grab-cue { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 4px; transform: translate(-50%, -50%) scale(1.12); opacity: 0; pointer-events: none; transition: opacity 0.14s ease-out, transform 0.18s ease-out; }
+.grab-cue.on { opacity: 0.92; transform: translate(-50%, -50%); }
+.grab-cue > div { position: relative; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: rgb(11 14 18 / 0.42); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.grab-cue svg { position: absolute; inset: -2px; transform: rotate(-90deg); }
+.grab-cue circle { fill: none; stroke: rgb(255 255 255 / 0.16); stroke-width: 2.4; }
+.grab-cue .level { stroke: rgb(255 255 255 / 0.92); stroke-dasharray: 100; stroke-linecap: round; }
+.grab-cue.held .level { stroke: #ee6a5a; }
+.grab-cue kbd { font: inherit; font-size: 13px; font-weight: 600; line-height: 1; color: #fff; text-shadow: 0 0 3px rgb(8 11 15 / 0.7); }
+.grab-cue span { font-size: 11.5px; font-weight: 500; color: rgb(255 255 255 / 0.85); text-shadow: 0 1px 4px rgb(8 11 15 / 0.9); }
+.grab-cue span:empty { display: none; }
+@media (prefers-reduced-motion: reduce) { .grab-cue { transition: none; } }
 
 .vitals { position: absolute; right: 34px; bottom: 30px; display: flex; gap: 7px; }
 .vital { width: 24px; height: 24px; opacity: 0; transition: opacity 0.35s; }

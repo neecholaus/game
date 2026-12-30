@@ -25,12 +25,14 @@ export function createGrapple(g: Parts, hud: HTMLElement, stops: (seconds: numbe
     };
     return score(1) <= score(-1) ? 1 : -1;
   }
+  /** Just above its head, wherever that is. */
+  const over = (z: Zombie) => { z.rig.bones.head.getWorldPosition(at); at.y += 0.42; return at; };
   /** Down it goes, or if it is on its belly already, off it goes. */
   function hurl(z: Zombie): boolean {
     if (!player.canGrapple || z.snagged) return false;
     if (!player.stamina.spend(CONFIG.stamina[z.crawls ? 'step' : 'throw'], true)) return false;
     const { position: p } = player, from = Math.atan2(z.position.x - p.x, z.position.z - p.z);
-    const t = new Throw(p, from, player.heading, sideFor(z, from), !throws(z));
+    const t = new Throw(p, from, player.heading, sideFor(z, from), !throws(z), Math.hypot(z.position.x - p.x, z.position.z - p.z));
     player.grapple(t);
     if (t.kick) zombies.kickOff(z, t); else zombies.hurl(z, t);
     asked = 0; input.used('KeyR');
@@ -75,8 +77,8 @@ export function createGrapple(g: Parts, hud: HTMLElement, stops: (seconds: numbe
     /** Once the camera is where it will be for this picture. */
     show(): void {
       const { lunging: z, holder } = zombies, key = input.label('KeyF');
-      if (player.held && player.grabbed && holder && !player.down) return cue.show(at.copy(holder.position).setY(holder.position.y + (holder.below ? 0.8 : 2.2)), rig.camera, clamp(player.struggle / zombies.hold(holder)), true, key, 'Break free');
-      if (z && !player.down && player.canGrapple && player.stamina.level > CONFIG.stamina.throw * 0.6 && !z.snagged) return cue.show(at.copy(z.position).setY(z.position.y + (z.crawls ? 0.8 : 2.2)), rig.camera, 1 - z.time / c.lungeSeconds, false, key, z.crawls ? 'Kick' : 'Throw');
+      if (player.held && player.grabbed && holder && !player.down) return cue.show(over(holder), rig.camera, clamp(player.struggle / zombies.hold(holder)), true, key, 'Break free');
+      if (z && !player.down && player.canGrapple && player.stamina.level > CONFIG.stamina.throw * 0.6 && !z.snagged) return cue.show(over(z), rig.camera, 1 - z.time / c.lungeSeconds, false, key, z.crawls ? 'Kick' : 'Throw');
       cue.hide();
     },
   };

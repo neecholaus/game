@@ -48,16 +48,16 @@ export const him = {
     lungeSeconds: 0.55, // from its lunge to its hands being on him: how long there is to act
     early: 0.16, // seconds too soon that a press still counts
     first: 1.35, // metres within which he can take hold of one that is after him before it lunges
-    throwSeconds: 0.72, kickSeconds: 0.42,
-    letsGo: 0.52, free: 0.72, // shares of that at which it leaves his hands, and he can do something else
+    throwSeconds: 0.98, kickSeconds: 0.42,
+    letsGo: 0.48, free: 0.7, // shares of that at which it leaves his hands, and he can do something else
     round: 1.65, // radians round him it is swung, from in front
-    flips: 3.5, // radians it has gone over by when he lets go
-    flings: 1.5, slams: 2.6, spins: 6, // metres a second outwards and down, and radians a second, after that
+    flips: 4.1, // radians it has gone over by when he lets go
+    slams: 0.9, spins: 9, // metres a second further down he drives it as he lets go, and the most it may still be turning, in radians a second
     harms: 0.3, // of a full axe blow
     stuns: [1.3, 2.1], // seconds it lies there before it starts to get up
     bowls: 1.15, bowledOver: 0.65, // metres round where it lands that others are caught by it, and the chance they go down
     tap: 0.17, leans: 0.75, walks: 0.45, // what a tap of F, a second of holding it and a second of pulling away are worth, against `breakFree`
-    stops: 0.07, // seconds everything catches as it lands
+    stops: 0.045, // seconds everything catches as it lands
   },
   /** A controller. How fast the stick turns the view can also be set in the menus. */
   pad: {
