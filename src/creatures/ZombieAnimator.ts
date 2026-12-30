@@ -12,6 +12,8 @@ export interface ZombieMotion {
   x: number; y: number; z: number; heading: number; speed: number; /** Being thrown by a blow, metres a second, ahead or back. */ stagger?: number;
   /** 0 to 1 each: reaching for someone, holding on to them, hammering on something, reeling from a blow. */
   reach: number; grab: number; beat: number; reel: number;
+  /** How far through raking at him with one hand, 0 to 1, or 0 for not. */
+  claw?: number;
   /** Frozen stiff: 1 stops it dead in whatever pose it was in. Shaking loose shows as it thaws. */
   stiff: number;
   /** Flat on the ground, face down (1) or on its back (-1), or up (0). */
@@ -47,6 +49,8 @@ export class ZombieAnimator {
   private time = Math.random() * 60;
   private move = 0; private reach = 0; private grab = 0; private beat = 0; private reel = 0;
   private lie = 0;
+  /** Drawing an arm back, and bringing it across, and which arm this time. */
+  private drawn = 0; private raked = 0; private rakes = 1;
   private crawl = 0;
   /** How it drags itself, with what limbs it has. `drags.pace` is how fast that carries it at this moment. */
   readonly drags = new Crawl();
@@ -105,6 +109,10 @@ export class ZombieAnimator {
     this.crawl = damp(this.crawl, s.crawl, 4, dt);
     this.jolt.update(dt);
     this.flinch.update(dt);
+    const claw = s.claw ?? 0;
+    if (claw > 0 && this.drawn < 0.02 && claw < 0.1) this.rakes = this.rig.lost.has('foreL') ? -1 : this.rig.lost.has('foreR') ? 1 : -this.rakes;
+    this.drawn = claw > 0 ? smoothstep(0, 0.32, claw) * (1 - smoothstep(0.74, 1, claw)) : damp(this.drawn, 0, 10, dt);
+    this.raked = claw > 0 ? smoothstep(0.34, 0.6, claw) : damp(this.raked, 0, 10, dt);
     const { move, reach, grab, beat, reel, bad, crawl } = this, down = Math.abs(this.lie), run = smoothstep(2, 3.4, s.speed);
     const ground = s.heightAt(s.x, s.z);
     this.rootY = this.rootY === null || Math.abs(this.rootY - ground) > 1.5 ? ground : damp(this.rootY, ground, 14, dt);
@@ -155,6 +163,12 @@ export class ZombieAnimator {
     const stoop = this.stoop * (1 - reach * 0.45) * up;
     bones.spine.rotation.set(stoop * (1 - haste * 0.35) + st.stoop * much + 0.1 * move + haste * 0.12 + run * 0.12 + bounce * haste * 0.06 + trip * 0.35 + grab * 0.12 - reel * this.given * 0.13 - cry * 0.2, -this.twist * 0.3 + sway * (0.1 * move - 0.24 * haste * st.twist), this.tilt * 0.5 - 0.1 * lurch - this.bank * 0.5 - stride * haste * 0.12);
     bones.chest.rotation.set(stoop * 0.8 * (1 - haste * 0.35) + st.stoop * 0.6 * much + breath * 0.02 + grab * 0.12 - reel * this.given * 0.1 + beat * 0.1 + trip * 0.2 - cry * 0.3, this.twist * 0.5 - sway * (0.16 * move + 0.26 * haste * st.twist) + reel * 0.4 * bad, this.tilt * 0.4 + shake - stride * haste * 0.1);
+    if (this.drawn > 0.01) {
+      // Shoulders wound back, then thrown round and forward after the hand.
+      const { drawn, raked, rakes } = this;
+      bones.spine.rotation.y += drawn * rakes * lerp(0.3, -0.35, raked); bones.chest.rotation.y += drawn * rakes * lerp(0.35, -0.45, raked);
+      bones.spine.rotation.x += drawn * lerp(-0.12, 0.28, raked);
+    }
     // The head hangs until there is something to look at, then lolls up at it.
     const bow = this.bow * (1 - Math.max(reach, grab) * 0.95);
     bones.head.rotation.set(bow - stoop * reach * 1.1 - reel * this.given * 0.2 + down * 0.3 - (grab > 0.3 ? 0.18 * Math.sin(this.time * 13) * grab : 0), -this.twist * 0.6 + slow * 0.12, this.tilt * 1.1 + lurch * 0.1 + shake * 2, 'YXZ');
@@ -199,6 +213,12 @@ export class ZombieAnimator {
       bones[`fore${side}`].rotation.set(-bend * 0.75, sign * bend * -0.35, sign * bend * 0.25);
       bones[`hand${side}`].rotation.set(0.5 * raise - 0.2 + (elbow - slung) * 0.45 - cry * 0.5, 0, sign * slung * 0.25);
       if (crawl > 0.01 && grab > 0.01) { const arm = bones[`arm${side}`].rotation; arm.set(lerp(arm.x, -2.5 - bash * 0.3, crawl * grab), lerp(arm.y, 0, crawl), lerp(arm.z, -sign * 0.4, crawl * grab)); }
+      if (this.drawn > 0.01 && sign === this.rakes) {
+        const { drawn, raked } = this;
+        arm_.x = lerp(arm_.x, lerp(-2.35, -0.75, raked), drawn); arm_.y = lerp(arm_.y, sign * lerp(0.35, -0.75, raked), drawn); arm_.z = lerp(arm_.z, -sign * lerp(0.15, 0.75, raked), drawn);
+        bones[`fore${side}`].rotation.x = lerp(bones[`fore${side}`].rotation.x, lerp(-1.25, -0.25, raked), drawn);
+        bones[`hand${side}`].rotation.x = lerp(bones[`hand${side}`].rotation.x, lerp(-0.6, 0.5, raked), drawn);
+      }
       const leg = bones[`thigh${side}`].rotation;
       bones[`skirt${side}`].rotation.set(leg.x * (leg.x < 0 ? 0.62 : 0.5), 0, leg.z * 0.6);
     });

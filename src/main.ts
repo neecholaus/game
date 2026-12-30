@@ -608,6 +608,11 @@ molotovs.onBreak = (where, lit) => {
 survivors.hot = spills;
 torch.onOut = () => { sound.play('hiss', 0.6); hud.notify('Your torch burned out'); };
 
+zombies.onClaw = (from) => {
+  condition.hurt(CONFIG.zombies.claw, 'The dead tore you down.');
+  if (Math.random() < 0.5) blows.bleed(self, wound.copy(player.position).setY(player.position.y + 1.25), from, 0.25);
+  sound.play('cloth', 0.9);
+};
 zombies.onBite = (from) => {
   condition.hurt(CONFIG.zombies.bite, 'The dead pulled you down.');
   blows.bleed(self, wound.copy(player.position).setY(player.position.y + 1.3), from, 0.6);
@@ -620,7 +625,7 @@ wolves.onBite = (from) => {
   condition.hurt(CONFIG.wolves.bite, 'Wolves brought you down.');
   blows.bleed(self, wound.copy(player.position).setY(player.position.y + 1), from, 0.75);
 };
-condition.onHurt = () => { if (molotovs.held?.lit) { molotovs.letFall(); hands.handFree(); hud.notify('He dropped it'); } vignette.flash(); rig.kick(1.6); player.interrupt(); };
+condition.onHurt = (_, amount) => { if (molotovs.held?.lit && amount > 0.08) { molotovs.letFall(); hands.handFree(); hud.notify('He dropped it'); } vignette.flash(); rig.kick(amount > 0.08 ? 1.6 : 0.8); player.interrupt(); };
 condition.onBleed = () => hud.notify(bag.count('bandage') || bag.count('kit') ? 'You are bleeding. Press H' : 'You are bleeding');
 medicine.onStart = () => sound.play('cloth');
 medicine.onDone = (what) => { blood.close(self); sound.play('cloth', 0.6); hud.notify(what === 'kit' ? 'Wounds dressed' : 'Bleeding stopped'); };

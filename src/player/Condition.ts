@@ -9,8 +9,8 @@ import { num } from '../game/Save';
 export class Condition {
   health = 1;
   bleeding = false;
-  /** Called with what is left after a wound. */
-  onHurt: (health: number) => void = () => {};
+  /** Called with what is left after a wound, and how much it took. */
+  onHurt: (health: number, amount: number) => void = () => {};
   onBleed: () => void = () => {};
   onCollapse: (cause: string) => void = () => {};
   private rest = 0;
@@ -27,7 +27,7 @@ export class Condition {
     this.rest = CONFIG.health.restSeconds;
     if (!this.bleeding && amount >= CONFIG.health.bleedFrom && Math.random() < CONFIG.health.bleedChance) { this.bleeding = true; this.onBleed(); }
     this.lose(amount);
-    this.onHurt(this.health);
+    this.onHurt(this.health, amount);
     if (this.down) this.onCollapse(cause);
   }
 

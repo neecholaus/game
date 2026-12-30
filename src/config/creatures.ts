@@ -66,9 +66,14 @@ export const creatures = {
     glances: 0.35, // chance a full swing misses the head and only staggers it
     lunges: 2.05, lungePace: 6.4, // metres off it throws itself at him, and how fast at most
     lungeAgain: 0.8, // seconds after one misses before another tries
-    firstBite: 1.05, // seconds it has hold of him before it bites
-    biteEvery: 1.25, // seconds, while it holds on
-    biteGap: 0.8, // and between any two bites, however many have hold of him
+    firstBite: 0.65, // seconds it has hold of him before it bites
+    biteEvery: 1.1, // seconds, while it holds on
+    biteGap: 0.6, // and between any two bites, however many have hold of him
+    claw: 0.05, // share of his health lost to a rake of its hands, which needs no hold on him
+    clawsFrom: 1.2, clawReach: 1.4, // metres off it starts one, and how far off it still lands
+    clawSeconds: 0.75, clawLands: 0.5, // how long one takes, and the share of that at which it lands
+    clawEvery: 1.3, clawGap: 0.4, // seconds between one's own, more or less, and between any two however many are round him
+    breath: 0.6, // seconds without either once he has fought loose
     knotsFrom: 240, // metres from the cabin before whole knots of them turn up
     knot: 5, // how many extra in one, up to twice this
     breakFree: 0.85, // seconds of pulling away, which shakes off all of them
