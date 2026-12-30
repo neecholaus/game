@@ -72,6 +72,7 @@ import { Keys } from './gear/Keys';
 import type { Parts } from './game/parts';
 import { Dashboard } from './car/Dashboard';
 import { Herd } from './creatures/Herd';
+import { Hordes } from './creatures/Hordes';
 import { Mine } from './world/Mine';
 import { Trailer } from './world/Trailer';
 import { Landmarks } from './game/Landmarks';
@@ -227,6 +228,8 @@ const parts: Parts = {
 const herd = new Herd(parts);
 const landmarks = (parts.landmarks = new Landmarks(parts));
 const mission = (parts.mission = new Mission(parts, drop));
+const hordes = new Hordes(parts, () => (mission.phase === 'seek' ? mission.goal : null));
+hordes.onMeet = () => reading.say('A horde. They have not noticed you.', `Crouch with ${input.label('KeyC')} and go round behind them, or throw a flare to draw them off. If you shoot, they will all come.`);
 const surprises = (parts.surprises = new Surprises(parts)), underfoot = new Underfoot(parts);
 scene.add(mine.object, underfoot.group, landmarks.group, surprises.group, alarm.group, car.model.object, world.group, player.rig.object, snowfall.points, rain.lines, lightning.bolt, footprints.mesh, furrow.mesh, puffs.points, pickups.group, wood.group, fires.group, wildfire.group, torch.group, flares.group, molotovs.group, spills.group, alight.group, rolling.group, headlamp.group, wolves.group, grazers.group, zombies.group, survivors.group, birds.group, sensesView.group, sled.group, garage.group, gunfire.group, blood.mesh, limbs.group, drop.heli.model.object, drop.homeward.line.mesh, crate.object, mission.group);
 
@@ -275,6 +278,7 @@ function startRun(full = CONFIG.start.armed || askedArmed, again = false): void 
   mine.enter(world);
   landmarks.reset();
   herd.enter();
+  hordes.enter();
   surprises.enter();
   underfoot.enter();
   mission.enter(world);
@@ -409,7 +413,7 @@ const save = new Save(slot)
     save: () => mission.save(),
     load: (s: ReturnType<typeof mission.save>) => { mission.load(s); if (s.stands) garage.bring({ x: drop.landed.x, z: drop.landed.z, heading: 0 }); },
   })
-  .addLater('trail', { save: () => mission.trail.save(), load: (s: ReturnType<typeof mission.trail.save> | null) => { mission.trail.load(s); if (!s) mission.trail.begin(drop.landed); } }).add('garage', garage).add('car', car).add('alarm', alarm).add('dash', dash).add('surprises', surprises).add('landmarks', landmarks).add('herd', herd).add('grazers', grazers).add('boot', boot)
+  .addLater('hordes', hordes).addLater('trail', { save: () => mission.trail.save(), load: (s: ReturnType<typeof mission.trail.save> | null) => { mission.trail.load(s); if (!s) mission.trail.begin(drop.landed); } }).add('garage', garage).add('car', car).add('alarm', alarm).add('dash', dash).add('surprises', surprises).add('landmarks', landmarks).add('herd', herd).add('grazers', grazers).add('boot', boot)
   .add('crate', { save: () => crate.save(), load: (s: ReturnType<typeof crate.save>) => crate.load(s ?? { x: player.position.x + 3, z: player.position.z, heading: 0, trunk: { open: false, left: [], packed: [] } }, world, armed) });
 
 /** Pick the last run up again. If any of it is damaged, it is back to the menu with a new world. */
@@ -993,6 +997,7 @@ function update(dt: number): void {
   surprises.update(dt);
   underfoot.update(dt);
   landmarks.update(dt);
+  if (drop.phase === 'done' && mission.phase === 'seek') hordes.update(dt);
   herd.update(dt);
   const lure = (surprises.list.find((s) => s.id === 'generator') as Generator).lure, showing = car.brightness > 0.15 && garage.dark > 0.35 && !car.seated;
   senses.lures = spills.list.length || showing || lure ? [...flares.lying, ...spills.list, ...(showing ? [{ ...car.shining.from, draws: CONFIG.car.draws }] : []), ...(lure ? [lure] : [])] : flares.lying;
@@ -1119,4 +1124,4 @@ void Promise.all([wolvesMade, deerMade, peopleMade]).then(() => {
 void sound.ready.then(() => loading.done('sounds'));
 
 // Handy in the browser console: blackfrost.goTo(x, z)
-if (import.meta.env.DEV) Object.assign(window, { blackfrost: { underfoot, padMenu, pollPad: (dt: number) => { input.pad.riding = garage.ridden !== null; input.pad.slows = sightsSlow(); input.poll(padMenu.root === null, dt); padMenu.update(dt); }, grapple, wheel, keys, bagView, grazers, herd, mine, landmarks, surprises, dash, trailer, alarm, car, boot, molotovs, spills, alight, hands, garage, CONFIG, GEAR, puffs, limbs, goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, guns, get gun() { return player.gun; }, torch, wolves, zombies, survivors, foes, birds, senses, sensesView, flares, headlamp, rest, charted, food, chest, homestead, reading, condition, cold, medicine, bag, gather, clock, weather, winter, lightning, rain, applyMood, loadSeed, MOODS, update, beginAgain, drop, crate, mission, mainMenu, ending, vignette, hud, render: () => renderer.render(), sizeTo: (w: number, h: number, ratio: number) => { drawHeight = renderer.resize(w, h, ratio); rig.camera.aspect = w / h; rig.camera.updateProjectionMatrix(); }, gl: renderer.gl, renderer, pause, get world() { return world; } } });
+if (import.meta.env.DEV) Object.assign(window, { blackfrost: { hordes, underfoot, padMenu, pollPad: (dt: number) => { input.pad.riding = garage.ridden !== null; input.pad.slows = sightsSlow(); input.poll(padMenu.root === null, dt); padMenu.update(dt); }, grapple, wheel, keys, bagView, grazers, herd, mine, landmarks, surprises, dash, trailer, alarm, car, boot, molotovs, spills, alight, hands, garage, CONFIG, GEAR, puffs, limbs, goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, guns, get gun() { return player.gun; }, torch, wolves, zombies, survivors, foes, birds, senses, sensesView, flares, headlamp, rest, charted, food, chest, homestead, reading, condition, cold, medicine, bag, gather, clock, weather, winter, lightning, rain, applyMood, loadSeed, MOODS, update, beginAgain, drop, crate, mission, mainMenu, ending, vignette, hud, render: () => renderer.render(), sizeTo: (w: number, h: number, ratio: number) => { drawHeight = renderer.resize(w, h, ratio); rig.camera.aspect = w / h; rig.camera.updateProjectionMatrix(); }, gl: renderer.gl, renderer, pause, get world() { return world; } } });

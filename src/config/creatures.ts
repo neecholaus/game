@@ -116,6 +116,16 @@ export const creatures = {
     turnedBy: 100, drawnFor: 45, // reach of a noise that turns all of it, and seconds before it takes up its line again
     heardFrom: 170,
   },
+  /** Knots of a dozen or so wandering the country all the time, to be fought or slipped past. */
+  hordes: {
+    enabled: true,
+    count: 3, size: [9, 15], // about at once within `forgets` of him, and how many in each
+    first: 25, settles: 20, every: 75, // seconds into a run the first is put down, between one and the next, and before a lost one is made up for
+    from: [120, 230], ahead: 0.7, // metres off they start, and the share of them that start across the way he is going
+    apart: 90, clearOfGoal: 110, forgets: 330, // metres between any two, from the lab, and behind him at which one is given up
+    strolls: [40, 110], stands: [4, 16], pace: 0.95, // metres they go at a time, seconds they stand between, and speed as a share of a walk
+    heardFrom: 75, noticed: 65, // metres off they are heard, and off which the first is pointed out to him
+  },
   /** Deer and elk. */
   grazers: {
     enabled: true, cell: 170, share: 0.42, elkShare: 0.38, // one square of country in so many has a band, and how many of those are elk

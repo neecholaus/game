@@ -96,6 +96,8 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Colours the shelters are painted | `PAINTS` in `src/world/shelters/layout.ts`; the village's huts in the same file |
 | The fishing village and its bell | `placeVillage` in `src/world/landmarks.ts`, `src/world/props/harbour.ts`, `landmarks` in `src/config/land.ts` |
 | The mine: its shape, finds and who waits in it | `MINE` and `placeMine` in `src/world/landmarks.ts`, `src/world/Mine.ts` |
+| Wandering hordes: how many, how big, how near they start | `hordes` in `src/config/creatures.ts`, `src/creatures/Hordes.ts` |
+| What the dead do to him: bites, rakes of the hand, how often | `bite`, `claw` and those after them in `zombies`, `src/config/creatures.ts` |
 | The herd: how many, when it sets off, how near home it passes, what turns it | `herd` in `src/config/creatures.ts`, `src/creatures/Herd.ts` |
 | Deer and elk: how many, how near they let him, how they run | `grazers` in `src/config/creatures.ts`, `src/creatures/Grazers.ts` |
 | What deer and elk look like | `LOOKS`, `ANTLERS` and `shapes` in `src/creatures/deerModel.ts`; fur is in `src/creatures/fur.ts` |
