@@ -5,6 +5,7 @@ import { pointing, standing } from './frames';
 import { CONFIG } from '../config';
 import type { Firearm } from './Firearm';
 import { PISTOL } from './pistolModel';
+import { REST } from '../people/arms';
 import { SHELL } from './Repeater';
 import { LOADING, type SelfLoader } from './SelfLoader';
 import type { Body, Hold, Pose } from './types';
@@ -227,6 +228,9 @@ export class LongGunHold implements Hold {
   }
 }
 
+/** The way the right elbow and wrist hinge, on the arm at rest. */
+const ACROSS = v(1, -1, 0).normalize();
+
 /** One hand by the thigh, or both out in front. The left keeps a torch if it has one. */
 export class PistolHold implements Hold {
   raise = 0;
@@ -234,6 +238,7 @@ export class PistolHold implements Hold {
   magazine: Loose | null = null;
   loading = 0;
   jolt = 0;
+  private sag = new Give(160, 14);
   constructor(private gun: SelfLoader) {}
 
   pose(body: Body, share: number): Pose {
@@ -241,8 +246,9 @@ export class PistolHold implements Hold {
     this.kick = t < 0.5 ? Math.min(1, t * 60) * Math.exp(-t * 14) : 0;
     this.loading = damp(this.loading, gun.loading ? 1 : 0, gun.loading ? 14 : 10, body.dt);
     this.jolt = 0;
-    // Hanging, it follows the forearm with the wrist a little cocked.
-    const fore = arms.forearm(), low = pointing(fore.clone().add(v(0, 0.12, 0.45)), v(0.1, 0.35, 1));
+    // It is fixed in the fist, so that however the arm swings it goes along: muzzle down by the thigh, and level when the elbow bends.
+    const wrist = arms.wrist(), jog = body.run * body.move, cock = lerp(0.42, 0.1, jog) + this.sag.step(body.bob * 0.07 * jog, body.dt);
+    const hinge = ACROSS.clone().applyQuaternion(wrist), ahead = REST.R.clone().applyQuaternion(wrist).applyAxisAngle(hinge, -cock), low = pointing(ahead, ahead.clone().cross(hinge));
     const hanging = arms.palm('R').sub(PISTOL.grip.clone().applyQuaternion(low));
     const up = smoothstep(0, 1, this.raise);
     const aimed = body.aim.clone().addScaledVector(body.up, this.kick * 0.24).normalize(), level = pointing(aimed, body.up);
@@ -269,7 +275,8 @@ export class PistolHold implements Hold {
     lying?.lift(at, turn, [PISTOL.muzzle, PISTOL.well]);
     const on = (p: Vector3) => p.clone().applyQuaternion(turn).add(at);
     const mine = Math.max(up, l, body.flat), down = lying && body.flat > 0.5;
-    if (mine > 0.01) arms.reach('R', on(PISTOL.grip), share * mine, down ? lying.elbows.R : lerp(0, 0.15, up));
+    // The gun sets off from his palm, so the hand can be with it from the start: it must not lag behind on the way up.
+    if (mine > 0.001) arms.reach('R', on(PISTOL.grip), share * smoothstep(0, 0.12, mine), down ? lying.elbows.R : lerp(0, 0.15, up));
 
     const p = gun.feeding, left = share * mine * (1 - body.leftBusy);
     this.magazine = null;

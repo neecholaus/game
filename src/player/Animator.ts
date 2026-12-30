@@ -87,6 +87,8 @@ class Spring {
   }
 }
 
+const STILL_HAND = new Quaternion();
+
 /**
  * Procedural walk, run and idle. The stride is driven by distance covered, and each
  * foot is placed on the real ground with leg IK, so feet neither skate nor float.
@@ -162,9 +164,10 @@ export class Animator {
     reach: (side, target, amount, elbow = 0) => this.reach(side, target, amount, elbow),
     palm: (side) => {
       const { bones } = this.rig, fore = bones[`fore${side}`], arm = bones[`arm${side}`];
-      return PALM[side].clone().add(bones[`hand${side}`].position).applyQuaternion(fore.quaternion).add(fore.position).applyQuaternion(arm.quaternion).add(arm.position);
+      return PALM[side].clone().applyQuaternion(bones[`hand${side}`].quaternion).add(bones[`hand${side}`].position).applyQuaternion(fore.quaternion).add(fore.position).applyQuaternion(arm.quaternion).add(arm.position);
     },
     forearm: () => REST.R.clone().applyQuaternion(this.rig.bones.foreR.quaternion).applyQuaternion(this.rig.bones.armR.quaternion),
+    wrist: () => this.rig.bones.armR.quaternion.clone().multiply(this.rig.bones.foreR.quaternion).multiply(this.rig.bones.handR.quaternion),
   };
 
   update(s: MotionState, dt: number): void {
@@ -663,6 +666,8 @@ export class Animator {
     // Elbows hang down and out, or flare up behind, unless told where to point.
     const flare = typeof elbow === 'number' ? elbow : 0;
     poseReach(this.rig.bones, side, target, amount, typeof elbow !== 'number' ? elbow : new Vector3(side === 'L' ? 0.7 : -0.7, lerp(-1, 0.25, flare), lerp(-0.25, -0.8, flare)));
+    // A hand with something to hold does not swing at the wrist.
+    this.rig.bones[`hand${side}`].quaternion.slerp(STILL_HAND, amount);
   }
 
   /** `swing` moves the upper arm; `trail` is the same motion later, so the forearm and hand drag behind. */

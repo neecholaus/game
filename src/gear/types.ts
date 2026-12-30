@@ -14,6 +14,8 @@ export interface Arms {
   palm(side: 'L' | 'R'): Vector3;
   /** The way the right forearm points, elbow to hand. */
   forearm(): Vector3;
+  /** How the right hand is turned from how it is at rest, wrist and all. */
+  wrist(): Quaternion;
 }
 
 /** How the body is moving, for a hold to answer. */
