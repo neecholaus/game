@@ -1,5 +1,5 @@
 /**
- * A privacy blur over every face, at almost no cost. Skin and scarf where a face would be are drawn with a mark in the
+ * A privacy blur over the face of everyone living, at almost no cost. Skin and scarf where a face would be are drawn with a mark in the
  * picture's alpha, which nothing else uses, saying how wide to smear there. The last pass reads that anyway, and only does more work
  * where it finds a mark. So it needs no list of faces, and whatever stands in front of one stays sharp.
  */
@@ -8,9 +8,9 @@
 const WIDEST = '0.12';
 
 export const MARK_VERTEX = {
-  declare: 'uniform float uFaceBlur; varying float vSmear;',
+  declare: 'uniform float uFaceBlur, uHidden; varying float vSmear;',
   /** Metres, seen from here. */
-  write: 'vSmear = uFaceBlur * 0.055 * projectionMatrix[1][1] * 0.5 / max(gl_Position.w, 0.05);',
+  write: 'vSmear = uFaceBlur * uHidden * 0.055 * projectionMatrix[1][1] * 0.5 / max(gl_Position.w, 0.05);',
 };
 
 /** After the colour is written. `rest` is the place on the body at rest, facing +Z. */

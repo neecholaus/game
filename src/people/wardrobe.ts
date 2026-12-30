@@ -1,4 +1,5 @@
 import { Color, Vector3 } from 'three';
+import type { FaceName } from './deadFaces';
 import type { Shape } from './sculpt';
 import { JOINT_NAMES, type JointName } from './skeleton';
 
@@ -20,7 +21,10 @@ export interface Look {
   coat: 'canvas' | 'work' | 'parka' | 'wool' | 'quilted' | 'torn';
   legs: 'trousers' | 'overalls' | 'torn';
   boots: 'laced' | 'felt';
-  head: 'beanie' | 'hood' | 'trapper' | 'balaclava' | 'wrapped' | 'iced';
+  /** The last few leave the face showing, for the dead. */
+  head: 'beanie' | 'hood' | 'trapper' | 'balaclava' | 'bare' | 'cap' | 'cowl' | 'flaps' | 'bands';
+  /** Only the dead show their faces. */
+  face?: FaceName;
   scarf: boolean;
   colors?: Partial<Record<Tint, number>>;
 }
@@ -237,7 +241,7 @@ const COATS: Record<Look['coat'], { sides: Sided; body(add: Add): void }> = {
   },
 };
 
-/** Nobody has a face. Something always covers it, or the hollow between hat and scarf is in shadow. */
+/** Nobody living has a face: something always covers it, or the hollow between hat and scarf is in shadow. The dead have theirs from deadFaces.ts. */
 const HEADS: Record<Look['head'], (add: Add) => void> = {
   // Snug knitting with the edge turned up, over a head narrower than it is deep, and a neckerchief up past the nose.
   beanie: (add) => {
@@ -276,20 +280,37 @@ const HEADS: Record<Look['head'], (add: Add) => void> = {
     add('head', v(-0.04, 1.672, 0.069), v(0.04, 1.672, 0.069), 0.03, 0.03, 'dark', 0.003);
     add('head', v(0, 1.735, 0), v(0, 1.75, -0.01), 0.101, 0.095, 'coatDark', 0.006);
   },
-  wrapped: (add) => {
-    add('head', v(0, 1.68, -0.005), v(0, 1.62, 0.012), 0.096, 0.086, 'wrap', 0.02);
-    // Bands of cloth wound every way.
-    for (const [y0, z0, y1, z1, r] of [[1.73, 0.05, 1.68, 0.075, 0.034], [1.665, 0.078, 1.705, 0.066, 0.03], [1.625, 0.075, 1.645, 0.078, 0.032]]) add('head', v(-0.062, y0, z0), v(0.062, y1, z1), r, r, 'wrap', 0.003);
-    add('head', v(-0.03, 1.648, 0.092), v(0.035, 1.672, 0.091), 0.016, 0.015, 'dark', 0.003);
-    add('head', v(-0.02, 1.76, -0.03), v(0.05, 1.7, -0.07), 0.05, 0.05, 'wrap', 0.004);
-    add('head', v(0.07, 1.61, -0.05), v(0.1, 1.45, -0.06), 0.02, 0.012, 'wrap', 0.008);
+  bare: () => {},
+  // A knitted hat, pulled askew.
+  cap: (add) => {
+    add('head', v(0.004, 1.752, -0.03), v(0.002, 1.75, 0.006), 0.079, 0.077, 'hat', 0.008);
+    add('head', v(0.008, 1.785, -0.036), v(0.012, 1.8, -0.05), 0.058, 0.04, 'hat', 0.04);
+    add('head', v(0.001, 1.728, -0.026), v(0.002, 1.732, 0.0), 0.0845, 0.0835, 'hat', 0.004, 0.96);
   },
-  iced: (add) => {
-    add('head', v(0, 1.69, -0.005), v(0, 1.62, 0.012), 0.094, 0.082, 'dark', 0.02);
-    add('head', v(0, 1.72, -0.012), v(0, 1.75, -0.022), 0.103, 0.09, 'hat', 0.01);
-    // Breath and meltwater frozen over the front, hanging in points.
-    add('head', v(-0.03, 1.675, 0.066), v(0.032, 1.655, 0.07), 0.046, 0.042, 'ice', 0.02);
-    for (const [x, long] of [[-0.05, 0.09], [-0.02, 0.13], [0.012, 0.1], [0.045, 0.12]]) add('head', v(x, 1.63, 0.085), v(x * 1.05, 1.63 - long, 0.095), 0.02, 0.005, 'ice', 0.014);
+  // A hood fallen half back off the forehead.
+  cowl: (add) => {
+    add('head', v(0, 1.71, -0.062), v(0, 1.63, -0.066), 0.108, 0.1, 'coat', 0.03, 1);
+    add('head', v(0, 1.78, -0.07), v(0, 1.72, -0.12), 0.055, 0.08, 'coat', 0.05);
+    for (let i = 0; i < 12; i++) {
+      const at = (k: number) => { const a = (k / 12) * Math.PI * 2; return v(Math.sin(a) * 0.103, 1.677 + Math.cos(a) * 0.116, 0.004 - Math.cos(a) * 0.014); };
+      add('head', at(i), at(i + 1), 0.024 + 0.004 * (i % 2), 0.025, 'fur', 0.006);
+    }
+  },
+  // The trapper's hat, one flap gone.
+  flaps: (add) => {
+    add('head', v(0, 1.752, -0.024), v(0, 1.78, -0.026), 0.092, 0.078, 'hat', 0.01, 0.95);
+    add('head', v(-0.05, 1.758, 0.062), v(0.05, 1.752, 0.064), 0.031, 0.031, 'fur', 0.006);
+    add('head', v(-0.062, 1.7, -0.088), v(0.062, 1.7, -0.088), 0.042, 0.042, 'fur', 0.012);
+    add('head', v(0.09, 1.735, -0.012), v(0.1, 1.61, -0.004), 0.034, 0.03, 'fur', 0.01);
+  },
+  // Bandages wound round the crown, one end come loose.
+  bands: (add) => {
+    for (const [y0, y1, r] of [[1.752, 1.742, 0.0145], [1.735, 1.752, 0.013]]) for (let i = 0; i < 10; i++) {
+      const at = (k: number) => { const a = (k / 10) * Math.PI * 2; return v(Math.sin(a) * 0.069, (y0 + y1) / 2 + Math.sin(a) * (y0 - y1) * 0.8, -0.012 + Math.cos(a) * 0.079); };
+      add('head', at(i), at(i + 1), r, r, 'wrap', 0.002);
+    }
+    add('head', v(-0.066, 1.735, -0.05), v(-0.086, 1.62, -0.06), 0.013, 0.008, 'wrap', 0.006);
+    add('head', v(-0.086, 1.62, -0.06), v(-0.094, 1.53, -0.045), 0.008, 0.005, 'wrap', 0.006);
   },
 };
 
@@ -315,6 +336,8 @@ export function dress(look: Look): Shape[] {
   }
   COATS[look.coat].body(body);
   if (look.scarf) SCARF(plain);
+  // What is left of the dead's necks shows.
+  else if (look.face) plain('chest', v(0, 1.46, -0.005), v(0, 1.505, 0.0), 0.078, 0.064, 'under', 0.01);
   else plain('chest', v(0, 1.5, 0.005), v(0, 1.57, 0.012), 0.078, 0.07, 'under', 0.01);
   HEADS[look.head](plain);
   return shapes;

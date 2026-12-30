@@ -3,22 +3,24 @@ import { CLOUD_LIGHT_GLSL, NOISE_GLSL } from '../render/glsl';
 import { MARK_VERTEX, markFace } from '../render/faceBlur';
 import { PAINT_FINISH, PAINT_GLSL } from '../render/paint';
 import { shared } from '../render/uniforms';
+import { WRAP } from './deadSkin';
+import { skinMaps } from './skinMaps';
 
 /** How many wounds show at once. */
 export const GASHES = 5;
-const BARE = { value: 0 }, PLAIN = { value: new Color(1, 1, 1) }, UNHURT = { value: Array.from({ length: GASHES }, () => new Vector4(0, 0, 0, 0)) };
+const BARE = { value: 0 }, SHOWN = { value: 1 }, PLAIN = { value: new Color(1, 1, 1) }, UNHURT = { value: Array.from({ length: GASHES }, () => new Vector4(0, 0, 0, 0)) };
 
 /** Worn cloth, painted: strokes along each limb, folds where it bends, snow on the shoulders and a cool edge light. */
-export function createClothMaterial(frost: { value: number } = BARE, gashes: { value: Vector4[] } = UNHURT, dusting = 1, char: { value: number } = BARE, dye: { value: Color } = PLAIN): MeshStandardMaterial {
+export function createClothMaterial(frost: { value: number } = BARE, gashes: { value: Vector4[] } = UNHURT, dusting = 1, char: { value: number } = BARE, dye: { value: Color } = PLAIN, hidden: { value: number } = SHOWN): MeshStandardMaterial {
   const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, shared, { uFrost: frost, uGash: gashes, uDusting: { value: dusting }, uChar: char, uDye: dye });
+    Object.assign(shader.uniforms, shared, skinMaps, { uHidden: hidden, uFrost: frost, uGash: gashes, uDusting: { value: dusting }, uChar: char, uDye: dye });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${MARK_VERTEX.declare}\nattribute vec3 grain; attribute vec2 finish; varying vec2 vFinish; varying vec3 vGrain; varying vec3 vRest; varying vec3 vWPos;`)
       .replace('#include <project_vertex>', `#include <project_vertex>\n${MARK_VERTEX.write} vRest = position; vGrain = grain; vFinish = finish; vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying float vSmear; uniform float uTime, uFrost, uDusting, uChar; uniform vec3 uDye; uniform vec4 uGash[${GASHES}]; varying vec2 vFinish; varying vec3 vGrain; varying vec3 vRest; varying vec3 vWPos; ${NOISE_GLSL} ${PAINT_GLSL}
+        uniform mediump sampler2DArray uSkin, uSkinTilt; varying float vSmear; uniform float uTime, uFrost, uDusting, uChar; uniform vec3 uDye; uniform vec4 uGash[${GASHES}]; varying vec2 vFinish; varying vec3 vGrain; varying vec3 vRest; varying vec3 vWPos; ${NOISE_GLSL} ${PAINT_GLSL}
         // How steeply the cloth's wrinkles rise, and its weave where that can be made out.
         vec3 tCloth(vec3 p, float weave) {
           vec2 q = vec2(p.x + p.z * 0.8, p.y), w = q * 22.0;
@@ -75,8 +77,16 @@ export function createClothMaterial(frost: { value: number } = BARE, gashes: { v
       .replace('#include <color_fragment>', `#include <color_fragment>
         diffuseColor.rgb *= mix(vec3(1.0), uDye, clamp(-vFinish.x, 0.0, 1.0));
         float grime = tFbm(vec2(vRest.x + vRest.z, vRest.y) * 13.0);
-        diffuseColor.rgb *= 0.82 + 0.34 * grime;
-        {
+        // The face of one of the dead is painted already. The rest is cloth.
+        bool flesh = vFinish.y > 1.5;
+        float wetness = 0.0; vec3 skinAt = vec3(0.0);
+        if (flesh) {
+          float round_ = atan(vRest.x, vRest.z - (${WRAP.z}));
+          skinAt = vec3(0.5 + 0.5 * sin(round_ * 0.5), (vRest.y - ${WRAP.low}) / ${WRAP.high}, floor(vFinish.y - 1.5));
+          vec4 painted = texture(uSkin, skinAt);
+          diffuseColor.rgb *= painted.rgb; wetness = painted.a;
+        } else {
+          diffuseColor.rgb *= 0.82 + 0.34 * grime;
           vec3 half_ = vec3(abs(vRest.x), vRest.yz);
           // Creases are too small to see on anyone further off than this.
           float creased = 1.0 - smoothstep(6.0, 9.0, vViewPosition.z), folds = 0.0;
@@ -90,7 +100,7 @@ export function createClothMaterial(frost: { value: number } = BARE, gashes: { v
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.55 + vec3(0.05, 0.042, 0.03), rubbed);
         }
         paintStrokes(vRest, vGrain, 0.03);
-        diffuseColor.rgb = paintColour(diffuseColor.rgb);
+        if (!flesh) diffuseColor.rgb = paintColour(diffuseColor.rgb);
         vec3 jacket = vec3(0.0);
         if (vFinish.x > 0.5) {
           float sharp = 1.0 - smoothstep(0.0025, 0.007, length(fwidth(vRest)));
@@ -101,7 +111,7 @@ export function createClothMaterial(frost: { value: number } = BARE, gashes: { v
         }
         // Ribs of knitting running up to the crown, close together, with the turned-up edge ribbed deeper.
         float rib = 0.0;
-        if (vFinish.y > 0.5) {
+        if (vFinish.y > 0.5 && !flesh) {
           float round_ = atan(vRest.x, vRest.z + 0.012), cuff = 1.0 - smoothstep(1.739, 1.745, vRest.y);
           rib = (0.5 + 0.5 * cos(round_ * 44.0)) * (1.0 - smoothstep(0.003, 0.009, length(fwidth(vRest))));
           float stitch = 0.5 + 0.5 * sin(vRest.y * 900.0 + step(0.0, sin(round_ * 44.0)) * 3.14);
@@ -121,13 +131,22 @@ export function createClothMaterial(frost: { value: number } = BARE, gashes: { v
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.055, 0.004, 0.003), cut);
           soaked = max(soaked, soak);
         }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.5 + 0.22 * grime, smoothstep(0.4, 0.7, vFinish.x)); if (jacket.z > 0.5) roughnessFactor = 0.35; roughnessFactor = mix(roughnessFactor, 0.36, soaked * 0.8);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.5 + 0.22 * grime, smoothstep(0.4, 0.7, vFinish.x)); if (jacket.z > 0.5) roughnessFactor = 0.35; if (flesh) roughnessFactor = mix(0.72, 0.16, wetness); roughnessFactor = mix(roughnessFactor, 0.36, soaked * 0.8);')
       .replace('#include <normal_fragment_maps>', `
         {
-          vec3 g = tCloth(vRest, (1.0 - 0.8 * uPaint) * (1.0 - smoothstep(4.0, 7.0, vViewPosition.z)));
-          normal = normalize(normal - (viewMatrix * vec4(g, 0.0)).xyz * 0.8);
+          if (flesh) {
+            // Pores, veins and torn edges, tilted by how the painting rises across the screen.
+            vec2 t = (texture(uSkinTilt, skinAt).rg - 0.502) * 4.0;
+            float round_ = asin(clamp(skinAt.x * 2.0 - 1.0, -1.0, 1.0)) * 2.0;
+            vec3 rise = vec3(cos(round_) * t.x, t.y, -sin(round_) * t.x), px = dFdx(vViewPosition), py = dFdy(vViewPosition), a = cross(py, normal), b = cross(normal, px);
+            float turn = dot(px, a);
+            normal = normalize(abs(turn) * normal + sign(turn) * (dot(rise, dFdx(vRest)) * a + dot(rise, dFdy(vRest)) * b));
+          } else {
+            vec3 g = tCloth(vRest, (1.0 - 0.8 * uPaint) * (1.0 - smoothstep(4.0, 7.0, vViewPosition.z)));
+            normal = normalize(normal - (viewMatrix * vec4(g, 0.0)).xyz * 0.8);
+          }
           float up = dot(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-          float dust = smoothstep(0.7, 0.98, up + (grime - 0.5) * 0.7) * smoothstep(0.9, 1.3, vRest.y) * 0.55 * uDusting;
+          float dust = smoothstep(0.7, 0.98, up + (grime - 0.5) * 0.7) * smoothstep(0.9, 1.3, vRest.y) * 0.55 * uDusting * (flesh ? 0.35 * smoothstep(1.735, 1.765, vRest.y) : 1.0);
           // Scorched through, in patches first.
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.014, 0.012, 0.011), smoothstep(pBroad - 0.25, pBroad + 0.2, uChar * 1.5 - 0.3) * 0.94);
           float rime = uFrost * smoothstep(0.75 - 0.95 * uFrost, 1.15 - 0.8 * uFrost, up * 0.6 + pBroad * 0.75 + grime * 0.2);

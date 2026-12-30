@@ -84,6 +84,9 @@ export class ZombieAnimator {
   /** It has just caught a foot. Whoever reads this clears it. */
   tripped = false;
   private cry = 9;
+  /** How its jaw hangs, and it working at nothing. */
+  private slack = 0.03 + Math.random() * 0.13;
+  private jaw = new Loose(190, 11);
 
   /** Throw its head back and let go. */
   scream(): void { this.cry = 0; }
@@ -178,6 +181,9 @@ export class ZombieAnimator {
     bones.head.rotation.x += nod - (bow * 0.55 + st.head) * haste * (1 - reach) - haste * (0.18 + run * 0.2) * (1 - reach * 0.4) - cry * 0.55;
     bones.head.rotation.z += roll + cry * 0.1 * Math.sin(this.time * 31);
     bones.head.rotation.y += sway * haste * 0.12 + cry * 0.12 * Math.sin(this.time * 24);
+    // Wide open to scream, gaping as it comes for him, and snapping shut on whatever it has hold of. Otherwise it hangs, and is shaken by every step.
+    const chew = Math.max(0, Math.sin(this.time * 2.7 + this.twist * 20)) * Math.max(0, Math.sin(this.time * 0.53 + this.tilt * 20)) * 0.12, snap = Math.max(0, Math.sin(this.time * 11)) * 0.42;
+    bones.jaw.rotation.x = clamp(this.jaw.step(lerp(this.slack + chew + reach * 0.16 + haste * 0.08 + reel * 0.2 - bounce * haste * 0.07, snap, grab) + cry * (0.5 + 0.05 * Math.sin(this.time * 47)), awake), -0.06, 0.66);
     if (crawl > 0.01) this.drags.body(bones, lost, crawler, crawl, dt, feet);
     // Getting up, it doubles over its knees: hauled up by the chest off its back, or pushed up off its hands.
     const heave = s.lying === 0 ? Math.sin(Math.PI * down) ** 0.8 : 0;

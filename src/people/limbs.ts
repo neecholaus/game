@@ -5,7 +5,7 @@ import { JOINT_NAMES, restOf, type JointName } from './skeleton';
 /** What can come off: everything from this joint outwards. */
 export type Part = 'head' | 'armL' | 'armR' | 'foreL' | 'foreR' | 'shinL' | 'shinR' | 'thighL' | 'thighR';
 const PARTS: Record<Part, { with: JointName[]; way: Vector3; middle: number; stump: number }> = {
-  head: { with: ['head'], way: new Vector3(0, 1, 0), middle: 0.12, stump: 0.062 },
+  head: { with: ['head', 'jaw'], way: new Vector3(0, 1, 0), middle: 0.12, stump: 0.062 },
   armL: { with: ['armL', 'foreL', 'handL'], way: new Vector3(1, -1, 0).normalize(), middle: 0.3, stump: 0.062 },
   armR: { with: ['armR', 'foreR', 'handR'], way: new Vector3(-1, -1, 0).normalize(), middle: 0.3, stump: 0.062 },
   foreL: { with: ['foreL', 'handL'], way: new Vector3(1, -1, 0).normalize(), middle: 0.18, stump: 0.048 },

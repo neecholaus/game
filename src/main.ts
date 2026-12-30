@@ -32,7 +32,8 @@ import { Survivors } from './creatures/Survivors';
 import { Zombies } from './creatures/Zombies';
 import { Foes, type Foe } from './combat/Foes';
 import { lens, preparePeople } from './people/person';
-import { DEAD, RESEARCHERS, SURVIVORS, modelLook } from './people/looks';
+import { prepareSkins } from './people/skinMaps';
+import { DEAD, RESEARCHERS, SURVIVORS, TURNED, modelLook } from './people/looks';
 import { Grazers } from './creatures/Grazers';
 import { prepareDeer } from './creatures/deerModel';
 import { prepareWolves } from './creatures/wolfModel';
@@ -1125,7 +1126,7 @@ requestAnimationFrame(frame);
 const wolvesMade = new Promise<void>((done) => setTimeout(() => { prepareWolves(); loading.done('wolves'); done(); }, 1500));
 setTimeout(() => prepareDeer('elk'), 2300);
 const deerMade = new Promise<void>((done) => setTimeout(() => { prepareDeer('deer'); loading.done('deer'); done(); }, 2700));
-const peopleMade = preparePeople([...DEAD, ...SURVIVORS, ...RESEARCHERS]).then(() => loading.done('people'));
+const peopleMade = Promise.all([preparePeople([...DEAD, ...TURNED, ...SURVIVORS, ...RESEARCHERS]), prepareSkins()]).then(() => loading.done('people'));
 // The graphics card is told what is coming while there is still a menu to look at.
 void Promise.all([wolvesMade, deerMade, peopleMade]).then(() => {
   renderer.prepare(samples(world, fires, DEAD[0]));

@@ -3,7 +3,7 @@ export const picture = {
   /** Brush strokes and stepped light on people and animals: 0 plain, 1 full. */
   paintWorld: 0.45, // the same on trees, rocks and buildings
   paint: 1,
-  faceBlur: 1, // how far every face is smeared, as on the news. 0 turns it off
+  faceBlur: 1, // how far the face of anyone living is smeared, as on the news. 0 turns it off
   /** Black over anything bright, white once what is behind it is darker than `darkBelow` (0 black, 1 white). */
   aimDot: { size: 3, line: 1.1, darkBelow: 0.4 },
   camera: {

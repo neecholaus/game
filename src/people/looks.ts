@@ -31,12 +31,17 @@ export const RESEARCHERS: Look[] = [
   { build: 'lean', coat: 'quilted', legs: 'overalls', boots: 'laced', head: 'beanie', scarf: true, colors: { coat: 0x8c2a26, coatDark: 0x4c1a19, trousers: 0x3a4250, scarf: 0xc0b28a, hat: 0x3b4a40 } },
 ];
 
-/** The dead. Torn clothes and covered heads, in the last colours they wore. */
+/** The dead. Torn clothes, in the last colours they wore, and a ruined face each: see deadFaces.ts. */
 export const DEAD: Look[] = [
-  { build: 'lean', coat: 'torn', legs: 'torn', boots: 'laced', head: 'wrapped', scarf: false, colors: { coat: 0x565a55, coatDark: 0x33363a, trousers: 0x3b3a3a, under: 0x5a5148, gloves: 0x4a4e50 } },
-  { build: 'broad', coat: 'torn', legs: 'trousers', boots: 'felt', head: 'iced', scarf: false, colors: { coat: 0x5d4a40, coatDark: 0x382c27, trousers: 0x44474a, hat: 0x3e4447, under: 0x4d5156, gloves: 0x43474a, patch: 0x3a3d40 } },
-  { build: 'heavy', coat: 'parka', legs: 'torn', boots: 'laced', head: 'hood', scarf: false, colors: { coat: 0x4d555b, coatDark: 0x30363a, trousers: 0x393632, fur: 0x77797a, scarf: 0x1a1816, under: 0x4c4540, gloves: 0x3f4346, lining: 0x6f7274 } },
+  { build: 'lean', coat: 'torn', legs: 'torn', boots: 'laced', head: 'bare', face: 'torn', scarf: false, colors: { coat: 0x565a55, coatDark: 0x33363a, trousers: 0x3b3a3a, under: 0x5a5148, gloves: 0x4a4e50 } },
+  { build: 'broad', coat: 'torn', legs: 'trousers', boots: 'felt', head: 'cap', face: 'gnawed', scarf: false, colors: { coat: 0x5d4a40, coatDark: 0x382c27, trousers: 0x44474a, hat: 0x3e4447, under: 0x4d5156, gloves: 0x43474a, patch: 0x3a3d40 } },
+  { build: 'heavy', coat: 'parka', legs: 'torn', boots: 'laced', head: 'cowl', face: 'swollen', scarf: false, colors: { coat: 0x4d555b, coatDark: 0x30363a, trousers: 0x393632, fur: 0x77797a, scarf: 0x1a1816, under: 0x4c4540, gloves: 0x3f4346, lining: 0x6f7274 } },
+  { build: 'broad', coat: 'wool', legs: 'torn', boots: 'laced', head: 'bare', face: 'cleft', scarf: false, colors: { coat: 0x4f4a45, coatDark: 0x2e2a28, trousers: 0x3a3c41, under: 0x574b42, gloves: 0x45423e, lining: 0x5b564b } },
+  { build: 'lean', coat: 'torn', legs: 'overalls', boots: 'felt', head: 'bands', face: 'flayed', scarf: false, colors: { coat: 0x5a5a4c, coatDark: 0x35352c, trousers: 0x3e3a37, under: 0x524a45, gloves: 0x46484a, wrap: 0x7d7059, patch: 0x33302e } },
 ];
+
+/** The people of the other shelters, once they have died and got up again, in the same order. */
+export const TURNED: Look[] = SURVIVORS.map((look, i) => ({ ...look, scarf: false, head: (['flaps', 'cowl', 'bare'] as const)[i % 3], face: (['cleft', 'torn', 'flayed'] as const)[i % 3] }));
 
 /** What the dead's jackets may once have been, before the weather got at them. Each fades a little differently. */
 export const JACKETS = [0x565a55, 0x5d4a40, 0x4d555b, 0x6b3a30, 0x35465c, 0x4c5638, 0x7a6233, 0x5a3440, 0x3a5450, 0x2f3134, 0x7a6a52, 0x74482a];

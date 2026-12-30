@@ -1,11 +1,11 @@
 import { BufferAttribute, BufferGeometry, Color, Group, Quaternion, Skeleton, SkinnedMesh, Sphere, Vector3, Vector4, type MeshStandardMaterial, type Object3D } from 'three';
 import type { Shaped } from '../workshop/jobs';
 import { benches } from '../workshop/workshop';
+import { makeBody } from './body';
 import { createClothMaterial, GASHES } from './clothMaterial';
 import { partsBelow, severed, stumpFor, type Part, type Severed } from './limbs';
-import { sculpt } from './sculpt';
 import { createBones, JOINT_NAMES, type Rig } from './skeleton';
-import { dress, PALETTE, type Look } from './wardrobe';
+import { PALETTE, type Look } from './wardrobe';
 
 /** Metres between points of the surface: up close for the player, for others, and for anyone further off. Triangles smaller than a pixel cost the most and show the least. */
 const FINE = 0.0135, CLOSE = 0.0185, MIDDLE = 0.026, FAR = 0.036;
@@ -19,13 +19,14 @@ const bodies = new Map<Look, Map<number, BufferGeometry>>();
 const sizesOf = (look: Look): Map<number, BufferGeometry> => { let sizes = bodies.get(look); if (!sizes) bodies.set(look, (sizes = new Map())); return sizes; };
 function body(look: Look, cell: number): BufferGeometry {
   const sizes = sizesOf(look);
-  if (!sizes.has(cell)) sizes.set(cell, sculpt(dress(look), JOINT_NAMES.length, cell));
+  if (!sizes.has(cell)) sizes.set(cell, makeBody(look, cell));
   return sizes.get(cell)!;
 }
 /** Sculpting takes a moment, so a crowd's looks are made in the workshop before they are needed, the first of them first. */
 export async function preparePeople(looks: Look[]): Promise<void> {
+  // The dead are the slowest to make, and are kept off the bench the living are made on.
   await Promise.all(looks.flatMap((look) => [FAR, MIDDLE, CLOSE].map(async (cell) => {
-    const made = shaped(await benches.bodies.ask('body', { look, cell })), sizes = sizesOf(look);
+    const made = shaped(await (look.face ? benches.dead : benches.bodies).ask('body', { look, cell })), sizes = sizesOf(look);
     // Someone may have needed it sooner.
     if (!sizes.has(cell)) sizes.set(cell, made);
   })));
@@ -62,8 +63,8 @@ export interface Person extends Rig {
 
 /** Someone with a skeleton, dressed in a look. Bodies are shared by everyone who wears the same one. */
 export function createPerson(look: Look, fine = false): Person {
-  const bones = createBones(), frost = { value: 0 }, char = { value: 0 }, dyed = { value: new Color(1, 1, 1) }, gashes = { value: Array.from({ length: GASHES }, () => new Vector4(0, 0, 0, 0)) }, near = fine ? FINE : CLOSE;
-  const material: MeshStandardMaterial = createClothMaterial(frost, gashes, 1, char, dyed);
+  const bones = createBones(), frost = { value: 0 }, char = { value: 0 }, dyed = { value: new Color(1, 1, 1) }, gashes = { value: Array.from({ length: GASHES }, () => new Vector4(0, 0, 0, 0)) }, near = fine ? FINE : CLOSE, hidden = { value: look.face ? 0 : 1 };
+  const material: MeshStandardMaterial = createClothMaterial(frost, gashes, 1, char, dyed, hidden);
   const mesh = new SkinnedMesh(body(look, near), material);
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.frustumCulled = !fine;
@@ -99,7 +100,7 @@ export function createPerson(look: Look, fine = false): Person {
     // Against what the cloth is made in, since bodies are shared.
     dye: (hex, light = 1) => { const was = new Color(look.colors?.coat ?? PALETTE.coat), to = dyed.value.set(hex).multiplyScalar(light); to.setRGB(to.r / was.r, to.g / was.g, to.b / was.b); },
     object, bones, load: null, get look() { return look; }, frost,
-    wear: (other) => { if (other === look) return; look = other; mesh.geometry = body(look, cell); },
+    wear: (other) => { if (other === look) return; look = other; hidden.value = other.face ? 0 : 1; mesh.geometry = body(look, cell); },
     char,
     detail: (metres) => {
       const distance = metres / lens.zoom;

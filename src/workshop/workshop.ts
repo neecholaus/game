@@ -36,5 +36,5 @@ class Bench {
     }
   }
 }
-/** Two, so that neither the sounds nor the bodies wait for the other. */
-export const benches = { sounds: new Bench(), bodies: new Bench() };
+/** So that none of these waits for another. */
+export const benches = { sounds: new Bench(), bodies: new Bench(), dead: new Bench(), faces: new Bench() };

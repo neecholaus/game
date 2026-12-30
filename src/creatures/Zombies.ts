@@ -8,7 +8,7 @@ import { cuts, landing, mark, struck, whatIsLeft } from '../combat/wounds';
 import { cellSeed, createRng } from '../core/random';
 import { clamp, damp, lerp, smoothstep, wrapAngle } from '../core/math';
 import { num } from '../game/Save';
-import { DEAD, JACKETS, SURVIVORS } from '../people/looks';
+import { DEAD, JACKETS, TURNED } from '../people/looks';
 import { isLeg, type Part, type Severed } from '../people/limbs';
 import { createPerson, type Person } from '../people/person';
 import type { Fires } from '../world/Fires';
@@ -27,7 +27,7 @@ type Mood = 'idle' | 'follow' | 'check' | 'lured' | 'chase' | 'search' | 'lunge'
 export interface Victim extends Quarry { /** Too fast to be taken hold of. */ hurtles?: boolean; down: boolean; heading: number; grabbed: boolean; struggle: number; /** Held by the leg: he goes nowhere at all. */ rooted: boolean }
 
 /** Bodies by a tent died in what they came in. */
-const LOOKS = [...DEAD, ...SURVIVORS];
+const LOOKS = [...DEAD, ...TURNED];
 
 class Zombie extends Walker implements Foe {
   mood: Mood = 'idle';
@@ -349,7 +349,7 @@ export class Zombies implements FoeGroup {
     this.world.gen.tents.forEach(({ body: b }, n) => {
       const key = `tent${n}`, was = this.moved.get(key), x = was?.x ?? b?.x ?? 0, z = was?.z ?? b?.z ?? 0, far = Math.hypot(x - at.x, z - at.z);
       if (!b || far > CONFIG.zombies.appear || here.has(key) || this.gone.has(key) || (was && !first && this.inView(x, z))) return;
-      const zed = this.bring(key, x, z, was?.heading ?? b.heading, DEAD.length + (b.look % SURVIVORS.length), was ? 0 : b.lying, createRng(this.world.gen.seed + n));
+      const zed = this.bring(key, x, z, was?.heading ?? b.heading, DEAD.length + (b.look % TURNED.length), was ? 0 : b.lying, createRng(this.world.gen.seed + n));
       if (b.stirs) return;
       zed.turnTo('dead');
       zed.time = 120;
@@ -362,7 +362,7 @@ export class Zombies implements FoeGroup {
     for (const f of this.world.gen.fallen) {
       const was = f.stuck ? undefined : this.moved.get(f.key), x = was?.x ?? f.x, z = was?.z ?? f.z;
       if (Math.hypot(x - at.x, z - at.z) > CONFIG.zombies.appear || here.has(f.key) || this.gone.has(f.key) || (was && !first && this.inView(x, z))) continue;
-      const zed = this.bring(f.key, x, z, was?.heading ?? f.heading, f.stirs ? f.look % DEAD.length : DEAD.length + (f.look % SURVIVORS.length), was && !this.dozing.has(f.key) ? 0 : f.lying, createRng(this.world.gen.seed + f.key.length * 31 + f.look));
+      const zed = this.bring(f.key, x, z, was?.heading ?? f.heading, f.stirs ? f.look % DEAD.length : DEAD.length + (f.look % TURNED.length), was && !this.dozing.has(f.key) ? 0 : f.lying, createRng(this.world.gen.seed + f.key.length * 31 + f.look));
       if (!f.stirs) { zed.turnTo('dead'); zed.time = 120; zed.rig.frost.value = 0.45; continue; }
       if (f.stuck) { zed.position.x = f.x; zed.position.z = f.z; zed.snagged = true; zed.fast = false; }
       if (f.waits && (!was || this.dozing.has(f.key))) { zed.waits = true; zed.lying = f.lying; zed.thaw = 0; zed.roused = 0; this.dozing.add(f.key); }

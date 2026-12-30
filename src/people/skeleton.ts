@@ -20,6 +20,8 @@ const JOINTS = {
   armR: { at: v(-0.19, 1.43), parent: 'chest' },
   foreR: { at: v(-0.385, 1.235), parent: 'armR' },
   handR: { at: v(-0.565, 1.055), parent: 'foreR' },
+  // Only the dead open their mouths.
+  jaw: { at: v(0, 1.625, 0.0), parent: 'head' },
   // Loose things that lag behind the body.
   scarf: { at: v(0.03, 1.47, 0.12), parent: 'chest' },
   scarfEnd: { at: v(0.045, 1.33, 0.165), parent: 'scarf' },

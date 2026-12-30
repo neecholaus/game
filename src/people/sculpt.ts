@@ -16,6 +16,8 @@ export interface Shape {
   finish?: 'waxed' | 'coat' | 'knit' | 'dyed';
   /** Part of one leg only, 1 for the left: below the crotch it never joins or follows the other. */
   leg?: 1 | -1;
+  /** Taken away from what came before, instead of added. */
+  carve?: boolean;
 }
 
 /** Where the legs part, in metres above the ground, and where they are one again. */
@@ -70,9 +72,18 @@ export function sculpt(shapes: Shape[], boneCount: number, cell = 0.017): Buffer
         for (let i = lo('x'); i <= hi('x', nx); i++) {
           const n = at(i, j, k);
           if (s.leg && (min.x + i * cell) * s.leg < cell * 0.25 && min.y + j * cell < PARTED) continue;
-          field[n] = softMin(field[n], distance(s, min.x + i * cell, min.y + j * cell, min.z + k * cell), s.blend);
+          const d = distance(s, min.x + i * cell, min.y + j * cell, min.z + k * cell);
+          field[n] = s.carve ? -softMin(-field[n], d, s.blend) : softMin(field[n], d, s.blend);
         }
   }
+
+  const carved = shapes.some((s) => s.carve);
+  /** How far off the surface somewhere is, with what has been carved away counted as open. */
+  const gapAt = (x: number, y: number, z: number): number => {
+    let gap = Infinity;
+    for (const s of shapes) { const d = distance(s, x, y, z); gap = s.carve ? Math.max(gap, -d) : Math.min(gap, d); }
+    return gap;
+  };
 
   const positions: number[] = [];
   const index: number[] = [];
@@ -134,6 +145,7 @@ export function sculpt(shapes: Shape[], boneCount: number, cell = 0.017): Buffer
     let nearest = Infinity;
     for (const s of shapes) {
       const d = distance(s, x, y, z);
+      if (s.carve) { if (d < 0.0025) tint.copy(s.color); continue; }
       const across = s.leg !== undefined && x * s.leg < 0;
       if (!across || far > 0) boneDist[s.bone] = Math.min(boneDist[s.bone], across ? d + (1 - far) * 0.07 : d);
       // Later shapes win ties, so layers such as cuffs sit on top.
@@ -144,11 +156,9 @@ export function sculpt(shapes: Shape[], boneCount: number, cell = 0.017): Buffer
     grain.set([way.x, way.y, way.z], v * 3);
     finish.set([made === 'waxed' ? 1 : made === 'coat' ? 2 : made === 'dyed' ? -1 : 0, made === 'knit' ? 1 : 0], v * 2);
     // Darken creases: a little way out from the surface, is something else close by?
-    const reach = 0.05;
+    const reach = carved ? 0.02 : 0.05;
     const [ox, oy, oz] = [x + normals.getX(v) * reach, y + normals.getY(v) * reach, z + normals.getZ(v) * reach];
-    let gap = Infinity;
-    for (const s of shapes) gap = Math.min(gap, distance(s, ox, oy, oz));
-    const open = clamp(gap / reach);
+    const open = clamp(gapAt(ox, oy, oz) / reach);
     const shade = lerp(0.45, 1, open) * lerp(0.86, 1.04, smoothstep(0, 1.6, y));
     colors.set([tint.r * shade, tint.g * shade, tint.b * shade], v * 3);
 
