@@ -645,7 +645,7 @@ export class Survivors implements FoeGroup {
     if (s.mood !== 'fight' || !target?.alive) return;
     const dx = target.position.x - s.position.x, dz = target.position.z - s.position.z, d = Math.hypot(dx, dz) - target.girth;
     if (d > 1.65 || Math.abs(wrapAngle(Math.atan2(dx, dz) - s.heading)) > 0.9 || Math.abs(target.position.y - s.position.y) > 1.3) return;
-    target.hit({ power: 1, from: s.position.clone(), at: new Vector3(target.position.x, target.position.y + target.middle, target.position.z), by: 'axe' });
+    target.hit({ power: 1, from: s.position.clone(), at: new Vector3(target.position.x, target.position.y + target.middle, target.position.z), by: 'axe', theirs: true });
   }
 
   /** Open a shut door on the way, or break it down if it will not open, and shut it behind him on a quiet day. */

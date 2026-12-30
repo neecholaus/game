@@ -2,6 +2,7 @@ import { Matrix4, Quaternion, Vector3, type PerspectiveCamera } from 'three';
 import { CONFIG } from '../config';
 import { Fall } from '../core/Fall';
 import { damp, lerp, smoothstep } from '../core/math';
+import { Boarding } from './Boarding';
 import { Homeward } from './Homeward';
 import { num } from './Save';
 import type { Input } from '../core/input';
@@ -14,7 +15,6 @@ import type { World } from '../world/World';
 
 /** In a clearing behind the menu, looking up as the helicopter comes, watching him fall, and get up, nothing more to do with it, and going home. */
 export type DropPhase = 'menu' | 'arrive' | 'fall' | 'down' | 'done' | 'home';
-interface Spot { x: number; z: number }
 
 const DOWN = 1.15; // metres off the ground at which he stops flying and starts tumbling
 const UP = new Vector3(0, 1, 0), ACROSS = new Vector3(1, 0, 0), LOOK = new Matrix4();
@@ -24,6 +24,9 @@ const FAR = 4200; // metres the camera can see from the air, when the weather le
 export class Drop {
   readonly heli = new Helicopter();
   readonly homeward = new Homeward(this.heli);
+  readonly boarding: Boarding;
+  /** Still getting in, with the way home to be drawn once he has. */
+  private gettingIn: Vector3[] | null = null;
   phase: DropPhase = 'done';
   /** Seconds since he came down. */
   since = 0;
@@ -61,7 +64,7 @@ export class Drop {
   private lean = new Quaternion();
   private point = new Vector3();
 
-  constructor(private player: Player) {}
+  constructor(private player: Player) { this.boarding = new Boarding(this.heli, player); }
 
   /** In the air, rather than on his own feet. */
   get aloft(): boolean { return this.phase === 'menu' || this.phase === 'arrive' || this.phase === 'fall' || this.phase === 'home'; }
@@ -105,7 +108,9 @@ export class Drop {
   private eye = new Vector3();
   private gaze = new Quaternion();
   /** Up and away with everyone in it, looking back at what they leave and the way he came. */
-  leave(from: Spot, route: Vector3[]): void { this.phase = 'home'; this.homeward.begin(this.world, from, route); }
+  leave(route: Vector3[], camera: PerspectiveCamera): void { this.phase = 'home'; this.gettingIn = route; this.boarding.begin(this.world, camera); }
+  /** Sitting in it, and away. */
+  get flies(): boolean { return this.phase === 'home' && !this.gettingIn; }
   /** Out of the menu: here it comes. */
   start(): void {
     this.phase = 'arrive'; this.t = 0;
@@ -218,6 +223,12 @@ export class Drop {
     this.time += dt; this.jar = damp(this.jar, 0, 5, dt);
     this.fly(dt);
     const { player: p } = this, look = input.takeLook(dt), wheel = input.takeWheel();
+    if (this.phase === 'home' && this.gettingIn) {
+      const { boarding: b } = this;
+      if (b.update(dt)) { this.homeward.begin(this.world, b.shot, this.gettingIn); this.gettingIn = null; }
+      b.watch(camera);
+      return this.through(camera, camera.fov);
+    }
     if (this.phase !== 'fall' && this.phase !== 'menu') p.update({ x: 0, z: 0, run: false, swing: false, aim: null, raise: false }, dt);
     if (this.phase !== 'home') {
       const { jumps, crateLeads } = CONFIG.drop.pass;
@@ -275,7 +286,11 @@ export class Drop {
   /** It flies on without him until it is out of sight. */
   private fly(dt: number): void {
     const h = this.heli;
-    if (this.phase === 'home') return this.homeward.fly(dt);
+    if (this.phase === 'home') {
+      if (!this.gettingIn) return this.homeward.fly(dt);
+      h.speed = h.turning = 0;
+      return h.update(dt);
+    }
     if (!h.model.object.visible || this.lent) return;
     h.speed = this.paces;
     h.position.x += Math.sin(h.heading) * h.speed * dt; h.position.z += Math.cos(h.heading) * h.speed * dt;

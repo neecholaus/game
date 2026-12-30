@@ -62,6 +62,7 @@ import { mouseSpeed, PauseMenu } from './ui/PauseMenu';
 import { PadMenu } from './ui/PadMenu';
 import { padHelp, refreshOptions, useHands } from './ui/options';
 import { samples } from './game/samples';
+import { KillCount } from './ui/KillCount';
 import { EndScreen } from './ui/EndScreen';
 import { Hud } from './ui/Hud';
 import { InventoryView } from './ui/InventoryView';
@@ -189,6 +190,8 @@ const medicine = new Medicine(player, bag, condition);
 const vignette = new Vignette(hudRoot);
 const vitals = new Vitals(hudRoot), gearView = new GearView(hudRoot);
 const rest = new Rest(hudRoot);
+const kills = new KillCount(hudRoot);
+zombies.onKill = () => { if (!player.down) kills.add(); };
 const ending = new EndScreen(hudRoot, (code) => input.label(code));
 const food = new Food();
 const homestead = new Homestead(player, bag);
@@ -317,7 +320,8 @@ function startRun(full = CONFIG.start.armed || askedArmed, again = false): void 
   weather.begin(anySky());
   winter.reset(world.gen.seed);
   fading = 0;
-  rescued = player.down = false;
+  rescued = player.safe = player.down = false;
+  kills.reset();
   reading.clear();
   ending.hide();
   pickups.reset(world);
@@ -349,7 +353,7 @@ function toMenu(): void {
   hudRoot.classList.remove('on-the-way');
   input.freeCursor(true);
 }
-mission.onLeave = () => { rescued = true; save.erase(); loadout.put(null); hudRoot.classList.add('on-the-way'); prompt.hide(); reading.clear(); };
+mission.onLeave = () => { rescued = player.safe = true; save.erase(); loadout.put(null); hudRoot.classList.add('on-the-way'); prompt.hide(); reading.clear(); };
 drop.onJump = () => { prompt.hide(); sound.play('cloth'); senses.enter(world); };
 drop.onLand = (at) => {
   rig.snapTo(player.position, drop.facing);
@@ -415,7 +419,7 @@ const save = new Save(slot)
     save: () => mission.save(),
     load: (s: ReturnType<typeof mission.save>) => { mission.load(s); if (s.stands) garage.bring({ x: drop.landed.x, z: drop.landed.z, heading: 0 }); },
   })
-  .addLater('hordes', hordes).addLater('trail', { save: () => mission.trail.save(), load: (s: ReturnType<typeof mission.trail.save> | null) => { mission.trail.load(s); if (!s) mission.trail.begin(drop.landed); } }).add('garage', garage).add('car', car).add('alarm', alarm).add('dash', dash).add('surprises', surprises).add('landmarks', landmarks).add('herd', herd).add('grazers', grazers).add('boot', boot)
+  .addLater('kills', kills).addLater('hordes', hordes).addLater('trail', { save: () => mission.trail.save(), load: (s: ReturnType<typeof mission.trail.save> | null) => { mission.trail.load(s); if (!s) mission.trail.begin(drop.landed); } }).add('garage', garage).add('car', car).add('alarm', alarm).add('dash', dash).add('surprises', surprises).add('landmarks', landmarks).add('herd', herd).add('grazers', grazers).add('boot', boot)
   .add('crate', { save: () => crate.save(), load: (s: ReturnType<typeof crate.save>) => crate.load(s ?? { x: player.position.x + 3, z: player.position.z, heading: 0, trunk: { open: false, left: [], packed: [] } }, world, armed) });
 
 /** Pick the last run up again. If any of it is damaged, it is back to the menu with a new world. */
@@ -619,11 +623,13 @@ survivors.hot = spills;
 torch.onOut = () => { sound.play('hiss', 0.6); hud.notify('Your torch burned out'); };
 
 zombies.onClaw = (from) => {
+  if (rescued) return;
   condition.hurt(CONFIG.zombies.claw, 'The dead tore you down.');
   if (Math.random() < 0.5) blows.bleed(self, wound.copy(player.position).setY(player.position.y + 1.25), from, 0.25);
   sound.play('cloth', 0.9);
 };
 zombies.onBite = (from) => {
+  if (rescued) return;
   condition.hurt(CONFIG.zombies.bite, 'The dead pulled you down.');
   blows.bleed(self, wound.copy(player.position).setY(player.position.y + 1.3), from, 0.6);
 };
@@ -652,7 +658,7 @@ let causeOfDeath = '';
 function finish(dt: number): void {
   if (ending.shown) { if (ending.ready && input.wasPressed('Enter')) beginAgain(); return; }
   if (fading <= 0 || (fading -= dt) > 0) return;
-  ending.show('You died', [causeOfDeath, `You lasted ${Math.max(1, Math.round(mission.lasted / 60))} min on the ground. The team is still waiting.`]);
+  ending.show('You died', [causeOfDeath, kills.words, `You lasted ${Math.max(1, Math.round(mission.lasted / 60))} min on the ground. The team is still waiting.`]);
 }
 
 bagView.state = () => `Day ${clock.day}. ` + [
@@ -898,7 +904,7 @@ function inTheAir(dt: number): void {
   if (input.wasPressed('Backquote')) panel.toggle();
   drop.update(input, rig.camera, dt);
   crate.update(puffs, rig.camera.position, dt);
-  if (drop.phase === 'home') { if (mission.homeward(dt)) ending.show('You got them out', mission.words, true); finish(dt); }
+  if (drop.phase === 'home') { if (mission.homeward(dt)) ending.show('You got them out', [...mission.words, kills.words], true); finish(dt); }
   prompt.hide();
   const { camera } = rig, eye = camera.position, { spot } = drop;
   // While the picture is still coming up out of the dark there is time to spare.
@@ -1131,4 +1137,4 @@ void Promise.all([wolvesMade, deerMade, peopleMade]).then(() => {
 void sound.ready.then(() => loading.done('sounds'));
 
 // Handy in the browser console: blackfrost.goTo(x, z)
-if (import.meta.env.DEV) Object.assign(window, { blackfrost: { magazines, hordes, underfoot, padMenu, pollPad: (dt: number) => { input.pad.riding = garage.ridden !== null; input.pad.slows = sightsSlow(); input.poll(padMenu.root === null, dt); padMenu.update(dt); }, grapple, wheel, keys, bagView, grazers, herd, mine, landmarks, surprises, dash, trailer, alarm, car, boot, molotovs, spills, alight, hands, garage, CONFIG, GEAR, puffs, limbs, goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, guns, get gun() { return player.gun; }, torch, wolves, zombies, survivors, foes, birds, senses, sensesView, flares, headlamp, rest, charted, food, chest, homestead, reading, condition, cold, medicine, bag, gather, clock, weather, winter, lightning, rain, applyMood, loadSeed, MOODS, update, beginAgain, drop, crate, mission, mainMenu, ending, vignette, hud, render: () => renderer.render(), sizeTo: (w: number, h: number, ratio: number) => { drawHeight = renderer.resize(w, h, ratio); rig.camera.aspect = w / h; rig.camera.updateProjectionMatrix(); }, gl: renderer.gl, renderer, pause, get world() { return world; } } });
+if (import.meta.env.DEV) Object.assign(window, { blackfrost: { kills, magazines, hordes, underfoot, padMenu, pollPad: (dt: number) => { input.pad.riding = garage.ridden !== null; input.pad.slows = sightsSlow(); input.poll(padMenu.root === null, dt); padMenu.update(dt); }, grapple, wheel, keys, bagView, grazers, herd, mine, landmarks, surprises, dash, trailer, alarm, car, boot, molotovs, spills, alight, hands, garage, CONFIG, GEAR, puffs, limbs, goTo: placePlayer, player, rig, input, sound, resolution, pickups, wood, fires, wildfire, rolling, sled, gunfire, blood, loadout, guns, get gun() { return player.gun; }, torch, wolves, zombies, survivors, foes, birds, senses, sensesView, flares, headlamp, rest, charted, food, chest, homestead, reading, condition, cold, medicine, bag, gather, clock, weather, winter, lightning, rain, applyMood, loadSeed, MOODS, update, beginAgain, drop, crate, mission, mainMenu, ending, vignette, hud, render: () => renderer.render(), sizeTo: (w: number, h: number, ratio: number) => { drawHeight = renderer.resize(w, h, ratio); rig.camera.aspect = w / h; rig.camera.updateProjectionMatrix(); }, gl: renderer.gl, renderer, pause, get world() { return world; } } });

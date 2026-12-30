@@ -68,6 +68,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Sound, mouse, outfit and fullscreen settings, and the list of keys, in both menus | `src/ui/options.ts`, `src/core/fullscreen.ts` |
 | Trees in autumn leaf: height, crown, colours | `LEAFY` in `src/world/props/trees.ts` |
 | The ride in, the fall, the camera on the way | `src/game/Drop.ts` |
+| Getting into the helicopter: his moves, and where it is seen from | `HOP` and `begin` in `src/game/Boarding.ts`, `boards` under `drop` in `src/config/mission.ts`; `tools/homeward.js` |
 | The flight home and the blue line of the way he went | `route` under `drop` in `src/config/mission.ts`, `src/game/{Homeward,Trail}.ts`, `src/render/RouteLine.ts`; `tools/homeward.js` |
 | Waves of the dead while waiting for the helicopter | `waves` and `comes` under `lab` in `src/config/mission.ts` |
 | The helicopter: how it looks, moves and sounds | `src/world/helicopterModel.ts`, `src/world/Helicopter.ts`, `src/audio/RotorBed.ts` |
@@ -78,6 +79,7 @@ Plans and reminders are in [TASKS.md](TASKS.md).
 | Where the lab may stand | `src/world/labSite.ts` |
 | The lab: rooms and walls; benches, mast, tanks | `LAB` in `src/world/shelters/layout.ts`, `src/world/labModel.ts` |
 | The compass: white for north, yellow for the lab, and how long it stays large at the start | `src/ui/Compass.ts`, `.compass` in `src/ui/style.css`, `teaches` in `src/config/mission.ts` |
+| The kill counter | `src/ui/KillCount.ts`, `.kills` in `src/ui/style.css`; what counts is `onKill` in `src/creatures/Zombies.ts` |
 | The end screen | `src/ui/EndScreen.ts` |
 | Any number: speeds, camera, density, world size | `src/config/` |
 | How much one world differs from the next: rivers, lakes, ridges, where things gather | `lay` in `src/config/land.ts`; `tools/lay.js` draws many worlds side by side |

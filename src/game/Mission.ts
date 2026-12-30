@@ -244,16 +244,16 @@ export class Mission {
   private leave(): void {
     this.phase = 'home';
     this.left = CONFIG.lab.leaves;
-    this.g.player.getOn(this.drop.heli.seat);
-    this.g.playAt('cloth', this.g.player.position, 0.8, 8);
-    this.drop.leave(this.lab!.plan, this.trail.route(this.world.gen));
     this.onLeave();
+    this.drop.boarding.onHop = (what) => this.g.playAt(what === 'step' ? 'cloth' : 'thump', this.g.player.position, what === 'step' ? 0.8 : 0.5, 8);
+    this.drop.leave(this.trail.route(this.world.gen), this.g.rig.camera);
   }
   onLeave: () => void = () => {};
-  /** In the air on the way home. True once, when it is time for the last words. */
+  /** Getting in, and in the air on the way home. True once, when it is time for the last words. */
   homeward(dt: number): boolean {
     this.team.ride(this.drop.heli, dt);
     if (this.lab) this.show(this.lab, 40, dt);
+    if (!this.drop.flies) { this.wash(0.3, dt); return false; }
     const was = this.left;
     this.left -= dt;
     return was > 0 && this.left <= 0;

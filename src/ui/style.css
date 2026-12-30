@@ -3,7 +3,12 @@ body { font: 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #
 #game canvas { display: block; touch-action: none; }
 #hud { position: fixed; inset: 0; pointer-events: none; }
 
-.corner { position: absolute; left: 40px; right: 170px; bottom: 28px; }
+.corner { position: absolute; left: 40px; right: 170px; bottom: 62px; }
+.kills { position: absolute; left: 40px; bottom: 30px; display: flex; align-items: center; gap: 8px; height: 24px; font-size: 15px; font-weight: 500; color: #e4e0d6; font-variant-numeric: tabular-nums; opacity: 0.5; transition: opacity 0.5s; filter: drop-shadow(0 0 2px rgb(8 11 15 / 0.85)); }
+.kills svg { width: 14px; height: 14px; fill: currentColor; }
+.kills.none { opacity: 0; }
+.kills.fresh { animation: kill 2.4s ease-out; }
+@keyframes kill { 0%, 35% { opacity: 1; } 100% { opacity: 0.5; } }
 .place {
   min-height: 1.4em; font-size: 30px; font-weight: 300; letter-spacing: 0.02em;
   text-shadow: 0 1px 14px rgb(10 18 28 / 0.65); opacity: 0;

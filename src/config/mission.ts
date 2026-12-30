@@ -21,6 +21,7 @@ export const mission = {
      * where in the picture the helicopter is (-1 to 1) and how many metres off, how far round the middle of it they fly at least and at most, how high and how fast, and how far can be seen whatever the weather.
      */
     route: { color: 0x0a55ff, width: 0.006, starts: 6, takes: 9, opens: [3.5, 10], most: 68, words: 0.28, beside: { x: 0.5, y: 0.42, far: 46 }, rings: [330, 620], above: 260, speed: 25, sees: 1700 },
+    boards: { comes: 1.6, settles: 0.35, fov: 43, goes: 3.4 }, // getting in at the end: seconds for the camera to come round to the door, that he sits before they lift off, how wide the view is, and seconds until it looks no longer at the door but at all of them
     teaches: { until: 40, most: 150 }, // the compass is large to begin with: metres he has to have gone towards the lab before it shrinks into its corner, and seconds at most
     tumbles: 3, // metres a second along the ground when he hits it, at least
     calm: 90, // seconds before wolves take an interest

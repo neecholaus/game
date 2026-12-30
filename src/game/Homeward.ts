@@ -31,19 +31,28 @@ export class Homeward {
   private fov = 55;
   private wide = 55;
 
+  /** How it was all seen as he got in, and how far that is from the way it looks at them in the air. */
+  private shot = { at: new Vector3(), to: new Vector3(), fov: 40 };
+  private skew = new Quaternion();
+  private t0 = false;
+  private lean = new Quaternion();
+
   constructor(private heli: Helicopter) {}
 
   clear(): void { this.line.draw(0); }
 
-  begin(world: World, from: { x: number; z: number }, route: Vector3[]): void {
+  begin(world: World, shot: { at: Vector3; to: Vector3; fov: number }, route: Vector3[]): void {
     const { heli: h } = this, { rings } = CONFIG.drop.route, c = this.centre;
     this.world = world; this.route = route;
     this.line.lay(route);
     this.t = 0;
     this.middle.copy(h.position).y += 1.5;
-    this.yaw = Math.atan2(h.position.x - from.x, h.position.z - from.z); this.pitch = 0.2; this.near = 9;
+    // On the same side of it, and as far off, as where they were seen from.
+    this.shot = shot; this.t0 = false;
+    const x = shot.at.x - this.middle.x, y = shot.at.y - this.middle.y, z = shot.at.z - this.middle.z;
+    this.near = Math.hypot(x, y, z); this.yaw = Math.atan2(x, z); this.pitch = Math.asin(y / this.near);
     this.aside = { yaw: 0, pitch: 0, still: 0 };
-    this.fov = this.wide = 55;
+    this.fov = this.wide = shot.fov;
     h.speed = 0;
     const low = new Vector3(Infinity, Infinity, Infinity), high = low.clone().negate();
     for (const p of [...route, h.position]) { low.min(p); high.max(p); }
@@ -76,9 +85,9 @@ export class Homeward {
     a.still = turn.x || turn.y ? 0 : a.still + dt;
     const back = a.still > 2.5 ? 1 : 0;
     a.yaw = damp(clamp(a.yaw - turn.x * hand * much, -2.6, 2.6), 0, back, dt); a.pitch = damp(clamp(a.pitch - turn.y * hand * much, -0.7, 0.6), 0, back, dt);
-    this.near = damp(clamp(this.near * Math.exp(wheel * 0.0008), 6, 22), 24, 1.2, dt);
+    this.near = damp(clamp(this.near * Math.exp(wheel * 0.0008), 4, 24), 24, 0.8 * smoothstep(0.5, 5, this.t), dt);
     this.middle.x += h.seat.velocity.x * dt; this.middle.z += h.seat.velocity.z * dt;
-    this.middle.lerp(this.point.copy(h.position).setY(h.position.y + 1.9), 1 - Math.exp(-5 * dt));
+    this.middle.lerp(this.point.copy(h.position).setY(h.position.y + 1.9), 1 - Math.exp(-lerp(2.6, 5, smoothstep(1, 6, this.t)) * dt));
 
     // From looking at the helicopter round to the whole way he went, and always set so that the helicopter stays where it should in the picture.
     const wanted = this.frame(camera, dt), fov = lerp(this.wide = damp(this.wide, 48, 2.5, dt), this.fov = damp(this.fov, wanted, 1.5, dt), much), tall = Math.tan(fov * 0.5 * DEG);
@@ -89,6 +98,10 @@ export class Homeward {
     at.y = Math.max(at.y, this.world.heightAt(at.x, at.z) + 0.7);
     if (a.yaw || a.pitch) this.turn(yaw + a.yaw * much, clamp(pitch + a.pitch * much, -1.5, 1.5), camera.quaternion);
     camera.fov = fov;
+    // It begins looking exactly where it did as he got in, and that is let go of little by little.
+    if (!this.t0) { this.t0 = true; this.skew.copy(camera.quaternion).invert().multiply(this.lean.setFromRotationMatrix(LOOK.lookAt(this.shot.at, this.shot.to, UP))); }
+    const kept = 1 - smoothstep(0, CONFIG.drop.boards.goes, this.t);
+    if (kept > 0) camera.quaternion.multiply(this.lean.identity().slerp(this.skew, kept));
   }
 
   /** Leaves in `view` the way to look for all of the route to be in the picture, clear of the words below. Gives how wide a view that takes. */

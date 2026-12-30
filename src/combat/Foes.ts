@@ -14,6 +14,8 @@ export interface Blow { power: number; from: Vector3; at: Vector3; by: 'axe' | '
   drives?: number;
   /** Struck so softly that whoever it kills makes no sound. */
   quiet?: boolean;
+  /** Struck by someone other than him. */
+  theirs?: boolean;
   /** The middle of where a load of shot landed, when `at` is only the highest of it. */
   centre?: Vector3;
 }

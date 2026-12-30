@@ -1,6 +1,7 @@
 /**
  * The flight home and the blue line, without the walk. In the page, once a game has begun (see lab.js `land`):
  * const H = await import('/tools/homeward.js'); H.walked(blackfrost); H.off(blackfrost); H.shots(blackfrost)
+ * Only the getting in: H.shots(blackfrost, [0.4, 1.2, 1.8, 2.1, 2.4, 2.7, 3.1, 4.5, 6.5], 3, 3)
  */
 import { sheet } from './jumps.js';
 const step = (B, n) => { for (let i = 0; i < n; i++) { B.condition.restore(); B.update(1 / 60); } };
@@ -12,11 +13,14 @@ export function walked(B, sway = 110) {
   return { away: d, spots: B.mission.trail.spots.length / 2 };
 }
 /** Straight into the lab, the helicopter down at once, and away in it. */
-export function off(B) {
+export function off(B, from = [3.6, 0, 1.6]) {
   const M = B.mission, i = M.lab.toWorld(0.6, 0.6); B.goTo(i.x, i.z); step(B, 30);
-  const met = M.phase; M.call(); M.waves = 99; M.left = 0.01; step(B, 5);
+  const met = M.phase; B.drop.heli.model.object.visible = false; M.call(); M.waves = 99; M.left = 0.01; step(B, 5);
   for (const z of [...B.zombies.list]) B.zombies.remove(z);
-  M.leave(); step(B, 1);
+  // Everyone else in, and him a few steps from the door, or `from` it in the helicopter's own space.
+  for (const m of M.team.list) m.aboard = true;
+  const V = B.player.position.constructor, h = B.drop.heli, d = h.place(new V(...from), new V()); B.goTo(d.x, d.z); B.player.heading = h.heading - 1.6; step(B, 90);
+  M.leave();
   return { met, phase: M.phase, drop: B.drop.phase };
 }
 /** A picture at each of these seconds, and how it moved between them. */

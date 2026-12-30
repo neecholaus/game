@@ -308,7 +308,9 @@ export class Zombies implements FoeGroup {
   /** A piece has come off one. `way` is where the blow was going. */
   onSever: (who: Foe & { rig: Person }, piece: Severed, way: { x: number; z: number }, power: number) => void = () => {};
 
-  private forget(z: Zombie): void { if (!z.key.startsWith('+')) this.gone.add(z.key); }
+  /** One of them has just died, and not by anyone else's hand. */
+  onKill: () => void = () => {};
+  private forget(z: Zombie, his = true): void { if (his) this.onKill(); if (!z.key.startsWith('+')) this.gone.add(z.key); }
 
   /** Whether any that are awake stand this close. Those that have noticed nothing may be let come nearer. */
   near(at: { x: number; z: number }, reach: number, unaware = reach): boolean { return this.list.some((z) => z.alive && z.stiff < 0.5 && Math.hypot(z.position.x - at.x, z.position.z - at.z) < (z.mood === 'idle' ? unaware : reach)); }
@@ -487,6 +489,7 @@ export class Zombies implements FoeGroup {
 
   private strike(z: Zombie, blow: Blow): void {
     if (!z.alive) { if (z.remains) this.mangle(z, blow); return; }
+    const theirs = blow.theirs || blow.by === 'teeth';
     // One of a burst: it is reeling already.
     const again = z.reeling > 0.68;
     const top = blow.at.y - z.position.y > 1.46 && !z.lying, shot = blow.by === 'shot' && !z.rig.lost.has('head') && (top || Flinch.nearest(z.rig.bones, blow.at, blow.from, z.rig.lost) === 'head');
@@ -518,6 +521,7 @@ export class Zombies implements FoeGroup {
     const down = z.rag !== null && z.rising === 0;
     if (z.health <= 0.02 && z.sunk > 0.35) {
       z.turnTo('dead');
+      this.forget(z, !theirs);
       if (!z.rig.lost.has('head') && !blow.quiet) this.onSound('dying', z.position, 1);
     } else if (z.health <= 0.02) {
       const was = z.lying;
@@ -526,7 +530,7 @@ export class Zombies implements FoeGroup {
       z.lying = was || (way.front > 0 ? 1 : -1);
       if (!was) z.falls = Math.atan2(way.x, way.z) + (z.lying > 0 ? 0 : Math.PI);
       if (down) this.shove(z, blow, way); else if (!was) this.fell(z, blow, way);
-      this.forget(z);
+      this.forget(z, !theirs);
       this.moved.delete(z.key);
       if (!z.rig.lost.has('head') && !blow.quiet) this.onSound('dying', z.position, 1);
     } else {

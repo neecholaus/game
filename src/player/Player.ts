@@ -82,7 +82,9 @@ export class Player {
   leaning = 0;
   pulling = 0;
   /** Going too fast to be taken hold of. */
-  get hurtles(): boolean { return this.dodges || this.judo !== null || this.mount !== null && Math.hypot(this.velocity.x, this.velocity.z) > 3.2; }
+  /** On his way out of here: nothing can take hold of him any more. */
+  safe = false;
+  get hurtles(): boolean { return this.safe || this.dodges || this.judo !== null || this.mount !== null && Math.hypot(this.velocity.x, this.velocity.z) > 3.2; }
   readonly stamina = new Stamina();
   private dodge = new Dodge();
   /** Going over, up to where he comes back onto his feet and can bring a gun up. */
