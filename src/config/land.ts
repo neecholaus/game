@@ -104,9 +104,8 @@ export const land = {
     climbs: 0.62, // metres a second it comes out at, by itself
   },
   surprises: {
-    each: 4, // dealt to a run, out of those in src/surprises
+    each: 3, // dealt to a run, out of those in src/surprises
     first: 240, apart: 600, // seconds before the first may happen, and from one to the next
-    underIce: 7,
     fightAfter: 900, fightDead: 7, // seconds into a run, and how many of the dead are in it
     inBus: 8,
     steep: 0.42, // how much a slope must rise for each metre along, over about 50 m, to come down

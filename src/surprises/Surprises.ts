@@ -8,11 +8,10 @@ import type { Blaze } from '../world/Fires';
 import { Avalanche } from './Avalanche';
 import { FullBus } from './FullBus';
 import { Generator } from './Generator';
-import { IceWakes } from './IceWakes';
 import { TheirFight } from './TheirFight';
 import type { Surprise } from './types';
 
-const LIST: (() => Surprise)[] = [() => new IceWakes(), () => new TheirFight(), () => new FullBus(), () => new Avalanche(), () => new Generator()];
+const LIST: (() => Surprise)[] = [() => new TheirFight(), () => new FullBus(), () => new Avalanche(), () => new Generator()];
 
 /** Deals a few surprises to each run and keeps them apart. */
 export class Surprises {
