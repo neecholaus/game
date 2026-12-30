@@ -383,6 +383,20 @@ export class Animator {
     bones.head.rotation.x += raise * 0.13 * tuck + kick * 0.05;
     bones.head.rotation.z += raise * 0.17 * tuck;
 
+    // Loading turns him to bring the gun out from behind his own back, with his head bent to it. Every knock goes through him.
+    const loads = this.gear.loading * (1 - flat), jolt = this.gear.jolt * (1 - flat);
+    if (loads > 0.01) {
+      const { turns, looks, bends } = CONFIG.loading;
+      bones.spine.rotation.y -= loads * turns * 0.4;
+      bones.chest.rotation.y -= loads * turns * 0.6;
+      bones.chest.rotation.z += loads * 0.05;
+      bones.spine.rotation.x += loads * 0.05 + jolt * 0.03;
+      bones.chest.rotation.x += jolt * 0.06;
+      bones.head.rotation.y += loads * (turns * 0.45);
+      bones.head.rotation.x += loads * looks - jolt * 0.05;
+      bones.hips.position.y -= loads * bends + jolt * 0.012;
+    }
+
     // Winding up opens the left shoulder; the throw brings it through.
     const toss = s.toss ?? null, throwing = toss === null ? 0 : smoothstep(0, 0.16, toss) * (1 - smoothstep(0.72, 1, toss)), came = toss === null ? 0 : smoothstep(0.28, 0.52, toss);
     bones.spine.rotation.y += throwing * lerp(0.22, -0.2, came);

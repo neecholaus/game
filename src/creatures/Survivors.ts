@@ -5,6 +5,7 @@ import type { Shooter } from '../combat/Gunfire';
 import { CONFIG } from '../config';
 import { clamp, damp, DEG, lerp, smoothstep, wrapAngle } from '../core/math';
 import { cellSeed, createRng } from '../core/random';
+import type { Handling } from '../gear/Firearm';
 import { FIREARMS, FIREARM_IDS, isFirearm, type FirearmId, type Guns } from '../gear/firearms';
 import type { GearId } from '../gear/types';
 import type { FindId } from '../items/Pickups';
@@ -122,7 +123,7 @@ export class Survivors implements FoeGroup {
   onSound: (kind: SurvivorSound, at: Vector3, loudness: number) => void = () => {};
   onStep: (x: number, z: number, heading: number, side: number) => void = () => {};
   onShoot: (who: Survivor, gun: FirearmId) => void = () => {};
-  onGun: (who: Survivor, gun: FirearmId, does: 'cycle' | 'insert' | 'eject' | 'unload') => void = () => {};
+  onGun: (who: Survivor, gun: FirearmId, does: 'cycle' | 'eject' | 'toss' | Handling) => void = () => {};
   onDoor: (at: Vector3, broken: boolean) => void = () => {};
   /** What someone was carrying when they fell. */
   onDrop: (key: string, at: Spot, what: FindId, count: number) => void = () => {};
@@ -221,9 +222,9 @@ export class Survivors implements FoeGroup {
       gun.hasMore = () => s.rounds > 0;
       gun.onFire = () => { this.make(() => this.senses.make(def.bare?.noise ?? def.noise, s.position.x, s.position.z)); this.onShoot(s, id); s.settled *= 0.55; s.shots++; };
       gun.onCycle = () => this.onGun(s, id, 'cycle');
-      gun.onInsert = () => this.onGun(s, id, 'insert');
+      gun.onHandling = (what) => this.onGun(s, id, what);
       gun.onEject = () => this.onGun(s, id, 'eject');
-      gun.onUnload = () => this.onGun(s, id, 'unload');
+      gun.onToss = () => this.onGun(s, id, 'toss');
     }
     s.animator.onFootstep = (x, z, h, side) => { this.onStep(x, z, h, side); this.make(() => this.senses.make('walk', x, z, 0.7)); };
     s.onHit = (blow) => this.strike(s, blow);

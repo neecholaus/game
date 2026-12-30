@@ -44,6 +44,9 @@ export interface Hold {
   /** For guns: 0 carried, 1 on target, set from outside; and recoil now, for the body to rock with. */
   raise?: number;
   kick?: number;
+  /** How far he has turned to loading it, and each knock of it. */
+  loading?: number;
+  jolt?: number;
   /** `share` is how much the arms belong to it, rising from 0 to 1 as it is drawn. */
   pose(body: Body, share: number): Pose;
 }

@@ -3,7 +3,7 @@ import type { NoiseKind } from '../world/Senses';
 import type { FoleySound } from '../audio/Foley';
 import type { ItemId } from '../items/items';
 import { CONFIG } from '../config';
-import type { Firearm } from './Firearm';
+import type { Firearm, Handling } from './Firearm';
 import { AR15 } from './ar15Model';
 import { MACHINEGUN } from './machinegunModel';
 import { PISTOL } from './pistolModel';
@@ -20,7 +20,7 @@ export interface FirearmDef {
   points: { muzzle: Vector3; ejection: Vector3 };
   /** How loud it is, and what plays for each thing it does. */
   noise: NoiseKind;
-  sounds: { shot: FoleySound; cycle: FoleySound; unload?: FoleySound; insert: FoleySound };
+  sounds: { shot: FoleySound; cycle?: FoleySound } & Partial<Record<Handling, FoleySound>>;
   /** The spent case: a paper hull or bare brass. Flash and smoke against a shotgun's 1. */
   brass: boolean; flash: number;
   /** Share of the usual smoke, for guns that would soon hide everything in it. */
@@ -36,21 +36,21 @@ export interface FirearmDef {
 export const FIREARMS: Record<FirearmId, FirearmDef> = {
   shotgun: {
     ammo: 'shells', workings: () => new Repeater(CONFIG.shotgun), points: SHOTGUN, noise: 'shot',
-    sounds: { shot: 'shot', cycle: 'pump', insert: 'shell' }, brass: false, flash: 1,
+    sounds: { shot: 'shot', cycle: 'pump', shift: 'gunShift', pouch: 'shellDig', in: 'shell' }, brass: false, flash: 1,
   },
   ar15: {
-    ammo: 'cartridges', workings: () => new SelfLoader(CONFIG.ar15), points: AR15, noise: 'ar15',
-    sounds: { shot: 'hushedRifle', cycle: 'slide', unload: 'magazineOut', insert: 'magazineIn' }, brass: true, flash: 0.08, smoke: 4,
+    ammo: 'cartridges', workings: () => new SelfLoader(CONFIG.ar15, 'catch'), points: AR15, noise: 'ar15',
+    sounds: { shot: 'hushedRifle', shift: 'gunShift', out: 'magazineOut', pouch: 'rummage', in: 'magazineIn', slap: 'slap', home: 'boltHome' }, brass: true, flash: 0.08, smoke: 4,
     quiet: true, bare: { noise: 'ar15Bare', shot: 'rifleShot', flash: 0.9, muzzle: AR15.bareMuzzle },
   },
   pistol: {
-    ammo: 'bullets', workings: () => new SelfLoader(CONFIG.pistol), points: PISTOL, noise: 'pistol',
-    sounds: { shot: 'hushedShot', cycle: 'slide', unload: 'magazineOut', insert: 'magazineIn' }, brass: true, flash: 0.06, smoke: 5,
+    ammo: 'bullets', workings: () => new SelfLoader(CONFIG.pistol, 'slide'), points: PISTOL, noise: 'pistol',
+    sounds: { shot: 'hushedShot', shift: 'gunShift', out: 'clipOut', pouch: 'rummage', in: 'clipIn', slap: 'slap', back: 'slideBack', home: 'slideHome' }, brass: true, flash: 0.06, smoke: 5,
     quiet: true, bare: { noise: 'pistolBare', shot: 'pistolShot', flash: 0.55, muzzle: PISTOL.bareMuzzle },
   },
   machinegun: {
-    ammo: 'belt', workings: () => new SelfLoader(CONFIG.machinegun), points: MACHINEGUN, noise: 'machinegun',
-    sounds: { shot: 'machineShot', cycle: 'bolt', unload: 'magazineOut', insert: 'clunk' }, brass: true, flash: 0.8, smoke: 0.2, chips: 2.4,
+    ammo: 'belt', workings: () => new SelfLoader(CONFIG.machinegun, 'handle'), points: MACHINEGUN, noise: 'machinegun',
+    sounds: { shot: 'machineShot', shift: 'gunShift', out: 'boxOut', pouch: 'beltRattle', in: 'boxIn', slap: 'slap', back: 'handleBack', home: 'handleHome' }, brass: true, flash: 0.8, smoke: 0.2, chips: 2.4,
   },
 };
 export const FIREARM_IDS = Object.keys(FIREARMS) as FirearmId[];

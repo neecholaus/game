@@ -17,6 +17,11 @@ export interface FirearmNumbers {
   wild?: number; slows?: number;
 }
 
+/** What his hands do while loading, each heard as it happens. `shift` brings the gun up to work on, `out` and `in` are a magazine or a shell, `slap` drives it home, `back` and `home` work the action. */
+export type Handling = 'shift' | 'out' | 'pouch' | 'in' | 'slap' | 'back' | 'home';
+/** Every loading sound has its knock this many seconds in, and so is started that much before the hands get there. */
+export const LEAD = 0.08;
+
 /** The workings of a gun: what is in it and what it is doing. Knows nothing about looks or aim. */
 export abstract class Firearm {
   onFire: () => void = () => {};
@@ -24,9 +29,10 @@ export abstract class Firearm {
   /** The action starts to move, by hand or by itself. */
   onCycle: () => void = () => {};
   onEject: () => void = () => {};
-  /** Loading: a magazine drops, or one goes in, or a single round. */
-  onUnload: () => void = () => {};
-  onInsert: () => void = () => {};
+  /** Loading: called `LEAD` ahead of each thing his hands do. */
+  onHandling: (what: Handling) => void = () => {};
+  /** The old magazine leaves his hand, thrown down. */
+  onToss: () => void = () => {};
   /** Takes one round from wherever they are kept. False when there are none. */
   takeRound: () => boolean = () => false;
   hasMore: () => boolean = () => false;
@@ -46,8 +52,10 @@ export abstract class Firearm {
   /** Progress of loading, 0 to 1, or null. */
   abstract get feeding(): number | null;
 
-  /** Whether its magazine is in place, for guns that have one. */
-  get magazineIn(): boolean { return true; }
+  /** Where the magazine is, for guns that have one: in the gun, in his hand, or neither, the old one thrown and the new one not yet found. */
+  get magazine(): 'home' | 'hand' | 'none' { return 'home'; }
+  /** Whether loading ends with his hand on the action, there being nothing in the chamber. */
+  get cocks(): boolean { return false; }
 
   abstract trigger(): void;
   abstract reload(): void;

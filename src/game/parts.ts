@@ -5,6 +5,7 @@ import type { Dashboard } from '../car/Dashboard';
 import type { Alarm } from '../world/Alarm';
 import type { Foe, Foes } from '../combat/Foes';
 import type { Gunfire } from '../combat/Gunfire';
+import type { Magazines } from '../combat/Magazines';
 import type { Input } from '../core/input';
 import type { Sound } from '../audio/Sound';
 import type { Guns } from '../gear/firearms';
@@ -67,7 +68,7 @@ export interface Parts {
   /** The player as others see him. */
   self: Foe;
   foes: Foes; zombies: Zombies; survivors: Survivors; birds: Birds; senses: Senses;
-  gunfire: Gunfire; puffs: Puffs; blood: Blood; limbs: Limbs;
+  gunfire: Gunfire; magazines: Magazines; puffs: Puffs; blood: Blood; limbs: Limbs;
   wood: Woodcutting; fires: Fires; wildfire: Wildfire; torch: Torch; flares: Flares; molotovs: Molotovs; sled: Sled; garage: Garage;
   /** Set once everything it leans on is there. */ surprises: Surprises; landmarks: Landmarks; alarm: Alarm; dash: Dashboard; car: Car; crate: Crate; mission: Mission; /** What he has put in the back of it himself. */ boot: Chest;
   keys: Keys; bag: Inventory; bagView: InventoryView; gather: Gather; pickups: Pickups; chest: Chest; food: Food; cold: Cold;

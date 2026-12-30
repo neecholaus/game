@@ -1,5 +1,8 @@
 import { clamp, smoothstep } from '../core/math';
-import { Firearm, type FirearmNumbers } from './Firearm';
+import { Firearm, LEAD, type FirearmNumbers } from './Firearm';
+
+/** When his hand reaches the pocket and when the shell goes home, as shares of loading one. */
+export const SHELL = { pouch: 0.36, in: 0.9 };
 
 type Doing = 'nothing' | 'fired' | 'pumping' | 'loading';
 
@@ -10,6 +13,7 @@ export class Repeater extends Firearm {
   private spent = false;
   private ejected = false;
   private topUp = false;
+  private heard = 0;
 
   /** `wait` is the pause between the shot and working the action. */
   constructor(readonly numbers: FirearmNumbers & { pumpSeconds: number }, private wait = 0.2) { super(numbers); }
@@ -43,6 +47,7 @@ export class Repeater extends Firearm {
   reload(): void {
     if (this.doing !== 'nothing' || this.full) return;
     this.topUp = true;
+    this.onHandling('shift');
     this.next();
   }
 
@@ -68,9 +73,12 @@ export class Repeater extends Firearm {
         this.doing = 'nothing';
         if (this.topUp) this.next();
       }
-    } else if (this.doing === 'loading' && this.time >= loadSeconds) {
+    } else if (this.doing === 'loading') {
+      if (this.heard === 0 && this.time + LEAD >= SHELL.pouch * loadSeconds) { this.heard = 1; this.onHandling('pouch'); }
+      if (this.heard === 1 && this.time + LEAD >= SHELL.in * loadSeconds) { this.heard = 2; this.onHandling('in'); }
+      if (this.time < loadSeconds) return;
       this.doing = 'nothing';
-      if (this.takeRound()) { this.stored++; this.onInsert(); this.next(); } else this.topUp = false;
+      if (this.takeRound()) { this.stored++; this.next(); } else this.topUp = false;
     }
   }
 
@@ -91,5 +99,5 @@ export class Repeater extends Firearm {
   }
 
   private pump(): void { this.ejected = false; this.begin('pumping'); this.onCycle(); }
-  private begin(what: Doing): void { this.doing = what; this.time = 0; }
+  private begin(what: Doing): void { this.doing = what; this.time = this.heard = 0; }
 }

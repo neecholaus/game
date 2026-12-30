@@ -70,7 +70,8 @@ export function createNoises(g: Parts) {
   };
   survivors.onGun = (who, id, does) => {
     if (does === 'eject') return gunfire.eject(id, who);
-    const { cycle, insert, unload } = FIREARMS[id].sounds, what = does === 'cycle' ? cycle : does === 'insert' ? insert : unload;
+    if (does === 'toss') return g.magazines.toss(id, who.animator.gear, who);
+    const what = FIREARMS[id].sounds[does];
     if (what) playAt(what, who.position, 0.8, 7);
   };
   survivors.onDoor = (where, broken) => { playAt(broken ? 'beat' : 'door', where, broken ? 1.3 : 0.8, 12); if (broken) hud.notify('The door has given way'); };

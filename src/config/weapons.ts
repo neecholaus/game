@@ -1,5 +1,21 @@
 /** Guns, blows and what they do. Units are metres, seconds and degrees. */
 export const weapons = {
+  /** How he stands to load a gun. Places are from the middle of his chest: left, up, ahead. Times are in each gun's loadSeconds. */
+  loading: {
+    turns: 0.95, // radians round to his right, to bring the gun out from behind him
+    looks: 0.34, // his head bends to it
+    bends: 0.035, // metres he sinks at the knees
+    long: [-0.2, 0.07, 0.27] as const, longPoints: [0.1, 0.6, 0.79] as const, longUp: [-0.62, 0.62, -0.45] as const,
+    shells: [-0.2, 0.1, 0.36] as const, // the same for a gun fed by hand, held further out
+    short: [-0.14, 0.2, 0.4] as const, shortPoints: [0.12, 0.5, 0.86] as const, shortUp: [-0.5, 0.8, -0.4] as const,
+    pouch: [0.23, -0.36, 0.1] as const, // where the full ones are
+    flick: [0.12, -0.24, 0.5] as const, // where he lets go of the old one
+  },
+  /** Old magazines on the ground. */
+  magazines: {
+    most: 24, // lying about before the oldest goes
+    out: 0.9, on: 0.9, down: 1.2, // metres a second to his right, ahead and downward as it leaves his hand
+  },
   molotov: {
     atStart: 2, whenArmed: 8,
     throws: 21, // metres, at most

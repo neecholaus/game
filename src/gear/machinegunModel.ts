@@ -72,6 +72,7 @@ export function createMachinegun(): Group {
   box(0.084, 0.008, 0.122, 0, 0.052, 0, steel, magazine); box(0.03, 0.03, 0.004, 0, 0.02, 0.063, steel, magazine);
   // The belt climbing out of the box and into the side of the tray.
   for (let i = 0; i < 5; i++) add(new CylinderGeometry(0.0052, 0.0052, 0.05, 8).rotateX(Math.PI / 2).translate(0.046 - i * 0.0018, 0.066 + i * 0.0165, 0), brass, magazine);
+  for (const part of magazine.children.slice(-5)) part.name = 'round';
   gun.add(magazine);
   return gun;
 }

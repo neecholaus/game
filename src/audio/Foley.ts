@@ -4,7 +4,7 @@ import { growl, roar, shriek } from './throat';
 
 export type FoleySound = 'whoosh' | 'chopWood' | 'chopStone' | 'chopSnow' | 'cloth' | 'creak' | 'crash' | 'thud' | 'thump' | 'clunk' | 'door'
   | 'thunder' | 'thunderClose' | 'crackle' | 'pop' | 'flare' | 'fizz' | 'hiss' | 'howl' | 'growl' | 'snarl' | 'yelp' | 'bite' | 'snort' | 'bleat' | 'bugle'
-  | 'groan' | 'rasp' | 'pained' | 'dying' | 'scream' | 'beat' | 'glass' | 'ice' | 'splat' | 'chirp' | 'croak' | 'flutter' | 'shot' | 'hushedShot' | 'hushedRifle' | 'rifleShot' | 'bolt' | 'knock' | 'chug' | 'alarm' | 'beacon' | 'bell' | 'tune' | 'horn' | 'static' | 'voice' | 'engine' | 'mutter' | 'shout' | 'hurt' | 'heave' | 'effort' | 'pump' | 'pistolShot' | 'machineShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled' | 'cord' | 'cough' | 'smash' | 'pour' | 'crank';
+  | 'groan' | 'rasp' | 'pained' | 'dying' | 'scream' | 'beat' | 'glass' | 'ice' | 'splat' | 'chirp' | 'croak' | 'flutter' | 'shot' | 'hushedShot' | 'hushedRifle' | 'rifleShot' | 'bolt' | 'gunShift' | 'clipOut' | 'clipIn' | 'boxOut' | 'boxIn' | 'slap' | 'slideBack' | 'slideHome' | 'boltHome' | 'handleBack' | 'handleHome' | 'rummage' | 'beltRattle' | 'shellDig' | 'magazineDrop' | 'magazineClatter' | 'knock' | 'chug' | 'alarm' | 'beacon' | 'bell' | 'tune' | 'horn' | 'static' | 'voice' | 'engine' | 'mutter' | 'shout' | 'hurt' | 'heave' | 'effort' | 'pump' | 'pistolShot' | 'machineShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled' | 'cord' | 'cough' | 'smash' | 'pour' | 'crank';
 
 const lerpTo = (a: number, b: number, t: number) => a + (b - a) * Math.min(1, Math.max(0, t));
 type Synth = (t: number, noise: () => number) => number;
@@ -385,8 +385,6 @@ export const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: 
     },
   },
   slide: { seconds: 0.22, level: 0.5, make: () => { const home = clack(0.02, 0.012, [980, 1850, 3100], 1.2); return (t, n) => home(t, n()); } },
-  magazineOut: { seconds: 0.3, level: 0.34, make: () => { const catch_ = clack(0.015, 0.01, [1900, 3200], 0.6), rub = clack(0.12, 0.09, [900, 1700], 0.5); return (t, n) => { const w = n(); return catch_(t, w) + rub(t, w); }; } },
-  magazineIn: { seconds: 0.3, level: 0.5, make: () => { const home = clack(0.1, 0.08, [560, 1200, 2300], 1.2); return (t, n) => home(t, n()); } },
   // Chk-chk: the forend scrapes back to a hard stop, then runs forward and locks. Timed to his hand.
   pump: {
     seconds: 0.72, level: 0.75,
@@ -395,11 +393,37 @@ export const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: 
       return (t, n) => { const w = n(); return back(t, w) + home(t, w) + catchOff(t, w); };
     },
   },
-  // A plastic shell rubbing up past the lifter, and the catch snapping behind it.
-  shell: {
-    seconds: 0.28, level: 0.52,
-    make: () => { const snap = clack(0.13, 0.1, [880, 1720, 2700], 1); return (t, n) => snap(t, n()); },
+  // Loading. Every knock is LEAD (0.08 s) in, to land as his hands do: see gear/Firearm.ts.
+  // The gun swung up into his other hand: a slap of glove on steel, sleeves, and the sling swivel ticking.
+  gunShift: {
+    seconds: 0.36, level: 0.5,
+    make: () => { const palm = band(420, 0.8), rub = band(1500, 0.6), tick = clack(0.15, 0.01, [2300, 3700], 0.3), tock = clack(0.21, 0.01, [1900, 3300], 0.18); return (t, n) => { const w = n(), k = t - 0.08; return palm(w * (k > 0 ? Math.exp(-k * 55) : 0)) * 2.4 + rub(w) * 0.16 * Math.exp(-(((t - 0.12) / 0.07) ** 2)) + tick(t, w) + tock(t, w); }; },
   },
+  // The catch goes in with a sharp click, and the magazine rasps down out of the well and comes free.
+  magazineOut: { seconds: 0.4, level: 0.78, make: () => parts([clack(0.045, 0.008, [2100, 3400], 0.7), clack(0.08, 0.02, [980, 1850, 2900], 1), rasp(0.09, 0.15, 1900, 0.75), clack(0.245, 0.01, [720, 1500], 0.4)]) },
+  clipOut: { seconds: 0.34, level: 0.72, make: () => parts([clack(0.05, 0.007, [2500, 3900], 0.7), clack(0.08, 0.015, [1350, 2500, 3800], 0.9), rasp(0.09, 0.11, 2900, 0.7)]) },
+  boxOut: { seconds: 0.6, level: 0.85, make: () => parts([clack(0.03, 0.012, [1500, 2500], 0.6), clack(0.08, 0.03, [430, 940, 1700], 1.2), rasp(0.1, 0.16, 1300, 0.7), jingle(0.12, 0.35, 9, 0.35)]) },
+  // Up into the well with a scrape, and a deep, final clack as it catches.
+  magazineIn: { seconds: 0.36, level: 0.92, make: () => parts([rasp(0, 0.075, 1700, 0.8), clack(0.08, 0.05, [520, 1120, 2150], 1.5), clack(0.108, 0.01, [1700, 2900], 0.55), thunk(0.08, 150, 0.8)]) },
+  clipIn: { seconds: 0.32, level: 0.86, make: () => parts([rasp(0, 0.075, 2700, 0.75), clack(0.08, 0.05, [800, 1650, 3000], 1.4), clack(0.102, 0.008, [2300, 3600], 0.5), thunk(0.08, 210, 0.5)]) },
+  boxIn: { seconds: 0.55, level: 0.96, make: () => parts([rasp(0, 0.075, 1200, 0.7), clack(0.08, 0.05, [330, 720, 1480], 1.7), clack(0.15, 0.02, [1100, 2100], 0.8), thunk(0.08, 105, 1.2), jingle(0.09, 0.3, 7, 0.3)]) },
+  // The heel of a gloved hand against the bottom of it.
+  slap: { seconds: 0.26, level: 0.75, make: () => { const palm = band(620, 0.7); return ((ring) => (t, n) => { const w = n(), k = t - 0.08; return palm(w * (k > 0 ? Math.exp(-k * 70) : 0)) * 3 + ring(t, () => w); })(parts([clack(0.08, 0.004, [900, 1900], 0.7), thunk(0.08, 190, 0.8)])); } },
+  // Drawn back against its spring to a stop, and let go to slam shut.
+  slideBack: { seconds: 0.24, level: 0.7, make: () => parts([rasp(0, 0.075, 3000, 0.9), clack(0.08, 0.06, [1250, 2350, 3700], 1)]) },
+  slideHome: { seconds: 0.3, level: 0.9, make: () => parts([clack(0.08, 0.035, [900, 1780, 3050], 1.6), clack(0.1, 0.004, [2600, 4100], 0.5), thunk(0.08, 230, 0.6)]) },
+  boltHome: { seconds: 0.36, level: 0.95, make: () => parts([clack(0.045, 0.006, [2400, 3600], 0.45), clack(0.08, 0.03, [640, 1320, 2500], 1.7), thunk(0.08, 160, 0.8), hum(0.08, 1240, 0.12)]) },
+  handleBack: { seconds: 0.34, level: 0.85, make: () => parts([rasp(0, 0.078, 1500, 1.1), clack(0.08, 0.075, [560, 1180, 2100], 1.3), thunk(0.08, 140, 0.6)]) },
+  handleHome: { seconds: 0.42, level: 1, make: () => parts([clack(0.08, 0.05, [420, 930, 1900], 1.9), clack(0.115, 0.01, [1500, 2700], 0.6), thunk(0.08, 95, 1.3)]) },
+  // A hand in the pouch: canvas, a flap, and what is in there knocking together.
+  rummage: { seconds: 0.42, level: 0.5, make: () => parts([canvas(0.08, 0.1, 1), canvas(0.27, 0.06, 0.7), clack(0.11, 0.01, [1500, 2600], 0.35), clack(0.19, 0.01, [1250, 2300], 0.45)]) },
+  beltRattle: { seconds: 0.7, level: 0.6, make: () => parts([canvas(0.09, 0.12, 0.8), jingle(0.08, 0.55, 22, 0.8)]) },
+  shellDig: { seconds: 0.26, level: 0.36, make: () => parts([canvas(0.08, 0.06, 1), clack(0.09, 0.004, [780, 1500], 0.4), clack(0.14, 0.004, [860, 1700], 0.3)]) },
+  // Thrown down: a soft crump in snow, or a clatter on boards.
+  magazineDrop: { seconds: 0.32, level: 0.6, make: () => { const crump = band(700, 0.5); return ((ring) => (t, n) => { const w = n(); return crump(w * Math.exp(-t * 26)) * 1.5 + ring(t, () => w); })(parts([thunk(0.004, 130, 0.9), clack(0.01, 0.004, [1500, 2700], 0.35), clack(0.05, 0.004, [1900, 3100], 0.16)])); } },
+  magazineClatter: { seconds: 0.5, level: 0.8, make: () => parts([clack(0.004, 0.003, [900, 1900, 3200], 1), clack(0.09, 0.003, [1150, 2300], 0.7), clack(0.15, 0.003, [1000, 2100], 0.45), clack(0.19, 0.003, [1250, 2500], 0.3), thunk(0.004, 170, 0.8)]) },
+  // A shell pushed up past the lifter against the spring, and the catch snapping behind it.
+  shell: { seconds: 0.3, level: 0.8, make: () => parts([rasp(0, 0.075, 1500, 0.8), clack(0.08, 0.05, [820, 1650, 2600], 1.3), clack(0.112, 0.008, [1900, 3100], 0.6), thunk(0.08, 240, 0.5)]) },
   dry: { seconds: 0.16, level: 0.48, make: () => { const snap = clack(0.012, 0.008, [1250, 2150, 3300], 1); return (t, n) => snap(t, n()); } },
   // Runners hissing over a stretch of snow.
   sled: {
@@ -524,6 +548,25 @@ function clack(at: number, slide: number, modes: number[], size: number): (t: nu
     const ring = struck ? parts.reduce((sum, m) => sum + m.size * Math.sin(6.283 * m.hz * k) * Math.exp(-k * m.fade), 0) : 0;
     return size * (grit(white * moving) * 0.42 + hit(white * blow) * 2.6 + body(white * struck * Math.exp(-k * 60)) * 1.1 + ring * 1.25 + struck * Math.sin(6.283 * 165 * k) * Math.exp(-k * 55) * 0.22);
   };
+}
+
+/** Several at once. */
+function parts(all: ((t: number, white: number) => number)[]): Synth { return (t, n) => { const w = n(); let sum = 0; for (const part of all) sum += part(t, w); return sum; }; }
+/** Metal dragged along metal for `long` seconds from `at`, catching as it goes. */
+function rasp(at: number, long: number, hz: number, size: number): (t: number, white: number) => number {
+  const grit = band(hz, 1.3), teeth = 150 + Math.random() * 60;
+  return (t, w) => { const k = (t - at) / long; return grit(k > 0 && k < 1 ? w * Math.sin(Math.PI * k) ** 0.6 * (0.6 + 0.4 * Math.sin(6.283 * teeth * t)) : 0) * size; };
+}
+/** Weight behind a knock. */
+const thunk = (at: number, hz: number, size: number) => (t: number): number => t < at ? 0 : Math.sin(6.283 * hz * (t - at)) * Math.exp(-(t - at) * 38) * size;
+/** A spring left singing. */
+const hum = (at: number, hz: number, size: number) => (t: number): number => t < at ? 0 : Math.sin(6.283 * hz * (t - at) + 2 * Math.sin(6.283 * 31 * (t - at))) * Math.exp(-(t - at) * 17) * size;
+/** Heavy cloth pushed aside, thickest at `at`. */
+function canvas(at: number, wide: number, size: number): (t: number, white: number) => number { const cloth = band(1100, 0.5); return (t, w) => cloth(w) * Math.exp(-(((t - at) / wide) ** 2)) * size * (0.75 + 0.25 * Math.sin(t * 190)); }
+/** Loose brass knocking about, `many` times over `long` seconds. */
+function jingle(at: number, long: number, many: number, size: number): (t: number) => number {
+  const hits = Array.from({ length: many }, () => ({ at: at + Math.random() * long, hz: 2600 + Math.random() * 2600, size: 0.3 + Math.random() * 0.7 }));
+  return (t) => { let sum = 0; for (const h of hits) { const k = t - h.at; if (k > 0 && k < 0.09) sum += Math.sin(6.283 * h.hz * k) * Math.exp(-k * 80) * h.size; } return sum * size; };
 }
 
 /** Lets through sound around one pitch. Higher `q` is narrower. */

@@ -4,7 +4,7 @@ import type { AxeSwing } from '../player/AxeSwing';
 import { AR15 } from './ar15Model';
 import { GEAR } from './gear';
 import type { Bones } from '../people/skeleton';
-import type { Guns } from './firearms';
+import type { FirearmId, Guns } from './firearms';
 import { AxeHold, between, LongGunHold, mix, PistolHold } from './holds';
 import type { Loadout } from './Loadout';
 import { MACHINEGUN } from './machinegunModel';
@@ -58,6 +58,12 @@ export class Carrier {
   /** How far whatever gun is out is raised. */
   set raise(raise: number) { for (const id of IDS) if (this.holds[id].raise !== undefined) this.holds[id].raise = id === this.loadout.inHand ? raise : 0; }
   get kick(): number { return (this.loadout.inHand && this.holds[this.loadout.inHand].kick) || 0; }
+
+  /** How far he has turned to loading what he holds, and each knock of it. */
+  get loading(): number { return (this.loadout.inHand && this.holds[this.loadout.inHand].loading) || 0; }
+  get jolt(): number { return (this.loadout.inHand && this.holds[this.loadout.inHand].jolt) || 0; }
+  /** The magazine on a gun of his, if it has one. */
+  magazineOf(id: FirearmId): Object3D | undefined { return this.models[id].getObjectByName('magazine'); }
 
   /** Reaching back for something turns the shoulders: how much, from 0 to 1. */
   get reachBack(): number { return this.loadout.inHand && !GEAR[this.loadout.inHand].slung.belt && this.loadout.drawn < 1 ? Math.sin(Math.PI * Math.min(1, this.loadout.drawn / 0.85)) : 0; }
@@ -134,16 +140,20 @@ export class Carrier {
     for (const [id, on, home] of [['machinegun', MACHINEGUN, MACHINEGUN.handle.z], ['ar15', AR15, AR15.ejection.z]] as const) {
       const mine = inHand === id;
       models[id].getObjectByName('slide')!.position.z = home - (mine ? this.guns[id].slide : 0) * on.travel;
-      models[id].getObjectByName('magazine')!.position.copy((mine && this[id].magazine) || on.loading);
+      const magazine = models[id].getObjectByName('magazine')!, loose = mine ? this[id].magazine : null;
+      magazine.position.copy(loose?.at ?? on.loading);
+      magazine.rotation.x = loose?.tilt ?? 0;
+      magazine.visible = !loose?.gone;
     }
     this.sling.scale.z = lerp(1, 1.04, this.pack);
     this.shell.visible = held && this.shotgun.shellShown;
-    if (this.shell.visible) { this.shell.position.copy(this.shotgun.shell); this.shell.quaternion.copy(gun.quaternion); }
+    if (this.shell.visible) { this.shell.position.copy(this.shotgun.shell); this.shell.scale.setScalar(1.3); this.shell.quaternion.copy(gun.quaternion); }
     this.holster.visible = models.pistol.visible;
     const slide = models.pistol.getObjectByName('slide')!, magazine = models.pistol.getObjectByName('magazine')!;
     slide.position.z = -this.guns.pistol.slide * PISTOL.stroke;
     seatMagazine(models.pistol);
-    if (this.pistol.magazine && inHand === 'pistol') magazine.position.copy(this.pistol.magazine);
-    magazine.visible = magazine.position.y > -5;
+    const loose = inHand === 'pistol' ? this.pistol.magazine : null;
+    if (loose) { magazine.position.copy(loose.at); magazine.rotation.x = loose.tilt; }
+    magazine.visible = !loose?.gone;
   }
 }

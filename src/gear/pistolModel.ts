@@ -55,6 +55,7 @@ export function createPistol(): Group {
   add(new BoxGeometry(0.015, 0.088, 0.034), worn, magazine);
   add(new BoxGeometry(0.019, 0.006, 0.042).translate(0, -0.046, 0.002), steel, magazine);
   add(new SphereGeometry(0.0062, 8, 6).scale(1, 1, 1.7).translate(0, 0.046, 0.002), new MeshStandardMaterial({ color: 0xb48a3c, roughness: 0.35, metalness: 0.6 }), magazine);
+  magazine.children[2].name = 'round';
   gun.add(magazine);
   seatMagazine(gun);
   return gun;
