@@ -216,6 +216,7 @@ compass points to it, the white one north. Find whoever is left, call the helico
 | How winter deepens, great storms, how soon | `winter` in `src/config/`, `src/game/Winter.ts` |
 | Rain and lightning | `src/render/Rain.ts`, `src/render/Lightning.ts` |
 | Clouds, stars, aurora, sun and moon | `src/render/Sky.ts` |
+| Leaves blowing by: how many, 0 for none | `leaves` in `src/config/picture.ts`; `src/render/Leaves.ts` |
 | What his hands do: take, drop, feed fires, flares, torch, number keys | `src/game/hands.ts` |
 | Blows landing: sounds, the catch, breaking glass and doors | `src/game/blows.ts` |
 | Camera angle and following | `src/render/CameraRig.ts` |

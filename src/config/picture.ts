@@ -66,6 +66,7 @@ export const picture = {
     follow: 5,
     lookAhead: 0.2, // seconds ahead of him it aims. 1 / follow keeps it level with him; more slides it over his head at speed
   },
+  leaves: { most: 900, onSnow: 0.12 }, // blowing by in autumn country, 0 for none; and the share of that out on the snow. Takes a reload
   render: {
     smoothing: 2, // samples taken along every edge: 4 is smoother and slower, 0 is jagged. Takes a reload
     maxPixelRatio: 1.75,

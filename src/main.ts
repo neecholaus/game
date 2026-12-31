@@ -55,6 +55,7 @@ import { Footprints, GROOVE } from './render/Footprints';
 import { showCrash } from './render/impacts';
 import { Puffs } from './render/Puffs';
 import { Renderer } from './render/Renderer';
+import { Leaves } from './render/Leaves';
 import { Snowfall } from './render/Snowfall';
 import { shared } from './render/uniforms';
 import { AimDot } from './ui/AimDot';
@@ -132,7 +133,7 @@ const weather = new Weather();
 const winter = new Winter();
 const rain = new Rain();
 const lightning = new Lightning();
-const snowfall = new Snowfall();
+const snowfall = new Snowfall(), leaves = new Leaves();
 const footprints = new Footprints();
 /** Furrows left by crawling. */
 const furrow = new Footprints(260, GROOVE);
@@ -236,7 +237,7 @@ const mission = (parts.mission = new Mission(parts, drop));
 const hordes = new Hordes(parts, () => (mission.phase === 'seek' ? mission.goal : null));
 hordes.onMeet = () => reading.say('A horde. They have not noticed you.', `Crouch with ${input.label('KeyC')} and go round behind them, or throw a flare to draw them off. If you shoot, they will all come.`);
 const surprises = (parts.surprises = new Surprises(parts)), underfoot = new Underfoot(parts);
-scene.add(magazines.group, mine.object, underfoot.group, landmarks.group, surprises.group, alarm.group, car.model.object, world.group, player.rig.object, snowfall.points, rain.lines, lightning.bolt, footprints.mesh, furrow.mesh, puffs.points, pickups.group, wood.group, fires.group, wildfire.group, torch.group, flares.group, molotovs.group, spills.group, alight.group, rolling.group, headlamp.group, wolves.group, grazers.group, zombies.group, survivors.group, birds.group, sensesView.group, sled.group, garage.group, gunfire.group, blood.mesh, limbs.group, drop.heli.model.object, drop.homeward.line.mesh, crate.object, mission.group);
+scene.add(magazines.group, mine.object, underfoot.group, landmarks.group, surprises.group, alarm.group, car.model.object, world.group, player.rig.object, snowfall.points, leaves.mesh, rain.lines, lightning.bolt, footprints.mesh, furrow.mesh, puffs.points, pickups.group, wood.group, fires.group, wildfire.group, torch.group, flares.group, molotovs.group, spills.group, alight.group, rolling.group, headlamp.group, wolves.group, grazers.group, zombies.group, survivors.group, birds.group, sensesView.group, sled.group, garage.group, gunfire.group, blood.mesh, limbs.group, drop.heli.model.object, drop.homeward.line.mesh, crate.object, mission.group);
 
 function placePlayer(x: number, z: number): void {
   world.update(x, z, Infinity);
@@ -918,6 +919,7 @@ function inTheAir(dt: number): void {
   shared.uPlayerView.value.copy(breast.copy(spot)).applyMatrix4(camera.matrixWorldInverse);
   atmosphere.update(rig.pointAhead(CONFIG.render.shadowRange * 0.6, at));
   snowfall.update(spot, drawHeight);
+  leaves.update(at.set(eye.x, world.heightAt(eye.x, eye.z), eye.z), world, atmosphere.mood, weather.now.rain, smoothstep(4, 20, eye.y - at.y), dt);
   rain.update(eye, weather.now.rain);
   footprints.update(0, dt); furrow.update(0, dt);
   sound.rain = weather.now.rain;
@@ -1073,6 +1075,7 @@ function update(dt: number): void {
   shared.uPlayerView.value.copy(breast.copy(player.position).setY(player.position.y + 1)).applyMatrix4(rig.camera.matrixWorldInverse);
   atmosphere.update(rig.pointAhead(CONFIG.render.shadowRange * 0.6, at));
   snowfall.update(rig.focus, drawHeight);
+  leaves.update(player.position, world, atmosphere.mood, weather.now.rain, 0, dt);
   rain.update(rig.focus, weather.now.rain);
   sound.rain = weather.now.rain;
   sound.listen(breast.copy(player.position).setY(player.position.y + lerp(1.6, 0.4, player.low)), rig.camera.getWorldDirection(at));
