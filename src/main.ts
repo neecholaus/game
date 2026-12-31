@@ -763,9 +763,11 @@ function breathe(dt: number): void {
   // No mist in a warm room.
   if ((world.shelters.at(player.position.x, player.position.z)?.warmth ?? 0) > 0.3) return;
   player.rig.bones.head.localToWorld(at.set(0, 0.07, 0.15));
+  // Mist is only as bright as the light on it.
+  const lit = lerp(1, 0.5, clock.night), mist: [number, number, number] = [0.82 * lit, 0.87 * lit, 0.94 * lit];
   for (let i = 0; i < 4; i++) {
     drift.set(Math.sin(player.heading), 0.25, Math.cos(player.heading)).multiplyScalar(0.5 + i * 0.12).add(player.velocity);
-    puffs.emit(at, drift, 1.5, 0.13 + i * 0.03, 0.1);
+    puffs.emit(at, drift, 1.5, 0.13 + i * 0.03, 0.1, mist);
   }
 }
 
