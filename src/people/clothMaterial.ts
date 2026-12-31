@@ -131,7 +131,7 @@ export function createClothMaterial(frost: { value: number } = BARE, gashes: { v
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.055, 0.004, 0.003), cut);
           soaked = max(soaked, soak);
         }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.5 + 0.22 * grime, smoothstep(0.4, 0.7, vFinish.x)); if (jacket.z > 0.5) roughnessFactor = 0.35; if (flesh) roughnessFactor = mix(0.72, 0.16, wetness); roughnessFactor = mix(roughnessFactor, 0.36, soaked * 0.8);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.5 + 0.22 * grime, smoothstep(0.4, 0.7, vFinish.x)); if (jacket.z > 0.5) roughnessFactor = 0.35; if (flesh) roughnessFactor = mix(0.78, 0.2, wetness); roughnessFactor = mix(roughnessFactor, 0.36, soaked * 0.8);')
       .replace('#include <normal_fragment_maps>', `
         {
           if (flesh) {
@@ -146,7 +146,7 @@ export function createClothMaterial(frost: { value: number } = BARE, gashes: { v
             normal = normalize(normal - (viewMatrix * vec4(g, 0.0)).xyz * 0.8);
           }
           float up = dot(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-          float dust = smoothstep(0.7, 0.98, up + (grime - 0.5) * 0.7) * smoothstep(0.9, 1.3, vRest.y) * 0.55 * uDusting * (flesh ? 0.35 * smoothstep(1.735, 1.765, vRest.y) : 1.0);
+          float dust = smoothstep(0.7, 0.98, up + (grime - 0.5) * 0.7) * smoothstep(0.9, 1.3, vRest.y) * 0.55 * uDusting * (flesh ? 0.15 * smoothstep(1.735, 1.765, vRest.y) : 1.0);
           // Scorched through, in patches first.
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.014, 0.012, 0.011), smoothstep(pBroad - 0.25, pBroad + 0.2, uChar * 1.5 - 0.3) * 0.94);
           float rime = uFrost * smoothstep(0.75 - 0.95 * uFrost, 1.15 - 0.8 * uFrost, up * 0.6 + pBroad * 0.75 + grime * 0.2);

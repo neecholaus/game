@@ -289,10 +289,10 @@ const HEADS: Record<Look['head'], (add: Add) => void> = {
   },
   // A hood fallen half back off the forehead.
   cowl: (add) => {
-    add('head', v(0, 1.71, -0.062), v(0, 1.63, -0.066), 0.108, 0.1, 'coat', 0.03, 1);
+    add('head', v(0, 1.71, -0.066), v(0, 1.64, -0.112), 0.106, 0.088, 'coat', 0.012, 1);
     add('head', v(0, 1.78, -0.07), v(0, 1.72, -0.12), 0.055, 0.08, 'coat', 0.05);
     for (let i = 0; i < 12; i++) {
-      const at = (k: number) => { const a = (k / 12) * Math.PI * 2; return v(Math.sin(a) * 0.103, 1.677 + Math.cos(a) * 0.116, 0.004 - Math.cos(a) * 0.014); };
+      const at = (k: number) => { const a = (k / 12) * Math.PI * 2; return v(Math.sin(a) * 0.103, 1.677 + Math.cos(a) * (Math.cos(a) < 0 ? 0.155 : 0.116), 0.004 - Math.cos(a) * 0.014); };
       add('head', at(i), at(i + 1), 0.024 + 0.004 * (i % 2), 0.025, 'fur', 0.006);
     }
   },
