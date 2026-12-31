@@ -1,5 +1,5 @@
 import { Quaternion, Vector3, Euler } from 'three';
-import { damp } from '../core/math';
+import { damp, smoothstep } from '../core/math';
 import type { Mount, Rests } from '../player/mount';
 import type { World } from './World';
 import { createHelicopter, HELI } from './helicopterModel';
@@ -42,6 +42,7 @@ export class Helicopter {
     this.turn.setFromEuler(this.euler);
     object.position.copy(this.position);
     object.quaternion.copy(this.turn);
+    this.model.blur(smoothstep(0.15, 0.7, this.spin));
     rotor.rotation.y += this.spin * 34 * dt;
     tail.rotation.x += this.spin * 60 * dt;
     const beat = t % 1.1 < 0.12;
