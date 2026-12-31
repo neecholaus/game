@@ -75,6 +75,7 @@ export function createBlows(g: Parts) {
     playAt('splat', who.position, 1.3, 12);
     playAt('chopWood', who.position, 0.4, 10);
   };
+  zombies.onCough = (from, way, hard) => { if (from.distanceTo(player.position) < 35) blood.retch(from, way, hard, g.world, puffs); };
   player.onImpact = (hit) => {
     const foe = hit.target ? null : foes.inReach(player.position, hit.heading, 2.2) ?? underfoot(hit.heading);
     if (foe) {

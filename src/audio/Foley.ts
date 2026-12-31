@@ -1,10 +1,10 @@
 /// <reference types="vite/client" />
 import type { Space, Spot } from './Space';
-import { growl, roar, shriek } from './throat';
+import { growl, retch, roar, shriek } from './throat';
 
 export type FoleySound = 'whoosh' | 'chopWood' | 'chopStone' | 'chopSnow' | 'cloth' | 'creak' | 'crash' | 'thud' | 'thump' | 'clunk' | 'door'
   | 'thunder' | 'thunderClose' | 'crackle' | 'pop' | 'flare' | 'fizz' | 'hiss' | 'howl' | 'growl' | 'snarl' | 'yelp' | 'bite' | 'snort' | 'bleat' | 'bugle'
-  | 'groan' | 'rasp' | 'pained' | 'dying' | 'scream' | 'beat' | 'glass' | 'ice' | 'splat' | 'chirp' | 'croak' | 'flutter' | 'shot' | 'hushedShot' | 'hushedRifle' | 'rifleShot' | 'bolt' | 'gunShift' | 'clipOut' | 'clipIn' | 'boxOut' | 'boxIn' | 'slap' | 'slideBack' | 'slideHome' | 'boltHome' | 'handleBack' | 'handleHome' | 'rummage' | 'beltRattle' | 'shellDig' | 'magazineDrop' | 'magazineClatter' | 'knock' | 'chug' | 'alarm' | 'beacon' | 'bell' | 'tune' | 'horn' | 'static' | 'voice' | 'engine' | 'mutter' | 'shout' | 'hurt' | 'heave' | 'effort' | 'pump' | 'pistolShot' | 'machineShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled' | 'cord' | 'cough' | 'smash' | 'pour' | 'crank';
+  | 'groan' | 'rasp' | 'pained' | 'dying' | 'retch' | 'scream' | 'beat' | 'glass' | 'ice' | 'splat' | 'chirp' | 'croak' | 'flutter' | 'shot' | 'hushedShot' | 'hushedRifle' | 'rifleShot' | 'bolt' | 'gunShift' | 'clipOut' | 'clipIn' | 'boxOut' | 'boxIn' | 'slap' | 'slideBack' | 'slideHome' | 'boltHome' | 'handleBack' | 'handleHome' | 'rummage' | 'beltRattle' | 'shellDig' | 'magazineDrop' | 'magazineClatter' | 'knock' | 'chug' | 'alarm' | 'beacon' | 'bell' | 'tune' | 'horn' | 'static' | 'voice' | 'engine' | 'mutter' | 'shout' | 'hurt' | 'heave' | 'effort' | 'pump' | 'pistolShot' | 'machineShot' | 'slide' | 'magazineOut' | 'magazineIn' | 'shell' | 'dry' | 'sled' | 'cord' | 'cough' | 'smash' | 'pour' | 'crank';
 
 const lerpTo = (a: number, b: number, t: number) => a + (b - a) * Math.min(1, Math.max(0, t));
 type Synth = (t: number, noise: () => number) => number;
@@ -211,6 +211,7 @@ export const SOUNDS: Record<FoleySound, { seconds: number; level: number; make: 
   rasp: { seconds: 1.4, level: 0.62, make: () => roar(1.3) },
   dying: { seconds: 1.4, level: 0.62, make: () => roar(1.3) },
   pained: { seconds: 0.8, level: 0.62, make: () => roar(0.7) },
+  retch: { seconds: 0.7, level: 0.6, make: () => retch(0.65) },
   scream: { seconds: 2, level: 0.62, make: () => shriek(1.9) },
   // Flat hands and forearms on heavy boards.
   beat: {

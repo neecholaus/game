@@ -4,6 +4,7 @@ import { Jolt } from '../people/Jolt';
 import { poseLeg } from '../people/legs';
 import type { Person } from '../people/person';
 import { LEG } from '../people/skeleton';
+import { poseCough, poseCoughArms } from './cough';
 import { Crawl } from './crawl';
 import { poseHaul, poseHaulArms, type Haul } from './haul';
 import { pickStride, STRIDES, type Stride } from './strides';
@@ -20,6 +21,8 @@ export interface ZombieMotion {
   lying: number;
   /** Dragging itself along on its front, 0 or 1. */
   crawl: number;
+  /** Seconds into a coughing fit, or null. */
+  cough?: number | null;
   /** Dragging itself over a fence. */
   haul?: Haul | null;
   /** It is trying to get somewhere. */
@@ -194,6 +197,7 @@ export class ZombieAnimator {
       bones.spine.rotation.x += heave * (back ? 0.4 : -0.1); bones.chest.rotation.x += heave * (back ? 0.35 : -0.15); bones.chest.rotation.y += heave * 0.35 * bad;
       bones.head.rotation.x += heave * (back ? 0.35 : -0.5);
     }
+    if (s.cough != null) poseCough(bones, s.cough);
     this.jolt.body(bones);
     this.flinch.body(bones);
     if (s.haul) poseHaul(bones, feet, s.haul, this.time);
@@ -231,6 +235,7 @@ export class ZombieAnimator {
     if (heave > 0.01) for (const [side, sign] of [['L', 1], ['R', -1]] as const) { const arm = bones[`arm${side}`].rotation; arm.x -= heave * (this.lie < 0 ? (sign === bad ? -0.7 : 0.9) : 1.1); bones[`fore${side}`].rotation.x -= heave * 0.5; }
     if (crawl > 0.01) this.drags.arms(bones, object, lost, crawler, crawl, grab * 0.85);
     if (s.haul) poseHaulArms(bones, s.haul, this.time);
+    if (s.cough != null) poseCoughArms(bones, s.cough, bad);
     this.jolt.arms(bones);
     this.flinch.limbs(bones);
   }

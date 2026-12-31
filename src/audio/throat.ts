@@ -108,6 +108,20 @@ export function roar(seconds: number): ReturnType<typeof utter> {
   });
 }
 
+/** A wet, tearing cough from low in the chest, with something coming up behind it. */
+export function retch(seconds: number): ReturnType<typeof utter> {
+  const f = between(82, 125);
+  return utter({
+    seconds, size: between(0.85, 0.95), flutter: between(0.55, 0.8),
+    pitch: (k) => f * (1.5 - 0.75 * ease(0, 0.4, k)),
+    // The burst, and then what is left of the breath gurgling out.
+    loud: (k) => ease(0, 0.02, k) * (0.4 + 0.6 * (1 - ease(0.08, 0.35, k))) * (1 - ease(0.55, 1, k)),
+    breath: (k) => 0.75 - 0.35 * ease(0.05, 0.3, k) + 0.3 * ease(0.6, 1, k),
+    open: (k) => 0.75 - 0.5 * ease(0.1, 0.8, k),
+    coarse: () => 1,
+  });
+}
+
 /** Someone screaming until the voice gives way. */
 export function shriek(seconds: number): ReturnType<typeof utter> {
   const f = between(390, 610), breaks = between(0.45, 0.65), drop = between(0.62, 0.8), size = f > 500 ? between(1.02, 1.12) : between(0.94, 1.02);

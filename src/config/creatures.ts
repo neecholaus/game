@@ -88,6 +88,8 @@ export const creatures = {
     follows: 20, // metres off that one will fall in behind another that is onto something, or behind one already following
     followsAfter: 0.9, // seconds before it does, give or take
     fireHurts: 0.14, // a second, standing in one
+    coughs: [14, 50], coughsAtOnce: 3, // seconds between one's own coughing fits, and how many may be at it together; 0 for none
+    coughClear: 6, // metres off he must be before one already after him will stop for it
   },
   wolves: {
     enabled: true,

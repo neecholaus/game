@@ -187,6 +187,7 @@ compass points to it, the white one north. Find whoever is left, call the helico
 | Frost and red at the edges of the view | `src/ui/Vignette.ts` |
 | Blood: hits, trails, pools | `src/render/Blood.ts`, `blood` in `src/config/` |
 | Lying down: speed, how long C is held, camera, how well it hides you | `player.crawlSpeed`, `player.proneHold`, `camera.prone`, `senses.proneHides` and `coverHides` in `src/config/`; crawl, twist and roll in `src/player/Prone.ts` |
+| Coughing fits: how often, how many at once | `coughs`, `coughsAtOnce` in `zombies`, `src/config/creatures.ts`; the movement is `src/creatures/cough.ts`, the sound `retch` in `src/audio/throat.ts` |
 | Zombie growls and screams | `growl`, `roar`, `shriek` in `src/audio/throat.ts`; how often in `zombies.screams` and `screamGap` |
 | Where sounds are heard from: direction, distance, walls | `src/audio/Space.ts` |
 | How zombies walk, run and flail | `src/creatures/ZombieAnimator.ts`; see a stride with `tools/gait.js` |

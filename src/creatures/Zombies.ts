@@ -15,12 +15,13 @@ import type { Fires } from '../world/Fires';
 import type { Noise, Quarry, Senses } from '../world/Senses';
 import type { Barrier, Den } from '../world/shelters/Shelters';
 import type { World } from '../world/World';
+import { FIT, HEAVES } from './cough';
 import { beyond, haulOn, planHaul, underfoot, type Haul } from './haul';
 import { poseBuried } from './buried';
 import { Walker, type Spot } from './Walker';
 import { ZombieAnimator } from './ZombieAnimator';
 
-export type ZombieSound = 'groan' | 'rasp' | 'pained' | 'dying' | 'scream' | 'bite' | 'beat' | 'glass' | 'ice' | 'splat' | 'thud';
+export type ZombieSound = 'groan' | 'rasp' | 'pained' | 'dying' | 'retch' | 'scream' | 'bite' | 'beat' | 'glass' | 'ice' | 'splat' | 'thud';
 type Mood = 'idle' | 'follow' | 'check' | 'lured' | 'chase' | 'search' | 'lunge' | 'grab' | 'flung' | 'beat' | 'climb' | 'reel' | 'buried' | 'dead';
 
 /** What they need from whoever they are after. */
@@ -67,6 +68,9 @@ class Zombie extends Walker implements Foe {
   claws: number | null = null;
   clawsIn = 0;
   mumble = 2 + Math.random() * 12;
+  /** Seconds into a coughing fit, or null, and seconds to its next. */
+  cough: number | null = null;
+  coughsIn = 4 + Math.random() * CONFIG.zombies.coughs[1];
   way: Barrier | null = null;
   shelter: Den | null = null;
   from = new Vector3();
@@ -163,6 +167,8 @@ export type { Zombie };
 export class Zombies implements FoeGroup {
   readonly group = new Group();
   readonly list: Zombie[] = [];
+  /** One has heaved up blood: from its mouth, the way it faces, 0 to 1. */
+  onCough: (from: Vector3, way: { x: number; z: number }, hard: number) => void = () => {};
   onSound: (kind: ZombieSound, at: Vector3, loudness: number) => void = () => {};
   onBite: (from: Vector3) => void = () => {};
   /** One of them has raked him with its hands. */
@@ -459,6 +465,7 @@ export class Zombies implements FoeGroup {
 
   /** A scream if it is due one, and a growl otherwise. The whole body goes into it. Those that run scream louder, and wait for nobody. */
   private cry(z: Zombie, chance: number): void {
+    if (z.cough !== null) return;
     if (this.hush > (z.fast ? CONFIG.zombies.screamGap * 0.75 : 0) || Math.random() > chance) { this.onSound('rasp', z.position, 1); return; }
     this.hush = CONFIG.zombies.screamGap * (0.7 + Math.random() * 0.6);
     z.animator.scream();
@@ -811,6 +818,7 @@ export class Zombies implements FoeGroup {
       if (z.snagged) pace = 0;
     } else { z.haul = null; if (z.falls !== null) z.heading = wrapAngle(z.heading + wrapAngle(z.falls - z.heading) * (1 - Math.exp(-7 * dt))); }
     if (z.mood === 'climb' || z.mood === 'beat') z.haul = null;
+    if (this.coughing(z, d, dt)) { goal = null; pace = 0; face = null; agility = 0; reach = 0; }
     if (z.mood === 'climb') { /* moved above */ }
     else if (z.haul) this.haulOn(z, pace, dt);
     else { z.slide(world, dt); if (z.alive) { z.walk(world, goal, pace, agility, living, dt, face); this.climbs(z, goal, dt); } }
@@ -821,13 +829,36 @@ export class Zombies implements FoeGroup {
     z.rig.frost.value = damp(z.rig.frost.value, z.alive ? z.stiff * 0.62 + (z.lying ? 0.12 : 0) : Math.min(0.45, z.time * 0.004), z.stiff > 0.5 ? 0.6 : 1.4, dt);
     z.animator.update({
       x: at.x, y: at.y, z: at.z, heading: z.heading, speed: z.alive ? z.speed : 0, stagger: z.alive && !z.lying ? z.stagger : 0, reach, grab, beat, claw: z.claws === null ? 0 : Math.max(0.001, Math.min(1, z.claws / c.clawSeconds)), reel: Math.max(z.reeling, z.mood === 'reel' ? 1 - z.time / 1.1 : 0),
-      stiff: z.alive ? z.stiff : 0, lying: z.lying, crawl: z.alive && z.crawls ? 1 : 0, goes, haul: z.haul?.how === 'over' ? z.haul : null, heightAt: (x, y) => z.mood === 'climb' ? at.y : z.haul ? underfoot(z.haul, world, x, y) : world.heightAt(x, y),
+      stiff: z.alive ? z.stiff : 0, lying: z.lying, crawl: z.alive && z.crawls ? 1 : 0, goes, cough: z.cough, haul: z.haul?.how === 'over' ? z.haul : null, heightAt: (x, y) => z.mood === 'climb' ? at.y : z.haul ? underfoot(z.haul, world, x, y) : world.heightAt(x, y),
     }, dt);
     if (z.rag && z.alive) { z.rising += dt / CONFIG.falls.risesIn; if (z.rising >= 1) { z.rag = null; z.rising = 0; } else z.rag.apply(z.rig.object, z.rig.bones, 1 - smoothstep(0, 1, z.rising)); }
     if (z.animator.tripped) { z.animator.tripped = false; if (z.alive && !z.lying && z.speed > 2.2 && Math.random() < CONFIG.falls.theirTrips) { this.fell(z, null, { x: Math.sin(z.heading), z: Math.cos(z.heading) }); } }
     // Last, so that a fall begun here is not taken for one it is getting up from.
     if (z.alive && z.haul?.how === 'over' && z.haul.t >= 1) { const { way } = z.haul.plan; this.pace.set(z, 1.3); this.fell(z, null, { x: Math.sin(way) * 3, z: Math.cos(way) * 3 }); }
     this.overEdge(z);
+  }
+  private mouth = new Vector3();
+  /** Now and then one stops, doubles over and brings up blood. A blow, or him close by, puts an end to it. True while it is at it. */
+  private coughing(z: Zombie, d: number, dt: number): boolean {
+    const c = CONFIG.zombies, calm = z.mood === 'idle' || z.mood === 'follow' || z.mood === 'check' || z.mood === 'search' || z.mood === 'lured' || (z.mood === 'chase' && d > c.coughClear);
+    const able = calm && z.alive && !z.lying && !z.crawls && !z.rag && !z.haul && !z.snagged && !z.waits && z.reeling <= 0 && z.stiff < 0.3 && !z.rig.lost.has('head');
+    if (z.cough === null) {
+      if ((z.coughsIn -= dt) > 0 || !able || c.coughsAtOnce <= 0) return false;
+      z.coughsIn = lerp(c.coughs[0], c.coughs[1], Math.random());
+      if (this.list.filter((o) => o.cough !== null).length >= c.coughsAtOnce) return false;
+      z.cough = 0;
+    }
+    const was = z.cough;
+    z.cough += dt;
+    // Cut short, it straightens up from however far over it is.
+    if (!able && z.cough < FIT - 0.95) z.cough = z.cough < 0.7 ? FIT - (0.95 * z.cough) / 0.7 : FIT - 0.95;
+    else for (const [at, hard] of HEAVES) if (was < at && z.cough >= at) {
+      z.rig.bones.head.localToWorld(this.mouth.set(0, -0.02, 0.11));
+      this.onSound('retch', z.position, 0.6 + 0.5 * hard);
+      this.onCough(this.mouth, { x: Math.sin(z.heading), z: Math.cos(z.heading) }, hard);
+    }
+    if (z.cough >= FIT || !z.alive || z.rag) { z.cough = null; return false; }
+    return able;
   }
   /** One comes up under his feet and catches him by the leg. `holds` if it does not let go. */
   unearth(at: Spot, him: Spot, holds: boolean): Zombie | null {

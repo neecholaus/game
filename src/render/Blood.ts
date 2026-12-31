@@ -113,6 +113,13 @@ export class Blood {
     for (let i = 0; i < 2 + 3 * much; i++) this.later(at.x + way.x * 0.2 + any() * 0.45, at.z + way.z * 0.2 + any() * 0.45, 0.07 + Math.random() ** 2 * 0.2, 0.3 + Math.random() * 0.5);
   }
 
+  /** Brought up out of a mouth: thick, and mostly straight down in front. `hard` is 0 to 1. */
+  retch(at: Vector3, way: { x: number; z: number }, hard: number, world: World, puffs: Puffs): void {
+    const much = hard * CONFIG.blood.drops, any = () => Math.random() - 0.5;
+    for (let i = 0; i < 16 * much; i++) { const v = 0.35 + Math.random() * 1.5 * hard; this.drop(at, this.drift.set(way.x * v + any() * 0.5, any() * 0.7, way.z * v + any() * 0.5), 0.03 + Math.random() ** 3 * 0.15, world, puffs); }
+    for (let i = 0; i < 5 * much; i++) puffs.emit(at, this.drift.set(way.x * 1.2 + any() * 0.6, any() * 0.4, way.z * 1.2 + any() * 0.6), 0.35, 0.05 + Math.random() * 0.06, 0.4, this.shade(THIN), 2);
+  }
+
   private shade(c: [number, number, number]): [number, number, number] { for (let i = 0; i < 3; i++) this.tint[i] = c[i] * this.light; return this.tint; }
 
   /** One drop in the air, and the spot it leaves where it lands. */
