@@ -13,6 +13,8 @@ export interface SkyLook {
   aurora: number;
   /** 1 when the light in the sky is the moon. */
   moon: number;
+  /** 1 for a big yellow moon, with thin wisps of cloud drawn across the stars. */
+  gold?: number;
   /** Colour along the horizon where the sun has just been or is about to be, how strong, and in which direction. */
   afterglow: ColorRepresentation;
   glow: number;
@@ -27,7 +29,7 @@ export class Sky {
     uHorizon: { value: new Color() }, uZenith: { value: new Color() },
     uCloudLit: { value: new Color() }, uCloudDark: { value: new Color() },
     uSunColor: { value: new Color() }, uToSun: { value: new Vector3(0, 1, 0) },
-    uClouds: { value: 0 }, uStars: { value: 0 }, uAurora: { value: 0 }, uMoon: { value: 0 }, uRisen: { value: 1 },
+    uClouds: { value: 0 }, uStars: { value: 0 }, uAurora: { value: 0 }, uMoon: { value: 0 }, uGold: { value: 0 }, uRisen: { value: 1 },
     uAfterglow: { value: new Color() }, uGlow: { value: 0 }, uGlowFrom: { value: new Vector3(1, 0, 0) },
   };
 
@@ -52,6 +54,7 @@ export class Sky {
     u.uStars.value = look.stars;
     u.uAurora.value = look.aurora;
     u.uMoon.value = look.moon;
+    u.uGold.value = look.gold ?? 0;
     u.uRisen.value = risen;
     u.uAfterglow.value.set(look.afterglow);
     u.uGlow.value = look.glow;
@@ -69,7 +72,7 @@ const VERTEX = /* glsl */ `
 
 const FRAGMENT = /* glsl */ `
   varying vec3 vRay;
-  uniform float uTime, uBlown, uFlash, uClouds, uStars, uAurora, uMoon, uRisen, uGlow;
+  uniform float uTime, uBlown, uFlash, uClouds, uStars, uAurora, uMoon, uGold, uRisen, uGlow;
   uniform vec3 uHorizon, uZenith, uCloudLit, uCloudDark, uSunColor, uToSun, uAfterglow, uGlowFrom;
   ${NOISE_GLSL}
 
@@ -91,6 +94,28 @@ const FRAGMENT = /* glsl */ `
     float bright = pow(tHash(cell + 71.0), 5.0) * 2.2 + 0.16;
     float twinkle = 0.75 + 0.25 * sin(uTime * (1.5 + roll * 3.0) + roll * 400.0);
     return bright * twinkle * smoothstep(size, 0.0, length(p - cell - at));
+  }
+
+  // A big moon: a lit ball with grey seas on it, a little darker round the rim. The last part is how much of the pixel it fills.
+  vec4 yellowMoon(vec3 dir) {
+    vec3 across = normalize(cross(vec3(0.0, 1.0, 0.0), uToSun)), up = cross(uToSun, across);
+    vec2 m = vec2(dot(dir, across), dot(dir, up)) / 0.034;
+    float r = length(m), soft = max(fwidth(r), 0.004);
+    if (r > 1.1 || dot(dir, uToSun) < 0.0) return vec4(0.0);
+    // Wrapped round the ball, so the marks crowd together at its edge.
+    vec2 q = m / (0.55 + 0.45 * sqrt(max(1.0 - r * r, 0.0)));
+    float seas = smoothstep(0.4, 0.6, tFbm(q * 1.25 + 3.7)), marks = tFbm(q * 5.0 + 11.0);
+    vec3 face = mix(vec3(1.0, 0.66, 0.17), vec3(0.58, 0.32, 0.07), seas * 0.8) * (0.86 + 0.28 * marks);
+    return vec4(face * mix(0.62, 1.0, sqrt(max(1.0 - r * r, 0.0))), 1.0 - smoothstep(1.0 - soft, 1.0 + soft, r));
+  }
+
+  // Thin high cloud, combed out along the wind: x is how much there is, y the finer threads in it.
+  vec2 wisps(vec3 dir, float high) {
+    vec2 p = dir.xz / (high + 0.22);
+    p = mat2(0.88, 0.47, -0.47, 0.88) * p + uTime * vec2(0.0016, 0.0003) + uBlown * vec2(0.002, 0.0);
+    p.y += (tNoise(p * 0.9 + 7.0) - 0.5) * 0.55;
+    float threads = billow(p * vec2(1.1, 6.5) + 13.0), banks = tNoise(p * vec2(0.8, 2.1) + 21.0);
+    return vec2(smoothstep(0.34, 0.78, banks) * smoothstep(0.36, 0.7, threads), threads);
   }
 
   // Curtains of light: a folded line drawn on ever higher sheets, green below and violet above.
@@ -129,15 +154,25 @@ const FRAGMENT = /* glsl */ `
       vec2 flat2 = dir.xz / (1.0 + dir.y);
       float stars = starLayer(flat2 * 75.0, 0.72) + starLayer(flat2 * 140.0 + 9.0, 0.6) * 0.45;
       float river = smoothstep(0.34, 0.0, abs(dot(dir, normalize(vec3(0.75, 0.25, 0.6))))) * tFbm(flat2 * 7.0);
-      color += (vec3(0.85, 0.92, 1.0) * stars * (1.0 + river * 2.0) + vec3(0.03, 0.036, 0.055) * river) * uStars * clear;
+      color += (vec3(0.85, 0.92, 1.0) * stars * (1.0 + river * 2.0) + vec3(0.03, 0.036, 0.055) * river) * uStars * clear * (1.0 - 0.75 * uGold * pow(max(dot(dir, uToSun), 0.0), 60.0));
     }
     if (uAurora > 0.0 && high > 0.0) color += aurora(dir) * uAurora;
 
     float toward = max(dot(dir, uToSun), 0.0);
-    color += uSunColor * (pow(toward, 7.0) * 0.1 + pow(toward, 90.0) * 0.25 + pow(toward, 1500.0) * 0.8) * clear * (1.0 - uClouds * 0.6) * mix(1.0, 0.35, uMoon) * uRisen;
-    float disc = smoothstep(0.99990, 0.99994, toward) * (1.0 - smoothstep(0.7, 0.95, uClouds));
+    color += uSunColor * (pow(toward, 7.0) * 0.1 + pow(toward, 90.0) * 0.25 + pow(toward, 1500.0) * 0.8) * clear * (1.0 - uClouds * 0.6) * mix(1.0, mix(0.35, 0.09, uGold), uMoon) * uRisen;
+    float disc = smoothstep(0.99990, 0.99994, toward) * (1.0 - smoothstep(0.7, 0.95, uClouds)) * (1.0 - uGold);
     float face = mix(1.0, 0.65 + 0.5 * tFbm(dir.xz * 90.0), uMoon); // the moon is mottled
     color = mix(color, uSunColor * mix(7.0, 1.5, uMoon) * face, disc * uRisen);
+
+    if (uGold > 0.0 && high > 0.0) {
+      vec4 ball = yellowMoon(dir);
+      color += uSunColor * (pow(toward, 900.0) * 0.16 + pow(toward, 60.0) * 0.05) * uGold * uRisen;
+      color = mix(color, ball.rgb * 0.82, ball.a * uGold * uRisen);
+      vec2 wisp = wisps(dir, high);
+      // Barely there against the dark, and lit gold through and through as they pass the moon.
+      vec3 thin = uCloudLit * 1.5 + uSunColor * (0.3 * pow(toward, 200.0) + 0.13 * pow(toward, 14.0)) * uRisen;
+      color = mix(color, thin, wisp.x * (0.35 + 0.5 * wisp.y) * clear * uGold);
+    }
 
     if (uClouds > 0.0 && high > 0.0) {
       vec2 p = dir.xz / (high + 0.16);

@@ -4,7 +4,7 @@ import { damp, lerp, smoothstep } from '../core/math';
 import { num } from '../game/Save';
 import type { Mood } from './Atmosphere';
 
-export type WeatherKind = 'clear' | 'wind' | 'snow' | 'rain' | 'thunder' | 'hush' | 'great';
+export type WeatherKind = 'clear' | 'wind' | 'snow' | 'rain' | 'thunder' | 'hush' | 'great' | 'moonlit';
 
 interface Front {
   /** How far cloud closes over the sky, and how much of the light it takes. */
@@ -16,21 +16,25 @@ interface Front {
   snow: number; drift: number; rain: number;
   /** Lightning strikes a minute. */
   strikes: number;
+  /** A clear night under a yellow moon, with only wisps of cloud. */
+  moonlit: number;
   /** Shown as it arrives, if anything. */
   notice: string;
 }
 
 /** Every kind of weather. `clear` leaves the time of day as it is. */
 export const FRONTS: Record<WeatherKind, Front> = {
-  clear: { cover: 0, dim: 0, sight: 1, wind: 0, snow: 0, drift: 0, rain: 0, strikes: 0, notice: 'The sky is clearing' },
-  wind: { cover: 0.35, dim: 0.12, sight: 0.6, wind: 5.5, snow: 1.1, drift: 1.5, rain: 0, strikes: 0, notice: 'The wind is picking up' },
-  snow: { cover: 1, dim: 0.45, sight: 0.22, wind: 5, snow: 2.57, drift: 1.6, rain: 0, strikes: 0, notice: 'A snowstorm is rolling in' },
-  rain: { cover: 0.95, dim: 0.4, sight: 0.62, wind: 1.6, snow: 0, drift: 0, rain: 0.7, strikes: 0, notice: 'It is starting to rain' },
-  thunder: { cover: 1, dim: 0.62, sight: 0.55, wind: 2.8, snow: 0, drift: 0, rain: 1, strikes: 5, notice: 'Thunder in the distance' },
+  clear: { cover: 0, dim: 0, sight: 1, wind: 0, snow: 0, drift: 0, rain: 0, strikes: 0, moonlit: 0, notice: 'The sky is clearing' },
+  wind: { cover: 0.35, dim: 0.12, sight: 0.6, wind: 5.5, snow: 1.1, drift: 1.5, rain: 0, strikes: 0, moonlit: 0, notice: 'The wind is picking up' },
+  snow: { cover: 1, dim: 0.45, sight: 0.22, wind: 5, snow: 2.57, drift: 1.6, rain: 0, strikes: 0, moonlit: 0, notice: 'A snowstorm is rolling in' },
+  rain: { cover: 0.95, dim: 0.4, sight: 0.62, wind: 1.6, snow: 0, drift: 0, rain: 0.7, strikes: 0, moonlit: 0, notice: 'It is starting to rain' },
+  thunder: { cover: 1, dim: 0.62, sight: 0.55, wind: 2.8, snow: 0, drift: 0, rain: 1, strikes: 5, moonlit: 0, notice: 'Thunder in the distance' },
   // The great storm, and the dead calm before it. Neither is announced.
-  hush: { cover: 0.94, dim: 0.52, sight: 0.8, wind: 0, snow: 0, drift: 0, rain: 0, strikes: 0, notice: '' },
-  great: { cover: 1, dim: 0.6, sight: 0.13, wind: 7.5, snow: 3.4, drift: 2.4, rain: 0, strikes: 0, notice: '' },
+  hush: { cover: 0.94, dim: 0.52, sight: 0.8, wind: 0, snow: 0, drift: 0, rain: 0, strikes: 0, moonlit: 0, notice: '' },
+  great: { cover: 1, dim: 0.6, sight: 0.13, wind: 7.5, snow: 3.4, drift: 2.4, rain: 0, strikes: 0, moonlit: 0, notice: '' },
+  moonlit: { cover: 0, dim: 0, sight: 1.2, wind: 0.3, snow: 0, drift: 0, rain: 0, strikes: 0, moonlit: 1, notice: 'A yellow moon is up' },
 };
+const YELLOW = new Color(0xffd27a), DEEP = new Color(0x071230);
 const STORMS = ['wind', 'snow', 'rain', 'thunder'] as const;
 const TINTS = ['sky', 'ground', 'fog', 'zenith', 'cloudLit', 'cloudDark'] as const;
 
@@ -54,10 +58,14 @@ export class Weather {
   script: WeatherKind | null = null;
   /** How far winter has come, from 0. Storms run longer, and rain gives way to snow. */
   depth = 0;
+  /** 0 by day to 1 at night, set each frame. */
+  night = 0;
+  private dark = false;
   private scripted = false;
   /** 1 while the air has gone still. */
   private still = 0;
   private look: Mood | null = null;
+  private moon = new Color();
   private tints = Object.fromEntries(TINTS.map((k) => [k, new Color()])) as Record<(typeof TINTS)[number], Color>;
 
   /** Already in the thick of it, for as long as such weather lasts. */
@@ -96,13 +104,14 @@ export class Weather {
 
   change(kind: WeatherKind, seconds = CONFIG.weather.rollIn): void {
     if (kind === this.kind) return;
+    const quietly = this.kind === 'moonlit' && kind === 'clear';
     this.kind = kind;
     this.before = { ...this.now };
     this.t = 0;
     this.seconds = seconds;
     this.left = this.spell(kind);
     this.untilStrike = seconds * 0.6 + 2;
-    this.onChange(FRONTS[kind]);
+    if (!quietly) this.onChange(FRONTS[kind]);
   }
 
   /** Lay the weather over a look. The same object comes back every time. */
@@ -115,7 +124,12 @@ export class Weather {
     } else if (!this.held && this.scripted) { this.scripted = false; this.change('clear', 90); }
     else if (!this.held && CONFIG.weather.changes) {
       this.left -= dt;
-      if (this.left <= 0) this.change(this.kind === 'clear' ? this.pick() : 'clear');
+      // A night may turn out a fine one, as it falls or after a storm, and that ends with the dark.
+      const dark = this.night > 0.9, fell = dark && !this.dark;
+      this.dark = dark;
+      if (this.kind === 'moonlit' && this.night < 0.6) this.change('clear');
+      else if (fell && this.kind === 'clear' && Math.random() < CONFIG.weather.moonlit) this.change('moonlit');
+      else if (this.left <= 0) this.change(this.kind === 'clear' ? this.pick() : dark && this.kind !== 'moonlit' && Math.random() < CONFIG.weather.moonlit ? 'moonlit' : 'clear');
     }
     this.t = Math.min(1, this.t + dt / this.seconds);
     const to = FRONTS[this.kind], k = smoothstep(0, 1, this.t), now = this.now;
@@ -146,6 +160,15 @@ export class Weather {
     look.stars = base.stars * (1 - cover);
     look.aurora = base.aurora * (1 - cover);
     look.glow = base.glow * (1 - 0.8 * cover);
+    // The moon turns yellow, and gives more light. The cloud draws out into wisps.
+    const gold = now.moonlit * base.moon * smoothstep(0.55, 0.2, day);
+    look.gold = gold;
+    look.sun = this.moon.set(base.sun).lerp(YELLOW, gold);
+    look.sunPower *= 1 + 0.7 * gold;
+    look.clouds *= 1 - gold;
+    look.aurora *= 1 - gold;
+    look.stars *= 1 + 0.5 * gold;
+    look.zenith = this.tints.zenith.lerp(DEEP, gold * 0.8);
     look.fogNear = base.fogNear * sight * sight;
     look.fogFar = base.fogFar * sight;
     this.still = damp(this.still, this.kind === 'hush' ? 1 : 0, 0.05, dt);
@@ -162,6 +185,7 @@ export class Weather {
 
   private spell(kind: WeatherKind): number {
     const { clearMinutes, stormMinutes, rollIn } = CONFIG.weather;
+    if (kind === 'moonlit') return CONFIG.weather.moonlitMinutes * 60 * (0.8 + Math.random() * 0.4);
     return (kind === 'clear' ? clearMinutes * (1 - CONFIG.winter.clearShorter * Math.min(1, this.depth)) : stormMinutes * (1 + CONFIG.winter.stormsLonger * this.depth)) * 60 * (0.6 + Math.random() * 0.8) + rollIn;
   }
 }

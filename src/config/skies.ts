@@ -7,6 +7,7 @@ export const skies = {
     stormMinutes: 2.6,
     rollIn: 32, // seconds to arrive or clear
     odds: { wind: 3, snow: 4, rain: 2, thunder: 2 }, // how often each comes, against the others
+    moonlit: 0.6, moonlitMinutes: 6, // chance of a yellow moon, stars and thin wisps of cloud, as a clear night falls or a storm passes in the dark; and how long it stays
     flash: 1, // brightness of lightning; lower it if the flashes bother you
   },
   /** One curve, from 0 on the first day to 1 on day `fullDay`, drives everything here. The numbers are how things stand at 1. */

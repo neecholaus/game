@@ -841,6 +841,7 @@ function season(): void {
   winter.update(clock.lasted);
   weather.script = winter.storm;
   weather.depth = winter.depth;
+  weather.night = clock.night;
   clock.shorter = CONFIG.winter.darker * Math.min(1, winter.depth);
   zombies.winter = Math.floor(winter.depth * 8) / 8;
 }

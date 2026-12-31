@@ -212,6 +212,7 @@ compass points to it, the white one north. Find whoever is left, call the helico
 | Which mood belongs to which hour | `src/render/DayCycle.ts` |
 | Storms: strength, wind, sight | `FRONTS` in `src/render/Weather.ts` |
 | How often storms come, lightning brightness | `weather` in `src/config/` |
+| Clear nights under a yellow moon: how likely, how long | `moonlit` and `moonlitMinutes` in `weather`, `src/config/skies.ts`; the moon and wisps are drawn in `src/render/Sky.ts` |
 | How winter deepens, great storms, how soon | `winter` in `src/config/`, `src/game/Winter.ts` |
 | Rain and lightning | `src/render/Rain.ts`, `src/render/Lightning.ts` |
 | Clouds, stars, aurora, sun and moon | `src/render/Sky.ts` |
