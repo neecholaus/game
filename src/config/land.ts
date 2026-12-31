@@ -21,8 +21,8 @@ export const land = {
       start: { north: [0.31, 0.6], wide: 0.52 }, // where the road and the cabins gather: from the sea (0) to the mountains (1), and how far to either side
       hills: [15, 32], // metres
       /** Long high ridges with deep country between them: metres high and across, how drawn out they are, and how much of the land has them. */
-      ridges: { high: [50, 115], across: [520, 900], drawn: [1.2, 2.3], share: [0.35, 0.7] },
-      mountains: [170, 270],
+      ridges: { high: [45, 95], across: [520, 900], drawn: [1.2, 2.3], share: [0.35, 0.7] },
+      mountains: [130, 200],
     },
   },
   shelters: {
