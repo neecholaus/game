@@ -17,23 +17,26 @@ function jawed(x: number, y: number, z: number): number {
 
 /** Small hard or stringy things, each a tapering spike of a few sides along a line. */
 class Spikes {
-  position: number[] = []; color: number[] = []; weight: number[] = []; grain: number[] = [];
-  /** `sides` across; the line narrows as `width` says. Weight is how much each point goes with the jaw. */
-  add(line: Vector3[], width: number[], out: Vector3, flat: number, colors: Color[], jaw: number[], sides = 4): void {
+  position: number[] = []; color: number[] = []; normal: number[] = []; weight: number[] = []; grain: number[] = [];
+  /** `sides` across; the line narrows as `width` says. Weight is how much each point goes with the jaw, and `seams` how much darker it is down either side. */
+  add(line: Vector3[], width: number[], out: Vector3, flat: number, colors: Color[], jaw: number[], sides = 4, seams = 0): void {
     const ring = line.map((p, i) => {
       const along = line[Math.min(i + 1, line.length - 1)].clone().sub(line[Math.max(i - 1, 0)]).normalize(), across = along.clone().cross(out).normalize(), up = across.clone().cross(along);
       return Array.from({ length: sides }, (_, k) => { const a = ((k + 0.5) / sides) * Math.PI * 2; return p.clone().addScaledVector(across, Math.cos(a) * width[i]).addScaledVector(up, Math.sin(a) * width[i] * flat); });
     });
-    const put = (i: number, k: number) => { ring[i][k % sides].toArray(this.position, this.position.length); colors[i].toArray(this.color, this.color.length); this.weight.push(jaw[i]); this.grain.push(0, 1, 0); };
+    const shade = new Color();
+    // Rounded: each point faces straight out from the middle.
+    const put = (i: number, k: number, face = ring[i][k % sides].clone().sub(line[i]).normalize()) => { (width[i] > 1e-5 ? face : out).toArray(this.normal, this.normal.length); ring[i][k % sides].toArray(this.position, this.position.length); shade.copy(colors[i]).multiplyScalar(1 - seams * Math.cos((((k % sides) + 0.5) / sides) * Math.PI * 2) ** 2).toArray(this.color, this.color.length); this.weight.push(jaw[i]); this.grain.push(0, 1, 0); };
     for (let i = 0; i < line.length - 1; i++) for (let k = 0; k < sides; k++) { put(i, k); put(i, k + 1); put(i + 1, k + 1); if (width[i + 1] > 1e-5) { put(i, k); put(i + 1, k + 1); put(i + 1, k); } }
     // The end, where it is not a point.
     const last = line.length - 1;
-    if (width[last] > 1e-5) for (let k = 1; k < sides - 1; k++) { put(last, 0); put(last, k); put(last, k + 1); }
+    const end = line[last].clone().sub(line[last - 1]).normalize();
+    if (width[last] > 1e-5) for (let k = 1; k < sides - 1; k++) { put(last, 0, end); put(last, k, end); put(last, k + 1, end); }
   }
   geometry(): BufferGeometry {
     const g = new BufferGeometry(), n = this.weight.length;
     g.setAttribute('position', new BufferAttribute(new Float32Array(this.position), 3));
-    g.computeVertexNormals();
+    g.setAttribute('normal', new BufferAttribute(new Float32Array(this.normal), 3));
     g.setAttribute('color', new BufferAttribute(new Float32Array(this.color), 3));
     g.setAttribute('finish', new BufferAttribute(new Float32Array(n * 2), 2));
     g.setAttribute('grain', new BufferAttribute(new Float32Array(this.grain), 3));
@@ -48,22 +51,25 @@ function skin(g: BufferGeometry, jaw: (i: number) => number, neck: (i: number) =
   g.setAttribute('skinIndex', new BufferAttribute(index, 4)); g.setAttribute('skinWeight', new BufferAttribute(weight, 4));
 }
 
-const GUM = new Color(0x5a4a34), ROOT = new Color(0x7a6a48), TOOTH = new Color(0x9c9274), HAIR = new Color(0x1f1a16), HAIR_END = new Color(0x453b30), ICE = new Color(0xb9c8d4);
+const GORE = new Color(0x4a0d09), ROOT = new Color(0x6b5838), TOOTH = new Color(0xab8d52), HAIR = new Color(0x1f1a16), HAIR_END = new Color(0x453b30), ICE = new Color(0xb9c8d4);
 
 /** Teeth, hair and ice. */
 function trimmings(name: FaceName, much: number): BufferGeometry {
   const f = FACES[name], s = new Spikes(), rng = createRng(name.length * 77 + 5), any = (n: number) => (rng() - 0.5) * 2 * n;
   for (const lower of [false, true]) {
-    const count = lower ? 12 : 13, wide = lower ? 0.0205 : 0.0225, aside = lower ? f.aside : 0;
+    const count = lower ? 12 : 14, aside = lower ? f.aside : 0, way = lower ? 1 : -1, j = lower ? 1 : 0;
     for (let i = 0; i < count; i++) {
-      // Those at the front are missed the most, so fewer of them go.
-      const a = ((i + 0.5) / count - 0.5) * 2.7, missing = rng() < f.teeth.gone, eye = Math.abs(Math.abs(a) - 0.55) < 0.13, long = (0.0085 + f.teeth.long * 0.0045 + (eye ? 0.003 : 0) + any(0.0007)) * (lower ? 0.9 : 1);
-      const out = new Vector3(Math.sin(a), 0, Math.cos(a)), at = new Vector3(Math.sin(a) * wide * 1.12 + aside, 0, 0.0475 + Math.cos(a) * 0.034), lean = any(0.001), jutting = any(0.001) + 0.001;
+      // Flat in front, then a pointed one either side, then broad ones going back along the jaw.
+      const a = ((i + 0.5) / count - 0.5) * 2.75, from = Math.abs(i + 0.5 - count / 2), kind = from < 2 ? 'front' : from < 3 ? 'point' : 'back';
+      const missing = rng() < f.teeth.gone, snapped = rng() < 0.07 ? 0.55 : 1, lean = any(0.0007), jut = any(0.0006), dirt = 0.82 + rng() * 0.18, bloody = rng() < 0.35 ? 0.55 : 0.12;
       if (missing) continue;
-      const from = MOUTH.y + (lower ? -0.0135 : 0.0135) - (lower ? -1 : 1) * f.teeth.long * -0.001, way = lower ? 1 : -1, snapped = rng() < 0.08 ? 0.6 : 1, dirt = 0.6 + rng() * 0.2;
-      const p = (t: number) => at.clone().setY(from + way * long * snapped * t).addScaledVector(out, jutting * t).add(new Vector3(lean * t * Math.cos(a), 0, 0));
-      const w = 0.0031 + (Math.abs(a) > 0.8 ? 0.0009 : 0), j = lower ? 1 : 0;
-      s.add([p(0), p(0.42), p(1)], [w * 0.8, w * 1.05, snapped < 1 ? w * 0.8 : eye ? w * 0.25 : w * 0.7], out, 0.75, [GUM, ROOT.clone().lerp(TOOTH, 0.35).multiplyScalar(dirt), TOOTH.clone().multiplyScalar(dirt)], [j, j, j]);
+      const long = (0.0115 + f.teeth.long * 0.003 + { front: 0.001, point: 0.0022, back: -0.0015 }[kind] + any(0.0004)) * (lower ? 0.88 : 1) * snapped;
+      const w = { front: from < 1 && !lower ? 0.0035 : 0.003, point: 0.0031, back: 0.0034 }[kind], out = new Vector3(Math.sin(a), 0, Math.cos(a));
+      const at = new Vector3(Math.sin(a) * 0.0252 + aside, MOUTH.y - way * 0.0165, 0.0475 + Math.cos(a) * 0.034), p = (t: number) => at.clone().addScaledVector(out, jut * t + Math.sin(t * Math.PI) * 0.0008).add(new Vector3(lean * t * Math.cos(a), way * long * t, 0));
+      // Narrow at the root, widest near the end, and worn round.
+      const [neck, belly, edge] = snapped < 1 ? [0.92, 1, 0.8] : { front: [0.86, 1, 0.86], point: [0.95, 0.9, 0.42], back: [0.9, 1.02, 0.84] }[kind];
+      const ivory = TOOTH.clone().multiplyScalar(dirt), root = ROOT.clone().lerp(GORE, bloody);
+      s.add([p(0), p(0.38), p(0.78), p(1)], [w * 0.7, w * neck, w * belly, w * edge], out, kind === 'back' ? 0.85 : 0.6, [root, root.clone().lerp(ivory, 0.4), root.clone().lerp(ivory, 0.9), ivory], [j, j, j, j], 8, 0.6);
     }
   }
   for (let i = 0; i < f.hair * much; i++) {

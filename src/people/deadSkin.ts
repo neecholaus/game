@@ -9,7 +9,7 @@ export const WRAP = { z: -0.005, low: 1.49, high: 0.32, round: 0.085 };
 
 type RGB = [number, number, number];
 const rgb = (hex: number): RGB => [(hex >> 16) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
-const RAW = rgb(0x8a2a20), DARK = rgb(0x0d0908), STAIN = rgb(0x5e4d38), BLOOD = rgb(0x740c08), HIDE = rgb(0x5f6256), WHITE = rgb(0x9c9a86), RED = rgb(0x7a3a2c), IRIS = rgb(0xc4ccc8);
+const RAW = rgb(0x8a2a20), DARK = rgb(0x0d0908), STAIN = rgb(0x5e4d38), BLOOD = rgb(0x740c08), HIDE = rgb(0x5f6256);
 
 const LUT = (() => { const r = createRng(991), t = new Float32Array(4096); for (let i = 0; i < 4096; i++) t[i] = r(); return t; })();
 const at3 = (x: number, y: number, z: number) => LUT[(x * 73 + y * 179 + z * 283) & 4095];
@@ -27,7 +27,7 @@ const fbm = (x: number, y: number, z: number) => noise(x, y, z) * 0.55 + noise(x
 export function paintSkin(name: FaceName): { color: Uint8Array; tilt: Uint8Array } {
   const f = FACES[name], N = SKIN_SIZE, color = new Uint8Array(N * N * 4), tilt = new Uint8Array(N * N * 4), height = new Float32Array(N * N), rng = createRng(name.charCodeAt(0) * 31 + name.length);
   const bone = rgb(f.bone), side = (n: number) => (rng() - 0.5) * 2 * n;
-  const eyeAt = Math.atan2(EYE.x, EYE.z + EYE.r - WRAP.z) * WRAP.round, gaze = [side(0.002), side(0.001), side(0.002), side(0.001)];
+  const eyeAt = Math.atan2(EYE.x, EYE.z + EYE.r - WRAP.z) * WRAP.round;
   // Runs of blood spread evenly round the front, each stopping somewhere of its own.
   const runs = Array.from({ length: f.blood }, (_, i) => ({ s: ((i + 0.5) / f.blood - 0.5) * 0.25 + side(0.012), wide: 0.002 + rng() ** 2 * 0.0095, end: 1.6 + rng() ** 1.3 * 0.12 }));
   if (f.split) runs.push({ s: 0.034, wide: 0.014, end: 1.6 });
@@ -72,22 +72,11 @@ export function paintSkin(name: FaceName): { color: Uint8Array; tilt: Uint8Array
     blood = Math.max(blood, (1 - smoothstep(f.mouth * 0.5, f.mouth * 1.1, Math.abs(s + wander))) * smoothstep(0.35, 0.6, broad + (y - 1.572) * 9) * smoothstep(1.55, 1.56, y) * (1 - smoothstep(MOUTH.y, 1.615, y)));
     if (blood > 0) { const k = 0.35 + 0.95 * mid; mix([BLOOD[0] * k, BLOOD[1] * k, BLOOD[2] * k], blood * 0.92); h += blood * 0.0004; wet = Math.max(wet, blood * 0.55); }
     // The holes, over everything: split, nose, mouth and sockets.
-    const hole = (k: number) => { if (k > 0) { mix(DARK, k); wet = lerp(wet, 0.1, k); h *= 1 - k; } };
+    const hole = (k: number) => { if (k > 0) { mix(DARK, k); wet = lerp(wet, 0, k); h *= 1 - k; } };
     if (f.split) hole(1 - smoothstep(0.75, 1, Math.hypot((s - 0.03 - (1.73 - y) * 0.08) / 0.0105, (y - 1.735) / 0.062) + (mid - 0.5) * 0.4));
     hole(1 - smoothstep(0.8, 1, Math.hypot((off - 0.0045 + (y - NOSE.y) * 0.25) / 0.0066, (y - NOSE.y) / NOSE.high)));
-    hole((1 - smoothstep(0.0125, 0.0145, lip)) * 0.95);
+    hole((1 - smoothstep(0.0095, 0.0125, lip)) * 0.95);
     hole(1 - smoothstep(0.0165, 0.0205, eye));
-    // Eyes deep in the dark, clouded and dim.
-    for (const [i, d, dx] of [[0, el, s - eyeAt], [1, er, s + eyeAt]] as const) {
-      const r = EYE.r, ball = 1 - smoothstep(r * 0.66, r * 0.8, d);
-      if (f.eyes[i] === 'gone' || ball <= 0) continue;
-      const g = Math.hypot(dx - gaze[i * 2], y - EYE.y - gaze[i * 2 + 1] + 0.001);
-      mix(f.eyes[i] === 'red' ? RED : WHITE, ball);
-      mix(IRIS, (1 - smoothstep(0.002, 0.0055, g)) * 0.9);
-      // Shaded from above, and all round its edge.
-      mix(DARK, ball * Math.max(smoothstep(r * 0.2, r * 0.7, d) * 0.85, smoothstep(-0.001, 0.0045, y - EYE.y) * 0.85));
-      wet = lerp(wet, 1, ball);
-    }
     height[n] = h;
     for (let i = 0; i < 3; i++) color[n * 4 + i] = clamp(c[i]) * 255;
     color[n * 4 + 3] = clamp(wet) * 255;

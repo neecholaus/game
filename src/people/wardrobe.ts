@@ -179,7 +179,7 @@ const COATS: Record<Look['coat'], { sides: Sided; body(add: Add): void }> = {
       add('chest', v(0.015, 1.42, 0.14), v(0.015, 1.1, 0.147), 0.014, 0.014, 'coatDark', 0.005);
       // Yoke across the shoulders, and the hood lying down behind.
       add('chest', v(-0.13, 1.435, -0.045), v(0.13, 1.435, -0.045), 0.105, 0.105, 'coatDark', 0.02, 0.9);
-      add('chest', v(0, 1.5, -0.085), v(0, 1.445, -0.14), 0.115, 0.1, 'coat', 0.03);
+      add('chest', v(0, 1.485, -0.105), v(0, 1.44, -0.145), 0.108, 0.1, 'coat', 0.02);
       add('chest', v(-0.12, 1.54, -0.075), v(0.12, 1.54, -0.075), 0.052, 0.052, 'fur', 0.02);
     },
   },
@@ -289,7 +289,7 @@ const HEADS: Record<Look['head'], (add: Add) => void> = {
   },
   // A hood fallen half back off the forehead.
   cowl: (add) => {
-    add('head', v(0, 1.71, -0.066), v(0, 1.64, -0.112), 0.106, 0.088, 'coat', 0.012, 1);
+    add('head', v(0, 1.715, -0.084), v(0, 1.64, -0.118), 0.106, 0.088, 'coat', 0.012, 1);
     add('head', v(0, 1.78, -0.07), v(0, 1.72, -0.12), 0.055, 0.08, 'coat', 0.05);
     for (let i = 0; i < 12; i++) {
       const at = (k: number) => { const a = (k / 12) * Math.PI * 2; return v(Math.sin(a) * 0.103, 1.677 + Math.cos(a) * (Math.cos(a) < 0 ? 0.155 : 0.116), 0.004 - Math.cos(a) * 0.014); };
